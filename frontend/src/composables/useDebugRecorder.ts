@@ -1,18 +1,19 @@
 /**
- * Always-on hang diagnostics for the web shell.
+ * Opt-in hang diagnostics for the web shell.
  *
- * A freeze is only diagnosable from what was recorded *before* it, so the
- * recorder starts by itself on every load: a 400-event ring buffer, a tiny
- * "operation in progress" breadcrumb and a throttled localStorage mirror. The
- * mirror is what lets the log survive the browser killing a frozen tab. It is
- * deliberately cheap: no DOM, no console output and no socket listeners unless
- * the default socket wrapper is installed once.
+ * Recording is off by default. A freeze is only diagnosable from what was
+ * recorded *before* it, so once enabled the recorder keeps a 400-event ring
+ * buffer, an "operation in progress" breadcrumb and a throttled localStorage
+ * mirror. The mirror is what lets the log survive the browser killing a frozen
+ * tab. It is deliberately cheap: no DOM, no console output and no socket
+ * listeners unless the default socket wrapper is installed once.
  *
- * `?debug=0` (or Stop in the panel) turns it off until the hotkey /
- * `?debug=1` re-enables it. Press `Ctrl+Shift+Alt+D` to show or hide the
- * panel; touch devices (iPad) use Settings → Diagnostics. The panel can be
- * hidden without stopping the recording — that is the point: the interesting
- * part happens before the hang, not after it.
+ * Press `Ctrl+Shift+Alt+D` to enable recording and show or hide the panel;
+ * touch devices (iPad) use Settings → Diagnostics. `?debug=1` enables it (and
+ * opens the panel) on load; `?debug=0` or Stop opts out. The choice persists
+ * across reloads. The panel can be hidden without stopping the recording —
+ * that is the point: the interesting part happens before the hang, not after
+ * it.
  *
  * If the previous page disappeared without a `pagehide` (the renderer was
  * killed while frozen), the recovered log is recorded and kept, but the panel
@@ -23,7 +24,10 @@
  */
 
 const EVENTS_KEY = 'dinotty_debug_events_v1'
-const RECORDING_KEY = 'dinotty_debug_recording'
+// Opt-in marker. The v1 key was written unconditionally by the old always-on
+// recorder, so a stored `1` there reflects the default, not a user choice.
+const RECORDING_KEY = 'dinotty_debug_recording_v2'
+const LEGACY_RECORDING_KEY = 'dinotty_debug_recording'
 const OP_KEY = 'dinotty_debug_lastop_v1'
 const SUMMARY_KEY = 'dinotty_debug_summary_v1'
 const LEGACY_HUD_KEY = 'dinotty_debug_hud'
@@ -871,13 +875,11 @@ function installHotkey(): void {
 }
 
 function boot(): void {
-  // One-time migration from the old `?debug=1` flag, which used to keep the
-  // panel on screen forever. Keep the recorder running, but start hidden so
-  // the UI is quiet until the hotkey asks for it.
-  if (safeGet(LEGACY_HUD_KEY) === '1') {
-    safeSet(LEGACY_HUD_KEY, null)
-    safeSet(RECORDING_KEY, '1')
-  }
+  // The old `?debug=1` flag kept the panel on screen forever, and the v1
+  // recording key was auto-written on every load. Neither records a user
+  // choice, so drop both and start from the new explicit opt-in key.
+  safeSet(LEGACY_HUD_KEY, null)
+  safeSet(LEGACY_RECORDING_KEY, null)
 
   const mode = debugModeFromLocation()
   if (mode === 'on') {
@@ -888,12 +890,12 @@ function boot(): void {
 
   installHotkey()
 
-  // Recording is on by default: the interesting data is from *before* the
-  // freeze, so waiting for an opt-in means the one hang worth debugging is the
-  // one with no log. `?debug=0` / Stop opts out explicitly.
-  const previous = detectAbnormalPreviousSession()
-  if (safeGet(RECORDING_KEY) === '0') return
+  // Recording is off by default. It only runs after an explicit opt-in —
+  // `?debug=1`, the hotkey, or Settings → Diagnostics — and keeps running
+  // across reloads until Stop / `?debug=0`.
+  if (safeGet(RECORDING_KEY) !== '1') return
 
+  const previous = detectAbnormalPreviousSession()
   startRecording()
   if (previous) {
     recoveredFromCrash = true

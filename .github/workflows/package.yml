@@ -398,7 +398,11 @@ jobs:
     name: Package server deb (${{ matrix.arch }})
     needs: prepare
     if: needs.prepare.outputs.should_build == 'true'
-    runs-on: ubuntu-latest
+    # Build each deb on its native architecture: cargo-deb has no --target here,
+    # so an amd64 runner only ever produces an amd64 package even when the job
+    # is labelled arm64. ubuntu-24.04-arm is a GitHub-hosted arm64 runner; the
+    # focal container image is multi-arch.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     container: ubuntu:20.04
     defaults:
       run:
@@ -440,7 +444,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: server-deb-focal
+          key: server-deb-focal-${{ matrix.arch }}
 
       - name: Build frontend
         working-directory: frontend
@@ -487,6 +491,23 @@ jobs:
           echo "libc6 floor: ${floor} (must not exceed 2.31)"
           if dpkg --compare-versions "${floor}" gt 2.31; then
             echo "::error::libc6 floor is ${floor}, above focal's 2.31. The build image is no longer focal; compatibility with Ubuntu 20.04 / Debian 11 regressed."
+            exit 1
+          fi
+
+      - name: Verify deb architecture
+        run: |
+          deb="$(find target/debian -name 'dinotty-server_*.deb' -print -quit)"
+          if [[ -z "${deb}" ]]; then
+            echo "::error::cargo-deb produced no package"
+            exit 1
+          fi
+          arch="$(dpkg-deb -f "${deb}" Architecture)"
+          echo "package: ${deb}"
+          echo "architecture: ${arch} (expected ${{ matrix.arch }})"
+          # The failure mode this guards against: an arm64 job running on an
+          # amd64 runner silently produces an amd64 deb with a colliding name.
+          if [[ "${arch}" != "${{ matrix.arch }}" ]]; then
+            echo "::error::The ${{ matrix.arch }} job produced a ${arch} package; the runner is not building for this architecture."
             exit 1
           fi
 

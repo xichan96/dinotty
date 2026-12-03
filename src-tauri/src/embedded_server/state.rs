@@ -36,6 +36,9 @@ pub struct AppState {
     pub auth_token: Arc<tokio::sync::RwLock<String>>,
     pub plugins: plugin::PluginManagerState,
     pub port: u16,
+    /// The embedded listener binds `0.0.0.0` (see `bind_listener`), so no
+    /// caller is a trusted local request; every caller must authenticate.
+    pub local_access: bool,
     pub git_info: GitInfo,
     pub sessions: Arc<SessionStore>,
     pub workspaces: workspace_mgmt::WorkspacesState,

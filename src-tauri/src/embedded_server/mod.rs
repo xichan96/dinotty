@@ -203,6 +203,7 @@ pub fn run_server(
             auth_token,
             plugins,
             port: local_port,
+            local_access: false,
             git_info,
             sessions,
             workspaces: workspaces_state,

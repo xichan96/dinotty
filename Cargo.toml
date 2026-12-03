@@ -2,7 +2,7 @@
 members = ["src-tauri", "cli"]
 
 [workspace.package]
-version = "0.32.2"
+version = "0.32.3"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/xichan96/dinotty"

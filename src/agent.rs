@@ -182,7 +182,20 @@ pub fn strip_ansi(s: &str) -> String {
                 // OSC sequence — skip until ST or BEL
                 chars.next();
                 while let Some(nc) = chars.next() {
-                    if nc == '\x07' {
+                    if nc == '\x07' || nc == '\u{009c}' {
+                        break;
+                    }
+                    if nc == '\x1b' && chars.peek() == Some(&'\\') {
+                        chars.next();
+                        break;
+                    }
+                }
+            } else if chars.peek().is_some_and(|&c| matches!(c, 'P' | 'X' | '^' | '_')) {
+                // DCS/SOS/PM/APC string — only ST terminates it. BEL is not a
+                // valid terminator for these (that xterm extension is OSC-only).
+                chars.next();
+                while let Some(nc) = chars.next() {
+                    if nc == '\u{009c}' {
                         break;
                     }
                     if nc == '\x1b' && chars.peek() == Some(&'\\') {
@@ -732,4 +745,34 @@ fn error_response_with_headers(
         .header("content-type", "application/json")
         .body(axum::body::Body::from(serde_json::to_string(&body.0).unwrap()))
         .unwrap()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::strip_ansi;
+
+    #[test]
+    fn strip_ansi_removes_apc_payload_terminated_by_st() {
+        assert_eq!(strip_ansi("a\u{1b}_pi:c\u{1b}\\b"), "ab");
+        assert_eq!(strip_ansi("a\u{1b}_pi:c\u{009c}b"), "ab");
+    }
+
+    #[test]
+    fn strip_ansi_does_not_treat_bel_as_a_string_terminator() {
+        // BEL only ends OSC; an APC payload runs until ST.
+        assert_eq!(strip_ansi("a\u{1b}_pi:c\x07b"), "a");
+        assert_eq!(strip_ansi("a\u{1b}_pi:c\x07b\u{1b}\\c"), "ac");
+    }
+
+    #[test]
+    fn strip_ansi_removes_dcs_sos_pm_payloads() {
+        assert_eq!(strip_ansi("a\u{1b}P1;2|dcs\u{1b}\\b"), "ab");
+        assert_eq!(strip_ansi("a\u{1b}Xsos\u{1b}\\b"), "ab");
+        assert_eq!(strip_ansi("a\u{1b}^pm\u{1b}\\b"), "ab");
+    }
+
+    #[test]
+    fn strip_ansi_still_accepts_bel_for_osc() {
+        assert_eq!(strip_ansi("a\u{1b}]0;title\x07b"), "ab");
+    }
 }

@@ -10,6 +10,7 @@ import {
 
 const ESC = '\u001b'
 const BEL = '\u0007'
+const ST8 = '\u009c'
 
 function texts(input: string): string[] {
   return parseAnsi(input).map((segment) => segment.text)
@@ -83,6 +84,32 @@ describe('parseAnsi', () => {
       `${ESC}[1A`,
     ].join('')
     expect(texts(input)).toEqual(['kept text'])
+  })
+
+  it('strips DCS, SOS, PM and APC payloads up to ST', () => {
+    const input = [
+      'a',
+      `${ESC}P1;2|dcs payload${ESC}\\`,
+      'b',
+      `${ESC}Xsos payload${ESC}\\`,
+      'c',
+      `${ESC}^pm payload${ESC}\\`,
+      'd',
+      `${ESC}_apc payload${ST8}`,
+      'e',
+    ].join('')
+    expect(texts(input)).toEqual(['abcde'])
+  })
+
+  it('does not treat BEL as a terminator for DCS, SOS, PM or APC', () => {
+    // BEL only ever terminated OSC; the other string types swallow data until
+    // ST, matching xterm.js and vte.
+    expect(texts(`X${ESC}_pi:c${BEL}Y`)).toEqual(['X'])
+    expect(texts(`X${ESC}Ppayload${BEL}Y${ESC}\\Z`)).toEqual(['XZ'])
+  })
+
+  it('drops an unterminated string payload instead of rendering it', () => {
+    expect(texts(`before${ESC}_unterminated`)).toEqual(['before'])
   })
 
   it('strips an unterminated escape suffix instead of rendering it', () => {

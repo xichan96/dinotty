@@ -3,9 +3,9 @@
  *
  * The parser only understands styling (SGR) sequences. Everything else that
  * looks like an escape sequence is stripped: cursor movement, erase, OSC
- * titles/hyperlinks, and so on are noise in a static log viewer. Segments are
- * returned as plain objects so callers can render them with `:style` — this
- * module never builds HTML.
+ * titles/hyperlinks, DCS/SOS/PM/APC payloads, and so on are noise in a static
+ * log viewer. Segments are returned as plain objects so callers can render
+ * them with `:style` — this module never builds HTML.
  */
 
 export interface AnsiStyle {
@@ -25,6 +25,7 @@ export interface AnsiSegment {
 
 const ESC = '\u001b'
 const BEL = '\u0007'
+const ST8 = '\u009c'
 
 /** Default dark-theme palette, matching the log viewer surface. */
 const BASIC_COLORS = [
@@ -177,11 +178,32 @@ function csiEnd(input: string, start: number): number {
   return input.length
 }
 
-/** Return the end index of the OSC sequence starting at `start`. */
+/**
+ * Return the end index of the OSC sequence starting at `start`. BEL is a valid
+ * OSC terminator (an xterm extension that stuck); ST also terminates it.
+ */
 function oscEnd(input: string, start: number): number {
   let index = start + 2
   while (index < input.length) {
-    if (input[index] === BEL) return index + 1
+    if (input[index] === BEL || input[index] === ST8) return index + 1
+    if (input[index] === ESC && input[index + 1] === '\\') return index + 2
+    index += 1
+  }
+  return input.length
+}
+
+/**
+ * Return the end index of a DCS/SOS/PM/APC string starting at `start`.
+ *
+ * BEL is deliberately NOT a terminator here: that xterm extension only ever
+ * applied to OSC, and treating it as one for the other string types drops the
+ * text that follows until the next ESC (the same rule xterm.js and vte apply).
+ * Only ST ends these sequences.
+ */
+function stringEnd(input: string, start: number): number {
+  let index = start + 2
+  while (index < input.length) {
+    if (input[index] === ST8) return index + 1
     if (input[index] === ESC && input[index + 1] === '\\') return index + 2
     index += 1
   }
@@ -244,6 +266,12 @@ export function parseAnsi(input: string): AnsiSegment[] {
 
     if (kind === ']') {
       index = oscEnd(input, index)
+      continue
+    }
+
+    // DCS (P), SOS (X), PM (^) and APC (_) carry a payload that runs until ST.
+    if (kind === 'P' || kind === 'X' || kind === '^' || kind === '_') {
+      index = stringEnd(input, index)
       continue
     }
 

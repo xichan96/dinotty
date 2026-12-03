@@ -144,7 +144,7 @@ pub fn check_lockout(
 
 /// # Panics
 /// Panics if the response builder fails (which should not happen with valid status codes and bodies).
-#[allow(clippy::too_many_lines)]
+#[allow(clippy::too_many_lines, clippy::too_many_arguments)]
 pub async fn auth_middleware(
     request: Request,
     next: Next,

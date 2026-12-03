@@ -206,11 +206,17 @@ $env:DINOTTY_SHELL = "pwsh.exe"
 
 On Windows, the default shell is detected in this order: `DINOTTY_SHELL` → `pwsh.exe` → `powershell.exe` → `%ComSpec%` / `cmd.exe`.
 
-Default port is **8999**. After starting, visit `http://<your-ip>:8999`. Use `-p` to specify a custom port:
+Default port is **8999** and the default bind address is **`127.0.0.1`**: the server is local-only and needs no token. Open `http://127.0.0.1:8999`. Use `-p` for a custom port and `--bind` / `DINOTTY_BIND` to listen on a network interface:
 
 ```bash
+# custom port
 dinotty-server -p 3000
+
+# expose to the network — a token is required, the server refuses to start without one
+DINOTTY_BIND=0.0.0.0 DINOTTY_TOKEN=$(openssl rand -hex 32) dinotty-server
 ```
+
+With a network bind, every browser (including one on the host) must log in with the token. The packaged Docker and systemd deployments do this for you and require `DINOTTY_TOKEN` to be set.
 
 ## Quick Start
 

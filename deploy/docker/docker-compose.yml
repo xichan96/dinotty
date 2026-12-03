@@ -11,7 +11,10 @@ services:
       - "${DINOTTY_PORT:-8999}:8999"
 
     environment:
-      - DINOTTY_TOKEN=${DINOTTY_TOKEN:-}
+      # 网络可达的部署必须带认证：未设置时 compose 直接拒绝启动。
+      # 生成方式：openssl rand -hex 32
+      - "DINOTTY_TOKEN=${DINOTTY_TOKEN:?DINOTTY_TOKEN must be set (generate one with: openssl rand -hex 32)}"
+      - DINOTTY_BIND=0.0.0.0
       - DINOTTY_PORT=8999
       - RUST_LOG=${RUST_LOG:-info}
       - TZ=${TZ:-UTC}

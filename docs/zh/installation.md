@@ -95,9 +95,17 @@ iOS Safari、Android Chrome、HarmonyOS 浏览器均支持。
 
 ### 服务端
 
-服务端默认监听 `0.0.0.0:8999`，启动后访问 `http://<server-ip>:8999` 即可。
+服务端默认监听 `127.0.0.1:8999`（仅本机可用，无需 Token），启动后访问 `http://127.0.0.1:8999` 即可。
+
+如需让其他设备访问，需要显式绑定网络地址。绑定非回环地址时**必须**配置 Token，否则服务拒绝启动：
 
 ```bash
+# 仅本机（默认）
+dinotty-server
+
+# 对外监听，带认证
+DINOTTY_BIND=0.0.0.0 DINOTTY_TOKEN=$(openssl rand -hex 32) dinotty-server
+
 # 指定端口
 dinotty-server -p 3000
 
@@ -105,8 +113,10 @@ dinotty-server -p 3000
 DINOTTY_SHELL=/bin/zsh dinotty-server
 ```
 
+打包好的 Docker 与 systemd 部署会设置 `DINOTTY_BIND=0.0.0.0`，并要求/自动生成 `DINOTTY_TOKEN`，详见[部署文档](getting-started/deployment.md)。
+
 ::: warning Token 认证
-公网暴露的服务端**必须**配置 Token 认证。详见 [Token 权限系统](internals/token-system) 和 [访问安全设计](https://github.com/xichan96/dinotty/blob/dev/.claude/doc/auth-security-design.md)。
+任何网络可达的监听地址（`0.0.0.0`、局域网 IP 等）**必须**配置 Token 认证。只有回环监听才是免 Token 模式。
 :::
 
 ## 升级

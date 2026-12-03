@@ -51,12 +51,17 @@ describe('auth helpers always target the hub', () => {
     delete (window as any).__TAURI_INTERNALS__
   })
 
-  it('reads the login method from the hub, not the relay', async () => {
-    const fetchMock = stubFetch({ configured: true, login_method: 'verification_code' })
+  it('reads the login method and local-access flag from the hub, not the relay', async () => {
+    const fetchMock = stubFetch({
+      configured: true,
+      local_access: true,
+      login_method: 'verification_code',
+    })
     const { checkTokenConfigured } = await load()
 
     await expect(checkTokenConfigured()).resolves.toMatchObject({
       loginMethod: 'verification_code',
+      localAccess: true,
     })
     expect(calledUrl(fetchMock)).toBe('/api/token-configured')
   })

@@ -574,6 +574,7 @@ async fn relay_and_preview_paths_bypass_the_global_auth_gate() {
                         &sessions,
                         "203.0.113.9".parse().unwrap(),
                         8999,
+                        false,
                     )
                     .await
                 }
@@ -621,6 +622,7 @@ async fn a_plain_api_path_is_still_gated_from_a_non_whitelisted_peer() {
                     &sessions,
                     "203.0.113.9".parse().unwrap(),
                     8999,
+                    false,
                 )
                 .await
             }
@@ -730,6 +732,7 @@ async fn loopback_whitelist_is_bypassed_locally_but_not_through_a_tunnel() {
                         &sessions,
                         peer_ip,
                         8999,
+                        false,
                     )
                     .await
                 }
@@ -799,6 +802,99 @@ async fn loopback_whitelist_is_bypassed_locally_but_not_through_a_tunnel() {
     assert_eq!(
         status(vec!["192.168.0.0/16".to_string()], "192.168.1.20", &[("host", "192.168.1.5:8999")])
             .await,
+        StatusCode::OK
+    );
+}
+
+/// A loopback-bound server is local-only, so local requests need no token.
+/// A network-reachable bind never gets this bypass.
+#[tokio::test]
+async fn loopback_bound_server_allows_local_requests_without_a_token() {
+    use axum::{body::Body, middleware, routing::any, Router};
+    use std::sync::Arc;
+    use tower::ServiceExt;
+
+    async fn status(
+        token: &'static str,
+        local_access: bool,
+        peer: &str,
+        pairs: &[(&'static str, &'static str)],
+    ) -> StatusCode {
+        let settings: crate::settings::SettingsState =
+            Arc::new(tokio::sync::RwLock::new(crate::settings::Settings {
+                ip_whitelist: vec![],
+                ..crate::settings::Settings::default()
+            }));
+        let sessions = SessionStore::new(30);
+        let settings_for_layer = settings.clone();
+        let peer_ip: IpAddr = peer.parse().unwrap();
+        let app = Router::new().route("/api/settings", any(|| async { "reached" })).layer(
+            middleware::from_fn(move |req, next| {
+                let settings = settings_for_layer.clone();
+                let sessions = sessions.clone();
+                async move {
+                    auth_middleware(
+                        req,
+                        next,
+                        token,
+                        &settings,
+                        &sessions,
+                        peer_ip,
+                        8999,
+                        local_access,
+                    )
+                    .await
+                }
+            }),
+        );
+        let mut builder = axum::http::Request::builder().uri("/api/settings");
+        for (k, v) in pairs {
+            builder = builder.header(*k, *v);
+        }
+        app.oneshot(builder.body(Body::empty()).unwrap()).await.unwrap().status()
+    }
+
+    // Loopback bind + no token: the local browser just works.
+    assert_eq!(status("", true, "127.0.0.1", &[("host", "127.0.0.1:8999")]).await, StatusCode::OK);
+    // Loopback bind + configured token: local still needs no token.
+    assert_eq!(
+        status("configured-token", true, "127.0.0.1", &[("host", "127.0.0.1:8999")]).await,
+        StatusCode::OK
+    );
+    // A non-local peer is rejected even on a loopback bind (ssh -L shape).
+    assert_eq!(
+        status("", true, "203.0.113.9", &[("host", "127.0.0.1:8999")]).await,
+        StatusCode::FORBIDDEN
+    );
+    // A Host-rewriting forwarder falls back to credentials.
+    assert_eq!(
+        status("", true, "127.0.0.1", &[("host", "abc.ngrok-free.app")]).await,
+        StatusCode::FORBIDDEN
+    );
+    // Cross-site browser requests from a local page are rejected.
+    assert_eq!(
+        status(
+            "",
+            true,
+            "127.0.0.1",
+            &[("host", "127.0.0.1:8999"), ("origin", "https://evil.example")]
+        )
+        .await,
+        StatusCode::FORBIDDEN
+    );
+    // Network bind: a loopback peer still authenticates.
+    assert_eq!(
+        status("", false, "127.0.0.1", &[("host", "127.0.0.1:8999")]).await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        status(
+            "configured-token",
+            false,
+            "127.0.0.1",
+            &[("host", "127.0.0.1:8999"), ("authorization", "Bearer configured-token")]
+        )
+        .await,
         StatusCode::OK
     );
 }

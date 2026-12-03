@@ -27,6 +27,20 @@ if [ -f /etc/dinotty/env ]; then
     chmod 640 /etc/dinotty/env
 fi
 
+# The packaged service listens on 0.0.0.0, so it must never run without a
+# token. Existing installs that still have an empty token are upgraded in
+# place; only the operator can read the generated value from /etc/dinotty/env.
+if [ -f /etc/dinotty/env ] && ! grep -qE '^DINOTTY_TOKEN=.+' /etc/dinotty/env; then
+    TOKEN=$(openssl rand -hex 32 2>/dev/null || od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+    if grep -q '^DINOTTY_TOKEN=' /etc/dinotty/env; then
+        sed -i "s|^DINOTTY_TOKEN=.*|DINOTTY_TOKEN=$TOKEN|" /etc/dinotty/env
+    else
+        printf '\nDINOTTY_TOKEN=%s\n' "$TOKEN" >> /etc/dinotty/env
+    fi
+    echo "Dinotty: generated an auth token in /etc/dinotty/env"
+    echo "Dinotty: read it with: sudo grep DINOTTY_TOKEN /etc/dinotty/env"
+fi
+
 # Reload systemd to pick up new unit file
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload

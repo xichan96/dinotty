@@ -246,6 +246,7 @@ mod tests {
                         &sessions,
                         "203.0.113.9".parse().unwrap(),
                         8999,
+                        false,
                     )
                     .await
                 }

@@ -190,7 +190,7 @@ $env:DINOTTY_SHELL = "pwsh.exe"
 
 Unter Windows wird die Default-Shell in dieser Reihenfolge erkannt: `DINOTTY_SHELL` -> `pwsh.exe` -> `powershell.exe` -> `%ComSpec%` / `cmd.exe`.
 
-Default-Port ist **8999**. Öffne nach dem Start `http://<deine-ip>:8999`. Verwende `-p` für einen benutzerdefinierten Port:
+Standard-Port ist **8999**, Standard-Bind-Adresse **`127.0.0.1`**: Der Server ist nur lokal erreichbar und braucht kein Token. Öffne `http://127.0.0.1:8999`. Verwende `-p` für einen anderen Port und `--bind` / `DINOTTY_BIND`, um auf einer Netzwerkschnittstelle zu lauschen — ein Netzwerk-Bind erfordert `DINOTTY_TOKEN`, sonst startet der Server nicht:
 
 ```bash
 dinotty-server -p 3000

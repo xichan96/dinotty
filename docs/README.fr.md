@@ -190,7 +190,7 @@ $env:DINOTTY_SHELL = "pwsh.exe"
 
 Sur Windows, le shell par défaut est détecté dans cet ordre : `DINOTTY_SHELL` -> `pwsh.exe` -> `powershell.exe` -> `%ComSpec%` / `cmd.exe`.
 
-Le port par défaut est **8999**. Après démarrage, visitez `http://<votre-ip>:8999`. Utilisez `-p` pour spécifier un port personnalisé :
+Le port par défaut est **8999** et l'adresse d'écoute par défaut est **`127.0.0.1`** : le serveur n'est accessible qu'en local et ne nécessite pas de token. Ouvrez `http://127.0.0.1:8999`. Utilisez `-p` pour un autre port et `--bind` / `DINOTTY_BIND` pour écouter sur une interface réseau — une écoute réseau exige `DINOTTY_TOKEN`, sinon le serveur refuse de démarrer :
 
 ```bash
 dinotty-server -p 3000

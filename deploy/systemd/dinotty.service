@@ -18,6 +18,8 @@ Restart=always
 RestartSec=5
 
 Environment=DINOTTY_PORT=8999
+# 服务端走网络访问：显式监听所有接口，并必须配置 DINOTTY_TOKEN。
+Environment=DINOTTY_BIND=0.0.0.0
 EnvironmentFile=-/etc/dinotty/env
 
 ProtectSystem=strict

@@ -81,6 +81,9 @@ RUN mkdir -p /home/dinotty/.dinotty/plugins && \
 USER dinotty
 
 ENV DINOTTY_PORT=8999
+# 容器内必须监听所有接口，宿主机的 ports 映射才能工作。
+# 这是显式的远程部署选择，因此 docker-compose 同时要求设置 DINOTTY_TOKEN。
+ENV DINOTTY_BIND=0.0.0.0
 ENV RUST_LOG=info
 
 EXPOSE 8999

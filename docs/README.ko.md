@@ -190,7 +190,7 @@ $env:DINOTTY_SHELL = "pwsh.exe"
 
 Windows에서 기본 shell은 이 순서로 감지됩니다: `DINOTTY_SHELL` -> `pwsh.exe` -> `powershell.exe` -> `%ComSpec%` / `cmd.exe`.
 
-기본 포트는 **8999**입니다. 시작 후 `http://<your-ip>:8999`에 접속하세요. 커스텀 포트를 지정하려면 `-p`를 사용하세요:
+기본 포트는 **8999**, 기본 바인드 주소는 **`127.0.0.1`**입니다. 서버는 로컬에서만 접근 가능하며 토큰이 필요 없습니다. `http://127.0.0.1:8999`를 여세요. 다른 포트는 `-p`, 네트워크 인터페이스에서 수신하려면 `--bind` / `DINOTTY_BIND`를 사용하세요 — 네트워크 바인드는 `DINOTTY_TOKEN`이 없으면 서버가 시작되지 않습니다:
 
 ```bash
 dinotty-server -p 3000

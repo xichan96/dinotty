@@ -108,7 +108,10 @@ cd deploy/docker
 
 # 配置环境变量
 cp .env.example .env
-# 编辑 .env 设置 DINOTTY_TOKEN、WORKSPACE_DIR 等
+# DINOTTY_TOKEN 必填（容器绑定 0.0.0.0），生成一个：
+#   openssl rand -hex 32
+# 然后编辑 .env 设置 DINOTTY_TOKEN、WORKSPACE_DIR 等
+# token 为空时 compose 会拒绝启动
 
 # 构建并启动（支持 amd64 和 arm64）
 docker compose up -d --build
@@ -145,7 +148,7 @@ supervisorctl update
 
 - `dpkg -i ... || apt -f install -y` 在依赖缺失时自动补齐。
 - `supervisord` 必须作为容器主进程（PID 1）常驻，否则容器会立即退出。
-- 默认监听 `8999`；改端口在 supervisor 的 `command=dinotty-server -p <port>`，并在 `docker run -p` 同步映射。
+- 默认监听 `8999` 和 `127.0.0.1`。容器内必须绑定 `0.0.0.0` 才能通过端口映射访问，并且必须设置非空的 `DINOTTY_TOKEN`，否则进程拒绝启动。改端口在 supervisor 的 `command=dinotty-server -p <port>`，并在 `docker run -p` 同步映射。
 - 想锁版本请把 URL 里的 `v0.20.0` 与文件名里的 `0.20.0` 替换为目标版本；获取最新版可参考 [安装页](../installation#服务端-deb-linux) 的 `VERSION=...` 片段。
 
 最小化 Dockerfile 示例：
@@ -161,6 +164,7 @@ RUN apt update && apt install -y wget supervisor && \
 COPY <<'EOF' /etc/supervisor/conf.d/dinotty.conf
 [program:dinotty-server]
 command=dinotty-server
+environment=DINOTTY_BIND="0.0.0.0",DINOTTY_TOKEN="<用 openssl rand -hex 32 生成>"
 autostart=true
 autorestart=true
 stdout_logfile=/var/log/dinotty.log
@@ -172,7 +176,7 @@ CMD ["supervisord", "-c", "/etc/supervisor/supervisord.conf"]
 ```
 
 ::: warning Token 认证
-公网暴露的容器务必配置 Token。可在 supervisor command 追加 `-t <token>`，或写入 `/etc/dinotty/env` 后 `supervisorctl restart dinotty-server`。详见 [Token 权限系统](/zh/internals/token-system)。
+公网暴露的容器**必须**配置 `DINOTTY_TOKEN`；非回环绑定没有 token 会在启动时被拒绝。通过 supervisor 的 `environment=` 或容器环境变量传入。详见 [Token 权限系统](/zh/internals/token-system)。
 :::
 
 ## 跨平台包
@@ -192,8 +196,9 @@ CMD ["supervisord", "-c", "/etc/supervisor/supervisord.conf"]
 
 | 参数 | 方式 | 默认值 | 说明 |
 |------|------|--------|------|
+| 监听地址 | `--bind` / `DINOTTY_BIND` | `127.0.0.1` | 监听地址。回环表示仅本机、无需 Token；其他地址必须配置 Token |
 | 端口 | `--port` / `-p` | 8999 | 服务监听端口 |
-| Token | `DINOTTY_TOKEN` 环境变量或配置文件 | 未配置 / 首次设置 | 访问认证令牌，为空时进入首次设置流程 |
+| Token | `DINOTTY_TOKEN` 环境变量或配置文件 | 空 | 访问认证令牌。非回环绑定必须设置；为空仅允许本机访问 |
 | 日志级别 | `RUST_LOG` 环境变量 | info | trace / debug / info / warn / error |
 | Shell | Unix: `SHELL`；Windows: `DINOTTY_SHELL` | 自动检测 | Windows 优先 `DINOTTY_SHELL`，再尝试 `pwsh.exe`、`powershell.exe`、`%ComSpec%` / `cmd.exe` |
 

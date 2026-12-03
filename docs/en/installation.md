@@ -95,9 +95,17 @@ The first launch prompts you to connect to a server:
 
 ### Server
 
-The server listens on `0.0.0.0:8999` by default. Open `http://<server-ip>:8999` after launch.
+The server listens on `127.0.0.1:8999` by default (local-only, no token required). Open `http://127.0.0.1:8999` after launch.
+
+To accept connections from other devices, bind to a network interface. A network bind **requires** an auth token — the server refuses to start without one:
 
 ```bash
+# Local only (default)
+dinotty-server
+
+# Reachable from the network, authenticated
+DINOTTY_BIND=0.0.0.0 DINOTTY_TOKEN=$(openssl rand -hex 32) dinotty-server
+
 # Custom port
 dinotty-server -p 3000
 
@@ -105,8 +113,10 @@ dinotty-server -p 3000
 DINOTTY_SHELL=/bin/zsh dinotty-server
 ```
 
+The packaged Docker and systemd deployments set `DINOTTY_BIND=0.0.0.0` and require/auto-generate `DINOTTY_TOKEN`; see [Deployment](/en/getting-started/deployment).
+
 ::: warning Token auth
-Publicly exposed servers **must** configure token auth. See [Token Permission System](/en/internals/token-system) and the [Auth Security Design](https://github.com/xichan96/dinotty/blob/dev/.claude/doc/auth-security-design.md).
+Any network-reachable bind (`0.0.0.0`, a LAN IP, etc.) **must** configure token auth. Loopback binds are the only tokenless mode.
 :::
 
 ## Upgrade

@@ -108,7 +108,10 @@ cd deploy/docker
 
 # Configure environment variables
 cp .env.example .env
-# Edit .env to set DINOTTY_TOKEN, WORKSPACE_DIR, etc.
+# DINOTTY_TOKEN is mandatory (the container binds 0.0.0.0); generate one:
+#   openssl rand -hex 32
+# Then edit .env to set DINOTTY_TOKEN, WORKSPACE_DIR, etc.
+# Compose refuses to start if DINOTTY_TOKEN is empty.
 
 # Build and start (supports amd64 and arm64)
 docker compose up -d --build
@@ -145,7 +148,7 @@ Notes:
 
 - `dpkg -i ... || apt -f install -y` auto-resolves missing dependencies.
 - `supervisord` must run as the container's main process (PID 1); otherwise the container exits immediately.
-- The server listens on `8999` by default. To change the port, set supervisor's `command=dinotty-server -p <port>` and mirror it in `docker run -p`.
+- The server listens on `8999` and `127.0.0.1` by default. Inside a container it must bind `0.0.0.0` to be reachable through the published port, and a non-empty `DINOTTY_TOKEN` is mandatory — the process refuses to start otherwise. To change the port, set supervisor's `command=dinotty-server -p <port>` and mirror it in `docker run -p`.
 - To pin a version, replace `v0.20.0` in the URL and `0.20.0` in the filename. For the latest release, use the `VERSION=...` snippet on the [Installation](../installation#server-deb-linux) page.
 
 Minimal Dockerfile example:
@@ -161,6 +164,7 @@ RUN apt update && apt install -y wget supervisor && \
 COPY <<'EOF' /etc/supervisor/conf.d/dinotty.conf
 [program:dinotty-server]
 command=dinotty-server
+environment=DINOTTY_BIND="0.0.0.0",DINOTTY_TOKEN="<generate with openssl rand -hex 32>"
 autostart=true
 autorestart=true
 stdout_logfile=/var/log/dinotty.log
@@ -172,7 +176,7 @@ CMD ["supervisord", "-c", "/etc/supervisor/supervisord.conf"]
 ```
 
 ::: warning Token auth
-Publicly exposed containers must configure a token. Either append `-t <token>` to the supervisor command, or write `/etc/dinotty/env` and run `supervisorctl restart dinotty-server`. See [Token Permission System](/en/internals/token-system).
+Publicly exposed containers **must** configure `DINOTTY_TOKEN`; a network bind without a token is rejected at startup. Pass it through supervisor's `environment=` or the container's environment. See [Token Permission System](/en/internals/token-system).
 :::
 
 ## Cross-Platform Packages
@@ -192,8 +196,9 @@ The server deb gets its own 20.04 container build because `$auto` derives the `l
 
 | Parameter | Method | Default | Description |
 |-----------|--------|---------|-------------|
+| Bind address | `--bind` / `DINOTTY_BIND` | `127.0.0.1` | Listen address. Loopback means local-only and no token needed; any other address requires a token |
 | Port | `--port` / `-p` | 8999 | Server listen port |
-| Token | `DINOTTY_TOKEN` env var or config file | Unconfigured / first-time setup | Access auth token; when empty, Dinotty starts the first-time setup flow |
+| Token | `DINOTTY_TOKEN` env var or config file | Empty | Access auth token. Mandatory for non-loopback binds; empty is accepted only for local-only use |
 | Log level | `RUST_LOG` env var | info | trace / debug / info / warn / error |
 | Shell | Unix: `SHELL`; Windows: `DINOTTY_SHELL` | Auto-detect | Windows tries `DINOTTY_SHELL`, then `pwsh.exe`, `powershell.exe`, `%ComSpec%` / `cmd.exe` |
 

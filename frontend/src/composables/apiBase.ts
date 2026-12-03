@@ -157,20 +157,22 @@ function parseRetryAfter(value: string | null): number | undefined {
 export async function checkTokenConfigured(): Promise<{
   configured: boolean
   serverMode: boolean
+  localAccess: boolean
   loginMethod?: 'token' | 'verification_code'
 }> {
   try {
     await getApiBase()
     const res = await fetch(hubApiUrl('/api/token-configured'))
-    if (!res.ok) return { configured: true, serverMode: true }
+    if (!res.ok) return { configured: true, serverMode: true, localAccess: false }
     const data = await res.json()
     return {
       configured: !!data.configured,
       serverMode: !!data.server_mode,
+      localAccess: !!data.local_access,
       loginMethod: data.login_method === 'verification_code' ? 'verification_code' : 'token',
     }
   } catch {
-    return { configured: true, serverMode: true }
+    return { configured: true, serverMode: true, localAccess: false }
   }
 }
 

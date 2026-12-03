@@ -28,6 +28,9 @@ pub struct AppState {
     pub history: HistoryState,
     pub auth_token: Arc<tokio::sync::RwLock<String>>,
     pub port: u16,
+    /// The server is bound to a loopback address, so genuinely local requests
+    /// bypass token auth. False for any network-reachable bind.
+    pub local_access: bool,
     pub plugins: PluginManagerState,
     pub git_info: GitInfo,
     pub tokens: token::TokenState,
@@ -51,6 +54,7 @@ impl FromRef<AppState> for auth::handlers::AuthHandlerState {
             settings: state.settings.clone(),
             auth_token: state.auth_token.clone(),
             port: state.port,
+            local_access: state.local_access,
             sessions: state.sessions.clone(),
             code_store: state.code_store.clone(),
             audit: state.audit.clone(),

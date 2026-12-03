@@ -16,7 +16,7 @@ use axum::{
     Json, Router,
 };
 use rust_embed::Embed;
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use tower_http::compression::CompressionLayer;
 
 use std::sync::Arc;
@@ -219,6 +219,42 @@ fn parse_port() -> u16 {
     default_port()
 }
 
+/// Resolve the listen address from `--bind` / `--bind=` or `DINOTTY_BIND`.
+///
+/// Loopback is the default so the out-of-the-box server is not reachable from
+/// the network. Remote deployments opt in explicitly and must also configure a
+/// token (enforced in `main`).
+fn parse_bind() -> IpAddr {
+    let args: Vec<String> = std::env::args().collect();
+    let env = std::env::var("DINOTTY_BIND").ok();
+    resolve_bind(&args, env.as_deref())
+}
+
+fn resolve_bind(args: &[String], env: Option<&str>) -> IpAddr {
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--bind" => {
+                if let Some(v) = args.get(i + 1) {
+                    return parse_bind_addr(v);
+                }
+            }
+            s if s.starts_with("--bind=") => return parse_bind_addr(&s[7..]),
+            _ => {}
+        }
+        i += 1;
+    }
+    env.map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map_or_else(|| IpAddr::V4(Ipv4Addr::LOCALHOST), parse_bind_addr)
+}
+
+fn parse_bind_addr(value: &str) -> IpAddr {
+    value.parse().unwrap_or_else(|_| {
+        panic!("invalid bind address: {value} (expected an IP such as 127.0.0.1 or 0.0.0.0)")
+    })
+}
+
 async fn server_info(State(state): State<AppState>) -> Json<serde_json::Value> {
     // Shared with the Tauri host's copy so the two cannot drift; see
     // `api::info` for why `settings_version` is part of the payload.
@@ -251,8 +287,45 @@ async fn main() {
         return;
     }
 
-    let addr = SocketAddr::from(([0, 0, 0, 0], parse_port()));
-    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+    // Bind address and auth token are resolved together: a network-reachable
+    // bind must never run unauthenticated.
+    let bind_ip = parse_bind();
+
+    // Load token from dedicated file or env var; empty means local-only mode.
+    let initial_token =
+        settings::load_token().or_else(|| std::env::var("DINOTTY_TOKEN").ok()).unwrap_or_default();
+    let initial_token = if initial_token.is_empty() {
+        if cfg!(feature = "server") {
+            if !bind_ip.is_loopback() {
+                let message = format!(
+                    "refusing to start: bind address {bind_ip} is reachable from the network but no auth token is configured. \
+                     Set DINOTTY_TOKEN, or bind to 127.0.0.1 for local-only use."
+                );
+                tracing::error!("{message}");
+                eprintln!("{message}");
+                std::process::exit(2);
+            }
+            tracing::info!("No auth token configured — local-only mode (no token required)");
+            String::new()
+        } else {
+            let token = generate_random_token();
+            if let Err(e) = settings::save_token(&token) {
+                tracing::error!("Failed to persist auto-generated token: {}", e);
+            }
+            tracing::info!("Desktop mode: auto-generated auth token");
+            token
+        }
+    } else {
+        tracing::info!("Auth token loaded (length={})", initial_token.len());
+        initial_token
+    };
+    let local_access = bind_ip.is_loopback();
+    let auth_token = Arc::new(tokio::sync::RwLock::new(initial_token));
+
+    let addr = SocketAddr::from((bind_ip, parse_port()));
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .unwrap_or_else(|e| panic!("failed to bind {addr}: {e}"));
     let port = listener.local_addr().expect("bound listener").port();
     auth::set_session_cookie_port(port);
     let manager = Arc::new(SessionManager::new());
@@ -300,27 +373,6 @@ async fn main() {
         });
     }
     let history_state = HistoryState::new(Arc::clone(&manager.sync_clients));
-
-    // Load token from dedicated file or env var; empty means first-time setup
-    let initial_token =
-        settings::load_token().or_else(|| std::env::var("DINOTTY_TOKEN").ok()).unwrap_or_default();
-    let initial_token = if initial_token.is_empty() {
-        if cfg!(feature = "server") {
-            tracing::info!("No auth token configured — first-time setup required");
-            String::new()
-        } else {
-            let token = generate_random_token();
-            if let Err(e) = settings::save_token(&token) {
-                tracing::error!("Failed to persist auto-generated token: {}", e);
-            }
-            tracing::info!("Desktop mode: auto-generated auth token");
-            token
-        }
-    } else {
-        tracing::info!("Auth token loaded (length={})", initial_token.len());
-        initial_token
-    };
-    let auth_token = Arc::new(tokio::sync::RwLock::new(initial_token));
 
     let git_info = read_git_info();
     tracing::info!("Git info: {}", git_info.version);
@@ -399,6 +451,7 @@ async fn main() {
         history: history_state,
         auth_token: auth_token.clone(),
         port,
+        local_access,
         plugins: Arc::clone(&plugins),
         git_info,
         tokens,
@@ -675,6 +728,7 @@ async fn main() {
                         &s.sessions,
                         addr.ip(),
                         s.port,
+                        s.local_access,
                     )
                     .await
                 },
@@ -686,7 +740,11 @@ async fn main() {
             .layer(CompressionLayer::new().gzip(true).br(true))
             .with_state(state);
 
-    tracing::info!("Listening on http://0.0.0.0:{}", port);
+    if local_access {
+        tracing::info!("Listening on http://{bind_ip}:{port} (local access, no token required)");
+    } else {
+        tracing::info!("Listening on http://{bind_ip}:{port} (token auth required)");
+    }
 
     notify_manager.set_notify_port(port);
     let shutdown_manager = Arc::clone(&manager);
@@ -721,5 +779,36 @@ async fn shutdown_signal() {
     tokio::select! {
         () = ctrl_c => {}
         () = terminate => {}
+    }
+}
+
+#[cfg(test)]
+mod bind_tests {
+    use super::{resolve_bind, IpAddr, Ipv4Addr};
+
+    fn args(extra: &[&str]) -> Vec<String> {
+        let mut v = vec!["dinotty-server".to_string()];
+        v.extend(extra.iter().map(ToString::to_string));
+        v
+    }
+
+    #[test]
+    fn defaults_to_loopback() {
+        assert_eq!(resolve_bind(&args(&[]), None), IpAddr::V4(Ipv4Addr::LOCALHOST));
+    }
+
+    #[test]
+    fn reads_env_then_flag_wins() {
+        assert_eq!(resolve_bind(&args(&[]), Some("0.0.0.0")), "0.0.0.0".parse::<IpAddr>().unwrap());
+        assert_eq!(
+            resolve_bind(&args(&["--bind", "192.168.1.5"]), Some("0.0.0.0")),
+            "192.168.1.5".parse::<IpAddr>().unwrap()
+        );
+        assert_eq!(resolve_bind(&args(&["--bind=::1"]), None), "::1".parse::<IpAddr>().unwrap());
+    }
+
+    #[test]
+    fn blank_env_falls_back_to_loopback() {
+        assert_eq!(resolve_bind(&args(&[]), Some("  ")), IpAddr::V4(Ipv4Addr::LOCALHOST));
     }
 }

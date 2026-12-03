@@ -922,8 +922,12 @@ onMounted(async () => {
     } else {
       // Not yet authenticated
       await getApiBase()
-      const { configured, serverMode } = await checkTokenConfigured()
-      if (!configured) {
+      const { configured, serverMode, localAccess } = await checkTokenConfigured()
+      if (localAccess) {
+        // Loopback-bound server: this browser is on the host, token auth is
+        // bypassed server-side, so enter directly.
+        await onLoginSuccess()
+      } else if (!configured) {
         // First-time setup: show setup page (server mode only)
         needsSetup.value = true
       } else if (!serverMode) {

@@ -206,7 +206,7 @@ $env:DINOTTY_SHELL = "pwsh.exe"
 
 Windows 默认 shell 检测顺序为 `DINOTTY_SHELL` → `pwsh.exe` → `powershell.exe` → `%ComSpec%` / `cmd.exe`。
 
-默认监听端口 **8999**，启动后访问 `http://<your-ip>:8999`。可通过 `-p` 参数指定端口：
+默认监听端口 **8999**，默认绑定地址 **`127.0.0.1`**：服务仅本机可访问，无需 Token。启动后访问 `http://127.0.0.1:8999`。可通过 `-p` 指定端口，通过 `--bind` / `DINOTTY_BIND` 监听网络接口——网络绑定必须设置 `DINOTTY_TOKEN`，否则服务拒绝启动：
 
 ```bash
 dinotty-server -p 3000

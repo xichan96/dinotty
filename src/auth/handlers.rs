@@ -29,6 +29,8 @@ pub struct AuthHandlerState {
     pub settings: SettingsState,
     pub auth_token: Arc<tokio::sync::RwLock<String>>,
     pub port: u16,
+    /// The server is bound to loopback; local requests may skip token auth.
+    pub local_access: bool,
     pub sessions: Arc<SessionStore>,
     pub code_store: Arc<CodeStore>,
     pub audit: AuditState,
@@ -497,12 +499,20 @@ pub async fn get_token(State(state): State<AuthHandlerState>) -> impl IntoRespon
     Json(serde_json::json!({ "token": *token }))
 }
 
-pub async fn token_configured(State(state): State<AuthHandlerState>) -> impl IntoResponse {
+pub async fn token_configured(
+    State(state): State<AuthHandlerState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: axum::http::HeaderMap,
+) -> impl IntoResponse {
     let token = state.auth_token.read().await;
     let login_method = {
         let s = state.settings.read().await;
         s.auth.login_method.clone()
     };
+    // `local_access` tells the SPA it can enter without a token: the server is
+    // loopback-bound and this request is genuinely local, the same condition
+    // the auth middleware uses to bypass the session/token gate.
+    let local_access = state.local_access && is_local_request(&headers, addr.ip());
     // Public, and read by the login page before a session exists. A proxy or
     // browser must not keep an old `login_method` after the user switches modes.
     (
@@ -510,6 +520,7 @@ pub async fn token_configured(State(state): State<AuthHandlerState>) -> impl Int
         Json(serde_json::json!({
             "configured": !token.is_empty(),
             "server_mode": cfg!(feature = "server"),
+            "local_access": local_access,
             "login_method": login_method,
         })),
     )

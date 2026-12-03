@@ -153,13 +153,9 @@ pub async fn auth_middleware(
     sessions: &SessionStore,
     client_ip: IpAddr,
     port: u16,
+    local_access: bool,
 ) -> Response {
     let path = request.uri().path();
-
-    // No token configured - first-time setup, allow all requests
-    if token.is_empty() {
-        return next.run(request).await;
-    }
 
     if path == "/"
         || path == "/api/token-configured"
@@ -210,6 +206,41 @@ pub async fn auth_middleware(
         let real = real_client_ip(request.headers(), client_ip, &s.auth.trusted_proxies);
         (real, s.ip_whitelist.clone())
     };
+
+    // Loopback-bound server: a request that is genuinely from this host needs
+    // no credentials. Scoped to loopback binds on purpose. On a network-reachable
+    // bind every caller must authenticate, because a loopback peer address cannot
+    // tell the local user apart from an `ssh -L` forward or another local
+    // account. `is_local_request` additionally requires a loopback `Host` and no
+    // forwarding headers, so DNS rebinding cannot claim to be local.
+    if local_access && is_local_request(request.headers(), client_ip) {
+        if is_cross_site_browser_request(request.headers()) {
+            tracing::warn!("auth: reject cross-site local request to {path}");
+            return Response::builder()
+                .status(StatusCode::FORBIDDEN)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"error":"cross-site requests are not allowed"}"#))
+                .unwrap();
+        }
+        return next.run(request).await;
+    }
+
+    // No token configured and the request is not local. `main` already refuses
+    // to start a non-loopback bind without a token; this is defense in depth.
+    if token.is_empty() {
+        tracing::warn!(
+            "auth: reject {} {} from {} (no token configured, non-local request)",
+            request.method(),
+            path,
+            real_ip
+        );
+        return Response::builder()
+            .status(StatusCode::FORBIDDEN)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::CACHE_CONTROL, "no-store")
+            .body(Body::from(r#"{"error":"no auth token configured; local access only"}"#))
+            .unwrap();
+    }
 
     // /api/auto-token exposes the raw auth token - local requests only.
     // The gate is `is_local_request`, not the peer address: a same-host tunnel

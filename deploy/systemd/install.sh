@@ -27,6 +27,10 @@ ok()    { echo -e "${GREEN}[OK]${NC} $*"; }
 warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
 die()   { echo -e "${RED}[ERROR]${NC} $*"; exit 1; }
 
+gen_token() {
+    openssl rand -hex 32 2>/dev/null || od -An -N32 -tx1 /dev/urandom | tr -d ' \n'
+}
+
 usage() {
     cat <<EOF
 用法: $0 [选项]
@@ -34,7 +38,7 @@ usage() {
 选项:
   --bin <路径>     使用本地二进制文件（而非自动查找）
   --port <端口>    服务端口（默认 8999）
-  --token <令牌>   认证 Token（留空则自动生成）
+  --token <令牌>   认证 Token（留空则自动生成，因为服务对外监听）
   -h, --help       显示帮助信息
 
 示例:
@@ -46,7 +50,8 @@ usage() {
 
 环境变量:
   DINOTTY_PORT     服务端口
-  DINOTTY_TOKEN    认证 Token
+  DINOTTY_BIND     监听地址（默认 0.0.0.0；仅本机使用可设为 127.0.0.1）
+  DINOTTY_TOKEN    认证 Token（对外监听时必填）
 EOF
     exit 0
 }
@@ -126,14 +131,26 @@ mkdir -p "$CONFIG_DIR"
 
 if [[ -f "${CONFIG_DIR}/env" ]]; then
     info "配置文件已存在: ${CONFIG_DIR}/env（保留现有配置）"
-    # 更新 Token（如果指定了新的）
+    # 服务对外监听，必须带 token：指定了新值就更新，否则只补空值。
     if [[ -n "$TOKEN" ]]; then
-        sed -i "s|^DINOTTY_TOKEN=.*|DINOTTY_TOKEN=${TOKEN}|" "${CONFIG_DIR}/env"
         info "已更新 DINOTTY_TOKEN"
+    elif ! grep -qE '^DINOTTY_TOKEN=.+' "${CONFIG_DIR}/env"; then
+        TOKEN=$(gen_token)
+        info "已生成新的 DINOTTY_TOKEN"
     fi
+    if [[ -n "$TOKEN" ]]; then
+        if grep -q '^DINOTTY_TOKEN=' "${CONFIG_DIR}/env"; then
+            sed -i "s|^DINOTTY_TOKEN=.*|DINOTTY_TOKEN=${TOKEN}|" "${CONFIG_DIR}/env"
+        else
+            echo "DINOTTY_TOKEN=${TOKEN}" >> "${CONFIG_DIR}/env"
+        fi
+    fi
+    grep -q '^DINOTTY_BIND=' "${CONFIG_DIR}/env" || echo "DINOTTY_BIND=0.0.0.0" >> "${CONFIG_DIR}/env"
 else
+    [[ -n "$TOKEN" ]] || TOKEN=$(gen_token)
     cat > "${CONFIG_DIR}/env" <<EOF
 DINOTTY_PORT=${PORT}
+DINOTTY_BIND=0.0.0.0
 DINOTTY_TOKEN=${TOKEN}
 RUST_LOG=info
 SHELL=/bin/bash
@@ -169,12 +186,8 @@ else
     die "服务启动失败，查看日志: journalctl -u $SERVICE_NAME -n 50"
 fi
 
-# 获取 Token
-EFFECTIVE_TOKEN="$TOKEN"
-if [[ -z "$EFFECTIVE_TOKEN" ]]; then
-    EFFECTIVE_TOKEN=$(journalctl -u "$SERVICE_NAME" --no-pager -n 30 2>/dev/null \
-        | grep -oP 'Auth token: \K.*' | tail -1 || true)
-fi
+# 获取 Token（可能来自已有配置或本次生成）
+EFFECTIVE_TOKEN=$(grep -E '^DINOTTY_TOKEN=' "${CONFIG_DIR}/env" | tail -1 | cut -d= -f2- || true)
 
 LAN_IP=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "0.0.0.0")
 

@@ -288,6 +288,7 @@ pub fn build_router(state: AppState) -> Router {
                     &s.sessions,
                     client_ip,
                     s.port,
+                    s.local_access,
                 )
                 .await
             },

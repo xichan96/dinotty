@@ -2,6 +2,7 @@ use super::layout::{
     collect_leaf_pane_ids, collect_terminal_leaf_pane_ids, ensure_leaf_kind, first_leaf_id,
     layout_has_pane, remove_pane_from_layout,
 };
+use super::tab_entry::TabLayoutEntry;
 #[cfg(test)]
 use super::types::SessionStatus;
 use super::types::{CloseReason, SyncClient, SyncClientRole, SyncMsg, TabInfo};
@@ -596,6 +597,52 @@ impl SessionManager {
                 collect_terminal_leaf_pane_ids(layout).iter().any(|id| id == pane_id)
             })
         })
+    }
+
+    /// The tab's stored entry, copied out so the caller holds no map guard.
+    /// `None` when there is no such tab.
+    ///
+    /// The layout is parsed on the way out: a tree the parser cannot read comes
+    /// back as [`crate::session::StoredTabLayout::Unparsed`] instead of being lost.
+    #[must_use]
+    pub fn tab_layout_entry(&self, tab_id: &str) -> Option<TabLayoutEntry> {
+        self.tab_layouts.get(tab_id).map(|entry| TabLayoutEntry::from_value(entry.value()))
+    }
+
+    /// The leaf `activate` should focus for `tab_id`: its active pane when it
+    /// has one, else its first leaf. `None` when the tab does not exist or has
+    /// no leaf to focus.
+    #[must_use]
+    pub fn tab_focus_pane(&self, tab_id: &str) -> Option<String> {
+        self.tab_layout_entry(tab_id)?.focus_pane()
+    }
+
+    /// The title a client gave `tab_id` with `rename_tab`.
+    #[must_use]
+    pub fn tab_title(&self, tab_id: &str) -> Option<String> {
+        self.tab_layout_entry(tab_id)?.title
+    }
+
+    /// The tab whose layout holds `pane_id`, if there is one.
+    #[must_use]
+    pub fn tab_for_pane(&self, pane_id: &str) -> Option<String> {
+        self.tab_layouts
+            .iter()
+            .find(|entry| TabLayoutEntry::from_value(entry.value()).has_pane(pane_id))
+            .map(|entry| entry.key().clone())
+    }
+
+    /// The tab that focuses `pane_id`, or that is `pane_id` itself.
+    #[must_use]
+    pub fn tab_with_focus_pane(&self, pane_id: &str) -> Option<String> {
+        self.tab_layouts
+            .iter()
+            .find(|entry| {
+                entry.key() == pane_id
+                    || TabLayoutEntry::from_value(entry.value()).focus_pane().as_deref()
+                        == Some(pane_id)
+            })
+            .map(|entry| entry.key().clone())
     }
 
     /// # Panics

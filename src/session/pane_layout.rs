@@ -635,6 +635,21 @@ impl StoredTabLayout {
             Self::Unparsed { error, .. } => Some(error),
         }
     }
+
+    /// Answers a question about the layout with `typed` when there is a typed
+    /// tree to ask, and with `raw` on the kept JSON when there is not. Readers
+    /// given this way name the same leaves for a layout both can read; see
+    /// `pane_layout_tests`.
+    pub(crate) fn read<T>(
+        &self,
+        typed: impl FnOnce(&PaneLayout) -> T,
+        raw: impl FnOnce(&serde_json::Value) -> T,
+    ) -> T {
+        match self {
+            Self::Parsed(layout) => typed(layout),
+            Self::Unparsed { raw: value, .. } => raw(value),
+        }
+    }
 }
 
 impl From<serde_json::Value> for StoredTabLayout {

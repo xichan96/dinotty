@@ -6,6 +6,7 @@ mod manager;
 mod pane_layout;
 mod restore;
 mod snapshot;
+mod tab_entry;
 mod types;
 
 pub use backend::{PendingSshAuth, SessionBackend, SshAuthPrompt, SshCmd, SshSessionParams};
@@ -22,6 +23,7 @@ pub use pane_layout::{
 };
 pub use restore::restore_session;
 pub use snapshot::{SessionSnapshot, SessionSnapshotStore, TabSnapshot};
+pub use tab_entry::TabLayoutEntry;
 pub use types::{CloseReason, SessionStatus, SyncClient, SyncClientRole, SyncMsg, TabInfo};
 
 #[cfg(test)]

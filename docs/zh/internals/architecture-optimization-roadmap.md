@@ -3,13 +3,13 @@
 | 项 | 内容 |
 | --- | --- |
 | 状态 | Draft（待评审） |
-| 版本 | v0.3 |
+| 版本 | v0.4 |
 | 更新日期 | 2026-12-04 |
 | 适用版本 | 0.32.x |
 | 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
 | 目标读者 | 维护者、贡献者、后续接手的 agent |
 | 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
-| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。 |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。 |
 
 ---
 
@@ -470,9 +470,9 @@
 
 | 项 | 状态 | 证据 |
 | --- | --- | --- |
-| F4 整文件 unwrap/expect 豁免 | **26 → 1**（只剩 `src/main.rs`） | 24 个非测试文件与 2 个测试文件清零；新增约 40 处函数/表达式级 `#[expect(..., reason = ...)]` |
+| F4 整文件 unwrap/expect 豁免 | **35 → 0**（生产代码，v0.4 更正） | 此行原记为“26 → 1”，是基于单行 grep 的少算；最终数字见下方“CI 回归修复”一节的复核结果 |
 | F4 生产代码 lint | 通过 | `cargo clippy --workspace --all-targets -- -D warnings` |
-| B1 ADR | Proposed | `docs/adr/0001-unified-router.md` |
+| B1 ADR | Accepted（v0.4 更正，原记为 Proposed） | `docs/adr/0001-unified-router.md` |
 | B1 tabs domain | 完成（16 条路由） | `src/tabs/router.rs`；两端 `.merge(tabs::router())` |
 | B1 workspace domain | 完成（26 条路由，含 512 MiB / 2 GiB body limit） | `src/workspace/router.rs`；两端 `.merge(workspace::router())` |
 | B1 settings domain | 完成（10 条路由；`/api/settings` 保持 host-local） | `src/settings/router.rs`；两端 `.merge(settings::router())` |
@@ -507,7 +507,7 @@
 
 ### 待办
 
-1. F4 已完成：`src/` 整文件 `unwrap`/`expect` 豁免为 0（`src/main.rs` 已清零）。
+1. F4 已完成（v0.4 复核）：`src/`、`src-tauri/src`、`cli/src` 的生产代码整文件 `unwrap`/`expect` 豁免均为 0，仅剩 4 处限定在 `cfg(test)` 的豁免。复核方法见“CI 回归修复”一节；此前的“26 → 1 → 0”是单行 grep 的少算，曾两次被误报为完成。
 2. B1 迁移顺序已走完（tabs / workspace / settings / templates / sessions / plugins / proxy）。仍有约 24 条相同路径未纳入 builder（workspace_mgmt、history / notify / events、sessions extended、ws 等）；auth / token / info / static 按设计保留 host-local。
 3. C2 剩余：`tab_layouts` 包装类型化、`layout.rs` 树操作替换、REST/WS 入口切到 `from_raw`。
 4. D1 剩余：终端 WS 下行 `ServerMsg<'a>` 含生命周期，需先 spike 再决定导出范围；前端 `protocol.ts` 按上表切换到生成物，并用 `vue-tsc` 验证收窄后的类型。
@@ -515,12 +515,20 @@
 
 ### 2026-12-04 · CI 回归修复
 
-推送 `dev` 后 CI 失败，暴露两个问题，均已修复：
+推送 `dev` 后 CI 失败，暴露两个问题；复核时又发现第三个。三者均已修复：
 
 | 问题 | 成因 | 修复 |
 | --- | --- | --- |
 | Windows CI：`dinotty-desktop` 6 处 pedantic 错误 | A2 把 lint 策略扩到 `src-tauri`，但 `cfg(windows)` 代码在 macOS 开发机上不参与编译，本地验证覆盖不到 | `477106ef`：`autostart`、`pointer_state`、`window_actions`；其中 `window_actions` 的 `used_underscore_binding` 同样影响 Linux |
 | Linux CI：前端 `vite build` 堆内存溢出（既有） | Mermaid 使模块图膨胀，默认约 2 GB 的 V8 堆不够；`windows-ci.yml` 与 `package.yml` 早已设置 `--max-old-space-size=4096`，仅 `ci.yml` 遗漏。至少自 2026-11-15 起在 `main`/`dev` 间歇出现，且会让后端 job 整体被跳过 | `394517fc`：`ci.yml` Build 步骤对齐 |
+| F4 被误报为完成：仍有 3 个生产文件带整文件豁免 | `attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 用多行 `#![allow(...)]`，`expect_used` 混在其他 lint 里；单行 grep 看不到。模块级豁免还掩护了子模块里的 9 处 `expect` | `eac966da`：移除豁免；9 处均为有说明的不变量，保留 panic 并改为条目级 `#[expect]`，行为零变化 |
+
+**F4 最终数字**（多行感知的统计，范围 `src/`、`src-tauri/src`、`cli/src`）：
+
+| | 生产代码整文件豁免 | 仅 `cfg(test)` |
+| --- | --- | --- |
+| 基线 `6cbc3d4b` | 35（全部在 `src/`） | 4 |
+| 当前 `dev` | **0** | 4（三个 crate 的 `lib.rs` / `main.rs`） |
 
 **验证边界**：本机为 macOS，没有 Windows MSVC 工具链，也没有 GTK/WebKit 与 musl 交叉编译所需的 C 工具链（`ring` 无法为 musl 构建），因此 `cfg(windows)` 与 `cfg(target_os = "linux")` 代码只能靠 CI 验证。本节两处修复已通过 `rustfmt` 解析检查和 macOS clippy；对 Linux 专属代码（`autostart.rs` 的 Linux 模块、`session/ledger.rs`）做了人工审查，未发现其他违规。改动 lint 策略或平台专属代码后，应以 Windows CI 与 Linux 后端 job 的结果为准。
 
@@ -546,7 +554,7 @@
 | F1 | `frontend/eslint.config.js` 存在；workflow 中无 ESLint |
 | F2 | `ci.yml:34-39` 仅 type check + build；`windows-ci.yml:100` 才跑 `pnpm test` |
 | F3 | `ci.yml:71`、`:74` 未带 `--workspace` |
-| F4 | `src/` 1428 处 `unwrap`/`expect`；26 个整文件 allow（24 非测试，6 个文件为 0 违规）；热点：`proxy/relay.rs` 45、`proxy/mod.rs` 25、`proxy/external.rs` 22 |
+| F4 | `src/` 1428 处 `unwrap`/`expect`；基线 35 个生产文件带整文件 allow，另有 4 个仅测试文件（v0.4 多行感知复核；此前记为 26 是单行 grep 的少算）；热点：`proxy/relay.rs` 45、`proxy/mod.rs` 25、`proxy/external.rs` 22 |
 | F5 | 无 Dependabot 配置；无 cargo-deny/cargo-audit |
 | G1 | `tower-http` 已依赖；无 `TraceLayer` |
 | G2 | 无 metrics 依赖；`src/monitor.rs` 仅主机指标 |

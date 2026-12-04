@@ -488,14 +488,30 @@
 | --- | --- | --- |
 | C2 强类型布局 | 第一切片完成 | `src/session/pane_layout.rs`；快照 v2；旧 v1 数据可读；未解析布局原样保留 |
 | C2 损坏快照隔离 | 完成 | 解析失败改为 `session.json.corrupt-<ts>`，不再删除 |
-| D1 类型生成 | 第一切片完成 | `ts-rs` + `scripts/gen-types.sh`；已导出 `PaneLayout`、`TabInfo`、`ClientMsg`、`SizeClaim` 到 `frontend/src/types/generated/`；CI 校验重新生成无 diff |
+| D1 类型生成 | 完成 sync WS 契约 | `ts-rs` + `scripts/gen-types.sh`；已导出 `PaneLayout`、`TabInfo`、`ClientMsg`、`SizeClaim`、`SyncMsg` 及其依赖（`Workspace`、`Severity`、`StateDelta`、`Snapshot`、`MarkReadResult` 等）到 `frontend/src/types/generated/`；CI 校验重新生成无 diff |
 | D1 生成目录 lint | 按决策关闭 | ESLint / Prettier 忽略 `src/types/generated` |
+| D4 sync 套接字枚举缺口 | 完成 | `ssh_auth_prompt` 原先由 `src/ws/sync.rs` 手写 JSON 发送、不在 `SyncMsg` 内；已改为类型化变体，并用测试固定 wire 形状 |
+
+#### D1 对比出的前端镜像漂移（`frontend/src/types/protocol.ts`）
+
+生成物与手写镜像逐项对比的结果，是前端切换到生成物时的工作清单：
+
+| 漂移 | 手写镜像 | wire 事实（生成物） | 性质 |
+| --- | --- | --- | --- |
+| `process_exited`、`command_finished` | 未出现在 `SyncServerMsg` 联合中 | 服务端会广播这两个变体 | 类型缺失；前端当前忽略，无行为影响 |
+| `notify.sourcePaneId` | 字段不存在 | `sourcePaneId?: string` | 类型缺失；归因字段无法被类型化消费 |
+| `mission_control_toggled` / `selection_changed` / `mc_snapshot` 的 `selected_*` | `?: string` | `string \| null`（总是发送） | 类型偏松；前端 `!== undefined` 守卫恒真，行为正确 |
+| `tab_created` 的 `layout`、`cwd` | `?: any`、`?: string` | 总是发送（`layout: unknown`、`cwd: string \| null`） | 类型偏松 |
+| `open_file_viewer.title` | `?: string` | `string \| null` | 类型偏松 |
+| `pane_delta.severity` | `string \| null` | `Severity \| null` | 类型偏松 |
 
 ### 待办
 
-1. `src/main.rs` 是最后一个整文件豁免，作为 F4 收尾单独处理。
+1. F4 已完成：`src/` 整文件 `unwrap`/`expect` 豁免为 0（`src/main.rs` 已清零）。
 2. B1 迁移顺序已走完（tabs / workspace / settings / templates / sessions / plugins / proxy）。仍有约 24 条相同路径未纳入 builder（workspace_mgmt、history / notify / events、sessions extended、ws 等）；auth / token / info / static 按设计保留 host-local。
-3. C2 剩余：`tab_layouts` 包装类型化、`layout.rs` 树操作替换、REST/WS 入口切到 `from_raw`。D1 剩余：`TabInfo` / Sync WS 消息导出、前端改用生成物替代手写镜像。
+3. C2 剩余：`tab_layouts` 包装类型化、`layout.rs` 树操作替换、REST/WS 入口切到 `from_raw`。
+4. D1 剩余：终端 WS 下行 `ServerMsg<'a>` 含生命周期，需先 spike 再决定导出范围；前端 `protocol.ts` 按上表切换到生成物，并用 `vue-tsc` 验证收窄后的类型。
+5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
 4. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
 
 ---

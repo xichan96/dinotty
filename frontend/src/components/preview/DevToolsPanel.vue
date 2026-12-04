@@ -60,7 +60,7 @@
 
     <!-- Console view -->
     <template v-if="tab === 'console'">
-      <div class="devtools-body" ref="bodyRef">
+      <div ref="bodyRef" class="devtools-body">
         <div
           v-for="entry in filteredEntries"
           :key="entry.id"
@@ -96,7 +96,7 @@
 
     <!-- Network view -->
     <template v-if="tab === 'network'">
-      <div class="devtools-body" ref="netBodyRef">
+      <div ref="netBodyRef" class="devtools-body">
         <div v-for="entry in networkEntries" :key="entry.id" class="devtools-net">
           <span class="devtools-net-method" :class="'method-' + entry.method">{{
             entry.method

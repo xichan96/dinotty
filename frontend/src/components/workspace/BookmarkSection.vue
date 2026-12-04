@@ -111,13 +111,13 @@ function fileName(path: string): string {
 </script>
 
 <template>
-  <div class="bookmark-section" v-if="bookmarks.length > 0 || !collapsed">
+  <div v-if="bookmarks.length > 0 || !collapsed" class="bookmark-section">
     <!-- Section header -->
     <div class="bookmark-section-header" @click="toggleCollapse">
       <span class="bookmark-twistie">{{ collapsed ? '▶' : '▼' }}</span>
       <Star :size="12" />
       <span class="bookmark-section-title">{{ t('fileBookmark.title') }}</span>
-      <span class="bookmark-section-count" v-if="bookmarks.length > 0">{{ bookmarks.length }}</span>
+      <span v-if="bookmarks.length > 0" class="bookmark-section-count">{{ bookmarks.length }}</span>
     </div>
 
     <!-- Bookmark list -->
@@ -152,21 +152,21 @@ function fileName(path: string): string {
           <input
             v-model="ctxRenameValue"
             class="bookmark-rename-input"
+            autofocus
             @keydown.enter="ctxRenameCommit"
             @keydown.escape="ctxRenameCancel"
             @blur="ctxRenameCommit"
-            autofocus
           />
         </template>
         <template v-else>
-          <span class="bookmark-icon" v-if="bm.is_dir">
+          <span v-if="bm.is_dir" class="bookmark-icon">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
               <path
                 d="M1.5 3A1.5 1.5 0 0 1 3 1.5h3.146a.5.5 0 0 1 .354.146L7.854 3H13A1.5 1.5 0 0 1 14.5 4.5v7A1.5 1.5 0 0 1 13 13H3A1.5 1.5 0 0 1 1.5 11.5v-8.5Z"
               />
             </svg>
           </span>
-          <span class="bookmark-icon" v-else>
+          <span v-else class="bookmark-icon">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
               <path
                 d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1Z"

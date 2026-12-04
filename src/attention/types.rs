@@ -25,6 +25,8 @@ pub mod optional_decimal_string {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
@@ -120,65 +122,89 @@ pub enum ProducerOutcome {
     NotFound,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StateDelta {
     pub epoch: String,
+    // Serialized as a decimal string; see `decimal_string`.
     #[serde(with = "decimal_string")]
+    #[cfg_attr(feature = "typegen", ts(type = "string"))]
     pub revision: u64,
     pub panes: Vec<PaneDelta>,
     pub notifs: Vec<NotifDelta>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PaneDelta {
     pub pane_id: String,
     #[serde(with = "optional_decimal_string")]
+    #[cfg_attr(feature = "typegen", ts(type = "string | null"))]
     pub latest_event_seq: Option<u64>,
     #[serde(with = "optional_decimal_string")]
+    #[cfg_attr(feature = "typegen", ts(type = "string | null"))]
     pub read_through_seq: Option<u64>,
+    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
     pub first_unread_at: Option<u64>,
     pub severity: Option<Severity>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub removed: Option<bool>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NotifDelta {
     pub notif_id: String,
     pub read: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub removed: Option<bool>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub epoch: String,
+    // Serialized as a decimal string; see `decimal_string`.
     #[serde(with = "decimal_string")]
+    #[cfg_attr(feature = "typegen", ts(type = "string"))]
     pub revision: u64,
     pub panes: Vec<PaneDelta>,
     pub notifs: Vec<NotifDelta>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkReadResult {
     pub request_id: String,
     pub epoch: String,
     #[serde(with = "optional_decimal_string")]
+    #[cfg_attr(feature = "typegen", ts(type = "string | null"))]
     pub applied_at_revision: Option<u64>,
     pub results: Vec<TargetResult>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct TargetResult {
     pub target: AttentionTarget,
     pub status: TargetStatus,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum AttentionTarget {
@@ -192,6 +218,8 @@ pub enum AttentionTarget {
     },
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TargetStatus {

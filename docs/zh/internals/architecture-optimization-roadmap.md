@@ -3,12 +3,13 @@
 | 项 | 内容 |
 | --- | --- |
 | 状态 | Draft（待评审） |
-| 版本 | v0.1 |
+| 版本 | v0.2 |
 | 更新日期 | 2026-12-04 |
 | 适用版本 | 0.32.x |
 | 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
 | 目标读者 | 维护者、贡献者、后续接手的 agent |
 | 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。 |
 
 ---
 
@@ -124,15 +125,15 @@
 
 #### B1 · 统一后端 Router 构造（P0 / L）
 
-- **证据**：`src/main.rs:475` 起手工构建路由（145 处 `.route(`）；`src-tauri/src/embedded_server/router.rs:42` 是另一份手工拷贝，`router.rs:244` 注释写着 "Keep in sync with `src/main.rs` — this route table is a separate copy"；`tests/router_parity.rs:1-12` 明确记录两端已漂移（服务端 128 条、桌面端 121 条）。
-- **影响**：新增路由需改两处；漏改没有编译错误，只有用户触发时才暴露；parity 测试只覆盖白名单子集。
+- **证据**：`src/main.rs` 与 `src-tauri/src/embedded_server/router.rs:45` 各维护一份 **143 条** 的平铺路由表；2026-12-04 实测两份**路径集合完全一致**（差异为 0），但 handler 装配与两端 `AppState` 不同；`router.rs` 仍带 "Keep in sync with `src/main.rs`" 的注释，`tests/router_parity.rs:1-12` 里的 128/121 数字已过时。
+- **影响**：主要成本是重复维护——新增路由要改两处，漏改没有编译错误；路径集合暂时一致不代表 HTTP 方法、中间件、body limit 一致，也没有机制阻止下一次漂移；parity 测试只覆盖白名单子集。
 - **方案**：
-  1. 在 `dinotty_server` 暴露 `pub fn build_router(state: impl Into<...>) -> Router`，作为唯一路由真相源。
-  2. 桌面壳只叠加 desktop-only 路由（静态资源、原生能力），不再复制整表。
-  3. 两端 `AppState` 类型不同，先加一层适配 trait，再逐步统一。
-  4. parity 测试改为断言同一 builder 的产物，而不是手工列表。
-- **验收**：仓库中只有一处 `.route(` 主表；删除 `router.rs` 中的整表拷贝；CI 有路由集合一致性检查。
-- **风险**：两套 state 结构差异是主要成本；建议先抽取手工路由到中间层，逐组迁移。
+  1. 在 `dinotty_server` 暴露按域拆分的 route-group builder（`tabs::router()`、`workspace::router()` 等），作为唯一路由真相源。
+  2. 桌面壳只叠加 desktop-only 路由（静态资源、原生能力）并**显式覆盖**自有 handler（auth/token），不再复制整表。
+  3. 两端 `AppState` 类型不同（server 的 `AppState` 在二进制 crate，desktop 在 `src-tauri`），先做 builder 的参数化/适配层，不急着合并 state。
+  4. parity 测试改为断言同一 builder 的产物 + 显式 override 列表，而不是手工列表。
+- **验收**：仓库中只有一处主路由表；`router.rs` 的整表拷贝删除；CI 有路由集合与 override 列表的一致性检查。
+- **风险**：路径集合当前一致，机械去重风险低于原估计；主要成本在 handler 装配差异与两套 state，建议按域分批迁移，不做一次性替换。
 
 #### B2 · 路由按域 `nest`，而不是平铺（P1 / M）
 
@@ -260,8 +261,8 @@
 
 #### F4 · 收紧 `unwrap`/`expect` 豁免（P1 / M）
 
-- **证据**：`src` 中约 1455 处 `unwrap`/`expect`（其中约 756 行位于测试上下文），`main.rs:1`、`history.rs:1`、`audit.rs:1`、`file_watcher.rs:1` 等整文件 `allow(clippy::unwrap_used, clippy::expect_used)`。
-- **方案**：删除整文件 allow；对真正不可失败的场景改用 `unwrap_or_else(PoisonError::into_inner)` 或显式 `expect("不变量说明")`；保留测试内的全局豁免（`lib.rs` 已按 `cfg(test)` 处理，做法正确）。
+- **证据**：`src` 中 **1428 处** `unwrap`/`expect`；**26 个文件**带整文件 `allow(clippy::unwrap_used, ...)`，其中 **24 个非测试文件**，覆盖 `src/` 167 个 Rust 文件的 14%。其中 6 个文件实际 0 处 `unwrap`/`expect`（`audit.rs`、`settings/remote_servers.rs`、`plugin/install_git.rs`、`workspace/mod.rs`、`mcp/transport.rs`、`plugin/crypto.rs`），可直接删除 allow；`workspace/viewer_tests.rs`、`mcp/tools_tests.rs` 的 allow 与 `lib.rs` 的 `cfg(test)` 豁免重复。违规密度最高的是 `proxy/relay.rs`（45）、`proxy/mod.rs`（25）、`proxy/external.rs`（22）、`settings/themes.rs`（19）、`proxy/rewrite.rs`（16）、`main.rs`（16 unwrap + 6 expect）。
+- **方案**：分三批清理——① 删除零违规文件与测试模块的冗余 allow；② proxy 模块（约 122 处）；③ settings/plugin/main/其余模块。对不可失败的场景改用 `unwrap_or_else(PoisonError::into_inner)` 或带不变量说明的 `expect`；禁止新增大范围 allow。
 - **验收**：生产代码整文件 allow 为 0；CI 对新增 `unwrap` 报警。
 
 #### F5 · 依赖与供应链治理（P1 / S）
@@ -406,7 +407,7 @@
 
 | 指标 | 当前基线 | 目标 | 采集方式 |
 | --- | --- | --- | --- |
-| 后端 Router 表数量 | 2 份手工拷贝 | 1 份 builder | 代码审查 + parity 测试 |
+| 后端 Router 表数量 | 2 份手工拷贝（路径集合当前一致，各 143 条） | 1 份 builder + 显式 override | 代码审查 + parity 测试 |
 | tuple `FromRef` 数量 | 大量（34 个 impl 中含多个 tuple） | 0 | `grep` + clippy 自定义检查 |
 | 布局类型 | `serde_json::Value` | 强类型枚举 + 版本迁移 | 代码审查 |
 | 跨端类型来源 | 手写双份 | 生成物 + CI 无 diff | CI |
@@ -414,7 +415,7 @@
 | ESLint 在 CI | 否 | 是（必需检查） | CI 配置 |
 | 前端单测在 Linux CI | 否 | 是（必需检查） | CI 配置 |
 | Rust workspace 检查 | Linux 仅根包 | `--workspace --all-targets` | CI 配置 |
-| 整文件 `unwrap` allow | 4+ 文件 | 0（测试除外） | `grep` + CI |
+| 整文件 `unwrap` allow | 26 个（24 个非测试） | 0（测试除外） | `grep` + CI |
 | > 1000 行前端文件 | 7 个（最大 2552） | 清单缩减 ≥ 50% | 脚本统计 |
 | 依赖安全扫描 | 无 | `cargo-deny` + Dependabot | CI |
 | 请求可追踪 | 无 request id | 全链路 `request_id` | 日志抽查 |
@@ -455,7 +456,7 @@
 | --- | --- |
 | A1 | `src/app_state.rs:21`（AppState）；34 个 `impl FromRef<AppState>` |
 | A2 | `Cargo.toml:95`（`[lints.clippy]` 仅根包）；无 `[workspace.lints]` |
-| B1 | `src/main.rs:475`；`src-tauri/src/embedded_server/router.rs:42`、`:244`；`tests/router_parity.rs:1-12` |
+| B1 | `src/main.rs` 与 `src-tauri/src/embedded_server/router.rs:45`（各 143 条、路径集合一致）；`router.rs` 的 "Keep in sync" 注释；`tests/router_parity.rs:1-12`（128/121 已过时） |
 | B2 | `src/main.rs` 中 `.nest(` 数量为 0 |
 | C1 | `src/session/manager.rs:86`、`:103-106` |
 | C2 | `src/session/snapshot.rs:54`；`frontend/src/types/pane.ts:88`、`:151`；`src/` 中 161 处 `serde_json::Value` |
@@ -469,7 +470,7 @@
 | F1 | `frontend/eslint.config.js` 存在；workflow 中无 ESLint |
 | F2 | `ci.yml:34-39` 仅 type check + build；`windows-ci.yml:100` 才跑 `pnpm test` |
 | F3 | `ci.yml:71`、`:74` 未带 `--workspace` |
-| F4 | `src/main.rs:1`、`src/history.rs:1`、`src/audit.rs:1`、`src/file_watcher.rs:1` 整文件 allow |
+| F4 | `src/` 1428 处 `unwrap`/`expect`；26 个整文件 allow（24 非测试，6 个文件为 0 违规）；热点：`proxy/relay.rs` 45、`proxy/mod.rs` 25、`proxy/external.rs` 22 |
 | F5 | 无 Dependabot 配置；无 cargo-deny/cargo-audit |
 | G1 | `tower-http` 已依赖；无 `TraceLayer` |
 | G2 | 无 metrics 依赖；`src/monitor.rs` 仅主机指标 |

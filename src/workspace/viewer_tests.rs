@@ -1,5 +1,4 @@
 //! Workspace jail and delivery tests for the standalone file viewer.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use super::*;
 use crate::session::test_support::{stub_session_with_cwd, stub_ssh_session};

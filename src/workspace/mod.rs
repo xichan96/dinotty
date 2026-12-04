@@ -1,4 +1,8 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::result_large_err)]
+// F4 removed the `unwrap_used`/`expect_used` exemption for this module tree.
+// `result_large_err` is a separate concern: the helpers here intentionally use
+// `Response` as their error type, and boxing it is an API-wide change tracked
+// outside F4, so the lint stays scoped to this module.
+#![allow(clippy::result_large_err)]
 
 mod git;
 mod git_changes;

@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
 use axum::{
     extract::{Path, State},
     http::StatusCode,
@@ -50,8 +49,6 @@ pub async fn plugin_storage_get(
     }
 }
 
-/// # Panics
-/// Panics if JSON serialization of the value fails (which should be infallible for `serde_json::Value`).
 pub async fn plugin_storage_set(
     Path((id, key)): Path<(String, String)>,
     State(pm): State<PluginManagerState>,
@@ -64,9 +61,10 @@ pub async fn plugin_storage_set(
     let _ = tokio::fs::create_dir_all(&dir).await;
     let path = dir.join(format!("{key}.json"));
     let val = body.get("value").cloned().unwrap_or(body);
-    match tokio::fs::write(&path, serde_json::to_string(&val).expect("serialization is infallible"))
-        .await
-    {
+    let Ok(encoded) = serde_json::to_string(&val) else {
+        return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, "failed to encode value");
+    };
+    match tokio::fs::write(&path, encoded).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }

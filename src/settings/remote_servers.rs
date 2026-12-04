@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 //! Dedicated endpoints for the remote-server roster.
 //!
 //! The list is *also* reachable through `GET/PUT /api/settings`, but these

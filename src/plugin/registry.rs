@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
 use axum::{
     body::Body,
     extract::{Path, State},
@@ -112,7 +111,11 @@ pub async fn get_market_registry(State(pm): State<PluginManagerState>) -> Respon
 }
 
 /// # Panics
-/// Panics if the response builder fails.
+/// Panics if the response builder fails (all status codes and headers are static, so this should not happen).
+#[expect(
+    clippy::expect_used,
+    reason = "status, headers and body are all statically known to be valid"
+)]
 pub async fn get_market_readme(Path(id): Path<String>) -> Response {
     let body = match fetch_cached_registry().await {
         Ok(b) => b,
@@ -172,5 +175,5 @@ pub async fn get_market_readme(Path(id): Path<String>) -> Response {
         .header("Content-Type", "text/plain; charset=utf-8")
         .header("Cache-Control", "public, max-age=3600")
         .body(Body::from(readme_text))
-        .unwrap()
+        .expect("static headers and body are always valid")
 }

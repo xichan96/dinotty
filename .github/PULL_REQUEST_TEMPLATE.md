@@ -9,9 +9,17 @@
 ## Test Plan
 
 - [ ] Tested locally
-- [ ] Frontend type-check passes (`npx vue-tsc --noEmit`)
+- [ ] Frontend checks pass (`cd frontend && pnpm lint && pnpm exec vue-tsc --noEmit && pnpm test`)
+- [ ] Rust checks pass (`cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --all-targets`)
 - [ ] No regressions on desktop browser
 - [ ] No regressions on mobile browser (if applicable)
+
+## Review Checklist
+
+- [ ] Cross-end contract changes (Rust serialization types ↔ `frontend/src/api/` TypeScript types) are updated on both sides, and generated artifacts were regenerated if applicable
+- [ ] No new whole-file `#![allow(...)]`; if unavoidable, the reason is explained above
+- [ ] Documentation is updated (zh/en kept in sync); architecture decisions have an ADR under `docs/adr/`
+- [ ] Does not touch a running Dinotty instance; manual testing used an isolated instance on port 589xx and cleaned it up
 
 ## Visual Checklist
 

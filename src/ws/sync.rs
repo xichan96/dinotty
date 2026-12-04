@@ -72,6 +72,7 @@ pub async fn sync_handler(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[expect(clippy::expect_used, reason = "serializing sync messages is infallible")]
 async fn handle_sync_socket(
     socket: WebSocket,
     manager: Arc<SessionManager>,
@@ -340,7 +341,7 @@ async fn handle_sync_socket(
                                     connection_id: None,
                                     workspace_id: None,
                                 })
-                                .unwrap(),
+                                .expect("serialization is infallible"),
                             );
                             // Broadcast to other clients
                             manager.broadcast_sync_others(

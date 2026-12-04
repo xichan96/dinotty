@@ -161,8 +161,6 @@ fn format_symlink_error(e: &std::io::Error) -> String {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
-
     use super::{create_dir_symlink, path_exists_or_symlink, remove_symlink_or_file};
 
     fn create_dir_symlink_or_skip(src: &std::path::Path, link: &std::path::Path) -> bool {

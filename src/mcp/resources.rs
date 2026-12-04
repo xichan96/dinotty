@@ -1,6 +1,4 @@
 #![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
     clippy::unused_self,
     clippy::missing_errors_doc,
     clippy::unnecessary_wraps,

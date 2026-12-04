@@ -1,6 +1,4 @@
 #![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
     clippy::too_many_lines,
     clippy::unused_self,
     clippy::missing_errors_doc,
@@ -63,6 +61,7 @@ fn save_secrets(secrets: &HashMap<String, String>) -> Result<(), String> {
 }
 
 /// Compute HMAC-SHA256 signature.
+#[expect(clippy::expect_used, reason = "HMAC accepts keys of any length")]
 fn hmac_sha256(secret: &[u8], message: &[u8]) -> String {
     use hmac::{Hmac, Mac};
     use sha2::Sha256;

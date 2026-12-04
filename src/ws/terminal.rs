@@ -73,6 +73,7 @@ pub async fn ws_handler(
     .into_response()
 }
 
+#[expect(clippy::expect_used, reason = "serializing server messages is infallible")]
 async fn handle_socket(
     socket: WebSocket,
     pane_id: String,

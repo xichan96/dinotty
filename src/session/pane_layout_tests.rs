@@ -5,12 +5,19 @@
 //! implementations side by side: for every sample and every operation the JSON
 //! result and the typed result must agree, once the differences normalisation
 //! is allowed to make are masked out by [`canonical`].
+//!
+//! The JSON writers in `layout` are no longer what callers get: those forward
+//! to the typed operations. The JSON ones are kept as the reference these
+//! tests check against, and `the_public_writers_agree_with_the_json_ones`
+//! checks the forwarders themselves.
 
 use serde_json::{json, Value};
 
 use super::layout::{
     collect_leaf_pane_ids, collect_terminal_leaf_pane_ids, extract_leaf_from_layout, first_leaf_id,
-    insert_pane_into_layout, insert_subtree_into_layout, layout_has_pane, remove_pane_from_layout,
+    insert_pane_into_layout, insert_pane_into_layout_with_info, insert_subtree_into_layout,
+    layout_has_pane, legacy_insert_pane_into_layout, legacy_insert_pane_into_layout_with_info,
+    legacy_insert_subtree_into_layout, legacy_remove_pane_from_layout, remove_pane_from_layout,
 };
 use super::pane_layout::{
     InsertSide, LeafPane, PaneKind, PaneLayout, SplitDirection, StoredTabLayout,
@@ -306,7 +313,7 @@ fn an_extracted_leaf_is_a_whole_node() {
 #[test]
 fn typed_remove_matches_the_json_implementation() {
     for (sample, target) in targets() {
-        let from_json = remove_pane_from_layout(&sample.json, &target);
+        let from_json = legacy_remove_pane_from_layout(&sample.json, &target);
         let from_typed = parsed(&sample).remove(&target).map(|layout| json_of(&layout));
         assert_same(&format!("remove {target} from {}", sample.name), from_json, from_typed);
     }
@@ -316,7 +323,8 @@ fn typed_remove_matches_the_json_implementation() {
 fn typed_insert_leaf_matches_the_json_implementation() {
     for (sample, target) in targets() {
         for direction in DIRECTIONS {
-            let from_json = insert_pane_into_layout(&sample.json, &target, direction, NEW_LEAF);
+            let from_json =
+                legacy_insert_pane_into_layout(&sample.json, &target, direction, NEW_LEAF);
             let mut typed = parsed(&sample);
             typed.insert_leaf(
                 &target,
@@ -364,8 +372,12 @@ fn typed_insert_subtree_matches_the_json_implementation() {
     for (sample, target) in targets() {
         for direction in DIRECTIONS {
             for (what, subtree) in &subtrees {
-                let from_json =
-                    insert_subtree_into_layout(&sample.json, &target, direction, subtree.clone());
+                let from_json = legacy_insert_subtree_into_layout(
+                    &sample.json,
+                    &target,
+                    direction,
+                    subtree.clone(),
+                );
                 let mut typed = parsed(&sample);
                 let inserted = PaneLayout::from_raw(subtree.clone()).expect("subtree parses");
                 typed.insert_subtree(
@@ -382,6 +394,104 @@ fn typed_insert_subtree_matches_the_json_implementation() {
             }
         }
     }
+}
+
+// ── the forwarders callers actually use ──────────────────────────
+
+/// The writers in `layout` hand back the typed tree, so over the same matrix
+/// they may differ from the JSON ones by normalisation and by nothing else.
+#[test]
+fn the_public_writers_agree_with_the_json_ones() {
+    let subtree = json!({
+        "type": "split",
+        "id": "s-sub",
+        "direction": "vertical",
+        "children": [
+            {"type": "leaf", "paneId": "sub-x", "title": "x", "ratio": 0.5, "zoomed": false},
+            {"type": "leaf", "paneId": "sub-y", "title": "y", "ratio": 0.5, "zoomed": false}
+        ],
+        "ratios": [0.5, 0.5]
+    });
+    for (sample, target) in targets() {
+        let name = sample.name;
+        assert_same(
+            &format!("remove {target} from {name}"),
+            legacy_remove_pane_from_layout(&sample.json, &target),
+            remove_pane_from_layout(&sample.json, &target),
+        );
+        for direction in DIRECTIONS {
+            assert_same(
+                &format!("insert a leaf {direction} of {target} in {name}"),
+                legacy_insert_pane_into_layout(&sample.json, &target, direction, NEW_LEAF),
+                insert_pane_into_layout(&sample.json, &target, direction, NEW_LEAF),
+            );
+            assert_same(
+                &format!("insert an ssh leaf {direction} of {target} in {name}"),
+                legacy_insert_pane_into_layout_with_info(
+                    &sample.json,
+                    &target,
+                    direction,
+                    NEW_LEAF,
+                    "dev box",
+                    "ssh",
+                ),
+                insert_pane_into_layout_with_info(
+                    &sample.json,
+                    &target,
+                    direction,
+                    NEW_LEAF,
+                    "dev box",
+                    "ssh",
+                ),
+            );
+            assert_same(
+                &format!("insert a subtree {direction} of {target} in {name}"),
+                legacy_insert_subtree_into_layout(
+                    &sample.json,
+                    &target,
+                    direction,
+                    subtree.clone(),
+                ),
+                insert_subtree_into_layout(&sample.json, &target, direction, subtree.clone()),
+            );
+        }
+    }
+}
+
+/// Even a write that changes nothing comes back normalized.
+#[test]
+fn a_write_normalizes_the_whole_tree() {
+    let bare = json!({"type": "leaf", "paneId": "p1", "title": "zsh", "ratio": 1, "zoomed": false});
+    let untouched = remove_pane_from_layout(&bare, "not-there").expect("a tree comes back");
+    assert_eq!(untouched["kind"], "terminal");
+    assert_eq!(untouched["ratio"].as_f64(), Some(1.0));
+}
+
+/// A layout the parser refuses is changed exactly as it used to be: nothing
+/// is normalized, and a tree the JSON writer passes through comes back as it
+/// went in.
+#[test]
+fn an_unreadable_layout_keeps_the_json_behaviour() {
+    let duplicated = json!({
+        "type": "split",
+        "id": "s",
+        "direction": "left",
+        "children": [{"type": "leaf", "paneId": "p1", "ratio": 1}, {"type": "leaf", "paneId": "p1", "ratio": 1}],
+        "ratios": [0.5, 0.5]
+    });
+    assert!(PaneLayout::from_raw(duplicated.clone()).is_err(), "the parser refuses it");
+    let removed = remove_pane_from_layout(&duplicated, "not-there").expect("a tree comes back");
+    assert_eq!(removed, duplicated, "not even a missing kind or a positional direction is touched");
+
+    let unknown = json!({"type": "grid", "cells": ["a", "b"]});
+    let kept = insert_pane_into_layout(&unknown, "a", "right", "new").expect("a tree comes back");
+    assert_eq!(kept, unknown);
+
+    // A readable layout with a subtree that is not stays on the JSON path.
+    let clean = sample_named("split_nested").json;
+    let result = insert_subtree_into_layout(&clean, "p1", "right", unknown.clone())
+        .expect("a tree comes back");
+    assert_eq!(Some(result), legacy_insert_subtree_into_layout(&clean, "p1", "right", unknown));
 }
 
 // ── the behaviours both implementations keep ─────────────────────

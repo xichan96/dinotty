@@ -93,6 +93,8 @@ curl -H "Authorization: Bearer <token>" \
 
 分屏布局使用 `type: "split"` 节点包裹子节点（具体格式见 [统一布局系统设计](https://github.com/xichan96/dinotty/blob/dev/.claude/doc/layout-system-unification-design.md)）。本 API 不要求客户端理解 split 节点细节——`split_pane` / `create_*_pane` 接口由服务端负责生成新布局树，调用方只需传入 `direction` 和目标 `pane_id`。
 
+由服务端改动布局的接口（分屏、插入插件 / 文件 / 网页 Pane、移动、提取、关闭 Pane）返回并广播的布局都经过归一化：终端 leaf 补上 `kind: "terminal"`，分屏 `direction` 一律是 `horizontal` 或 `vertical`，缺少的分屏 `id` 会补全，与子节点数不符的 `ratios` 会被修复。客户端提交而服务端不解释的字段原样保留。`PUT /api/tabs/:tab_id/layout` 是例外：它原样保存提交的 JSON。
+
 ---
 
 ## 接口列表

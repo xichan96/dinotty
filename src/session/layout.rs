@@ -1,3 +1,22 @@
+//! Operations on the layout tree a tab keeps in `tab_layouts`.
+//!
+//! The tree is stored as JSON, so every function here takes and returns
+//! `serde_json::Value`. The writers go through the typed [`PaneLayout`]: a
+//! layout the parser can read is changed with the typed operations and written
+//! back normalized, while one it cannot read keeps the behaviour of the JSON
+//! functions at the bottom of this file. The readers stay on JSON because they
+//! also have to serve layouts the parser cannot read.
+//!
+//! Writing back normalizes the tree: a leaf's `kind` is filled in, split
+//! directions are stored as the axis, a split gets an `id` when it has none,
+//! and ratios that do not fit the children are repaired. Fields a client sent
+//! and the server does not interpret are passed through. `pane_layout_tests`
+//! runs the typed operations against the JSON ones, so the two stay equivalent.
+
+use serde_json::Value;
+
+use super::pane_layout::{LeafPane, PaneLayout, SplitDirection};
+
 /// Recursively check if a JSON layout tree contains a leaf with the given `pane_id`.
 pub(crate) fn layout_has_pane(layout: &serde_json::Value, pane_id: &str) -> bool {
     if let Some(pid) = layout.get("paneId").and_then(|v| v.as_str()) {
@@ -20,65 +39,6 @@ pub fn collect_leaf_pane_ids(layout: &serde_json::Value) -> Vec<String> {
     let mut ids = Vec::new();
     collect_leaf_ids_recursive(layout, &mut ids);
     ids
-}
-
-/// # Panics
-/// May panic if the JSON tree structure is unexpectedly malformed.
-#[must_use]
-pub fn remove_pane_from_layout(
-    node: &serde_json::Value,
-    pane_id: &str,
-) -> Option<serde_json::Value> {
-    let node_type = node.get("type")?.as_str()?;
-    match node_type {
-        "leaf" => {
-            if node.get("paneId")?.as_str()? == pane_id {
-                None
-            } else {
-                Some(node.clone())
-            }
-        }
-        "split" => {
-            let children = node.get("children")?.as_array()?;
-            let new_children: Vec<serde_json::Value> =
-                children.iter().filter_map(|c| remove_pane_from_layout(c, pane_id)).collect();
-            match new_children.len() {
-                0 => None,
-                _ if new_children.len() == children.len() => {
-                    // Children count unchanged - but a child may have changed internally
-                    // (e.g. a nested split collapsed). Always use the updated children.
-                    let mut result = node.clone();
-                    result["children"] = serde_json::Value::Array(new_children);
-                    Some(result)
-                }
-                1 => {
-                    // Single-child split is degenerate - collapse by returning the child directly
-                    Some(
-                        new_children
-                            .into_iter()
-                            .next()
-                            .unwrap_or_else(|| unreachable!("checked len == 1")),
-                    )
-                }
-                _ => {
-                    let mut result = node.clone();
-                    result["children"] = serde_json::Value::Array(new_children);
-                    // Rebalance ratios evenly
-                    let n = result["children"]
-                        .as_array()
-                        .unwrap_or_else(|| unreachable!("just assigned as array"))
-                        .len();
-                    #[allow(clippy::cast_precision_loss)]
-                    let ratio = 1.0 / f64::from(u32::try_from(n).unwrap_or(1));
-                    result["ratios"] = serde_json::Value::Array(
-                        (0..n).map(|_| serde_json::Value::from(ratio)).collect(),
-                    );
-                    Some(result)
-                }
-            }
-        }
-        _ => Some(node.clone()),
-    }
 }
 
 /// Find and return a clone of the leaf node matching `pane_id`, preserving
@@ -184,7 +144,208 @@ pub fn ensure_leaf_kind(layout: serde_json::Value) -> serde_json::Value {
     }
 }
 
-/// Normalize a split `direction` field to `"horizontal"` / `"vertical"`.
+pub fn first_leaf_id(node: &serde_json::Value) -> Option<String> {
+    let node_type = node.get("type")?.as_str()?;
+    match node_type {
+        "leaf" => node.get("paneId")?.as_str().map(String::from),
+        "split" => {
+            let children = node.get("children")?.as_array()?;
+            for child in children {
+                if let Some(id) = first_leaf_id(child) {
+                    return Some(id);
+                }
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
+// ── writers ──────────────────────────────────────────────────────
+//
+// Each one parses the layout, changes the typed tree and serializes it again.
+// A layout that does not parse (an unknown node type, a missing field, a pane
+// id that repeats, more than one zoomed leaf) is left to the JSON functions
+// further down, which accept anything.
+
+/// Removes the leaf with `pane_id`. Returns `None` when nothing is left.
+#[must_use]
+pub fn remove_pane_from_layout(node: &Value, pane_id: &str) -> Option<Value> {
+    match PaneLayout::from_raw(node.clone()) {
+        Ok(layout) => layout.remove(pane_id).map(|rest| json_of(&rest)),
+        Err(_) => legacy_remove_pane_from_layout(node, pane_id),
+    }
+}
+
+/// Splits the target pane in two and adds a new terminal leaf after it.
+/// Returns the updated layout, or `None` if the layout could not be read.
+#[must_use]
+pub fn insert_pane_into_layout(
+    layout: &Value,
+    target_pane_id: &str,
+    direction: &str,
+    new_pane_id: &str,
+) -> Option<Value> {
+    write_through(
+        layout,
+        |tree| {
+            tree.insert_leaf(
+                target_pane_id,
+                SplitDirection::from_position(direction),
+                LeafPane::new_terminal(new_pane_id, "Terminal", None),
+            );
+        },
+        || legacy_insert_pane_into_layout(layout, target_pane_id, direction, new_pane_id),
+    )
+}
+
+/// Like [`insert_pane_into_layout`], with a `title` and a `shell_type` for the
+/// new leaf.
+#[must_use]
+pub fn insert_pane_into_layout_with_info(
+    layout: &Value,
+    target_pane_id: &str,
+    direction: &str,
+    new_pane_id: &str,
+    title: &str,
+    shell_type: &str,
+) -> Option<Value> {
+    write_through(
+        layout,
+        |tree| {
+            tree.insert_leaf(
+                target_pane_id,
+                SplitDirection::from_position(direction),
+                LeafPane::new_terminal(new_pane_id, title, Some(shell_type.to_owned())),
+            );
+        },
+        || {
+            legacy_insert_pane_into_layout_with_info(
+                layout,
+                target_pane_id,
+                direction,
+                new_pane_id,
+                title,
+                shell_type,
+            )
+        },
+    )
+}
+
+/// Splits the target pane in two and puts `subtree` on the given side of it,
+/// keeping the subtree's inner structure. `direction` says both which axis to
+/// split along and, through `left` / `top`, which side the subtree goes on.
+/// Returns the updated layout, or `None` if either tree could not be read.
+#[must_use]
+pub fn insert_subtree_into_layout(
+    layout: &Value,
+    target_pane_id: &str,
+    direction: &str,
+    subtree: Value,
+) -> Option<Value> {
+    let Some(mut tree) = PaneLayout::from_raw(layout.clone()).ok() else {
+        return legacy_insert_subtree_into_layout(layout, target_pane_id, direction, subtree);
+    };
+    let Ok(subtree) = PaneLayout::from_raw(subtree.clone()) else {
+        return legacy_insert_subtree_into_layout(layout, target_pane_id, direction, subtree);
+    };
+    tree.insert_subtree(
+        target_pane_id,
+        SplitDirection::from_position(direction),
+        SplitDirection::side_for(direction),
+        subtree,
+    );
+    Some(json_of(&tree))
+}
+
+/// Applies `write` to the parsed tree and serializes the result, falling back
+/// to the JSON implementation when the layout does not parse.
+fn write_through(
+    layout: &Value,
+    write: impl FnOnce(&mut PaneLayout),
+    legacy: impl FnOnce() -> Option<Value>,
+) -> Option<Value> {
+    match PaneLayout::from_raw(layout.clone()) {
+        Ok(mut tree) => {
+            write(&mut tree);
+            Some(json_of(&tree))
+        }
+        Err(_) => legacy(),
+    }
+}
+
+fn json_of(layout: &PaneLayout) -> Value {
+    serde_json::to_value(layout).unwrap_or(Value::Null)
+}
+
+// ── the JSON writers ─────────────────────────────────────────────
+//
+// Kept for layouts the parser cannot read, and as the reference the typed
+// operations are checked against. They edit the JSON in place and never
+// normalize it.
+
+/// # Panics
+/// May panic if the JSON tree structure is unexpectedly malformed.
+#[must_use]
+pub(super) fn legacy_remove_pane_from_layout(
+    node: &serde_json::Value,
+    pane_id: &str,
+) -> Option<serde_json::Value> {
+    let node_type = node.get("type")?.as_str()?;
+    match node_type {
+        "leaf" => {
+            if node.get("paneId")?.as_str()? == pane_id {
+                None
+            } else {
+                Some(node.clone())
+            }
+        }
+        "split" => {
+            let children = node.get("children")?.as_array()?;
+            let new_children: Vec<serde_json::Value> = children
+                .iter()
+                .filter_map(|c| legacy_remove_pane_from_layout(c, pane_id))
+                .collect();
+            match new_children.len() {
+                0 => None,
+                _ if new_children.len() == children.len() => {
+                    // Children count unchanged - but a child may have changed internally
+                    // (e.g. a nested split collapsed). Always use the updated children.
+                    let mut result = node.clone();
+                    result["children"] = serde_json::Value::Array(new_children);
+                    Some(result)
+                }
+                1 => {
+                    // Single-child split is degenerate - collapse by returning the child directly
+                    Some(
+                        new_children
+                            .into_iter()
+                            .next()
+                            .unwrap_or_else(|| unreachable!("checked len == 1")),
+                    )
+                }
+                _ => {
+                    let mut result = node.clone();
+                    result["children"] = serde_json::Value::Array(new_children);
+                    // Rebalance ratios evenly
+                    let n = result["children"]
+                        .as_array()
+                        .unwrap_or_else(|| unreachable!("just assigned as array"))
+                        .len();
+                    #[allow(clippy::cast_precision_loss)]
+                    let ratio = 1.0 / f64::from(u32::try_from(n).unwrap_or(1));
+                    result["ratios"] = serde_json::Value::Array(
+                        (0..n).map(|_| serde_json::Value::from(ratio)).collect(),
+                    );
+                    Some(result)
+                }
+            }
+        }
+        _ => Some(node.clone()),
+    }
+}
+
+/// Normalizes a split `direction` field to `"horizontal"` / `"vertical"`.
 ///
 /// Frontend's `SplitContainer` and `SplitDivider` only handle these two values.
 /// Legacy callers (cross-tab merge, non-terminal pane insertion) pass
@@ -203,7 +364,7 @@ fn normalize_split_direction(direction: &str) -> &'static str {
 /// Returns the updated layout, or None if the target pane was not found.
 #[must_use]
 #[allow(clippy::cast_precision_loss)]
-pub fn insert_pane_into_layout(
+pub(super) fn legacy_insert_pane_into_layout(
     layout: &serde_json::Value,
     target_pane_id: &str,
     direction: &str,
@@ -223,7 +384,7 @@ pub fn insert_pane_into_layout(
 /// `insert_pane_into_layout_inner` behavior).
 #[must_use]
 #[allow(clippy::cast_precision_loss)]
-pub fn insert_subtree_into_layout(
+pub(super) fn legacy_insert_subtree_into_layout(
     layout: &serde_json::Value,
     target_pane_id: &str,
     direction: &str,
@@ -258,9 +419,12 @@ pub fn insert_subtree_into_layout(
             let mut new_children: Vec<serde_json::Value> = Vec::new();
             let mut found = false;
             for child in children {
-                if let Some(updated) =
-                    insert_subtree_into_layout(child, target_pane_id, direction, subtree.clone())
-                {
+                if let Some(updated) = legacy_insert_subtree_into_layout(
+                    child,
+                    target_pane_id,
+                    direction,
+                    subtree.clone(),
+                ) {
                     let changed = found || updated != *child;
                     if changed {
                         found = true;
@@ -307,7 +471,7 @@ pub fn insert_subtree_into_layout(
 
 /// Like `insert_pane_into_layout` but allows specifying `title` and `shell_type` for the new leaf.
 #[must_use]
-pub fn insert_pane_into_layout_with_info(
+pub(super) fn legacy_insert_pane_into_layout_with_info(
     layout: &serde_json::Value,
     target_pane_id: &str,
     direction: &str,
@@ -419,22 +583,5 @@ fn insert_pane_into_layout_inner(
             Some(result)
         }
         _ => Some(layout.clone()),
-    }
-}
-
-pub fn first_leaf_id(node: &serde_json::Value) -> Option<String> {
-    let node_type = node.get("type")?.as_str()?;
-    match node_type {
-        "leaf" => node.get("paneId")?.as_str().map(String::from),
-        "split" => {
-            let children = node.get("children")?.as_array()?;
-            for child in children {
-                if let Some(id) = first_leaf_id(child) {
-                    return Some(id);
-                }
-            }
-            None
-        }
-        _ => None,
     }
 }

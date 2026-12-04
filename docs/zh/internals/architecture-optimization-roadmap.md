@@ -477,12 +477,13 @@
 | B1 settings domain | 完成（10 条路由；`/api/settings` 保持 host-local） | `src/settings/router.rs`；两端 `.merge(settings::router())` |
 | B1 templates domain | 完成（3 条路由） | `src/templates/router.rs`；两端 `.merge(templates::router())` |
 | B1 sessions domain | 完成（6 条路由，含 `/api/input`） | `src/openapi.rs`；两端 `.merge(openapi::router())` |
+| B1 plugins domain | 完成（30 条路由，64 MiB 组保持嵌套） | `src/plugin/router.rs`；两端 `.merge(plugin::router())` |
 | B3 parity 测试 | 重写 | 断言共享 builder 与 `HOST_ONLY` / `HANDLER_OVERRIDES` |
 
 ### 待办
 
 1. `src/main.rs` 是最后一个整文件豁免，作为 F4 收尾单独处理。
-2. B1 剩余 domain：plugins → proxy（见 ADR 迁移顺序）。
+2. B1 剩余 domain：proxy / preview / relay（见 ADR 迁移顺序）。
 3. C2 / D1 进入实现前，需要先拍板本文件列出的 4 个问题。
 4. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
 

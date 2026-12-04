@@ -2,8 +2,7 @@
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
     clippy::cast_sign_loss,
-    clippy::cast_possible_wrap,
-    clippy::expect_used
+    clippy::cast_possible_wrap
 )]
 use serde::Serialize;
 use std::collections::{HashMap, VecDeque};
@@ -108,6 +107,15 @@ impl MonitorState {
             .collect()
     }
 
+    /// Pushes one monitor sample to every sync client.
+    ///
+    /// # Panics
+    /// Never in practice: `MonitorData` is plain serializable data, so encoding
+    /// the envelope cannot fail.
+    #[expect(
+        clippy::expect_used,
+        reason = "MonitorData is plain serializable data, so encoding the envelope cannot fail"
+    )]
     fn broadcast_to_sync(&self, data: &MonitorData) {
         let msg = SyncMsg::MonitorData {
             data: serde_json::to_value(data).unwrap_or(serde_json::Value::Null),

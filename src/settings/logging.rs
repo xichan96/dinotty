@@ -42,6 +42,10 @@ pub fn log_file_path() -> PathBuf {
 /// matching prior inline behavior - a misconfigured `log.path` should
 /// surface loudly rather than silently swallow logs.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "a misconfigured log path must fail loudly at startup; see # Panics"
+)]
 pub fn init_logging() -> Option<tracing_appender::non_blocking::WorkerGuard> {
     let settings = load_settings();
 
@@ -115,6 +119,10 @@ pub fn init_stderr_logging() -> Option<tracing_appender::non_blocking::WorkerGua
 }
 
 #[allow(clippy::unused_async, clippy::missing_panics_doc)]
+#[expect(
+    clippy::expect_used,
+    reason = "status, headers and body are all statically known to be valid"
+)]
 pub async fn get_log(
     State(state): State<(Arc<SessionManager>, SettingsState)>,
 ) -> impl IntoResponse {
@@ -124,7 +132,7 @@ pub async fn get_log(
             .status(StatusCode::OK)
             .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
             .body(Body::from("日志保存未启用"))
-            .unwrap();
+            .expect("static status and headers are always valid");
     }
 
     let path = if settings.log.path.is_empty() {
@@ -138,7 +146,7 @@ pub async fn get_log(
             .status(StatusCode::OK)
             .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
             .body(Body::from("暂无日志"))
-            .unwrap();
+            .expect("static status and headers are always valid");
     }
 
     // Read last 1MB of log to avoid overwhelming the browser
@@ -156,11 +164,11 @@ pub async fn get_log(
                 .status(StatusCode::OK)
                 .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
                 .body(Body::from(content))
-                .unwrap()
+                .expect("static status and headers are always valid")
         }
         Err(_) => Response::builder()
             .status(StatusCode::INTERNAL_SERVER_ERROR)
             .body(Body::from("读取日志失败"))
-            .unwrap(),
+            .expect("static status and body are always valid"),
     }
 }

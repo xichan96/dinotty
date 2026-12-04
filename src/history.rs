@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
 use axum::{extract::State, http::StatusCode, Json};
 use notify::{PollWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
@@ -144,6 +143,10 @@ impl HistoryState {
         self.broadcast_top().await;
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "SyncMsg only carries owned strings; serialization cannot fail"
+    )]
     async fn broadcast_top(&self) {
         let items = self.query(None, 20).await;
         let msg = SyncMsg::Suggestions { items };

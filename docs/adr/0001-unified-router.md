@@ -132,8 +132,12 @@ parity test:
 5. **sessions/openapi/input** — **done in this change** (6 routes). Both hosts
    still merge the builder before the outer auth layer, so mount order relative
    to `auth_middleware` is preserved.
-6. **plugins** — largest group; several tuple extractors and a 64 MiB body
-   limit. Split into core and body-limited groups before migrating.
+6. **plugins** — **done in this change** (30 routes). The 64 MiB install/update
+   route group stays nested with its body limit; builder bounds cover
+   `PluginManagerState`, `SubscriptionRegistry`, `SettingsState` and the
+   `(PluginManagerState, SubscriptionRegistry)`,
+   `(PluginManagerState, SettingsState, SubscriptionRegistry)` and
+   `(PluginManagerState, Arc<SessionManager>)` tuples.
 7. **proxy / preview / relay** — shared handlers but keep the wildcard routing
    comments; last because outer middleware interacts with upgrade handling.
 

@@ -522,49 +522,8 @@ async fn main() {
             .route("/api/info", get(server_info))
             .route("/api/update-check", get(update_check::get_update_status))
             .route("/api/token", get(get_token).put(update_token))
-            // Plugin management
-            .route("/api/plugins", get(plugin::list_plugins))
-            .route("/api/plugins/market", get(plugin::get_market_registry))
-            .route("/api/plugins/market/:id/readme", get(plugin::get_market_readme))
-            .route("/api/plugins/dev-link", post(plugin::dev_link_plugin))
-            .route("/api/plugins/install-dir", post(plugin::install_from_dir))
-            .merge(
-                Router::new()
-                    .route("/api/plugins/install", post(plugin::install_plugin))
-                    .route("/api/plugins/install-git", post(plugin::install_from_git))
-                    .route("/api/plugins/:id/update", post(plugin::update_plugin))
-                    .layer(axum::extract::DefaultBodyLimit::max(64 * 1024 * 1024)),
-            )
-            .route("/api/plugins/:id", get(plugin::plugin_detail).delete(plugin::delete_plugin))
-            .route("/api/plugins/:id/exec", post(plugin::plugin_exec))
-            .route("/api/plugins/:id/spawn", get(plugin::plugin_spawn_ws))
-            .route("/api/plugins/:id/process/start", post(plugin::plugin_process_start))
-            .route(
-                "/api/plugins/:id/process",
-                get(plugin::plugin_process_list).delete(plugin::plugin_process_stop_all),
-            )
-            .route("/api/plugins/:id/process/:pid", delete(plugin::plugin_process_stop))
-            .route("/api/plugins/:id/storage", get(plugin::plugin_storage_list))
-            .route(
-                "/api/plugins/:id/storage/:key",
-                get(plugin::plugin_storage_get)
-                    .put(plugin::plugin_storage_set)
-                    .delete(plugin::plugin_storage_delete),
-            )
-            .route("/api/plugins/:id/crypto/hash", post(plugin::plugin_crypto_hash))
-            .route("/api/plugins/:id/crypto/hmac", post(plugin::plugin_crypto_hmac))
-            .route("/api/plugins/:id/events/subscribe", post(plugin::subscribe))
-            .route("/api/plugins/:id/events/unsubscribe", post(plugin::unsubscribe))
-            .route("/api/plugins/events/has-subscriber", get(plugin::has_subscriber))
-            .route("/api/plugins/:id/workspace/readDir", get(plugin::plugin_workspace_read_dir))
-            .route("/api/plugins/:id/workspace/readFile", get(plugin::plugin_workspace_read_file))
-            .route("/api/plugins/:id/workspace/file", put(plugin::plugin_workspace_put_file))
-            .route("/api/plugins/:id/workspace/stat", get(plugin::plugin_workspace_stat))
-            .route("/api/plugins/:id/workspace/mkdir", post(plugin::plugin_workspace_mkdir))
-            .route("/api/plugins/:id/workspace/delete", delete(plugin::plugin_workspace_delete))
-            .route("/api/plugins/:id/workspace/rename", post(plugin::plugin_workspace_rename))
-            .route("/api/plugins/:id/workspace/move", post(plugin::plugin_workspace_move))
-            .route("/api/plugins/:id/*path", get(plugin::plugin_asset))
+            // Plugin management (single source of truth in `plugin::router`).
+            .merge(plugin::router())
             // Sessions extended API (run/send/read/events) + Token management + MCP
             // - dual-track auth via sessions_token_middleware
             //   (session cookie / global Bearer -> TokenInfo::global(); agent Bearer -> capability check)

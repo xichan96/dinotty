@@ -450,6 +450,40 @@
 
 ---
 
+## 8. 实施进展
+
+> 本节记录已落地的变更，基线数字以 `dev` 实测为准；未列出的项目仍按第 3 节计划执行。
+
+### 2026-12-04 · 第一轮（Phase 0 + 设计预研）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| F1 ESLint 进 CI | 完成 | `.github/workflows/ci.yml` 的 frontend job |
+| F2 前端单测进 Linux CI | 完成（Node 20：295 files / 2824 tests） | 同上 |
+| F3 Rust 检查覆盖 workspace | 完成 | `cargo clippy/test --workspace --all-targets` |
+| A2 workspace lint 统一 | 完成 | `[workspace.lints]`，三包继承 |
+| I1 / I2 / I4 治理文档 | 完成 | `CONTRIBUTING.md`、`CODEOWNERS`、`docs/adr/` |
+| C2 / D1 设计 | 完成，待拍板 | `typed-pane-layout-design.md`、`type-generation-design.md` |
+
+### 2026-12-04 · 第二轮（F4 + B1 第一刀）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| F4 整文件 unwrap/expect 豁免 | **26 → 1**（只剩 `src/main.rs`） | 24 个非测试文件与 2 个测试文件清零；新增约 40 处函数/表达式级 `#[expect(..., reason = ...)]` |
+| F4 生产代码 lint | 通过 | `cargo clippy --workspace --all-targets -- -D warnings` |
+| B1 ADR | Proposed | `docs/adr/0001-unified-router.md` |
+| B1 tabs domain | 完成（16 条路由） | `src/tabs/router.rs`；两端 `.merge(tabs::router())` |
+| B3 parity 测试 | 重写 | 断言共享 builder 与 `HOST_ONLY` / `HANDLER_OVERRIDES` |
+
+### 待办
+
+1. `src/main.rs` 是最后一个整文件豁免，作为 F4 收尾单独处理。
+2. B1 剩余 domain：workspace → settings → templates → sessions → plugins → proxy（见 ADR 迁移顺序）。
+3. C2 / D1 进入实现前，需要先拍板本文件列出的 4 个问题。
+4. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
+
+---
+
 ## 附录 A：证据索引
 
 | 编号 | 证据 |

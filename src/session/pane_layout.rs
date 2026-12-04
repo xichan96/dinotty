@@ -62,10 +62,7 @@ impl<'de> Deserialize<'de> for PaneKind {
 }
 
 #[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
-#[cfg_attr(
-    feature = "typegen",
-    ts(export, export_to = "../frontend/src/types/generated/")
-)]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PaneLayout {
@@ -78,10 +75,7 @@ fn unit_ratio() -> f64 {
 }
 
 #[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
-#[cfg_attr(
-    feature = "typegen",
-    ts(export, export_to = "../frontend/src/types/generated/")
-)]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LeafPane {
     /// Defaults to terminal on read and is always `Some` after normalization.
@@ -134,10 +128,7 @@ pub struct LeafPane {
 }
 
 #[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
-#[cfg_attr(
-    feature = "typegen",
-    ts(export, export_to = "../frontend/src/types/generated/")
-)]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SplitDirection {
@@ -158,10 +149,7 @@ impl<'de> Deserialize<'de> for SplitDirection {
 }
 
 #[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
-#[cfg_attr(
-    feature = "typegen",
-    ts(export, export_to = "../frontend/src/types/generated/")
-)]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SplitPane {
     /// Legacy splits may have no id; normalization assigns one.

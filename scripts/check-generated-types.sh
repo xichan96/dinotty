@@ -3,7 +3,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-./scripts/gen-types.sh
+bash scripts/gen-types.sh
 
 if ! git diff --quiet -- frontend/src/types/generated; then
   echo "Generated TypeScript bindings are stale. Re-run scripts/gen-types.sh and commit the result." >&2

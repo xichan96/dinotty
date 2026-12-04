@@ -82,4 +82,4 @@ jobs:
         run: cargo test --workspace --all-targets
 
       - name: Check generated TypeScript types
-        run: ./scripts/check-generated-types.sh
+        run: bash scripts/check-generated-types.sh

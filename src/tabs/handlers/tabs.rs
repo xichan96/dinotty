@@ -8,7 +8,7 @@ use axum::{
 };
 
 use crate::platform::shell_probe::ShellProbeService;
-use crate::session::{self, SessionManager, SyncMsg};
+use crate::session::{SessionManager, SyncMsg};
 use crate::settings::SettingsState;
 use crate::workspace_mgmt::WorkspacesState;
 
@@ -66,7 +66,7 @@ pub async fn set_tab_workspace(
     Path(tab_id): Path<String>,
     Json(req): Json<SetTabWorkspaceRequest>,
 ) -> impl IntoResponse {
-    if !manager.tab_layouts.contains_key(&tab_id) {
+    if !manager.has_tab(&tab_id) {
         return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" })))
             .into_response();
     }
@@ -150,11 +150,7 @@ pub async fn close_tab(
     Path(tab_id): Path<String>,
 ) -> impl IntoResponse {
     // Get tab layout to find all leaf pane IDs
-    let leaf_ids: Vec<String> = manager
-        .tab_layouts
-        .get(&tab_id)
-        .and_then(|v| v.get("layout").cloned())
-        .map_or_else(Vec::new, |layout| session::collect_leaf_pane_ids(&layout));
+    let leaf_ids = manager.tab_layout_entry(&tab_id).map_or_else(Vec::new, |tab| tab.leaf_ids());
 
     // Each session close prunes its own leaf and emits the unified close protocol.
     for leaf_id in &leaf_ids {

@@ -13,6 +13,8 @@ use std::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use super::layout::remove_pane_from_layout;
+
 /// Leaf payload kind. `Terminal` is the historical default when `kind` is
 /// absent; `Other` preserves forward-compatible kinds we do not understand.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -597,6 +599,16 @@ pub enum InsertSide {
 
 /// Snapshot storage wrapper: typed when parseable, otherwise the original JSON
 /// is preserved verbatim so a write never drops unknown data.
+/// What taking a pane out of a layout amounts to.
+pub(crate) enum Removal {
+    /// The layout never held the pane and is left as it is.
+    Untouched,
+    /// The pane was the whole layout; nothing is left.
+    Emptied,
+    /// The layout without the pane.
+    Replaced(Box<StoredTabLayout>),
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum StoredTabLayout {
     Parsed(PaneLayout),
@@ -633,6 +645,46 @@ impl StoredTabLayout {
         match self {
             Self::Parsed(_) => None,
             Self::Unparsed { error, .. } => Some(error),
+        }
+    }
+
+    /// Answers a question about the layout with `typed` when there is a typed
+    /// tree to ask, and with `raw` on the kept JSON when there is not. Readers
+    /// given this way name the same leaves for a layout both can read; see
+    /// `pane_layout_tests`.
+    pub(crate) fn read<T>(
+        &self,
+        typed: impl FnOnce(&PaneLayout) -> T,
+        raw: impl FnOnce(&serde_json::Value) -> T,
+    ) -> T {
+        match self {
+            Self::Parsed(layout) => typed(layout),
+            Self::Unparsed { raw: value, .. } => raw(value),
+        }
+    }
+
+    /// Takes `pane_id` out of the layout and says which of three things that
+    /// amounts to. A layout that never held the pane is reported as untouched
+    /// instead of being handed back in another shape, so a caller can tell a
+    /// tab that changed from one that did not.
+    pub(crate) fn without_pane(&self, pane_id: &str) -> Removal {
+        match self {
+            Self::Parsed(tree) => {
+                if tree.has_pane(pane_id) {
+                    tree.clone().remove(pane_id).map_or(Removal::Emptied, |rest| {
+                        Removal::Replaced(Box::new(Self::Parsed(rest)))
+                    })
+                } else {
+                    Removal::Untouched
+                }
+            }
+            // A layout the parser cannot read is changed the way it always was.
+            // The JSON removal gives a layout that lost nothing back as it came.
+            Self::Unparsed { raw, .. } => match remove_pane_from_layout(raw, pane_id) {
+                None => Removal::Emptied,
+                Some(next) if next == *raw => Removal::Untouched,
+                Some(next) => Removal::Replaced(Box::new(Self::from_value(next))),
+            },
         }
     }
 }

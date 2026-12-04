@@ -74,47 +74,35 @@ pub async fn move_pane(
     }
 
     // Load source tab layout.
-    let src_val = match manager.tab_layouts.get(&req.source_tab_id) {
-        Some(v) => v.value().clone(),
-        None => {
-            return (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": "source tab not found" })),
-            )
-                .into_response();
-        }
+    let Some(src_val) = manager.tab_layout_entry(&req.source_tab_id) else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "source tab not found" })),
+        )
+            .into_response();
     };
-    let src_layout = match src_val.get("layout") {
-        Some(l) => l.clone(),
-        None => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": "source tab has no layout" })),
-            )
-                .into_response();
-        }
+    let Some(src_layout) = src_val.layout_json() else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": "source tab has no layout" })),
+        )
+            .into_response();
     };
 
     // Load destination tab layout.
-    let dst_val = match manager.tab_layouts.get(&dst_tab_id) {
-        Some(v) => v.value().clone(),
-        None => {
-            return (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": "destination tab not found" })),
-            )
-                .into_response();
-        }
+    let Some(dst_val) = manager.tab_layout_entry(&dst_tab_id) else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "destination tab not found" })),
+        )
+            .into_response();
     };
-    let dst_layout = match dst_val.get("layout") {
-        Some(l) => l.clone(),
-        None => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": "destination tab has no layout" })),
-            )
-                .into_response();
-        }
+    let Some(dst_layout) = dst_val.layout_json() else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": "destination tab has no layout" })),
+        )
+            .into_response();
     };
 
     // Verify target pane exists in destination layout.
@@ -276,25 +264,19 @@ pub async fn extract_pane(
     Json(req): Json<ExtractPaneRequest>,
 ) -> impl IntoResponse {
     // Load source tab layout.
-    let src_val = match manager.tab_layouts.get(&req.source_tab_id) {
-        Some(v) => v.value().clone(),
-        None => {
-            return (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": "source tab not found" })),
-            )
-                .into_response();
-        }
+    let Some(src_val) = manager.tab_layout_entry(&req.source_tab_id) else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "source tab not found" })),
+        )
+            .into_response();
     };
-    let src_layout = match src_val.get("layout") {
-        Some(l) => l.clone(),
-        None => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": "source tab has no layout" })),
-            )
-                .into_response();
-        }
+    let Some(src_layout) = src_val.layout_json() else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": "source tab has no layout" })),
+        )
+            .into_response();
     };
 
     // Source must have at least 2 leaves.
@@ -413,23 +395,17 @@ pub async fn close_pane(
     Path((tab_id, pane_id)): Path<(String, String)>,
 ) -> impl IntoResponse {
     // Verify tab exists
-    let tab_val = match manager.tab_layouts.get(&tab_id) {
-        Some(v) => v.value().clone(),
-        None => {
-            return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" })))
-                .into_response();
-        }
+    let Some(tab_val) = manager.tab_layout_entry(&tab_id) else {
+        return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" })))
+            .into_response();
     };
 
-    let layout = match tab_val.get("layout") {
-        Some(l) => l.clone(),
-        None => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": "tab has no layout" })),
-            )
-                .into_response();
-        }
+    let Some(layout) = tab_val.layout_json() else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": "tab has no layout" })),
+        )
+            .into_response();
     };
 
     // Verify pane exists in layout
@@ -453,16 +429,13 @@ pub async fn activate_pane(
     Path((tab_id, pane_id)): Path<(String, String)>,
 ) -> impl IntoResponse {
     // Verify tab exists
-    let tab_val = match manager.tab_layouts.get(&tab_id) {
-        Some(v) => v.value().clone(),
-        None => {
-            return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" })))
-                .into_response();
-        }
+    let Some(tab_val) = manager.tab_layout_entry(&tab_id) else {
+        return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" })))
+            .into_response();
     };
 
     // Verify pane exists in layout
-    let layout = tab_val.get("layout").cloned().unwrap_or(serde_json::Value::Null);
+    let layout = tab_val.layout_json().unwrap_or(serde_json::Value::Null);
     let leaf_ids = session::collect_leaf_pane_ids(&layout);
     if !leaf_ids.contains(&pane_id) {
         return (
@@ -495,7 +468,7 @@ pub async fn update_layout(
     Json(req): Json<UpdateLayoutRequest>,
 ) -> impl IntoResponse {
     // Verify tab exists
-    if !manager.tab_layouts.contains_key(&tab_id) {
+    if !manager.has_tab(&tab_id) {
         return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" })))
             .into_response();
     }

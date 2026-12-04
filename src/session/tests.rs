@@ -181,8 +181,8 @@ fn insert_tab_idempotent() {
     drop(order);
 
     // Layout should be updated
-    let val = manager.tab_layouts.get("t1").unwrap();
-    assert_eq!(val.get("layout").unwrap().get("paneId").unwrap(), "p1-updated");
+    let layout = manager.tab_layout_entry("t1").unwrap().layout_json().unwrap();
+    assert_eq!(layout["paneId"], "p1-updated");
 }
 
 #[test]
@@ -220,8 +220,7 @@ fn purge_pane_removes_from_layout() {
     let emptied = manager.purge_pane_from_layouts("p2");
     assert_eq!(emptied, [] as [String; 0]); // p1 still exists
 
-    let val = manager.tab_layouts.get("t1").unwrap();
-    let remaining = collect_leaf_pane_ids(val.get("layout").unwrap());
+    let remaining = manager.tab_layout_entry("t1").unwrap().leaf_ids();
     assert_eq!(remaining, vec!["p1"]);
 }
 
@@ -331,8 +330,7 @@ fn on_pty_exited_multi_pane_updates_layout() {
     let result = manager.on_pty_exited("p2");
     assert!(result.is_none()); // tab still exists
 
-    let val = manager.tab_layouts.get("t1").unwrap();
-    let remaining = collect_leaf_pane_ids(val.get("layout").unwrap());
+    let remaining = manager.tab_layout_entry("t1").unwrap().leaf_ids();
     assert_eq!(remaining, vec!["p1"]);
 }
 
@@ -625,7 +623,7 @@ fn closing_a_pane_leaves_the_other_tabs_alone() {
     let others = ["tab-b", "tab-c"];
     let before: Vec<serde_json::Value> = others
         .iter()
-        .map(|tab_id| manager.tab_layouts.get(*tab_id).expect("the tab exists").clone())
+        .map(|tab_id| manager.tab_layout_entry(tab_id).expect("the tab exists").to_value())
         .collect();
     let (_, mut observer) = manager.add_sync_client();
 
@@ -633,7 +631,7 @@ fn closing_a_pane_leaves_the_other_tabs_alone() {
 
     for (tab_id, entry) in others.iter().zip(before) {
         assert_eq!(
-            *manager.tab_layouts.get(*tab_id).expect("the other tab survives"),
+            manager.tab_layout_entry(tab_id).expect("the other tab survives").to_value(),
             entry,
             "{tab_id} is left exactly as it was"
         );
@@ -644,4 +642,81 @@ fn closing_a_pane_leaves_the_other_tabs_alone() {
     }
     assert_eq!(broadcasts.len(), 1, "only the closed tab is announced: {broadcasts:?}");
     assert!(broadcasts[0].contains("tab_closed") && broadcasts[0].contains("tab-a"));
+}
+
+/// Taking a pane out of a tab rewrites the tab's entry. That used to write
+/// back only the layout and the active pane, so a title given with
+/// `rename_tab` was lost the moment any pane in the tab closed.
+#[test]
+fn closing_a_pane_keeps_the_tabs_title() {
+    let manager = SessionManager::new();
+    manager.insert_tab(
+        "tab-1".to_owned(),
+        serde_json::json!({
+            "layout": {
+                "type": "split", "id": "s", "direction": "horizontal",
+                "children": [{"type": "leaf", "paneId": "p1"}, {"type": "leaf", "paneId": "p2"}],
+                "ratios": [0.5, 0.5]
+            },
+            "active_pane_id": "p1",
+        }),
+    );
+    assert!(manager.rename_tab("tab-1", "build"));
+
+    manager.close_pane("p2");
+
+    let tab = manager.tab_layout_entry("tab-1").expect("the tab survives");
+    assert_eq!(tab.title.as_deref(), Some("build"));
+    assert_eq!(tab.leaf_ids(), ["p1"]);
+    assert_eq!(tab.active_pane_id.as_deref(), Some("p1"), "an active pane that remains is kept");
+}
+
+/// The active pane falls back to the first leaf that is left when the pane
+/// that was active is the one that closed.
+#[test]
+fn closing_the_active_pane_moves_the_focus_to_the_first_leaf_left() {
+    let manager = SessionManager::new();
+    manager.insert_tab(
+        "tab-1".to_owned(),
+        serde_json::json!({
+            "layout": {
+                "type": "split", "id": "s", "direction": "horizontal",
+                "children": [{"type": "leaf", "paneId": "p1"}, {"type": "leaf", "paneId": "p2"}],
+                "ratios": [0.5, 0.5]
+            },
+            "active_pane_id": "p2",
+        }),
+    );
+
+    manager.close_pane("p2");
+
+    let tab = manager.tab_layout_entry("tab-1").expect("the tab survives");
+    assert_eq!(tab.active_pane_id.as_deref(), Some("p1"));
+}
+
+/// A layout the parser refuses is stored as it came, reads back as it came, and
+/// is not touched when a pane somewhere else closes.
+#[test]
+fn an_unreadable_layout_is_stored_verbatim() {
+    let raw = serde_json::json!({
+        "type": "split", "direction": "left",
+        "children": [{"type": "leaf", "paneId": "dup", "ratio": 1}, {"type": "leaf", "paneId": "dup", "ratio": 1}],
+        "ratios": [0.5, 0.5]
+    });
+    let manager = SessionManager::new();
+    manager.insert_tab(
+        "tab-bad".to_owned(),
+        serde_json::json!({ "layout": raw, "active_pane_id": "dup", "title": "odd" }),
+    );
+    manager.insert_tab(
+        "tab-a".to_owned(),
+        serde_json::json!({"layout": {"type": "leaf", "paneId": "p-a"}, "active_pane_id": "p-a"}),
+    );
+
+    manager.close_pane("p-a");
+
+    let tab = manager.tab_layout_entry("tab-bad").expect("the tab is kept");
+    assert_eq!(tab.layout_json(), Some(raw), "no kind filled in, direction as sent");
+    assert_eq!(tab.title.as_deref(), Some("odd"));
+    assert_eq!(tab.leaf_ids(), ["dup", "dup"], "its leaves can still be read");
 }

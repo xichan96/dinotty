@@ -182,14 +182,11 @@ fn build_snapshot(manager: &crate::session::SessionManager) -> SessionSnapshot {
     let order = manager.tab_order.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
 
     for tab_id in &order {
-        let Some(layout_entry) = manager.tab_layouts.get(tab_id) else {
+        let Some(tab) = manager.tab_layout_entry(tab_id) else {
             continue;
         };
-        let layout_obj = layout_entry.value().clone();
-        let layout = layout_obj.get("layout").cloned().unwrap_or(serde_json::Value::Null);
-        let active_pane_id =
-            layout_obj.get("active_pane_id").and_then(|v| v.as_str()).map(str::to_string);
-        drop(layout_entry);
+        let layout = tab.layout_json().unwrap_or(serde_json::Value::Null);
+        let active_pane_id = tab.active_pane_id;
 
         let enriched_layout = enrich_leaf_cwd(&layout, manager);
 

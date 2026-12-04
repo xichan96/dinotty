@@ -129,8 +129,9 @@ parity test:
    `SettingsState`, `Arc<ShellProbeService>` and the
    `(PluginManagerState, Arc<SessionManager>, WorkspacesState)` tuple to the
    builder bounds.
-5. **sessions/openapi/input** — `Arc<SessionManager>`; mount order relative to
-   the outer auth middleware must be preserved.
+5. **sessions/openapi/input** — **done in this change** (6 routes). Both hosts
+   still merge the builder before the outer auth layer, so mount order relative
+   to `auth_middleware` is preserved.
 6. **plugins** — largest group; several tuple extractors and a 64 MiB body
    limit. Split into core and body-limited groups before migrating.
 7. **proxy / preview / relay** — shared handlers but keep the wildcard routing

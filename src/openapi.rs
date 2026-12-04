@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::{Path, Query, State},
+    extract::{FromRef, Path, Query, State},
     http::StatusCode,
     response::IntoResponse,
-    Json,
+    routing::{get, post},
+    Json, Router,
 };
 use serde::Deserialize;
 use tokio::sync::RwLock;
@@ -13,6 +14,22 @@ use crate::session::SessionManager;
 use crate::settings::Settings;
 
 type SettingsState = Arc<RwLock<Settings>>;
+
+/// Session read/write routes shared by the standalone server and the desktop
+/// embedded server. Mounted before the outer auth layer by both hosts.
+pub fn router<S>() -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+    (Arc<SessionManager>, SettingsState): FromRef<S>,
+{
+    Router::new()
+        .route("/api/input", post(crate::ws::post_input))
+        .route("/api/sessions", get(list_sessions))
+        .route("/api/sessions/:pane_id/screen", get(get_screen))
+        .route("/api/sessions/:pane_id/scrollback", get(get_scrollback))
+        .route("/api/sessions/:pane_id/input", post(session_input))
+        .route("/api/sessions/:pane_id/resize", post(session_resize))
+}
 
 async fn check_open_api(
     settings: &SettingsState,

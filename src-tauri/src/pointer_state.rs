@@ -27,7 +27,13 @@ pub async fn pointer_buttons_down() -> Option<u32> {
         GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
     };
 
-    let down = |key: u16| (unsafe { GetAsyncKeyState(key as i32) } as u16 & 0x8000) != 0;
+    let down = |key: u16| {
+        // `GetAsyncKeyState` answers with an `i16` whose sign bit means "down".
+        // Reinterpret the bits instead of casting, so the high-bit test is
+        // explicit rather than looking like an accidental narrowing.
+        let state = unsafe { GetAsyncKeyState(i32::from(key)) };
+        (u16::from_ne_bytes(state.to_ne_bytes()) & 0x8000) != 0
+    };
     let mut mask = 0;
     if down(VK_LBUTTON) {
         mask |= 1;

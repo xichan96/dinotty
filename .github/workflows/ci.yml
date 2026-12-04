@@ -44,6 +44,12 @@ jobs:
 
       - name: Build
         working-directory: frontend
+        env:
+          # Mermaid roughly triples the module graph; the hosted runner's
+          # default ~2 GB V8 heap is not enough to render the chunks. Without
+          # this the build OOMs intermittently and the backend job, which
+          # depends on this artifact, is skipped entirely.
+          NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm run build
 
       - name: Upload frontend/dist

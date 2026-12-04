@@ -64,14 +64,8 @@ pub fn build_router(state: AppState) -> Router {
         // `settings::router`); `/api/settings` itself stays host-local because
         // its PUT handler differs per host.
         .merge(settings::router())
-        .route("/api/templates", get(templates::list_templates).post(templates::create_template))
-        .route("/api/templates/apply", post(templates::apply_template))
-        .route(
-            "/api/templates/:id",
-            get(templates::get_template)
-                .put(templates::update_template)
-                .delete(templates::delete_template),
-        )
+        // Layout templates (single source of truth in `templates::router`).
+        .merge(templates::router())
         // Workspace files, uploads, git and search (single source of truth in
         // `workspace::router`).
         .merge(workspace::router())

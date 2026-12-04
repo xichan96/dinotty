@@ -516,13 +516,15 @@
 
 ### 2026-12-04 · CI 回归修复
 
-推送 `dev` 后 CI 失败，暴露两个问题；复核时又发现第三个。三者均已修复：
+推送 `dev` 后 CI 失败。每修好一层就露出下一层，前后共五个问题，均已修复：
 
 | 问题 | 成因 | 修复 |
 | --- | --- | --- |
 | Windows CI：`dinotty-desktop` 6 处 pedantic 错误 | A2 把 lint 策略扩到 `src-tauri`，但 `cfg(windows)` 代码在 macOS 开发机上不参与编译，本地验证覆盖不到 | `477106ef`：`autostart`、`pointer_state`、`window_actions`；其中 `window_actions` 的 `used_underscore_binding` 同样影响 Linux |
 | Linux CI：前端 `vite build` 堆内存溢出（既有） | Mermaid 使模块图膨胀，默认约 2 GB 的 V8 堆不够；`windows-ci.yml` 与 `package.yml` 早已设置 `--max-old-space-size=4096`，仅 `ci.yml` 遗漏。至少自 2026-11-15 起在 `main`/`dev` 间歇出现，且会让后端 job 整体被跳过 | `394517fc`：`ci.yml` Build 步骤对齐 |
 | F4 被误报为完成：仍有 3 个生产文件带整文件豁免 | `attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 用多行 `#![allow(...)]`，`expect_used` 混在其他 lint 里；单行 grep 看不到。模块级豁免还掩护了子模块里的 9 处 `expect` | `eac966da`：移除豁免；9 处均为有说明的不变量，保留 panic 并改为条目级 `#[expect]`，行为零变化 |
+| Linux CI：后端 job 在 `glib-sys` / `gobject-sys` 处构建失败 | F3 把检查扩到 `--workspace` 后包含 `dinotty-desktop`，它在 Linux 上需要 GTK/WebKit 开发包，托管 runner 没有。此前一直被 build OOM 挡住，没有机会暴露 | `23ec8a41`：后端 job 先安装依赖，清单是 `package.yml` 对应步骤的编译期子集 |
+| Linux CI：`autostart.rs` 3 处 pedantic 错误 | Linux 专属代码：两处在纯 Linux 模块（`Result` 上用了 `.ok().is_some_and`），一处在 `cfg(any(target_os = "linux", test))` 函数里——macOS 只在测试构建中编译它，而测试构建豁免 `expect`，本机无法发现 | `06308c90`：改用 `is_ok_and`；绑定已校验的 `&str`，不可达分支返回同一错误 |
 
 **F4 最终数字**（多行感知的统计，范围 `src/`、`src-tauri/src`、`cli/src`）：
 
@@ -531,7 +533,9 @@
 | 基线 `6cbc3d4b` | 35（全部在 `src/`） | 4 |
 | 当前 `dev` | **0** | 4（三个 crate 的 `lib.rs` / `main.rs`） |
 
-**验证边界**：本机为 macOS，没有 Windows MSVC 工具链，也没有 GTK/WebKit 与 musl 交叉编译所需的 C 工具链（`ring` 无法为 musl 构建），因此 `cfg(windows)` 与 `cfg(target_os = "linux")` 代码只能靠 CI 验证。本节两处修复已通过 `rustfmt` 解析检查和 macOS clippy；对 Linux 专属代码（`autostart.rs` 的 Linux 模块、`session/ledger.rs`）做了人工审查，未发现其他违规。改动 lint 策略或平台专属代码后，应以 Windows CI 与 Linux 后端 job 的结果为准。
+**验证边界**：本机为 macOS，没有 Windows MSVC 工具链，也没有 GTK/WebKit 与 musl 交叉编译所需的 C 工具链（`ring` 无法为 musl 构建），平台专属代码只能靠 CI 验证。macOS 上看不见三类代码：`cfg(windows)` 与 `cfg(target_os = "linux")` 的项整段不编译；`cfg(any(target_os = "linux", test))` 的项只在测试构建里编译，而测试构建豁免 `unwrap` / `expect`；模块级 `#![allow]` 会掩护整个子模块树。对 Linux 专属代码做过的人工审查漏掉了上述 3 处，人工审查不能替代 CI。
+
+**结果**：Windows CI 在 `87f29d3b` 全部通过；Linux CI 在 `1f026f12` 全部通过（fmt、clippy、全 workspace 测试、类型生成物校验）。此后改动 lint 策略或平台专属代码，以这两个 workflow 的结果为准。
 
 ---
 

@@ -147,14 +147,12 @@ pub async fn split_pane(
     req: SplitPaneRequest,
 ) -> Result<SplitPaneOutcome, SplitPaneError> {
     // Verify tab exists
-    let tab_val = match manager.tab_layouts.get(tab_id) {
-        Some(v) => v.value().clone(),
-        None => return Err(SplitPaneError::TabNotFound),
+    let Some(tab_val) = manager.tab_layout_entry(tab_id) else {
+        return Err(SplitPaneError::TabNotFound);
     };
 
-    let layout = match tab_val.get("layout") {
-        Some(l) => l.clone(),
-        None => return Err(SplitPaneError::TabHasNoLayout),
+    let Some(layout) = tab_val.layout_json() else {
+        return Err(SplitPaneError::TabHasNoLayout);
     };
 
     // Verify target pane exists in layout

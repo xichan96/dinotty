@@ -365,13 +365,9 @@ async fn handle_sync_socket(
                         }
                         SyncClientMsg::CloseTab { pane_id } => {
                             // Collect leaf pane IDs from the layout before removing it
-                            let leaf_ids: Vec<String> = manager
-                                .tab_layouts
-                                .get(&pane_id)
-                                .and_then(|v| v.get("layout").cloned())
-                                .map_or_else(Vec::new, |layout| {
-                                    crate::session::collect_leaf_pane_ids(&layout)
-                                });
+                            let leaf_ids = manager
+                                .tab_layout_entry(&pane_id)
+                                .map_or_else(Vec::new, |tab| tab.leaf_ids());
                             // Each session close prunes its leaf and emits the close protocol.
                             for leaf_id in &leaf_ids {
                                 manager.close_pane(leaf_id);
@@ -498,24 +494,16 @@ async fn handle_sync_socket(
     notifier.unregister_client(&client_id);
 }
 
-/// Tab title for a given tab_id, read from the layout JSON's `title` field.
-/// Returns None if the tab does not exist or has no title.
+/// Tab title for a given tab_id. Returns None if the tab does not exist or
+/// has no title.
 fn tab_title_for(manager: &SessionManager, tab_id: &str) -> Option<String> {
-    manager
-        .tab_layouts
-        .get(tab_id)
-        .and_then(|v| v.get("title").and_then(|t| t.as_str()).map(String::from))
+    manager.tab_title(tab_id)
 }
 
 /// Resolve the leaf pane id for a tab (the pane that should be activated when
 /// the user confirms this tab in MC). Falls back to the tab_id itself.
 fn tab_leaf_for(manager: &SessionManager, tab_id: &str) -> Option<String> {
-    manager.tab_layouts.get(tab_id).and_then(|v| {
-        v.get("active_pane_id")
-            .and_then(|a| a.as_str())
-            .map(String::from)
-            .or_else(|| v.get("layout").and_then(crate::session::first_leaf_id))
-    })
+    manager.tab_focus_pane(tab_id)
 }
 
 /// Resolve the pane an `ActivateTab` message should focus and verify it exists
@@ -651,20 +639,8 @@ async fn seed_mission_control_selection(
     let Some(active_id) = active else {
         return;
     };
-    // Resolve from active leaf -> tab id by scanning layouts.
-    let mut found_tab: Option<String> = None;
-    for entry in &manager.tab_layouts {
-        let v = entry.value();
-        let leaf = v
-            .get("active_pane_id")
-            .and_then(|a| a.as_str())
-            .map(String::from)
-            .or_else(|| v.get("layout").and_then(crate::session::first_leaf_id));
-        if leaf.as_deref() == Some(active_id.as_str()) || entry.key() == &active_id {
-            found_tab = Some(entry.key().clone());
-            break;
-        }
-    }
+    // Resolve from active leaf -> tab id by scanning the tabs.
+    let found_tab = manager.tab_with_focus_pane(&active_id);
     // Seed both the tab and its workspace so the seeded tab is
     // visible in the overview's filtered grid (frontend
     // `filteredCards` shows only the selected workspace). Same

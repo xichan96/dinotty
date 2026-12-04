@@ -189,8 +189,8 @@ pub async fn create_template(
     }
 
     // Pull the source tab's layout from SessionManager.tab_layouts.
-    let source_layout = match manager.tab_layouts.get(&req.source_tab_id) {
-        Some(tab_val) => match tab_val.get("layout").cloned() {
+    let source_layout = match manager.tab_layout_entry(&req.source_tab_id) {
+        Some(tab) => match tab.layout_json() {
             Some(layout) => layout,
             None => return err_response(StatusCode::INTERNAL_SERVER_ERROR, "tab layout missing"),
         },
@@ -243,8 +243,8 @@ pub async fn update_template(
     }
 
     let (layout, updated_at) = match req.source_tab_id {
-        Some(source_tab_id) => match manager.tab_layouts.get(&source_tab_id) {
-            Some(tab_val) => match tab_val.get("layout").cloned() {
+        Some(source_tab_id) => match manager.tab_layout_entry(&source_tab_id) {
+            Some(tab) => match tab.layout_json() {
                 Some(layout) => {
                     let overrides = req.pane_overrides.unwrap_or_default();
                     let new_layout = extract_layout_for_template(&layout, &overrides);

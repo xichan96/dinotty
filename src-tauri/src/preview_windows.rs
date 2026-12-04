@@ -85,7 +85,7 @@ pub struct PreviewWindows {
 
 impl PreviewWindows {
     fn lock(&self) -> MutexGuard<'_, Registry> {
-        self.inner.lock().unwrap_or_else(|error| error.into_inner())
+        self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Reserve a creation slot. Returns false when the window already exists or
@@ -292,7 +292,7 @@ fn adopt_and_focus(
     title: Option<String>,
     window: &WebviewWindow,
     payload: &NavigatePayload,
-) -> Result<(), String> {
+) {
     state.remember_existing(info);
     if let Some(title) = title {
         if let Err(error) = window.set_title(&title) {
@@ -305,7 +305,6 @@ fn adopt_and_focus(
     if let Err(error) = focus_window(window) {
         tracing::warn!(%error, label = window.label(), "failed to focus preview window");
     }
-    Ok(())
 }
 
 /// Open a built-in preview in its own native window.
@@ -315,6 +314,14 @@ fn adopt_and_focus(
 /// preview open creates a new, independent window. Returns the window label so
 /// callers can focus or close that specific instance.
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command arguments are deserialized by value"
+)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "single window-open flow keeps label derivation, adoption, creation and fallback in order"
+)]
 pub fn open_preview_window(
     app: AppHandle,
     state: State<'_, PreviewWindows>,
@@ -354,7 +361,7 @@ pub fn open_preview_window(
     // while the webview stayed alive). A registry entry whose window Tauri no
     // longer knows about is dropped so the reservation below can succeed.
     if let Some(window) = app.get_webview_window(&label) {
-        adopt_and_focus(&app, &state, info, title, &window, &payload)?;
+        adopt_and_focus(&app, &state, info, title, &window, &payload);
         return Ok(label);
     }
     state.forget_window(&label);
@@ -366,7 +373,7 @@ pub fn open_preview_window(
         let window = if settled { app.get_webview_window(&label) } else { None };
         return match resolve_waited_creation(&label, settled, window) {
             Ok(window) => {
-                adopt_and_focus(&app, &state, info, title, &window, &payload)?;
+                adopt_and_focus(&app, &state, info, title, &window, &payload);
                 Ok(label)
             }
             Err(error) => {
@@ -447,6 +454,10 @@ pub fn open_preview_window(
 /// dock-to-merge flow). Closing is idempotent: a label whose window is already
 /// gone only drops the registry entry.
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command arguments are deserialized by value"
+)]
 pub fn close_preview_window(
     app: AppHandle,
     state: State<'_, PreviewWindows>,

@@ -240,6 +240,10 @@ fn strip_option_value<'a>(name: &str, arg: &'a str) -> Result<&'a str, CliError>
     }
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "single match arm per CLI grammar rule; splitting would scatter the parser"
+)]
 fn command_from_positionals(
     positionals: &[String],
     options: &GlobalOptions,

@@ -108,18 +108,15 @@ fn unique_artifact_path(artifacts: &Path, source: &Path) -> PathBuf {
     let stem = source.file_stem().unwrap_or(name);
     let extension = source.extension();
     for index in 1..1000 {
-        let candidate_name = match extension {
-            Some(extension) => {
-                let mut value = stem.to_os_string();
-                value.push(format!("-{index}."));
-                value.push(extension);
-                value
-            }
-            None => {
-                let mut value = stem.to_os_string();
-                value.push(format!("-{index}"));
-                value
-            }
+        let candidate_name = if let Some(extension) = extension {
+            let mut value = stem.to_os_string();
+            value.push(format!("-{index}."));
+            value.push(extension);
+            value
+        } else {
+            let mut value = stem.to_os_string();
+            value.push(format!("-{index}"));
+            value
         };
         let candidate = artifacts.join(candidate_name);
         if !candidate.exists() || files_equal(&candidate, source) {
@@ -153,13 +150,11 @@ fn files_equal(left: &Path, right: &Path) -> bool {
     let mut left_buffer = [0_u8; 8192];
     let mut right_buffer = [0_u8; 8192];
     loop {
-        let left_read = match left.read(&mut left_buffer) {
-            Ok(read) => read,
-            Err(_) => return false,
+        let Ok(left_read) = left.read(&mut left_buffer) else {
+            return false;
         };
-        let right_read = match right.read(&mut right_buffer) {
-            Ok(read) => read,
-            Err(_) => return false,
+        let Ok(right_read) = right.read(&mut right_buffer) else {
+            return false;
         };
         if left_read != right_read {
             return false;

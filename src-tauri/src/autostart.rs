@@ -204,17 +204,25 @@ fn status_from_registration(
 }
 
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command extractors are passed by value by the macro"
+)]
 pub fn autostart_status(tray: State<'_, TrayCapabilityState>) -> AutostartStatus {
     status_with_tray(tray_available(&tray.get()))
 }
 
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command extractors are passed by value by the macro"
+)]
 pub fn set_autostart(
     enabled: bool,
     tray: State<'_, TrayCapabilityState>,
     controller: State<'_, AutostartController>,
 ) -> SetAutostartResult {
-    let _guard = controller.0.lock().unwrap_or_else(|error| error.into_inner());
+    let _guard = controller.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let tray_is_available = tray_available(&tray.get());
     let capability = platform::capability(Some(tray_is_available));
     let before = status_from_capability(capability);
@@ -390,6 +398,10 @@ fn decode_desktop_exec(value: &str) -> Result<PathBuf, String> {
 
 #[cfg(target_os = "windows")]
 mod platform {
+    #[allow(
+        clippy::wildcard_imports,
+        reason = "platform backend reuses the parent module's shared autostart types"
+    )]
     use super::*;
     use std::io;
     use std::os::windows::ffi::OsStrExt;
@@ -635,6 +647,10 @@ mod platform {
 
 #[cfg(target_os = "macos")]
 mod platform {
+    #[allow(
+        clippy::wildcard_imports,
+        reason = "platform backend reuses the parent module's shared autostart types"
+    )]
     use super::*;
     use plist::{Dictionary, Value};
     use std::ffi::CString;
@@ -822,6 +838,10 @@ mod platform {
 
 #[cfg(target_os = "linux")]
 mod platform {
+    #[allow(
+        clippy::wildcard_imports,
+        reason = "platform backend reuses the parent module's shared autostart types"
+    )]
     use super::*;
     use std::collections::BTreeMap;
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -1055,6 +1075,10 @@ mod platform {
 
 #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
 mod platform {
+    #[allow(
+        clippy::wildcard_imports,
+        reason = "platform backend reuses the parent module's shared autostart types"
+    )]
     use super::*;
 
     pub(super) fn backend() -> Result<Box<dyn AutostartBackend>, String> {

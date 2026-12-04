@@ -17,7 +17,7 @@ const WINDOW_HEIGHT: f64 = 700.0;
 const MIN_WINDOW_WIDTH: f64 = 600.0;
 const MIN_WINDOW_HEIGHT: f64 = 400.0;
 
-/// Metadata about one detached tab window. Serialized as-is (snake_case), so
+/// Metadata about one detached tab window. Serialized as-is (`snake_case`), so
 /// the `tab-window-closed` payload and list results stay consistent.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct DetachedWindowInfo {
@@ -75,7 +75,7 @@ pub struct DetachedTabWindows {
 
 impl DetachedTabWindows {
     fn lock(&self) -> MutexGuard<'_, Registry> {
-        self.inner.lock().unwrap_or_else(|error| error.into_inner())
+        self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Reserve a creation slot. Returns false when the tab already has a
@@ -199,11 +199,11 @@ fn adopt_and_focus(
     state: &DetachedTabWindows,
     tab_id: &str,
     label: &str,
-    title: Option<String>,
+    title: Option<&str>,
     window: &WebviewWindow,
 ) -> Result<(), String> {
-    state.remember_existing(tab_id, label, title.clone());
-    if let Some(title) = title.as_deref() {
+    state.remember_existing(tab_id, label, title.map(str::to_string));
+    if let Some(title) = title {
         if let Err(error) = window.set_title(title) {
             tracing::warn!(%error, tab_id, "failed to update detached window title");
         }
@@ -235,6 +235,10 @@ fn resolve_waited_creation<T>(
 
 /// Create the detached window for `tab_id`, or focus it when it already exists.
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command arguments are deserialized by value"
+)]
 pub fn open_tab_window(
     app: AppHandle,
     state: State<'_, DetachedTabWindows>,
@@ -244,7 +248,7 @@ pub fn open_tab_window(
     let label = label_for_tab(&tab_id)?;
 
     if let Some(window) = app.get_webview_window(&label) {
-        return adopt_and_focus(&state, &tab_id, &label, title, &window);
+        return adopt_and_focus(&state, &tab_id, &label, title.as_deref(), &window);
     }
 
     if !state.begin_create(&tab_id) {
@@ -254,7 +258,7 @@ pub fn open_tab_window(
         let settled = state.wait_for_creation(&tab_id, Duration::from_secs(3));
         let window = if settled { app.get_webview_window(&label) } else { None };
         return match resolve_waited_creation(&tab_id, settled, window) {
-            Ok(window) => adopt_and_focus(&state, &tab_id, &label, title, &window),
+            Ok(window) => adopt_and_focus(&state, &tab_id, &label, title.as_deref(), &window),
             Err(error) => {
                 if settled {
                     // The registry pointed at a window Tauri no longer knows
@@ -303,6 +307,10 @@ pub fn open_tab_window(
 }
 
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command arguments are deserialized by value"
+)]
 pub fn focus_tab_window(app: AppHandle, tab_id: String) -> Result<(), String> {
     let label = label_for_tab(&tab_id)?;
     let window = app
@@ -312,10 +320,12 @@ pub fn focus_tab_window(app: AppHandle, tab_id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn list_detached_tab_windows(
-    state: State<'_, DetachedTabWindows>,
-) -> Result<Vec<DetachedWindowInfo>, String> {
-    Ok(state.list())
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command extractors are passed by value by the macro"
+)]
+pub fn list_detached_tab_windows(state: State<'_, DetachedTabWindows>) -> Vec<DetachedWindowInfo> {
+    state.list()
 }
 
 /// Close a detached window. `reattach` selects what the close means: `true`
@@ -324,6 +334,10 @@ pub fn list_detached_tab_windows(
 /// window is already gone the registry entry is dropped and the main window is
 /// notified with the same intent.
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command arguments are deserialized by value"
+)]
 pub fn close_tab_window(
     app: AppHandle,
     state: State<'_, DetachedTabWindows>,

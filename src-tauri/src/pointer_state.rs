@@ -17,7 +17,7 @@
 #[cfg(target_os = "macos")]
 #[tauri::command]
 pub async fn pointer_buttons_down() -> Option<u32> {
-    Some(objc2_app_kit::NSEvent::pressedMouseButtons() as u32)
+    Some(u32::try_from(objc2_app_kit::NSEvent::pressedMouseButtons()).unwrap_or(u32::MAX))
 }
 
 #[cfg(target_os = "windows")]

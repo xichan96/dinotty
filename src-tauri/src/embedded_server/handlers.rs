@@ -76,7 +76,11 @@ pub async fn check_auth(
     ) {
         return (
             StatusCode::TOO_MANY_REQUESTS,
-            [(header::RETRY_AFTER, HeaderValue::from_str(&retry_after.to_string()).unwrap())],
+            [(
+                header::RETRY_AFTER,
+                HeaderValue::try_from(retry_after.to_string())
+                    .unwrap_or_else(|_| HeaderValue::from_static("600")),
+            )],
             Json(serde_json::json!({"error": "too many failed attempts, please try again later"})),
         )
             .into_response();
@@ -148,7 +152,10 @@ async fn create_session_response(
     (
         StatusCode::OK,
         [
-            (header::SET_COOKIE, HeaderValue::from_str(&cookie).unwrap()),
+            (
+                header::SET_COOKIE,
+                HeaderValue::try_from(cookie).unwrap_or_else(|_| HeaderValue::from_static("")),
+            ),
             (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
         ],
         Json(serde_json::json!({"ok": true})),
@@ -196,10 +203,13 @@ async fn handle_code_login(
                 .get(header::USER_AGENT)
                 .and_then(|v| v.to_str().ok())
                 .map(std::string::ToString::to_string);
-            let occurred_at = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis() as u64;
+            let occurred_at = u64::try_from(
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_millis(),
+            )
+            .unwrap_or(u64::MAX);
             state.manager.event_bus.publish(BusEvent::VerificationCodeConsumed {
                 request_id: request_id.clone(),
                 ip: real_ip.to_string(),
@@ -251,22 +261,22 @@ pub async fn request_code(
         auth::real_client_ip(&headers, addr.ip(), &s.auth.trusted_proxies)
     };
 
-    let (request_id, code) = match state.code_store.create(real_ip) {
-        Ok(v) => v,
-        Err(_) => {
-            return (
-                StatusCode::TOO_MANY_REQUESTS,
-                [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-                Json(serde_json::json!({"error": "rate limited, try again later"})),
-            )
-                .into_response();
-        }
+    let Ok((request_id, code)) = state.code_store.create(real_ip) else {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
+            Json(serde_json::json!({"error": "rate limited, try again later"})),
+        )
+            .into_response();
     };
 
-    let occurred_at = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64;
+    let occurred_at = u64::try_from(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis(),
+    )
+    .unwrap_or(u64::MAX);
 
     state.manager.event_bus.publish(BusEvent::VerificationCode {
         request_id: request_id.clone(),
@@ -303,7 +313,11 @@ pub async fn logout(
     }
     let clear_cookie = format!("{cookie_name}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
     (
-        [(header::SET_COOKIE, axum::http::HeaderValue::from_str(&clear_cookie).unwrap())],
+        [(
+            header::SET_COOKIE,
+            axum::http::HeaderValue::try_from(clear_cookie)
+                .unwrap_or_else(|_| axum::http::HeaderValue::from_static("")),
+        )],
         StatusCode::OK,
     )
 }

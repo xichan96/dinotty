@@ -1,6 +1,12 @@
 [workspace]
 members = ["src-tauri", "cli"]
 
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+
 [workspace.package]
 version = "0.32.3"
 edition = "2021"
@@ -91,11 +97,8 @@ unit-name = "dinotty"
 enable = true
 start = true
 
-[lints.clippy]
-all = { level = "warn", priority = -1 }
-pedantic = { level = "warn", priority = -1 }
-unwrap_used = "warn"
-expect_used = "warn"
+[lints]
+workspace = true
 
 [features]
 default = ["server"]

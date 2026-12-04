@@ -235,18 +235,24 @@ pub enum SyncMsg {
     },
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Clone)]
 pub struct TabInfo {
     pub tab_id: String,
     pub pane_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional, type = "unknown"))]
     pub layout: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub active_pane_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub cwd: Option<String>,
     /// The `SshProfile.id` if this tab is an SSH session created from a profile.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub connection_id: Option<String>,
     /// Explicit workspace assignment for tabs that cannot be identified by CWD.
     ///
@@ -255,5 +261,6 @@ pub struct TabInfo {
     /// indistinguishable from "unchanged" for older payloads.
     pub workspace_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub title: Option<String>,
 }

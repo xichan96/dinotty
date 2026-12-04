@@ -18,7 +18,7 @@ use crate::history::HistoryState;
 use crate::mission_control::{MissionControlState, NavDir};
 use crate::monitor::MonitorState;
 use crate::notification::NotificationBroadcast;
-use crate::session::{SessionManager, SyncClientRole, SyncMsg, TabInfo};
+use crate::session::{PaneLayout, SessionManager, SyncClientRole, SyncMsg, TabInfo};
 use crate::settings::SettingsState;
 use crate::workspace_mgmt::{tab_workspace_id, Workspace, WorkspacesState};
 
@@ -319,7 +319,13 @@ async fn handle_sync_socket(
                                 &client_id,
                             );
                         }
-                        SyncClientMsg::CreateTab { layout, tab_id, pane_id } => {
+                        SyncClientMsg::CreateTab { layout, tab_id, pane_id } => 'create: {
+                            // A layout the typed parser cannot read is dropped
+                            // rather than stored; the socket stays up.
+                            if let Err(error) = PaneLayout::validate_input(&layout) {
+                                tracing::warn!(%error, "ignoring create_tab with an invalid layout");
+                                break 'create;
+                            }
                             let tab_id = tab_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
                             let leaf_id = pane_id
                                 .or_else(|| crate::session::first_leaf_id(&layout))
@@ -537,6 +543,12 @@ fn apply_layout_update(
     active_pane_id: String,
     activate: bool,
 ) {
+    // A layout the typed parser cannot read is ignored: nothing is stored and
+    // nothing is broadcast, so other clients keep the last valid layout.
+    if let Err(error) = PaneLayout::validate_input(&layout) {
+        tracing::warn!(%pane_id, %error, "ignoring invalid layout update");
+        return;
+    }
     manager.update_layout(
         pane_id.clone(),
         serde_json::json!({
@@ -1154,6 +1166,46 @@ mod tests {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         assert_eq!(global.as_deref(), Some("pane-b"));
+    }
+
+    /// A layout the typed parser cannot read is dropped: nothing is stored and
+    /// nothing is broadcast, so every client keeps the last valid layout.
+    #[test]
+    fn invalid_layout_update_is_ignored() {
+        let manager = SessionManager::new();
+        manager.update_layout(
+            "tab-1".to_string(),
+            serde_json::json!({
+                "layout": { "type": "leaf", "paneId": "pane-a" },
+                "active_pane_id": "pane-a",
+            }),
+            Some("pane-a".to_string()),
+        );
+        let (_, mut observer) = manager.add_sync_client();
+        let (origin_id, _origin) = manager.add_sync_client();
+
+        apply_layout_update(
+            &manager,
+            &origin_id,
+            "tab-1".to_string(),
+            serde_json::json!({ "type": "grid", "cells": [] }),
+            "pane-b".to_string(),
+            true,
+        );
+
+        let stored = manager.tab_layouts.get("tab-1").expect("tab layout");
+        assert_eq!(stored["layout"]["paneId"], "pane-a", "the stored layout is untouched");
+        drop(stored);
+        assert!(
+            manager
+                .active_pane_id
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_deref()
+                == Some("pane-a"),
+            "a rejected update does not move the active pane"
+        );
+        assert!(observer.try_recv().is_err(), "nothing is broadcast for a rejected layout");
     }
 
     /// Wire compatibility: an old `update_layout` without `activate` still

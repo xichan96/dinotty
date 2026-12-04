@@ -475,7 +475,9 @@ Replace the tab's entire layout tree. Typically called after the client rearrang
 
 **Response (200):** `{"ok": true}`
 
-The server does not deeply validate layout legality; the caller must ensure referenced `paneId`s exist in the tree.
+**Response (400):** `layout` is not a layout tree the server can parse, for example an unknown node `type`, an empty split, a `paneId` that repeats within one layout, or more than one zoomed leaf. The tab keeps its previous layout and the body is `{ "error": "<reason>" }`.
+
+Validation covers structure only and never rewrites the JSON the client sent: older shapes that can be repaired are still accepted and stored as-is, including a missing `kind` (read as `terminal`), a `direction` of `left` / `right` / `top` / `bottom`, a missing split `id` or `ratios`, unknown leaf fields, and an unknown `kind`. The caller is still responsible for making sure the `paneId`s it references exist.
 
 ---
 

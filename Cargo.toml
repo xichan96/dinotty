@@ -76,6 +76,7 @@ russh-sftp = "2.3"
 zeroize = { version = "1", features = ["derive"] }
 base64 = "0.22"
 arboard = "3"
+ts-rs = { version = "10", optional = true }
 
 [package.metadata.deb]
 maintainer = "Dinotty Contributors <noreply@github.com>"
@@ -103,6 +104,9 @@ workspace = true
 [features]
 default = ["server"]
 server = []
+# Only enable when generating TypeScript bindings; production builds must not
+# include the export code.
+typegen = ["dep:ts-rs"]
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

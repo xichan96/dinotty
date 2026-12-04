@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/*.d.ts',
       // copied plugin bundle fixtures (see builtinKeyboardPlugin.spec.ts)
       'src/keyboard/__tests__/__plugin_bundles__/**',
+      // ts-rs output; formatting is owned by the generator, checked in CI
+      'src/types/generated/**',
     ],
   },
   // Base JS recommended rules

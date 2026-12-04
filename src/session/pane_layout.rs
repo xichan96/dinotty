@@ -61,6 +61,11 @@ impl<'de> Deserialize<'de> for PaneKind {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(
+    feature = "typegen",
+    ts(export, export_to = "../frontend/src/types/generated/")
+)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PaneLayout {
@@ -72,10 +77,16 @@ fn unit_ratio() -> f64 {
     1.0
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(
+    feature = "typegen",
+    ts(export, export_to = "../frontend/src/types/generated/")
+)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LeafPane {
     /// Defaults to terminal on read and is always `Some` after normalization.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional, type = "string"))]
     pub kind: Option<PaneKind>,
 
     #[serde(rename = "paneId")]
@@ -86,6 +97,7 @@ pub struct LeafPane {
 
     /// `"ssh"` or a local shell name. Wire uses `snake_case` here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub shell_type: Option<String>,
 
     #[serde(default = "unit_ratio")]
@@ -95,26 +107,37 @@ pub struct LeafPane {
     pub zoomed: bool,
 
     #[serde(rename = "pluginId", default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional, rename = "pluginId"))]
     pub plugin_id: Option<String>,
 
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub path: Option<String>,
 
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub url: Option<String>,
 
     #[serde(rename = "sourcePaneId", default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional, rename = "sourcePaneId"))]
     pub source_pane_id: Option<String>,
 
     /// Injected by the server when writing a snapshot (live session cwd).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub cwd: Option<String>,
 
     /// Template fields and future client decorations we do not interpret.
     #[serde(flatten)]
+    #[cfg_attr(feature = "typegen", ts(skip))]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(
+    feature = "typegen",
+    ts(export, export_to = "../frontend/src/types/generated/")
+)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SplitDirection {
@@ -134,10 +157,16 @@ impl<'de> Deserialize<'de> for SplitDirection {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(
+    feature = "typegen",
+    ts(export, export_to = "../frontend/src/types/generated/")
+)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SplitPane {
     /// Legacy splits may have no id; normalization assigns one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub id: Option<String>,
 
     pub direction: SplitDirection,
@@ -149,6 +178,7 @@ pub struct SplitPane {
     pub ratios: Vec<f64>,
 
     #[serde(flatten)]
+    #[cfg_attr(feature = "typegen", ts(skip))]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
 

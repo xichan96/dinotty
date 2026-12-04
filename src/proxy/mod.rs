@@ -35,14 +35,16 @@ use response::build_proxied_response;
 use rewrite::RewriteMode;
 use websocket::proxy_websocket;
 
-#[expect(
-    clippy::expect_used,
-    reason = "a fixed regex literal compiled in a static cannot be invalid"
-)]
-static BASE_TAG_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r"(?i)<base\s[^>]*>")
-        .expect("the pattern is a fixed literal and is covered by unit tests")
-});
+/// Compile a regex whose pattern is a fixed literal in the proxy module tree.
+///
+/// The pattern cannot be invalid: it is a compile-time constant, so a parse
+/// failure is a programming error. Panicking here keeps every call site free
+/// of repeated `expect` boilerplate.
+fn static_regex(pattern: &str) -> regex::Regex {
+    regex::Regex::new(pattern).unwrap_or_else(|e| panic!("invalid static regex {pattern:?}: {e}"))
+}
+
+static BASE_TAG_RE: LazyLock<regex::Regex> = LazyLock::new(|| static_regex(r"(?i)<base\s[^>]*>"));
 
 #[expect(clippy::expect_used, reason = "static client configuration is valid by construction")]
 static HTTP_CLIENT: LazyLock<Client> = LazyLock::new(|| {

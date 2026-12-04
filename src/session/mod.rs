@@ -17,7 +17,8 @@ pub use layout::{
 };
 pub use manager::SessionManager;
 pub use pane_layout::{
-    LayoutError, LeafPane, PaneKind, PaneLayout, SplitDirection, SplitPane, StoredTabLayout,
+    InsertSide, LayoutError, LeafPane, PaneKind, PaneLayout, SplitDirection, SplitPane,
+    StoredTabLayout,
 };
 pub use restore::restore_session;
 pub use snapshot::{SessionSnapshot, SessionSnapshotStore, TabSnapshot};
@@ -1152,3 +1153,6 @@ mod layout_tests;
 
 #[cfg(test)]
 mod snapshot_concurrency_tests;
+
+#[cfg(test)]
+mod pane_layout_tests;

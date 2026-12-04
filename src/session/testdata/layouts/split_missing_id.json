@@ -1,0 +1,22 @@
+{
+  "type": "split",
+  "direction": "vertical",
+  "children": [
+    {
+      "type": "leaf",
+      "paneId": "p1",
+      "title": "zsh",
+      "ratio": 1,
+      "zoomed": false
+    },
+    {
+      "type": "leaf",
+      "kind": "files",
+      "paneId": "p2",
+      "title": "Files",
+      "ratio": 1,
+      "zoomed": false,
+      "path": "."
+    }
+  ]
+}

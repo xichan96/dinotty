@@ -1,0 +1,6 @@
+{
+  "type": "grid",
+  "rows": 2,
+  "columns": 2,
+  "cells": ["pane-a", "pane-b"]
+}

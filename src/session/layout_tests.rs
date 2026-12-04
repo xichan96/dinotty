@@ -99,14 +99,8 @@ fn remove_pane_removes_leaf() {
 fn remove_pane_keeps_other_leaf() {
     let layout = leaf("p1");
     let result = remove_pane_from_layout(&layout, "p2").unwrap();
-    // The leaf is kept. It comes back normalized, because every write now
-    // goes through the typed tree: `kind` is filled in and the ratio is a
-    // float.
-    assert_eq!(result["type"], "leaf");
-    assert_eq!(result["paneId"], "p1");
-    assert_eq!(result["title"], "Terminal");
-    assert_eq!(result["zoomed"], false);
-    assert_eq!(result["ratio"].as_f64(), Some(1.0));
+    // Untouched means untouched: no `kind` filled in, the ratio still `1`.
+    assert_eq!(result, layout);
 }
 
 #[test]

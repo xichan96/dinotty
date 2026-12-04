@@ -168,17 +168,20 @@ pub fn first_leaf_id(node: &serde_json::Value) -> Option<String> {
 // id that repeats, more than one zoomed leaf) is left to the JSON functions
 // further down, which accept anything.
 
-/// Removes the leaf with `pane_id`. Returns `None` when nothing is left.
+/// Removes the leaf with `pane_id`. Returns `None` when nothing is left, and
+/// the layout untouched when it never held the pane.
 #[must_use]
 pub fn remove_pane_from_layout(node: &Value, pane_id: &str) -> Option<Value> {
     match PaneLayout::from_raw(node.clone()) {
+        Ok(layout) if !layout.has_pane(pane_id) => Some(node.clone()),
         Ok(layout) => layout.remove(pane_id).map(|rest| json_of(&rest)),
         Err(_) => legacy_remove_pane_from_layout(node, pane_id),
     }
 }
 
-/// Splits the target pane in two and adds a new terminal leaf after it.
-/// Returns the updated layout, or `None` if the layout could not be read.
+/// Splits the target pane in two and adds a new terminal leaf after it. A
+/// layout without the target comes back untouched. Returns `None` only if the
+/// layout could not be read.
 #[must_use]
 pub fn insert_pane_into_layout(
     layout: &Value,
@@ -193,7 +196,7 @@ pub fn insert_pane_into_layout(
                 target_pane_id,
                 SplitDirection::from_position(direction),
                 LeafPane::new_terminal(new_pane_id, "Terminal", None),
-            );
+            )
         },
         || legacy_insert_pane_into_layout(layout, target_pane_id, direction, new_pane_id),
     )
@@ -217,7 +220,7 @@ pub fn insert_pane_into_layout_with_info(
                 target_pane_id,
                 SplitDirection::from_position(direction),
                 LeafPane::new_terminal(new_pane_id, title, Some(shell_type.to_owned())),
-            );
+            )
         },
         || {
             legacy_insert_pane_into_layout_with_info(
@@ -234,8 +237,9 @@ pub fn insert_pane_into_layout_with_info(
 
 /// Splits the target pane in two and puts `subtree` on the given side of it,
 /// keeping the subtree's inner structure. `direction` says both which axis to
-/// split along and, through `left` / `top`, which side the subtree goes on.
-/// Returns the updated layout, or `None` if either tree could not be read.
+/// split along and, through `left` / `top`, which side the subtree goes on. A
+/// layout without the target comes back untouched. Returns `None` only if
+/// either tree could not be read.
 #[must_use]
 pub fn insert_subtree_into_layout(
     layout: &Value,
@@ -249,25 +253,30 @@ pub fn insert_subtree_into_layout(
     let Ok(subtree) = PaneLayout::from_raw(subtree.clone()) else {
         return legacy_insert_subtree_into_layout(layout, target_pane_id, direction, subtree);
     };
-    tree.insert_subtree(
+    if !tree.insert_subtree(
         target_pane_id,
         SplitDirection::from_position(direction),
         SplitDirection::side_for(direction),
         subtree,
-    );
+    ) {
+        return Some(layout.clone());
+    }
     Some(json_of(&tree))
 }
 
 /// Applies `write` to the parsed tree and serializes the result, falling back
-/// to the JSON implementation when the layout does not parse.
+/// to the JSON implementation when the layout does not parse. When `write`
+/// reports that it found nothing to change, the layout is returned as it came.
 fn write_through(
     layout: &Value,
-    write: impl FnOnce(&mut PaneLayout),
+    write: impl FnOnce(&mut PaneLayout) -> bool,
     legacy: impl FnOnce() -> Option<Value>,
 ) -> Option<Value> {
     match PaneLayout::from_raw(layout.clone()) {
         Ok(mut tree) => {
-            write(&mut tree);
+            if !write(&mut tree) {
+                return Some(layout.clone());
+            }
             Some(json_of(&tree))
         }
         Err(_) => legacy(),

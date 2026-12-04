@@ -458,13 +458,27 @@ fn the_public_writers_agree_with_the_json_ones() {
     }
 }
 
-/// Even a write that changes nothing comes back normalized.
+/// A write that finds nothing to change gives the layout back byte for byte,
+/// not normalized. `purge_pane_from_layouts_locked` decides whether a tab
+/// changed by comparing what it stored with what a removal returns, so a
+/// normalized no-op would make every untouched tab look changed: it would be
+/// rewritten (losing its title) and broadcast to every client.
 #[test]
-fn a_write_normalizes_the_whole_tree() {
+fn a_write_that_changes_nothing_gives_the_layout_back_untouched() {
     let bare = json!({"type": "leaf", "paneId": "p1", "title": "zsh", "ratio": 1, "zoomed": false});
-    let untouched = remove_pane_from_layout(&bare, "not-there").expect("a tree comes back");
-    assert_eq!(untouched["kind"], "terminal");
-    assert_eq!(untouched["ratio"].as_f64(), Some(1.0));
+    let subtree =
+        json!({"type": "leaf", "paneId": "sub", "title": "sub", "ratio": 1, "zoomed": false});
+
+    assert_eq!(remove_pane_from_layout(&bare, "not-there"), Some(bare.clone()));
+    assert_eq!(insert_pane_into_layout(&bare, "not-there", "right", "new"), Some(bare.clone()));
+    assert_eq!(
+        insert_pane_into_layout_with_info(&bare, "not-there", "right", "new", "t", "zsh"),
+        Some(bare.clone())
+    );
+    assert_eq!(insert_subtree_into_layout(&bare, "not-there", "left", subtree), Some(bare.clone()));
+    // The input really is unnormalized: no kind, and an integer ratio.
+    assert!(bare.get("kind").is_none());
+    assert!(bare["ratio"].is_u64());
 }
 
 /// A layout the parser refuses is changed exactly as it used to be: nothing

@@ -118,8 +118,10 @@ parity test:
 
 1. **tabs** — done in `e15e2789` (16 routes). Depends only on
    `SessionManager`, `SettingsState`, `ShellProbeService`, `WorkspacesState`.
-2. **workspace** — same state dependencies, plus two route-scoped body limits
-   (512 MiB upload, 2 GiB uploads) that must move into the builder verbatim.
+2. **workspace** — **done in this change** (26 routes). The two route-scoped
+   body limits (512 MiB upload, 2 GiB uploads) moved into the builder verbatim;
+   bounds are `Arc<SessionManager>` plus the
+   `(Arc<SessionManager>, SettingsState)` tuple used by the upload handlers.
 3. **settings / locales / themes** — mostly `SettingsState`; keep the registry
    vs `:tag` comment with the routes.
 4. **templates** — `SettingsState` + `Arc<SessionManager>`; tiny.

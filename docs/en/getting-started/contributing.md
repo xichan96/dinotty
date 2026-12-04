@@ -1,5 +1,7 @@
 # Contributing
 
+> See the root [CONTRIBUTING.md](https://github.com/xichan96/dinotty/blob/dev/CONTRIBUTING.md) for the full collaboration rules (branch model, commit convention, checks, and PR flow); this page keeps the language- and platform-specific notes.
+
 PRs are welcome! Please follow these guidelines.
 
 ## Branch Strategy

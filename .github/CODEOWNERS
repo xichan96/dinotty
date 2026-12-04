@@ -1,0 +1,14 @@
+# Default owner for everything in the repository.
+* @xichan96
+
+# Governance and documentation.
+/docs/ @xichan96
+
+# Session lifecycle, snapshots, and layout contracts.
+/src/session/ @xichan96
+
+# Authentication, tokens, and authorization.
+/src/auth/ @xichan96
+
+# Frontend API boundary and cross-end contract types.
+/frontend/src/api/ @xichan96

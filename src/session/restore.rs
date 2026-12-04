@@ -49,14 +49,15 @@ pub async fn restore_session(manager: &Arc<SessionManager>, snapshot: &SessionSn
 }
 
 fn restore_single_tab(manager: &Arc<SessionManager>, tab: &TabSnapshot) -> Result<(), String> {
-    let leaves = collect_terminal_leaves_with_cwd(&tab.layout);
+    let layout_value = tab.layout.to_value();
+    let leaves = collect_terminal_leaves_with_cwd(&layout_value);
 
     if leaves.is_empty() {
         // No terminal leaves (e.g. plugin-only tab) - just commit the layout.
         manager.insert_tab(
             tab.tab_id.clone(),
             serde_json::json!({
-                "layout": tab.layout,
+                "layout": layout_value,
                 "active_pane_id": tab.active_pane_id,
             }),
         );
@@ -82,7 +83,7 @@ fn restore_single_tab(manager: &Arc<SessionManager>, tab: &TabSnapshot) -> Resul
     manager.insert_tab(
         tab.tab_id.clone(),
         serde_json::json!({
-            "layout": tab.layout,
+            "layout": layout_value,
             "active_pane_id": tab.active_pane_id,
         }),
     );
@@ -236,7 +237,8 @@ mod tests {
                     "cwd": "/tmp",
                     "ratio": 1,
                     "zoomed": false
-                }),
+                })
+                .into(),
                 active_pane_id: Some("restore-pane-1".into()),
                 connection_id: None,
                 workspace_id: None,
@@ -278,7 +280,8 @@ mod tests {
                     "kind": "plugin",
                     "paneId": "plugin-pane",
                     "pluginId": "test-plugin"
-                }),
+                })
+                .into(),
                 active_pane_id: Some("plugin-pane".into()),
                 connection_id: None,
                 workspace_id: Some("workspace-b".into()),
@@ -313,7 +316,8 @@ mod tests {
                     "paneId": "ssh-pane",
                     "cwd": "/tmp",
                     "shell_type": "ssh"
-                }),
+                })
+                .into(),
                 active_pane_id: Some("ssh-pane".into()),
                 connection_id: Some("profile-1".into()),
                 workspace_id: None,
@@ -354,7 +358,8 @@ mod tests {
                     "kind": "terminal",
                     "paneId": "dup-pane",
                     "cwd": "/tmp"
-                }),
+                })
+                .into(),
                 active_pane_id: Some("dup-pane".into()),
                 connection_id: None,
                 workspace_id: None,

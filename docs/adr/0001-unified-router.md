@@ -138,8 +138,10 @@ parity test:
    `(PluginManagerState, SubscriptionRegistry)`,
    `(PluginManagerState, SettingsState, SubscriptionRegistry)` and
    `(PluginManagerState, Arc<SessionManager>)` tuples.
-7. **proxy / preview / relay** — shared handlers but keep the wildcard routing
-   comments; last because outer middleware interacts with upgrade handling.
+7. **proxy / preview / relay** — **done in this change** (8 routes). The
+   wildcard dispatch comments moved with the routes; the `/__srv/` gate still
+   lives inside the relay and both hosts merge the builder before the outer
+   auth layer.
 
 Auth, token, `/api/info`, and static assets stay host-local until their
 handlers are unified.

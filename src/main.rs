@@ -12,7 +12,7 @@ use axum::{
     http::{header, HeaderValue, Response, StatusCode},
     middleware,
     response::{Html, IntoResponse},
-    routing::{any, delete, get, post, put},
+    routing::{delete, get, post, put},
     Json, Router,
 };
 use rust_embed::Embed;
@@ -518,7 +518,6 @@ async fn main() {
             .route("/api/workspaces/active", delete(workspace_mgmt::deactivate_workspace))
             .route("/api/list-dirs", get(workspace_mgmt::list_dirs))
             .route("/api/history", get(history::get_history).delete(history::delete_history))
-            .route("/api/proxy", any(proxy::external_proxy_handler))
             .route("/api/info", get(server_info))
             .route("/api/update-check", get(update_check::get_update_status))
             .route("/api/token", get(get_token).put(update_token))
@@ -552,22 +551,9 @@ async fn main() {
                         token::sessions_token_middleware,
                     )),
             )
-            // One wildcard handler: the canonical form puts the upstream
-            // origin in a single opaque segment, so the old `:port` pattern
-            // would capture it and reject the URL before parsing.
-            .route("/preview", any(proxy::proxy_handler_wildcard))
-            .route("/preview/", any(proxy::proxy_handler_wildcard))
-            .route("/preview/*path", any(proxy::proxy_handler_wildcard))
-            // `preview-ws`, not `preview`, so this does not collide with the
-            // catch-all above. Token-authenticated: see workspace::preview_ws.
-            .route("/preview-ws/:token/*path", get(workspace::serve_preview_asset))
-            // Hub relay to a roster server. One dispatcher serves all three
-            // shapes and splits HTTP from WebSocket on the Upgrade header; the
-            // gate lives inside the relay, not in auth_middleware (see the
-            // `/__srv/` early return there).
-            .route("/__srv/:id", any(proxy::relay_dispatch_handler))
-            .route("/__srv/:id/", any(proxy::relay_dispatch_handler))
-            .route("/__srv/:id/*rest", any(proxy::relay_dispatch_handler))
+            // External proxy, preview and hub-relay routes (single source of
+            // truth in `proxy::router`).
+            .merge(proxy::router())
             .route(
                 "/api/remote-servers",
                 get(settings::get_remote_servers).put(settings::put_remote_servers),

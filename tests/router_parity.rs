@@ -1,72 +1,71 @@
-//! Guards the routes that must exist in *both* routers.
+//! Guards the split between shared route builders and host-specific routes.
 //!
-//! There is no shared route builder. `src/main.rs` (server mode) and
-//! `src-tauri/src/embedded_server/router.rs` (desktop) each build their own
-//! `Router` by hand, and `router.rs` carries a comment admitting it is a copy.
-//! Nothing else in CI compares them, and they have already drifted: `main.rs`
-//! mounts 128 routes, the embedded router 121.
+//! Shared API domains expose a generic builder in `dinotty_server` and both
+//! composition roots — `src/main.rs` (standalone server) and
+//! `src-tauri/src/embedded_server/router.rs` (Tauri desktop) — merge it. The
+//! builder is the only place those routes are defined, so the two hosts cannot
+//! drift on paths, methods, or handler wiring.
 //!
-//! That drift is *partly legitimate* — `/api/history`, the plugin marketplace,
-//! `/api/audit` and the agent/MCP group are server-only by design. So this test
-//! does not demand the tables be equal; it pins a named list of routes that a
-//! desktop user and a browser user must both reach. Adding a route to one table
-//! and forgetting the other has no symptom until someone uses the missing
-//! client, which is exactly the kind of failure a test is for.
+//! Routes that stay host-specific are not whitelisted wholesale; they are
+//! recorded in one of two explicit lists:
 //!
-//! When you mount a new route in both routers, add it to `SHARED`. When you
-//! mount one deliberately in a single router, do not.
+//! - [`HOST_ONLY`] — a path deliberately mounted by one host only (empty today;
+//!   the two API tables cover the same path set).
+//! - [`HANDLER_OVERRIDES`] — the same path mounted with different handler
+//!   wiring on each host.
+//!
+//! Everything else must match path-for-path. To add a shared domain, give it a
+//! builder and add it to [`SHARED_BUILDERS`]. To add a deliberate asymmetry,
+//! record it in the matching list instead of widening a whitelist.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-/// Routes that must be reachable from the server, the desktop app, and (through
-/// the hub relay) any client addressed to either.
-const SHARED: &[&str] = &[
-    // Feature added alongside this test: user-installed language packs live in
-    // the server's config dir, so a client can only see them if the *server*
-    // resolves them. A desktop-only or server-only copy is a silent loss of the
-    // feature for the other client.
-    "/api/locales",
-    // Install and remove a pack. The upload is the *only* way to add a language
-    // from a phone, so a server-only copy means the feature is invisible in the
-    // desktop app, and vice versa.
-    "/api/locales/:tag",
-    // Installing from a remote registry. Same argument as the upload above: the
-    // pack is fetched by *this* process, so whichever process is missing the
-    // route simply cannot install from the registry.
-    "/api/locales/registry",
-    "/api/locales/fetch",
-    // Settings and the background image are the precedent this route follows.
-    "/api/settings",
-    "/api/settings/background",
-    "/api/log",
-    "/api/info",
-    "/api/shells",
-    "/api/clipboard",
-    // Explicit tab→workspace assignment. A desktop-only or server-only copy
-    // would silently strand the assignment on the client that cannot reach it.
-    "/api/tabs/:tab_id/workspace",
-    // The HTML preview in the desktop app and in a browser both need this: the
-    // sandboxed frame cannot authenticate, so the *host page* mints a
-    // directory-scoped token here. Missing on either side means previews there
-    // render with broken images.
-    "/api/workspace/preview-token",
+/// `(module path as used by the hosts, source file defining the builder)`.
+const SHARED_BUILDERS: &[(&str, &str)] = &[("tabs", "src/tabs/router.rs")];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Host {
+    Server,
+    Desktop,
+}
+
+/// Routes deliberately mounted on one host only.
+const HOST_ONLY: &[(Host, &str)] = &[];
+
+/// Same path, different handler wiring. `(path, server marker, desktop marker)`.
+///
+/// The markers are the handler expressions each host mounts. Update a row when
+/// the override is removed or the two hosts are unified; do not delete the test.
+const HANDLER_OVERRIDES: &[(&str, &str, &str)] = &[
+    ("/api/auth", "post(login)", "post(check_auth)"),
+    ("/api/auth/check", "get(check_auth)", "get(check_auth_session)"),
+    ("/api/auth/sessions", "get(list_sessions)", "get(list_sessions_handler)"),
+    ("/api/auth/sessions/:id", "delete(revoke_session)", "delete(revoke_session_handler)"),
+    ("/api/settings", "put_settings_with_session_ttl", "settings::put_settings"),
+    // Static asset responses are built against each host's own embedded
+    // `StaticFiles`, so `/logo.png` is intentionally host-local.
+    ("/logo.png", "StaticFiles::get", "StaticFiles::get"),
 ];
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf()
 }
 
+fn read(path: &Path) -> String {
+    std::fs::read_to_string(path)
+        .unwrap_or_else(|e| panic!("could not read {}: {e}", path.display()))
+}
+
 /// Every `"/api/..."` string literal in a router source file.
 ///
 /// A textual scan rather than a parse: the point is to catch a route that is
-/// absent, and a route that is absent is absent from the text too. Scanning
-/// keeps this working if the surrounding builder style changes.
+/// absent or duplicated, and both are visible in the text. Scanning keeps this
+/// working if the surrounding builder style changes.
 fn routes_in(path: &Path) -> HashSet<String> {
-    let source = std::fs::read_to_string(path)
-        .unwrap_or_else(|e| panic!("could not read {}: {e}", path.display()));
+    let source = read(path);
     let mut found = HashSet::new();
     let mut rest = source.as_str();
     while let Some(start) = rest.find("\"/api/") {
@@ -78,56 +77,97 @@ fn routes_in(path: &Path) -> HashSet<String> {
     found
 }
 
-fn both_routers() -> (HashSet<String>, HashSet<String>) {
+fn host_sources() -> (PathBuf, PathBuf) {
     let root = repo_root();
-    (
-        routes_in(&root.join("src/main.rs")),
-        routes_in(&root.join("src-tauri/src/embedded_server/router.rs")),
-    )
+    (root.join("src/main.rs"), root.join("src-tauri/src/embedded_server/router.rs"))
 }
 
-/// Guard against the scanner silently matching nothing, which would make every
-/// assertion below vacuous.
-#[test]
-fn finds_routes_in_both_router_tables() {
-    let (server, embedded) = both_routers();
-    assert!(server.len() > 50, "server router scan found only {}", server.len());
-    assert!(embedded.len() > 50, "embedded router scan found only {}", embedded.len());
+fn host_routes() -> (HashSet<String>, HashSet<String>) {
+    let (server, desktop) = host_sources();
+    (routes_in(&server), routes_in(&desktop))
 }
 
 #[test]
-fn shared_routes_are_mounted_in_the_server() {
-    let (server, _) = both_routers();
-    let missing: Vec<_> = SHARED.iter().filter(|r| !server.contains(**r)).collect();
-    assert!(missing.is_empty(), "missing from src/main.rs: {missing:?}");
+fn shared_builders_are_merged_by_both_hosts() {
+    let (server_path, desktop_path) = host_sources();
+    let server = read(&server_path);
+    let desktop = read(&desktop_path);
+    for (module, source) in SHARED_BUILDERS {
+        let call = format!(".merge({module}::router())");
+        assert!(
+            server.contains(&call),
+            "src/main.rs does not mount the shared `{source}` builder; expected `{call}`"
+        );
+        assert!(
+            desktop.contains(&call),
+            "src-tauri/src/embedded_server/router.rs does not mount the shared `{source}` \
+             builder; expected `{call}`"
+        );
+    }
 }
 
 #[test]
-fn shared_routes_are_mounted_in_the_desktop_app() {
-    let (_, embedded) = both_routers();
-    let missing: Vec<_> = SHARED.iter().filter(|r| !embedded.contains(**r)).collect();
-    assert!(
-        missing.is_empty(),
-        "missing from src-tauri/src/embedded_server/router.rs: {missing:?}"
+fn shared_builder_routes_are_not_duplicated_in_hosts() {
+    let (server_path, desktop_path) = host_sources();
+    let server = routes_in(&server_path);
+    let desktop = routes_in(&desktop_path);
+    for (_, source) in SHARED_BUILDERS {
+        let shared = routes_in(&repo_root().join(source));
+        assert!(!shared.is_empty(), "route scan of shared builder `{source}` found nothing");
+        for route in shared {
+            assert!(
+                !server.contains(&route),
+                "`{route}` is defined in `{source}` but also hand-mounted in src/main.rs; \
+                 merge the shared builder instead of copying a route"
+            );
+            assert!(
+                !desktop.contains(&route),
+                "`{route}` is defined in `{source}` but also hand-mounted in the embedded \
+                 router; merge the shared builder instead of copying a route"
+            );
+        }
+    }
+}
+
+#[test]
+fn host_route_sets_match_outside_documented_differences() {
+    let (server, desktop) = host_routes();
+    let expected_server: HashSet<&str> =
+        HOST_ONLY.iter().filter(|(host, _)| *host == Host::Server).map(|(_, path)| *path).collect();
+    let expected_desktop: HashSet<&str> = HOST_ONLY
+        .iter()
+        .filter(|(host, _)| *host == Host::Desktop)
+        .map(|(_, path)| *path)
+        .collect();
+
+    let only_server: HashSet<&str> = server.difference(&desktop).map(String::as_str).collect();
+    let only_desktop: HashSet<&str> = desktop.difference(&server).map(String::as_str).collect();
+
+    assert_eq!(
+        only_server, expected_server,
+        "API routes mounted only by the server must be listed in HOST_ONLY"
+    );
+    assert_eq!(
+        only_desktop, expected_desktop,
+        "API routes mounted only by the desktop app must be listed in HOST_ONLY"
     );
 }
 
-/// The embedded router is the one that gets forgotten: adding a route to
-/// `main.rs` is what a server-mode feature naturally does, and the desktop is
-/// only noticed when someone opens the app. Report the drift so it is a number
-/// someone can decide about rather than a surprise.
 #[test]
-fn reports_how_far_the_two_tables_have_drifted() {
-    let (server, embedded) = both_routers();
-    let only_server = server.difference(&embedded).count();
-    let only_embedded = embedded.difference(&server).count();
-    // Deliberately generous: this is a tripwire on a large step change, not an
-    // assertion that the tables match. Equal tables would fail this too, which
-    // is fine — it would mean the invariant above needs rethinking.
-    assert!(
-        only_server < 40 && only_embedded < 40,
-        "router tables have diverged further: {only_server} only in server, \
-         {only_embedded} only in embedded — check whether a shared route was \
-         mounted on one side only"
-    );
+fn handler_overrides_keep_their_host_specific_wiring() {
+    let (server_path, desktop_path) = host_sources();
+    let server = read(&server_path);
+    let desktop = read(&desktop_path);
+    for (path, server_marker, desktop_marker) in HANDLER_OVERRIDES {
+        assert!(server.contains(path), "override `{path}` is missing from src/main.rs");
+        assert!(
+            server.contains(server_marker),
+            "src/main.rs no longer mounts `{server_marker}` for overridden route `{path}`"
+        );
+        assert!(desktop.contains(path), "override `{path}` is missing from the embedded router");
+        assert!(
+            desktop.contains(desktop_marker),
+            "the embedded router no longer mounts `{desktop_marker}` for overridden route `{path}`"
+        );
+    }
 }

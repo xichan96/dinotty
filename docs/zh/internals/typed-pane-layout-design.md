@@ -677,6 +677,7 @@ Err(e) => {
 - **`tab_layouts` 里可能存在无法解析的布局**：从快照恢复时，未知的节点类型会原样进入 `tab_layouts`。切换调用点时要为这类布局保留旧 JSON 操作作为回退，或在第 4 步把它们与可解析布局分开存放。
 - **差分测试的参照物是 `layout.rs` 里保留的 JSON 写法**（`legacy_*`）：公开的写函数已经转发到类型化实现，测试不能再拿它们当参照。`the_public_writers_agree_with_the_json_ones` 另外验证转发函数本身。
 - **写操作的输出会归一化**：分屏、插入、移动、提取、关闭 Pane 的接口返回并广播的布局都补全 `kind`、把 `direction` 存成轴。这是对外可见的变化，已写入 API 文档。
+- **没有改动树的写操作必须原样返回输入**：`purge_pane_from_layouts_locked` 靠比较“存的是什么”和“移除返回什么”来判断一个 tab 有没有变化。无变化的移除若返回归一化布局，客户端原始布局（没有 `kind`、`ratio` 是整数）就会被判为已修改——未触碰的 tab 被改写并丢掉 `title`，还会向所有客户端广播。写操作转发（`e46bbc6b`）引入过这个问题，测试套件当时没有覆盖；现在由 `closing_a_pane_leaves_the_other_tabs_alone` 守住。
 
 ### 第 0 步：样本与 spike（0.5–1 天）
 

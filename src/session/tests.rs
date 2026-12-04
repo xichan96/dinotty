@@ -595,3 +595,53 @@ fn sync_role_broadcast_is_zero_when_the_main_client_is_gone() {
         "closed clients are reaped by the broadcast"
     );
 }
+
+/// Closing a pane must not touch the other tabs. The purge that removes the
+/// pane from every layout decides whether a tab changed by comparing the
+/// stored layout with what the removal returns. A removal that normalized an
+/// untouched layout therefore made every other tab look changed: each one was
+/// rewritten without its title and broadcast to every client.
+#[test]
+fn closing_a_pane_leaves_the_other_tabs_alone() {
+    let manager = SessionManager::new();
+    // Exactly what a client sends: no `kind`, an integer ratio, a title.
+    manager.insert_tab(
+        "tab-b".to_owned(),
+        serde_json::json!({
+            "layout": {"type": "leaf", "paneId": "p-b", "title": "zsh", "ratio": 1, "zoomed": false},
+            "active_pane_id": "p-b",
+            "title": "keep me",
+        }),
+    );
+    // No stored active pane either.
+    manager.insert_tab(
+        "tab-c".to_owned(),
+        serde_json::json!({ "layout": {"type": "leaf", "paneId": "p-c"} }),
+    );
+    manager.insert_tab(
+        "tab-a".to_owned(),
+        serde_json::json!({"layout": {"type": "leaf", "paneId": "p-a"}, "active_pane_id": "p-a"}),
+    );
+    let others = ["tab-b", "tab-c"];
+    let before: Vec<serde_json::Value> = others
+        .iter()
+        .map(|tab_id| manager.tab_layouts.get(*tab_id).expect("the tab exists").clone())
+        .collect();
+    let (_, mut observer) = manager.add_sync_client();
+
+    manager.close_pane("p-a");
+
+    for (tab_id, entry) in others.iter().zip(before) {
+        assert_eq!(
+            *manager.tab_layouts.get(*tab_id).expect("the other tab survives"),
+            entry,
+            "{tab_id} is left exactly as it was"
+        );
+    }
+    let mut broadcasts = Vec::new();
+    while let Ok(message) = observer.try_recv() {
+        broadcasts.push(message);
+    }
+    assert_eq!(broadcasts.len(), 1, "only the closed tab is announced: {broadcasts:?}");
+    assert!(broadcasts[0].contains("tab_closed") && broadcasts[0].contains("tab-a"));
+}

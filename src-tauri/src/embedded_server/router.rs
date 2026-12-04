@@ -6,7 +6,7 @@ use axum::{
     routing::{any, delete, get, post, put},
     Router,
 };
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use dinotty_server::agent;
 use dinotty_server::api::clipboard;
@@ -38,6 +38,10 @@ use super::static_handlers::{
 };
 use super::StaticFiles;
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "single route table for the desktop embedded server; splitting would obscure the route map"
+)]
 pub fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/ws", get(ws::ws_handler))
@@ -255,16 +259,21 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/logo.png",
             get(|| async {
-                match StaticFiles::get("logo.png") {
-                    Some(content) => Response::builder()
-                        .header(header::CONTENT_TYPE, "image/png")
-                        .header(header::CACHE_CONTROL, "public, max-age=86400")
-                        .body(Body::from(content.data.into_owned()))
-                        .unwrap(),
-                    None => Response::builder()
-                        .status(StatusCode::NOT_FOUND)
-                        .body(Body::from("not found"))
-                        .unwrap(),
+                if let Some(content) = StaticFiles::get("logo.png") {
+                    let mut response = Response::new(Body::from(content.data.into_owned()));
+                    response.headers_mut().insert(
+                        header::CONTENT_TYPE,
+                        axum::http::HeaderValue::from_static("image/png"),
+                    );
+                    response.headers_mut().insert(
+                        header::CACHE_CONTROL,
+                        axum::http::HeaderValue::from_static("public, max-age=86400"),
+                    );
+                    response
+                } else {
+                    let mut response = Response::new(Body::from("not found"));
+                    *response.status_mut() = StatusCode::NOT_FOUND;
+                    response
                 }
             }),
         )
@@ -278,8 +287,7 @@ pub fn build_router(state: AppState) -> Router {
                 let client_ip = req
                     .extensions()
                     .get::<axum::extract::ConnectInfo<SocketAddr>>()
-                    .map(|ci| ci.ip())
-                    .unwrap_or_else(|| "127.0.0.1".parse().unwrap());
+                    .map_or_else(|| IpAddr::V4(Ipv4Addr::LOCALHOST), |ci| ci.ip());
                 auth::auth_middleware(
                     req,
                     next,
@@ -300,7 +308,7 @@ pub fn build_router(state: AppState) -> Router {
                     .headers()
                     .get(header::ORIGIN)
                     .and_then(|v| v.to_str().ok())
-                    .map(|s| s.to_string());
+                    .map(str::to_string);
                 let is_preflight = req.method() == axum::http::Method::OPTIONS;
                 let mut response =
                     if is_preflight { Response::new(Body::empty()) } else { next.run(req).await };
@@ -317,10 +325,9 @@ pub fn build_router(state: AppState) -> Router {
                     origin.filter(|_| !(is_clipboard && response.status() == StatusCode::FORBIDDEN))
                 {
                     let headers = response.headers_mut();
-                    headers.insert(
-                        header::ACCESS_CONTROL_ALLOW_ORIGIN,
-                        axum::http::HeaderValue::from_str(&origin).unwrap(),
-                    );
+                    if let Ok(value) = axum::http::HeaderValue::try_from(origin) {
+                        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, value);
+                    }
                     headers.insert(
                         header::ACCESS_CONTROL_ALLOW_CREDENTIALS,
                         axum::http::HeaderValue::from_static("true"),

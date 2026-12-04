@@ -37,16 +37,16 @@ impl Default for TrayCapabilityState {
 
 impl TrayCapabilityState {
     pub fn get(&self) -> TrayCapability {
-        self.0.lock().unwrap_or_else(|error| error.into_inner()).clone()
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     pub fn set_installed(&self, mode: TrayMode) {
-        *self.0.lock().unwrap_or_else(|error| error.into_inner()) =
+        *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
             TrayCapability::Installed { mode };
     }
 
     pub fn set_unavailable(&self, reason: String) {
-        *self.0.lock().unwrap_or_else(|error| error.into_inner()) =
+        *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
             TrayCapability::Unavailable { reason };
     }
 }
@@ -63,7 +63,7 @@ pub struct TrayMenuHandles {
 
 impl TrayMenuState {
     pub fn store(&self, handles: TrayMenuHandles) {
-        *self.handles.lock().unwrap_or_else(|error| error.into_inner()) = Some(handles);
+        *self.handles.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(handles);
     }
 }
 

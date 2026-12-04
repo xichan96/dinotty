@@ -20,12 +20,11 @@ where
     F: FnOnce() -> Result<T, String>,
 {
     if catch_panics {
-        match catch_unwind(AssertUnwindSafe(builder)) {
-            Ok(result) => result,
-            Err(_) => {
-                tracing::warn!("tray.install.panic_caught");
-                Err("tray backend panicked while loading the AppIndicator runtime".into())
-            }
+        if let Ok(result) = catch_unwind(AssertUnwindSafe(builder)) {
+            result
+        } else {
+            tracing::warn!("tray.install.panic_caught");
+            Err("tray backend panicked while loading the AppIndicator runtime".into())
         }
     } else {
         builder()

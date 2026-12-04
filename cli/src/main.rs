@@ -4,6 +4,8 @@
 //! dirs) and routes every command through the same HTTP client, so future
 //! commands only need to add a variant to [`args::Command`] and a handler.
 
+#![cfg_attr(test, allow(clippy::expect_used, clippy::unwrap_used))]
+
 mod api;
 mod args;
 mod commands;
@@ -46,6 +48,10 @@ fn main() -> ExitCode {
     }
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one arm per CLI subcommand keeps the dispatch table in a single readable place"
+)]
 fn execute(options: &args::GlobalOptions, command: Command) -> Result<(), CliError> {
     let config = Config::from_options(options)?;
     match command {

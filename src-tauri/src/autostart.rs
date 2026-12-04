@@ -321,7 +321,12 @@ fn encode_desktop_exec(path: &Path) -> Result<String, String> {
         return Err("executable path cannot be represented in a desktop entry".into());
     }
     let mut exec = String::from("\"");
-    for character in path.to_str().expect("validated UTF-8 path").chars() {
+    // `valid_text_path` already guarantees this is `Some`; binding it keeps
+    // the unreachable case on the same error path as the guard above.
+    let Some(path_text) = path.to_str() else {
+        return Err("executable path cannot be represented in a desktop entry".into());
+    };
+    for character in path_text.chars() {
         match character {
             '"' | '\\' | '`' | '$' => {
                 exec.push('\\');
@@ -948,8 +953,8 @@ mod platform {
             && image.metadata().is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
             && appdir.is_absolute()
             && appdir.is_dir()
-            && appdir.canonicalize().ok().is_some_and(|appdir| {
-                current.canonicalize().ok().is_some_and(|current| current.starts_with(appdir))
+            && appdir.canonicalize().is_ok_and(|appdir| {
+                current.canonicalize().is_ok_and(|current| current.starts_with(appdir))
             });
         if !runtime_valid {
             return invalid();

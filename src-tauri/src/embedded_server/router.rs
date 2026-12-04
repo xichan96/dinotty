@@ -50,13 +50,9 @@ pub fn build_router(state: AppState) -> Router {
         .route("/ws/plugins/:id/workspace/watch", get(plugin::plugin_workspace_watch))
         // Tab/Pane management (single source of truth in `tabs::router`).
         .merge(tabs::router())
-        .route("/api/input", post(ws::post_input))
-        // Open API - public endpoints (session cookie / global Bearer via outer auth_middleware)
-        .route("/api/sessions", get(openapi::list_sessions))
-        .route("/api/sessions/:pane_id/screen", get(openapi::get_screen))
-        .route("/api/sessions/:pane_id/scrollback", get(openapi::get_scrollback))
-        .route("/api/sessions/:pane_id/input", post(openapi::session_input))
-        .route("/api/sessions/:pane_id/resize", post(openapi::session_resize))
+        // Open API - public endpoints (session cookie / global Bearer via outer
+        // auth_middleware). Single source of truth in `openapi::router`.
+        .merge(openapi::router())
         .route("/api/settings", get(settings::get_settings).put(settings::put_settings))
         .route("/api/shells", get(dinotty_server::api::shells::get_shells))
         .route("/api/clipboard", get(clipboard::get_clipboard))

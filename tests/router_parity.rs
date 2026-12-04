@@ -29,6 +29,7 @@ const SHARED_BUILDERS: &[(&str, &str)] = &[
     ("workspace", "src/workspace/router.rs"),
     ("settings", "src/settings/router.rs"),
     ("templates", "src/templates/router.rs"),
+    ("openapi", "src/openapi.rs"),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]

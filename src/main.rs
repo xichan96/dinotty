@@ -479,13 +479,9 @@ async fn main() {
             .route("/ws/plugins/:id/workspace/watch", get(plugin::plugin_workspace_watch))
             .route("/api/notify", post(notification::post_notify))
             .route("/api/events/emit", post(events::emit_event))
-            .route("/api/input", post(ws::post_input))
-            // Open API - public endpoints (session cookie / global Bearer via outer auth_middleware)
-            .route("/api/sessions", get(openapi::list_sessions))
-            .route("/api/sessions/:pane_id/screen", get(openapi::get_screen))
-            .route("/api/sessions/:pane_id/scrollback", get(openapi::get_scrollback))
-            .route("/api/sessions/:pane_id/input", post(openapi::session_input))
-            .route("/api/sessions/:pane_id/resize", post(openapi::session_resize))
+            // Open API - public endpoints (session cookie / global Bearer via
+            // outer auth_middleware). Single source of truth in `openapi::router`.
+            .merge(openapi::router())
             // Tab/Pane management (single source of truth in `tabs::router`).
             .merge(tabs::router())
             .route("/api/auth", post(login))

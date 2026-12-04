@@ -512,7 +512,17 @@
 3. C2 剩余：`tab_layouts` 包装类型化、`layout.rs` 树操作替换、REST/WS 入口切到 `from_raw`。
 4. D1 剩余：终端 WS 下行 `ServerMsg<'a>` 含生命周期，需先 spike 再决定导出范围；前端 `protocol.ts` 按上表切换到生成物，并用 `vue-tsc` 验证收窄后的类型。
 5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
-4. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
+
+### 2026-12-04 · CI 回归修复
+
+推送 `dev` 后 CI 失败，暴露两个问题，均已修复：
+
+| 问题 | 成因 | 修复 |
+| --- | --- | --- |
+| Windows CI：`dinotty-desktop` 6 处 pedantic 错误 | A2 把 lint 策略扩到 `src-tauri`，但 `cfg(windows)` 代码在 macOS 开发机上不参与编译，本地验证覆盖不到 | `477106ef`：`autostart`、`pointer_state`、`window_actions`；其中 `window_actions` 的 `used_underscore_binding` 同样影响 Linux |
+| Linux CI：前端 `vite build` 堆内存溢出（既有） | Mermaid 使模块图膨胀，默认约 2 GB 的 V8 堆不够；`windows-ci.yml` 与 `package.yml` 早已设置 `--max-old-space-size=4096`，仅 `ci.yml` 遗漏。至少自 2026-11-15 起在 `main`/`dev` 间歇出现，且会让后端 job 整体被跳过 | `394517fc`：`ci.yml` Build 步骤对齐 |
+
+**验证边界**：本机为 macOS，没有 Windows MSVC 工具链，也没有 GTK/WebKit 与 musl 交叉编译所需的 C 工具链（`ring` 无法为 musl 构建），因此 `cfg(windows)` 与 `cfg(target_os = "linux")` 代码只能靠 CI 验证。本节两处修复已通过 `rustfmt` 解析检查和 macOS clippy；对 Linux 专属代码（`autostart.rs` 的 Linux 模块、`session/ledger.rs`）做了人工审查，未发现其他违规。改动 lint 策略或平台专属代码后，应以 Windows CI 与 Linux 后端 job 的结果为准。
 
 ---
 

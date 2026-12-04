@@ -9,12 +9,15 @@ mod git_changes;
 mod handlers;
 mod preview_ws;
 mod remote;
+mod router;
 mod search;
 mod syntax;
 mod types;
 mod upload;
 mod util;
 mod viewer;
+
+pub use router::router;
 
 pub use git::{
     workspace_git_diff, workspace_git_revert_lines, workspace_git_stage_lines,

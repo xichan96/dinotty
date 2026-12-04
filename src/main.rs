@@ -526,46 +526,9 @@ async fn main() {
                     .put(templates::update_template)
                     .delete(templates::delete_template),
             )
-            .route("/api/workspace/resolve", get(workspace::workspace_resolve))
-            .route("/api/workspace/resolve_abs", get(workspace::workspace_resolve_abs))
-            .route("/api/workspace/list", get(workspace::workspace_list))
-            .route("/api/workspace/meta", get(workspace::workspace_meta))
-            .route("/api/workspace/raw", get(workspace::workspace_raw))
-            // Token for the sandboxed HTML preview's own asset loads; the
-            // companion reader is `/preview-ws/:token/*path`, mounted below the
-            // auth layer because a sandboxed frame cannot carry the cookie.
-            .route("/api/workspace/preview-token", post(workspace::workspace_preview_token))
-            .merge(
-                Router::new()
-                    .route("/api/workspace/upload", post(workspace::workspace_upload))
-                    .layer(axum::extract::DefaultBodyLimit::max(512 * 1024 * 1024)),
-            )
-            .merge(
-                Router::new()
-                    .route(
-                        "/api/uploads",
-                        post(workspace::workspace_uploads).get(workspace::uploads_status),
-                    )
-                    .layer(axum::extract::DefaultBodyLimit::max(2 * 1024 * 1024 * 1024)),
-            )
-            .route("/api/uploads/clear", post(workspace::uploads_clear))
-            .route("/api/uploads/adopt", post(workspace::uploads_adopt))
-            .route("/api/uploads/default-dir", get(workspace::uploads_default_dir))
-            .route("/api/workspace/create", post(workspace::workspace_create_entry))
-            .route("/api/workspace/file", put(workspace::workspace_put_file))
-            .route("/api/workspace/delete", delete(workspace::workspace_delete))
-            .route("/api/workspace/rename", post(workspace::workspace_rename))
-            .route("/api/workspace/move", post(workspace::workspace_move))
-            .route("/api/workspace/git-status", get(workspace::workspace_git_status))
-            .route("/api/workspace/git-diff", get(workspace::workspace_git_diff))
-            .route("/api/workspace/git-changes", get(workspace::workspace_git_changes))
-            .route("/api/workspace/git-file-diff", get(workspace::workspace_git_file_diff))
-            .route("/api/workspace/reveal", get(workspace::workspace_reveal))
-            .route("/api/workspace/cwd", get(workspace::workspace_cwd))
-            .route("/api/workspace/git-stage-lines", post(workspace::workspace_git_stage_lines))
-            .route("/api/workspace/git-revert-lines", post(workspace::workspace_git_revert_lines))
-            .route("/api/workspace/syntax-check", post(workspace::workspace_syntax_check))
-            .route("/api/workspace/search", post(workspace::workspace_search))
+            // Workspace files, uploads, git and search (single source of truth
+            // in `workspace::router`).
+            .merge(workspace::router())
             // Workspace management
             .route(
                 "/api/workspaces",

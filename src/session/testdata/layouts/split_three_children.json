@@ -1,0 +1,32 @@
+{
+  "type": "split",
+  "id": "s-three",
+  "direction": "horizontal",
+  "children": [
+    {
+      "type": "leaf",
+      "paneId": "p1",
+      "title": "zsh",
+      "ratio": 0.5,
+      "zoomed": false
+    },
+    {
+      "type": "leaf",
+      "paneId": "p2",
+      "title": "zsh",
+      "ratio": 0.2,
+      "zoomed": false
+    },
+    {
+      "type": "leaf",
+      "kind": "web",
+      "paneId": "p3",
+      "title": "Preview",
+      "ratio": 0.3,
+      "zoomed": false,
+      "url": "http://localhost:3000",
+      "sourcePaneId": "p1"
+    }
+  ],
+  "ratios": [0.5, 0.2, 0.3]
+}

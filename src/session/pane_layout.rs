@@ -313,6 +313,286 @@ impl PaneLayout {
         }
         Ok(())
     }
+
+    /// Every leaf in display order.
+    #[must_use]
+    pub fn leaves(&self) -> Vec<&LeafPane> {
+        let mut out = Vec::new();
+        self.collect_leaves(&mut out);
+        out
+    }
+
+    fn collect_leaves<'a>(&'a self, out: &mut Vec<&'a LeafPane>) {
+        match self {
+            Self::Leaf(leaf) => out.push(leaf),
+            Self::Split(split) => split.children.iter().for_each(|child| child.collect_leaves(out)),
+        }
+    }
+
+    /// The leaves that own a PTY: `kind` is `terminal` or absent.
+    #[must_use]
+    pub fn terminal_leaves(&self) -> Vec<&LeafPane> {
+        self.leaves().into_iter().filter(|leaf| leaf.is_terminal()).collect()
+    }
+
+    /// The first leaf's pane id in display order.
+    #[must_use]
+    pub fn first_leaf_id(&self) -> Option<&str> {
+        match self {
+            Self::Leaf(leaf) => Some(&leaf.pane_id),
+            Self::Split(split) => split.children.iter().find_map(Self::first_leaf_id),
+        }
+    }
+
+    /// Whether any leaf carries `pane_id`. A split never has one of its own,
+    /// but a stray `paneId` kept in its passthrough fields still counts, as it
+    /// did when the tree was plain JSON.
+    #[must_use]
+    pub fn has_pane(&self, pane_id: &str) -> bool {
+        match self {
+            Self::Leaf(leaf) => leaf.pane_id == pane_id,
+            Self::Split(split) => {
+                split.extra.get("paneId").and_then(serde_json::Value::as_str) == Some(pane_id)
+                    || split.children.iter().any(|child| child.has_pane(pane_id))
+            }
+        }
+    }
+
+    /// The leaf with `pane_id`, if present.
+    #[must_use]
+    pub fn find_leaf(&self, pane_id: &str) -> Option<&LeafPane> {
+        self.leaves().into_iter().find(|leaf| leaf.pane_id == pane_id)
+    }
+
+    /// A copy of the leaf with `pane_id`, as a whole node so that it can be
+    /// inserted somewhere else. It is a [`PaneLayout`] and not a bare
+    /// [`LeafPane`] because the `type` tag lives on this enum: serializing the
+    /// struct on its own would produce a node no client can recognise.
+    #[must_use]
+    pub fn extract_leaf(&self, pane_id: &str) -> Option<Self> {
+        self.find_leaf(pane_id).cloned().map(Self::Leaf)
+    }
+
+    /// Removes `pane_id` from this subtree. Returns `None` when nothing is
+    /// left, which happens when the removed leaf was the whole tree.
+    ///
+    /// A split left with one child collapses to that child. A split that keeps
+    /// at least two children has its `ratios` divided evenly, but the leaves'
+    /// own `ratio` fields are not updated; and when a nested split collapses,
+    /// the parent's child count does not change, so its `ratios` are kept.
+    /// Both match the JSON implementation this replaces.
+    #[must_use]
+    pub fn remove(self, pane_id: &str) -> Option<Self> {
+        match self {
+            Self::Leaf(leaf) => (leaf.pane_id != pane_id).then_some(Self::Leaf(leaf)),
+            Self::Split(split) => {
+                let previous_len = split.children.len();
+                let children: Vec<Self> =
+                    split.children.into_iter().filter_map(|child| child.remove(pane_id)).collect();
+                let len = children.len();
+                match len {
+                    0 => None,
+                    // Same count: a nested split may have collapsed, so the
+                    // children are replaced but the ratios are kept.
+                    len if len == previous_len => {
+                        Some(Self::Split(SplitPane { children, ..split }))
+                    }
+                    // A single child is a degenerate split: collapse to it.
+                    1 => children.into_iter().next(),
+                    _ => {
+                        let ratio = equal_ratio(len);
+                        Some(Self::Split(SplitPane { children, ratios: vec![ratio; len], ..split }))
+                    }
+                }
+            }
+        }
+    }
+
+    /// Splits the target leaf in two and puts `new_leaf` after it, returning
+    /// whether the target was found. An absent target leaves the tree as it
+    /// was, which is also what the JSON implementation did.
+    pub fn insert_leaf(
+        &mut self,
+        target_pane_id: &str,
+        direction: SplitDirection,
+        new_leaf: LeafPane,
+    ) -> bool {
+        self.insert(target_pane_id, direction, InsertSide::After, Self::Leaf(new_leaf))
+    }
+
+    /// Splits the target leaf in two and puts `subtree` on the given side of
+    /// it, keeping the subtree's inner structure. Returns whether the target
+    /// was found; an absent target leaves the tree as it was.
+    pub fn insert_subtree(
+        &mut self,
+        target_pane_id: &str,
+        direction: SplitDirection,
+        side: InsertSide,
+        subtree: Self,
+    ) -> bool {
+        self.insert(target_pane_id, direction, side, subtree)
+    }
+
+    fn insert(
+        &mut self,
+        target_pane_id: &str,
+        direction: SplitDirection,
+        side: InsertSide,
+        node: Self,
+    ) -> bool {
+        match self {
+            Self::Leaf(leaf) => {
+                if leaf.pane_id != target_pane_id {
+                    return false;
+                }
+                let existing = Self::Leaf(leaf.clone());
+                let (first, second) = match side {
+                    InsertSide::Before => (node, existing),
+                    InsertSide::After => (existing, node),
+                };
+                *self = Self::Split(SplitPane::pair(direction, first, second));
+                true
+            }
+            Self::Split(split) => split.insert_descendant(target_pane_id, direction, side, &node),
+        }
+    }
+
+    /// Writes the share of the parent that a child takes up. The JSON
+    /// implementation set a `ratio` key on every child, split or leaf; a
+    /// split's copy lands in its passthrough fields.
+    fn set_ratio_field(&mut self, ratio: f64) {
+        match self {
+            Self::Leaf(leaf) => leaf.ratio = ratio,
+            Self::Split(split) => {
+                split.extra.insert("ratio".to_owned(), serde_json::Value::from(ratio));
+            }
+        }
+    }
+}
+
+impl LeafPane {
+    /// A terminal leaf as [`PaneLayout::insert_leaf`] creates one. It carries
+    /// no `kind`, matching the leaves the JSON implementation wrote.
+    #[must_use]
+    pub fn new_terminal(
+        pane_id: impl Into<String>,
+        title: impl Into<String>,
+        shell_type: Option<String>,
+    ) -> Self {
+        Self {
+            kind: None,
+            pane_id: pane_id.into(),
+            title: title.into(),
+            shell_type,
+            ratio: 1.0,
+            zoomed: false,
+            plugin_id: None,
+            path: None,
+            url: None,
+            source_pane_id: None,
+            cwd: None,
+            extra: serde_json::Map::new(),
+        }
+    }
+
+    /// Whether the leaf owns a PTY: `kind` is `terminal` or absent.
+    #[must_use]
+    pub fn is_terminal(&self) -> bool {
+        self.kind.as_ref().is_none_or(PaneKind::is_terminal)
+    }
+}
+
+impl SplitPane {
+    /// A new two-child split with even ratios and a fresh id.
+    #[must_use]
+    fn pair(direction: SplitDirection, first: PaneLayout, second: PaneLayout) -> Self {
+        Self {
+            id: Some(uuid::Uuid::new_v4().to_string()),
+            direction,
+            children: vec![first, second],
+            ratios: vec![0.5, 0.5],
+            extra: serde_json::Map::new(),
+        }
+    }
+
+    /// The split-level half shared by both insert operations.
+    fn insert_descendant(
+        &mut self,
+        target_pane_id: &str,
+        direction: SplitDirection,
+        side: InsertSide,
+        node: &PaneLayout,
+    ) -> bool {
+        let parent_axis = self.direction;
+        let mut children = Vec::with_capacity(self.children.len());
+        let mut found = false;
+        for mut child in std::mem::take(&mut self.children) {
+            // Every child is searched, including the ones after the hit.
+            let child_changed = child.insert(target_pane_id, direction, side, node.clone());
+            let changed = found || child_changed;
+            found |= changed;
+            // A child that became a split along the parent's axis is spliced
+            // into the parent instead of nesting one level deeper. Because
+            // `changed` is sticky, a same-axis sibling after the hit is
+            // spliced too even though it was not touched. The JSON
+            // implementation behaved the same way, and this keeps the two
+            // equivalent while call sites move over.
+            match child {
+                PaneLayout::Split(inner) if changed && inner.direction == parent_axis => {
+                    children.extend(inner.children);
+                }
+                other => children.push(other),
+            }
+        }
+        if !found {
+            self.children = children;
+            return false;
+        }
+        let len = children.len();
+        let ratio = equal_ratio(len);
+        for child in &mut children {
+            child.set_ratio_field(ratio);
+        }
+        self.children = children;
+        self.ratios = vec![ratio; len];
+        true
+    }
+}
+
+impl SplitDirection {
+    /// Reads the axis from the positional word a client sends. Unknown words
+    /// fall back to horizontal, as the JSON implementation did.
+    #[must_use]
+    pub fn from_position(position: &str) -> Self {
+        match position {
+            "top" | "bottom" | "vertical" => Self::Vertical,
+            _ => Self::Horizontal,
+        }
+    }
+
+    /// Reads which side of the target a positional word puts a node on.
+    #[must_use]
+    pub fn side_for(position: &str) -> InsertSide {
+        match position {
+            "left" | "top" => InsertSide::Before,
+            _ => InsertSide::After,
+        }
+    }
+}
+
+/// An even share for `len` children, computed the way the JSON implementation
+/// did so the resulting numbers are identical.
+fn equal_ratio(len: usize) -> f64 {
+    1.0 / f64::from(u32::try_from(len).unwrap_or(1))
+}
+
+/// Where an inserted node goes relative to the target leaf.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InsertSide {
+    /// `left` / `top`.
+    Before,
+    /// `right` / `bottom`.
+    After,
 }
 
 /// Snapshot storage wrapper: typed when parseable, otherwise the original JSON

@@ -1,0 +1,9 @@
+{
+  "type": "leaf",
+  "kind": "plugin",
+  "paneId": "pane-plugin",
+  "title": "Monitor",
+  "ratio": 1,
+  "zoomed": false,
+  "pluginId": "monitor"
+}

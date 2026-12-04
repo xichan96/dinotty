@@ -1,0 +1,56 @@
+{
+  "type": "split",
+  "id": "s-root",
+  "direction": "horizontal",
+  "children": [
+    {
+      "type": "leaf",
+      "kind": "terminal",
+      "paneId": "p1",
+      "title": "zsh",
+      "shell_type": "zsh",
+      "ratio": 0.25,
+      "zoomed": false
+    },
+    {
+      "type": "split",
+      "id": "s-inner",
+      "direction": "vertical",
+      "children": [
+        {
+          "type": "leaf",
+          "paneId": "p2",
+          "title": "zsh",
+          "ratio": 0.3,
+          "zoomed": false
+        },
+        {
+          "type": "split",
+          "id": "s-inner-2",
+          "direction": "horizontal",
+          "children": [
+            {
+              "type": "leaf",
+              "kind": "plugin",
+              "paneId": "p3",
+              "title": "Monitor",
+              "ratio": 0.5,
+              "zoomed": false,
+              "pluginId": "monitor"
+            },
+            {
+              "type": "leaf",
+              "paneId": "p4",
+              "title": "zsh",
+              "ratio": 0.5,
+              "zoomed": true
+            }
+          ],
+          "ratios": [0.5, 0.5]
+        }
+      ],
+      "ratios": [0.3, 0.7]
+    }
+  ],
+  "ratios": [0.25, 0.75]
+}

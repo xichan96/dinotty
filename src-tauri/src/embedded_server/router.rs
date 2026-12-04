@@ -3,7 +3,7 @@ use axum::{
     extract::State as AxumState,
     http::{header, Response, StatusCode},
     middleware,
-    routing::{any, delete, get, post, put},
+    routing::{delete, get, post, put},
     Router,
 };
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -122,21 +122,9 @@ pub fn build_router(state: AppState) -> Router {
                     token::sessions_token_middleware,
                 )),
         )
-        .route("/api/proxy", any(proxy::external_proxy_handler))
-        // One wildcard handler: the canonical form puts the upstream origin in
-        // a single opaque segment, so a `:port` pattern would capture it and
-        // reject the URL before parsing. Keep in sync with `src/main.rs`.
-        .route("/preview", any(proxy::proxy_handler_wildcard))
-        .route("/preview/", any(proxy::proxy_handler_wildcard))
-        .route("/preview/*path", any(proxy::proxy_handler_wildcard))
-        // Token-authenticated reader for the sandboxed HTML preview; see
-        // dinotty_server::workspace::preview_ws.
-        .route("/preview-ws/:token/*path", get(workspace::serve_preview_asset))
-        // Keep in sync with `src/main.rs` - this route table is a separate copy
-        // because `src-tauri` is not part of the lib.
-        .route("/__srv/:id", any(proxy::relay_dispatch_handler))
-        .route("/__srv/:id/", any(proxy::relay_dispatch_handler))
-        .route("/__srv/:id/*rest", any(proxy::relay_dispatch_handler))
+        // External proxy, preview and hub-relay routes (single source of truth
+        // in `proxy::router`).
+        .merge(proxy::router())
         .route(
             "/api/remote-servers",
             get(settings::get_remote_servers).put(settings::put_remote_servers),

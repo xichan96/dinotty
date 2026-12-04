@@ -3,6 +3,7 @@ mod inject;
 mod relay;
 mod response;
 mod rewrite;
+mod router;
 mod websocket;
 
 use axum::{
@@ -20,6 +21,8 @@ use std::time::Duration;
 
 use crate::auth::session::SessionStore;
 use crate::settings::SettingsState;
+
+pub use router::router;
 
 pub use external::external_proxy_handler;
 // The private-address guard, reused by any route that fetches a URL the client

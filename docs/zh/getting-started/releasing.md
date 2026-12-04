@@ -45,28 +45,34 @@ git switch -c chore/bump-version-0.19.0
 只修改根 `Cargo.toml` 中的 `[workspace.package].version`。然后让 Cargo 更新 lockfile，并运行统一版本检查：
 
 ```bash
-cargo metadata --no-deps --format-version 1 > /dev/null
-cargo metadata --locked --no-deps --format-version 1 > /dev/null
+cargo metadata --offline --format-version 1 > /dev/null
+cargo metadata --locked --format-version 1 > /dev/null
 python3 scripts/check-workspace-version.py
+git diff --stat
 ```
 
 Windows PowerShell：
 
 ```powershell
-cargo metadata --no-deps --format-version 1 | Out-Null
-cargo metadata --locked --no-deps --format-version 1 | Out-Null
+cargo metadata --offline --format-version 1 | Out-Null
+cargo metadata --locked --format-version 1 | Out-Null
 python scripts/check-workspace-version.py
+git diff --stat
 ```
 
-脚本应只输出不带 `v` 的版本号，例如 `0.19.0`。正常版本 PR 只应包含 `Cargo.toml` 和 `Cargo.lock` 的版本变化；不要顺带升级依赖，也不要修改 `src-tauri/Cargo.toml` 或 `src-tauri/tauri.conf.json` 来重复声明版本。
+脚本应只输出不带 `v` 的版本号，例如 `0.19.0`，`git diff --stat` 应显示 `Cargo.toml` 改了 1 行、`Cargo.lock` 改了 3 行，即三个 workspace 包的版本。正常版本 PR 只应包含这些版本变化；不要顺带升级依赖，也不要修改 `src-tauri/Cargo.toml` 或 `src-tauri/tauri.conf.json` 来重复声明版本。
+
+> **更新 lockfile 时不要带 `--no-deps`。** 带上它，`cargo metadata` 根本不会写 `Cargo.lock`。版本脚本照样通过（它也用了 `--no-deps`），随后第一次完整的 `cargo metadata --locked` 会因为 lockfile 过期而失败，发布构建就卡在那里。`--offline` 让解析不访问网络，因此不会改动任何依赖。
 
 按照贡献规范完成全部检查：
 
 ```bash
-cargo fmt --check
-cargo clippy -- -D warnings
-cargo test --workspace
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --all-targets
+bash scripts/check-generated-types.sh
 cd frontend
+pnpm lint
 pnpm exec vue-tsc --noEmit
 pnpm test
 ```

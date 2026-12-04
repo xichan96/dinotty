@@ -45,28 +45,34 @@ git switch -c chore/bump-version-0.19.0
 Only change `[workspace.package].version` in the root `Cargo.toml`. Then let Cargo update the lockfile and run the unified version check:
 
 ```bash
-cargo metadata --no-deps --format-version 1 > /dev/null
-cargo metadata --locked --no-deps --format-version 1 > /dev/null
+cargo metadata --offline --format-version 1 > /dev/null
+cargo metadata --locked --format-version 1 > /dev/null
 python3 scripts/check-workspace-version.py
+git diff --stat
 ```
 
 Windows PowerShell:
 
 ```powershell
-cargo metadata --no-deps --format-version 1 | Out-Null
-cargo metadata --locked --no-deps --format-version 1 | Out-Null
+cargo metadata --offline --format-version 1 | Out-Null
+cargo metadata --locked --format-version 1 | Out-Null
 python scripts/check-workspace-version.py
+git diff --stat
 ```
 
-The script must print only the version without the `v` prefix, for example `0.19.0`. A normal version PR should contain only the version changes in `Cargo.toml` and `Cargo.lock`. Do not upgrade dependencies at the same time, and do not add duplicate versions to `src-tauri/Cargo.toml` or `src-tauri/tauri.conf.json`.
+The script must print only the version without the `v` prefix, for example `0.19.0`, and `git diff --stat` should show one line changed in `Cargo.toml` and three in `Cargo.lock`: the versions of the three workspace packages. A normal version PR should contain only those version changes. Do not upgrade dependencies at the same time, and do not add duplicate versions to `src-tauri/Cargo.toml` or `src-tauri/tauri.conf.json`.
+
+> **Leave `--no-deps` out of the lockfile step.** With it, `cargo metadata` never writes `Cargo.lock`. The version script still passes, because it uses `--no-deps` as well, and the first full `cargo metadata --locked` then fails on the stale lockfile, which is where a release build stops. `--offline` keeps the resolve off the network, so no dependency moves.
 
 Run all checks required by the contribution guide:
 
 ```bash
-cargo fmt --check
-cargo clippy -- -D warnings
-cargo test --workspace
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --all-targets
+bash scripts/check-generated-types.sh
 cd frontend
+pnpm lint
 pnpm exec vue-tsc --noEmit
 pnpm test
 ```

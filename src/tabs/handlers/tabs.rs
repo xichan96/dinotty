@@ -66,7 +66,7 @@ pub async fn set_tab_workspace(
     Path(tab_id): Path<String>,
     Json(req): Json<SetTabWorkspaceRequest>,
 ) -> impl IntoResponse {
-    if !manager.tab_layouts.contains_key(&tab_id) {
+    if !manager.has_tab(&tab_id) {
         return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" })))
             .into_response();
     }

@@ -32,20 +32,17 @@ impl TabLayoutEntry {
     /// Reads the entry the way the JSON readers always did: a missing `layout`
     /// key is `None`, a `layout` that is not a tree is kept as it is, and a
     /// `active_pane_id` or `title` that is not a string counts as absent.
+    /// Whatever else the object carried is passed through in `extra`.
     #[must_use]
-    pub fn from_value(value: &Value) -> Self {
-        let extra = value.as_object().map_or_else(Map::new, |object| {
-            object
-                .iter()
-                .filter(|(key, _)| !matches!(key.as_str(), LAYOUT | ACTIVE_PANE_ID | TITLE))
-                .map(|(key, value)| (key.clone(), value.clone()))
-                .collect()
-        });
+    pub fn from_value(value: Value) -> Self {
+        let Value::Object(mut object) = value else {
+            return Self { layout: None, active_pane_id: None, title: None, extra: Map::new() };
+        };
         Self {
-            layout: value.get(LAYOUT).cloned().map(StoredTabLayout::from_value),
-            active_pane_id: string_at(value, ACTIVE_PANE_ID),
-            title: string_at(value, TITLE),
-            extra,
+            layout: object.remove(LAYOUT).map(StoredTabLayout::from_value),
+            active_pane_id: object.remove(ACTIVE_PANE_ID).as_ref().and_then(string_of),
+            title: object.remove(TITLE).as_ref().and_then(string_of),
+            extra: object,
         }
     }
 
@@ -62,6 +59,13 @@ impl TabLayoutEntry {
             out.insert(TITLE.to_owned(), json!(title));
         }
         Value::Object(out)
+    }
+
+    /// The same tab with another layout and active pane. The title and every
+    /// other key the entry carries stay as they are.
+    #[must_use]
+    pub fn with_layout(&self, layout: StoredTabLayout, active_pane_id: Option<String>) -> Self {
+        Self { layout: Some(layout), active_pane_id, ..self.clone() }
     }
 
     /// The layout as JSON, or `None` when the tab has none.
@@ -115,8 +119,8 @@ impl TabLayoutEntry {
     }
 }
 
-fn string_at(value: &Value, key: &str) -> Option<String> {
-    value.get(key).and_then(Value::as_str).map(str::to_owned)
+fn string_of(value: &Value) -> Option<String> {
+    value.as_str().map(str::to_owned)
 }
 
 #[cfg(test)]
@@ -129,7 +133,7 @@ mod tests {
 
     #[test]
     fn a_tab_without_a_layout_key_has_no_layout() {
-        let bare = TabLayoutEntry::from_value(&json!({ "active_pane_id": "p1" }));
+        let bare = TabLayoutEntry::from_value(json!({ "active_pane_id": "p1" }));
         assert!(bare.layout.is_none());
         assert!(bare.layout_json().is_none());
         assert_eq!(bare.active_pane_id.as_deref(), Some("p1"));
@@ -137,13 +141,13 @@ mod tests {
         assert!(matches!(bare.leaf_ids().as_slice(), []));
         assert!(!bare.has_pane("p1"), "a pane is looked up in leaves, not in the active pane");
 
-        let nothing = TabLayoutEntry::from_value(&json!({ "active_pane_id": null }));
+        let nothing = TabLayoutEntry::from_value(json!({ "active_pane_id": null }));
         assert_eq!(nothing.focus_pane(), None, "no active pane and no layout to fall back to");
     }
 
     #[test]
     fn the_active_pane_wins_over_the_first_leaf() {
-        let typed = TabLayoutEntry::from_value(&entry(json!({
+        let typed = TabLayoutEntry::from_value(entry(json!({
             "type": "split", "id": "s", "direction": "horizontal",
             "children": [{"type": "leaf", "paneId": "p1"}, {"type": "leaf", "paneId": "p2"}],
             "ratios": [0.5, 0.5]
@@ -157,7 +161,7 @@ mod tests {
     /// An older client may leave `active_pane_id` out; the first leaf is used.
     #[test]
     fn without_an_active_pane_the_first_leaf_is_the_focus() {
-        let typed = TabLayoutEntry::from_value(&json!({
+        let typed = TabLayoutEntry::from_value(json!({
             "layout": {"type": "leaf", "paneId": "p1"}, "active_pane_id": null
         }));
         assert_eq!(typed.active_pane_id, None);
@@ -172,7 +176,7 @@ mod tests {
             "children": [{"type": "leaf", "paneId": "p1"}, {"type": "leaf", "paneId": "p1"}],
             "ratios": [0.5, 0.5]
         });
-        let typed = TabLayoutEntry::from_value(&entry(duplicated));
+        let typed = TabLayoutEntry::from_value(entry(duplicated));
         assert!(typed.layout.as_ref().is_some_and(|layout| layout.parsed().is_none()));
         assert_eq!(typed.leaf_ids(), ["p1", "p1"]);
         assert_eq!(typed.focus_pane().as_deref(), Some("p2"));
@@ -180,11 +184,11 @@ mod tests {
 
     #[test]
     fn a_title_is_kept_and_a_missing_one_stays_absent() {
-        let named = TabLayoutEntry::from_value(&json!({ "layout": {}, "title": "build" }));
+        let named = TabLayoutEntry::from_value(json!({ "layout": {}, "title": "build" }));
         assert_eq!(named.title.as_deref(), Some("build"));
         assert_eq!(named.to_value()["title"], "build");
 
-        let nameless = TabLayoutEntry::from_value(&json!({ "layout": {} }));
+        let nameless = TabLayoutEntry::from_value(json!({ "layout": {} }));
         assert_eq!(nameless.title, None);
         assert!(nameless.to_value().get("title").is_none());
     }
@@ -193,7 +197,7 @@ mod tests {
     #[test]
     fn unknown_keys_are_passed_through() {
         let raw = json!({ "layout": {"type": "leaf", "paneId": "p1"}, "future": [1, 2] });
-        let round = TabLayoutEntry::from_value(&raw).to_value();
+        let round = TabLayoutEntry::from_value(raw).to_value();
         assert_eq!(round["future"], json!([1, 2]));
         assert_eq!(round["layout"]["paneId"], "p1");
     }
@@ -202,7 +206,7 @@ mod tests {
     /// sessions.
     #[test]
     fn terminal_leaves_leave_out_plugin_panes() {
-        let typed = TabLayoutEntry::from_value(&entry(json!({
+        let typed = TabLayoutEntry::from_value(entry(json!({
             "type": "split", "id": "s", "direction": "vertical",
             "children": [
                 {"type": "leaf", "paneId": "term"},

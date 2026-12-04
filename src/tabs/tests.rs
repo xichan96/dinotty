@@ -315,7 +315,14 @@ mod update_layout_route {
 
         assert_eq!(status, StatusCode::OK);
         assert_eq!(global_active(&manager).as_deref(), Some("pane-a"));
-        assert_eq!(manager.tab_layouts.get("tab-1").expect("layout")["layout"]["paneId"], "pane-b");
+        assert_eq!(
+            manager
+                .tab_layout_entry("tab-1")
+                .expect("the tab survives")
+                .layout_json()
+                .expect("layout")["paneId"],
+            "pane-b"
+        );
     }
 
     #[tokio::test]
@@ -346,7 +353,11 @@ mod update_layout_route {
 
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(global_active(&manager).as_deref(), Some("pane-a"));
-        let stored = &manager.tab_layouts.get("tab-1").expect("layout")["layout"];
+        let stored = manager
+            .tab_layout_entry("tab-1")
+            .expect("the tab survives")
+            .layout_json()
+            .expect("layout");
         assert_eq!(stored["type"], "leaf");
         assert_eq!(stored["paneId"], "pane-a");
     }
@@ -364,10 +375,12 @@ mod update_layout_route {
         assert_eq!(status, StatusCode::BAD_REQUEST);
     }
 
-    /// Shapes that older clients still send keep being accepted, and the
-    /// client's JSON is stored as sent: validation does not rewrite it.
+    /// Shapes that older clients still send keep being accepted. What is stored
+    /// is the typed tree, so the layout reads back normalized: the direction is
+    /// the axis, a terminal leaf carries its `kind`, and missing ratios are
+    /// filled in.
     #[tokio::test]
-    async fn legacy_layout_shapes_are_accepted_unchanged() {
+    async fn legacy_layout_shapes_are_accepted_and_read_back_normalized() {
         let manager = manager_with_tab();
 
         let status = put_layout(
@@ -377,9 +390,14 @@ mod update_layout_route {
         .await;
 
         assert_eq!(status, StatusCode::OK);
-        let stored = &manager.tab_layouts.get("tab-1").expect("layout")["layout"];
-        assert_eq!(stored["direction"], "top");
-        assert!(stored["children"][0].get("kind").is_none(), "kind is not filled in");
-        assert!(stored.get("ratios").is_none(), "ratios are not synthesised");
+        let stored = manager
+            .tab_layout_entry("tab-1")
+            .expect("the tab survives")
+            .layout_json()
+            .expect("layout");
+        assert_eq!(stored["direction"], "vertical");
+        assert_eq!(stored["children"][0]["kind"], "terminal");
+        assert_eq!(stored["ratios"], serde_json::json!([0.5, 0.5]));
+        assert_eq!(stored["children"][1]["paneId"], "pane-b", "the leaves are kept");
     }
 }

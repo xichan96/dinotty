@@ -1099,6 +1099,6 @@ mod pty_spawn_tests {
 
         assert_eq!(error.code, "session_unavailable");
         assert!(manager.sessions.is_empty());
-        assert!(manager.tab_layouts.is_empty());
+        assert_eq!(manager.tab_count(), 0);
     }
 }

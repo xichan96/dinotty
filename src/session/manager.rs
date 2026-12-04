@@ -1,7 +1,5 @@
-use super::layout::{
-    collect_leaf_pane_ids, collect_terminal_leaf_pane_ids, ensure_leaf_kind, first_leaf_id,
-    layout_has_pane, remove_pane_from_layout,
-};
+use super::layout::{collect_leaf_pane_ids, first_leaf_id};
+use super::pane_layout::Removal;
 use super::tab_entry::TabLayoutEntry;
 #[cfg(test)]
 use super::types::SessionStatus;
@@ -88,7 +86,10 @@ pub struct SessionManager {
     pub sessions: DashMap<String, Arc<Session>>,
     pub sync_clients: Arc<Mutex<Vec<SyncClient>>>,
     pub active_pane_id: Arc<Mutex<Option<String>>>,
-    pub tab_layouts: DashMap<String, serde_json::Value>,
+    /// What each tab stores, keyed by tab id. Read it through
+    /// [`Self::tab_layout_entry`] and the accessors beside it rather than by
+    /// walking the map, so no guard is held across a write.
+    pub(crate) tab_layouts: DashMap<String, TabLayoutEntry>,
     /// Explicit tab→workspace assignments. A tab absent from this map has no
     /// explicit assignment and falls back to SSH params / cwd attribution.
     /// Kept out of `tab_layouts` because layout JSON is rewritten wholesale by
@@ -249,7 +250,7 @@ impl SessionManager {
     /// most recent state is persisted without waiting for the debounce window.
     pub fn flush_snapshot_sync(&self) {
         let store = super::snapshot::SessionSnapshotStore::new();
-        let tab_count = self.tab_layouts.len();
+        let tab_count = self.tab_count();
         let session_count = self.sessions.len();
         info!(tab_count, session_count, "flush_snapshot_sync: writing session.json");
         if let Err(e) = store.build_and_save(self) {
@@ -276,12 +277,16 @@ impl SessionManager {
     }
 
     fn insert_tab_locked(&self, tab_id: String, value: serde_json::Value) {
+        self.store_tab_locked(tab_id, TabLayoutEntry::from_value(value));
+    }
+
+    fn store_tab_locked(&self, tab_id: String, entry: TabLayoutEntry) {
         let mut order = self.tab_order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if !order.contains(&tab_id) {
             order.push(tab_id.clone());
         }
         drop(order);
-        self.tab_layouts.insert(tab_id, value);
+        self.tab_layouts.insert(tab_id, entry);
         self.schedule_snapshot();
     }
 
@@ -441,14 +446,12 @@ impl SessionManager {
 
     pub fn rename_tab(&self, tab_id: &str, title: &str) -> bool {
         let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(mut entry) = self.tab_layouts.get_mut(tab_id) {
-            if let Some(obj) = entry.as_object_mut() {
-                obj.insert("title".to_string(), serde_json::Value::String(title.to_string()));
-                self.schedule_snapshot();
-                return true;
-            }
-        }
-        false
+        let Some(mut entry) = self.tab_layouts.get_mut(tab_id) else {
+            return false;
+        };
+        entry.title = Some(title.to_owned());
+        self.schedule_snapshot();
+        true
     }
 
     /// Apply a client-provided tab order. Unknown ids are dropped and tabs
@@ -580,33 +583,36 @@ impl SessionManager {
     /// Used to prevent creating fallback PTY sessions for SSH panes.
     pub fn is_pane_in_any_tab(&self, pane_id: &str) -> bool {
         let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        for entry in &self.tab_layouts {
-            if let Some(layout) = entry.value().get("layout") {
-                if layout_has_pane(layout, pane_id) {
-                    return true;
-                }
-            }
-        }
-        false
+        self.tab_layouts.iter().any(|entry| entry.value().has_pane(pane_id))
     }
 
     fn is_pane_referenced_by_terminal_leaf(&self, pane_id: &str) -> bool {
         let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.tab_layouts.iter().any(|entry| {
-            entry.value().get("layout").is_some_and(|layout| {
-                collect_terminal_leaf_pane_ids(layout).iter().any(|id| id == pane_id)
-            })
-        })
+        self.tab_layouts
+            .iter()
+            .any(|entry| entry.value().terminal_leaf_ids().iter().any(|id| id == pane_id))
     }
 
     /// The tab's stored entry, copied out so the caller holds no map guard.
     /// `None` when there is no such tab.
     ///
-    /// The layout is parsed on the way out: a tree the parser cannot read comes
-    /// back as [`crate::session::StoredTabLayout::Unparsed`] instead of being lost.
+    /// The layout was parsed when the tab was stored, so a tree the parser
+    /// cannot read is kept as it is instead of being lost.
     #[must_use]
     pub fn tab_layout_entry(&self, tab_id: &str) -> Option<TabLayoutEntry> {
-        self.tab_layouts.get(tab_id).map(|entry| TabLayoutEntry::from_value(entry.value()))
+        self.tab_layouts.get(tab_id).map(|entry| entry.value().clone())
+    }
+
+    /// Whether `tab_id` names a stored tab.
+    #[must_use]
+    pub fn has_tab(&self, tab_id: &str) -> bool {
+        self.tab_layouts.contains_key(tab_id)
+    }
+
+    /// How many tabs are stored.
+    #[must_use]
+    pub fn tab_count(&self) -> usize {
+        self.tab_layouts.len()
     }
 
     /// The leaf `activate` should focus for `tab_id`: its active pane when it
@@ -628,7 +634,7 @@ impl SessionManager {
     pub fn tab_for_pane(&self, pane_id: &str) -> Option<String> {
         self.tab_layouts
             .iter()
-            .find(|entry| TabLayoutEntry::from_value(entry.value()).has_pane(pane_id))
+            .find(|entry| entry.value().has_pane(pane_id))
             .map(|entry| entry.key().clone())
     }
 
@@ -638,9 +644,7 @@ impl SessionManager {
         self.tab_layouts
             .iter()
             .find(|entry| {
-                entry.key() == pane_id
-                    || TabLayoutEntry::from_value(entry.value()).focus_pane().as_deref()
-                        == Some(pane_id)
+                entry.key() == pane_id || entry.value().focus_pane().as_deref() == Some(pane_id)
             })
             .map(|entry| entry.key().clone())
     }
@@ -792,7 +796,7 @@ impl SessionManager {
         pane_id: &str,
         skip_matching_tab: bool,
     ) -> LayoutChanges {
-        let mut updates: Vec<(String, serde_json::Value)> = Vec::new();
+        let mut updates: Vec<(String, TabLayoutEntry)> = Vec::new();
         let mut emptied_tabs: Vec<String> = Vec::new();
 
         for entry in &self.tab_layouts {
@@ -800,36 +804,42 @@ impl SessionManager {
             if skip_matching_tab && tab_pane_id == pane_id {
                 continue;
             }
-            let val = entry.value();
-            let Some(layout) = val.get("layout") else { continue };
-            match remove_pane_from_layout(layout, pane_id) {
-                None => {
-                    // The pane was the only leaf - tab is now empty
-                    emptied_tabs.push(tab_pane_id.clone());
+            let tab = entry.value();
+            let Some(layout) = &tab.layout else { continue };
+            // `without_pane` says whether the tab changed at all, so a layout
+            // that never held the pane is left exactly as it was stored.
+            match layout.without_pane(pane_id) {
+                Removal::Untouched => {}
+                Removal::Emptied => emptied_tabs.push(tab_pane_id.clone()),
+                Removal::Replaced(next) => {
+                    // Keep the active pane while it is still one of the leaves;
+                    // otherwise fall back to the first one that is left.
+                    let new_leaf_ids = next.read(
+                        |tree| {
+                            tree.leaves()
+                                .into_iter()
+                                .map(|leaf| leaf.pane_id.clone())
+                                .collect::<Vec<_>>()
+                        },
+                        collect_leaf_pane_ids,
+                    );
+                    let active_pane_id = tab
+                        .active_pane_id
+                        .as_deref()
+                        .filter(|id| new_leaf_ids.iter().any(|leaf| leaf == id))
+                        .map(str::to_owned)
+                        .or_else(|| new_leaf_ids.first().cloned());
+                    updates.push((tab_pane_id.clone(), tab.with_layout(*next, active_pane_id)));
                 }
-                Some(new_layout) if new_layout != *layout => {
-                    let active = val.get("active_pane_id").and_then(|v| v.as_str());
-                    let new_leaf_ids = collect_leaf_pane_ids(&new_layout);
-                    let active_pane_id = active
-                        .filter(|id| new_leaf_ids.iter().any(|lid| lid == *id))
-                        .or_else(|| new_leaf_ids.first().map(String::as_str));
-                    let mut new_val = serde_json::json!({ "layout": new_layout });
-                    if let Some(a) = active_pane_id {
-                        new_val["active_pane_id"] = serde_json::Value::String(a.to_string());
-                    }
-                    updates.push((tab_pane_id.clone(), new_val));
-                }
-                _ => {}
             }
         }
 
         let mut layout_updates = Vec::new();
-        for (key, val) in updates {
-            let layout = val.get("layout").cloned().unwrap_or(serde_json::Value::Null);
-            let active_pane_id =
-                val.get("active_pane_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            self.insert_tab_locked(key.clone(), val);
-            layout_updates.push(LayoutUpdate { tab_id: key, layout, active_pane_id });
+        for (tab_id, entry) in updates {
+            let layout = entry.layout_json().unwrap_or(serde_json::Value::Null);
+            let active_pane_id = entry.active_pane_id.clone().unwrap_or_default();
+            self.store_tab_locked(tab_id.clone(), entry);
+            layout_updates.push(LayoutUpdate { tab_id, layout, active_pane_id });
         }
         for tab_id in &emptied_tabs {
             self.remove_tab_locked(tab_id);
@@ -848,15 +858,13 @@ impl SessionManager {
                 .tab_layouts
                 .iter()
                 .filter_map(|e| {
-                    let v = e.value();
-                    let layout = v.get("layout")?;
-                    let all_leaf_ids = collect_leaf_pane_ids(layout);
-                    if all_leaf_ids.is_empty() {
+                    let tab = e.value();
+                    tab.layout.as_ref()?;
+                    if tab.leaf_ids().is_empty() {
                         return Some(e.key().clone());
                     }
                     // Only terminal leaves require a live PTY session.
-                    let terminal_ids = collect_terminal_leaf_pane_ids(layout);
-                    if terminal_ids.iter().any(|id| !self.sessions.contains_key(id)) {
+                    if tab.terminal_leaf_ids().iter().any(|id| !self.sessions.contains_key(id)) {
                         return Some(e.key().clone());
                     }
                     None
@@ -877,12 +885,11 @@ impl SessionManager {
             .iter()
             .map(|e| {
                 let tab_id = e.key().clone();
-                let v = e.value();
-                let layout = v.get("layout").cloned().map(ensure_leaf_kind);
+                let tab = e.value();
+                let layout = tab.layout_json();
                 let pane_id =
                     layout.as_ref().and_then(first_leaf_id).unwrap_or_else(|| tab_id.clone());
-                let active_pane_id =
-                    v.get("active_pane_id").and_then(|v| v.as_str()).map(String::from);
+                let active_pane_id = tab.active_pane_id.clone();
                 let cwd = self.sessions.get(&pane_id).and_then(|session| {
                     session.cwd_for_workspace().map(|path| path.to_string_lossy().to_string())
                 });
@@ -897,7 +904,7 @@ impl SessionManager {
                         .get(&pane_id)
                         .and_then(|s| s.ssh_params.as_ref().and_then(|p| p.workspace_id.clone()))
                 });
-                let title = v.get("title").and_then(|v| v.as_str()).map(String::from);
+                let title = tab.title.clone();
                 TabInfo {
                     tab_id,
                     pane_id,
@@ -1189,19 +1196,13 @@ impl SessionManager {
     }
 
     fn referenced_pane_ids_locked(&self) -> HashSet<String> {
-        self.tab_layouts
-            .iter()
-            .filter_map(|entry| entry.value().get("layout").cloned())
-            .flat_map(|layout| collect_terminal_leaf_pane_ids(&layout))
-            .collect()
+        self.tab_layouts.iter().flat_map(|entry| entry.value().terminal_leaf_ids()).collect()
     }
 
     fn pane_is_referenced_locked(&self, pane_id: &str) -> bool {
-        self.tab_layouts.iter().any(|entry| {
-            entry.value().get("layout").is_some_and(|layout| {
-                collect_terminal_leaf_pane_ids(layout).iter().any(|id| id == pane_id)
-            })
-        })
+        self.tab_layouts
+            .iter()
+            .any(|entry| entry.value().terminal_leaf_ids().iter().any(|id| id == pane_id))
     }
 
     fn scan_unowned_sessions(

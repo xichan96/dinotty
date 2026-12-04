@@ -1,6 +1,6 @@
 # 强类型 PaneLayout 设计
 
-> 状态：实施中——类型、快照、写入入口校验和类型化树操作已落地，调用点尚未切换（各步骤状态见第 7 节）  
+> 状态：主体完成——类型、快照、写入校验、类型化树操作和 `tab_layouts` 类型化均已落地；剩下清理（第 6 步）和前端改用生成类型（第 5 步后半），各步骤状态见第 7 节  
 > 更新时间：2026-12-04  
 > 范围：`src/session`、`src/tabs`、`src/ws`、`frontend/src/types`  
 > 对应路线图：`docs/zh/internals/architecture-optimization-roadmap.md` 的 C2（布局强类型）  
@@ -664,8 +664,8 @@ Err(e) => {
 | 第 0 步：样本与类型 | 完成 | `src/session/pane_layout.rs`；12 个 golden 样本在 `src/session/testdata/layouts/` |
 | 第 1 步：入口影子校验 | 被决策取代 | 写入入口直接拒绝（REST 400、WS 忽略），不再只是“解析并记录” |
 | 第 2 步：快照强类型 + v2 | 完成 | `StoredTabLayout`、快照 v2、损坏隔离已落地；`restore.rs` 对可解析的布局直接读 `terminal_leaves()`，JSON 遍历只作为无法解析布局的回退 |
-| 第 3 步：树操作替换 | 写操作已切换 | `layout.rs` 的 4 个写函数转发到类型化操作，45 个调用点未改；解析不了的布局回退到文件底部保留的 JSON 写法。读操作仍是 JSON 实现——它们必须支持无法解析的布局 |
-| 第 4 步：`tab_layouts` 包装类型化 | 未开始 | |
+| 第 3 步：树操作替换 | 写操作已切换 | `layout.rs` 的 4 个写函数转发到类型化操作，45 个调用点未改；解析不了的布局回退到文件底部保留的 JSON 写法。`layout.rs` 的读操作仍是 JSON 实现，供无法解析的布局和仍以 JSON 交互的 handler 使用 |
+| 第 4 步：`tab_layouts` 包装类型化 | 完成 | `DashMap<String, TabLayoutEntry>`，字段 crate 私有，读取一律经 `tab_layout_entry` 等访问器。条目在保存时解析，所以读到的布局是归一化后的；解析不了的布局以原样保存并照常参与读取 |
 | 第 5 步：WS/REST 强类型 | 部分完成 | 入口校验已做；消息与请求里的 `layout` 字段仍是 `serde_json::Value` |
 | 第 6 步：清理 | 未开始 | |
 
@@ -674,7 +674,7 @@ Err(e) => {
 - **等价性是验证出来的**：`src/session/pane_layout_tests.rs` 对每个干净样本的每个叶子，并排运行旧 JSON 实现与类型化实现——31 次移除、31 次提取、124 次插入叶子、248 次插入子树——只屏蔽归一化允许的差异。切换调用点前后都必须保持这组测试通过。
 - **旧实现有三处看起来像意外的行为，被有意保留**，各自的修复要单独成 PR：移除时重分 `ratios` 但不同步叶子的 `ratio`，且嵌套分屏塌缩时父节点的 `ratios` 不变；插入时目标命中之后的同轴兄弟分屏即使没动过也会被摊平；插入时每个子节点都会被写入 `ratio`，分屏节点上因此多出一个键。
 - **`extract_leaf` 必须返回带 `type` 标签的节点**：`LeafPane` 结构体本身没有 `type`，单独序列化会得到客户端无法识别的节点。
-- **`tab_layouts` 里可能存在无法解析的布局**：从快照恢复时，未知的节点类型会原样进入 `tab_layouts`。切换调用点时要为这类布局保留旧 JSON 操作作为回退，或在第 4 步把它们与可解析布局分开存放。
+- **`tab_layouts` 里可能存在无法解析的布局**：从快照恢复时，未知的节点类型会原样进入 `tab_layouts`。这类布局保存在 `StoredTabLayout::Unparsed` 里，读取走 JSON 实现，移除走保留的 JSON 写法，所以它们既不丢失也不被改写。
 - **差分测试的参照物是 `layout.rs` 里保留的 JSON 写法**（`legacy_*`）：公开的写函数已经转发到类型化实现，测试不能再拿它们当参照。`the_public_writers_agree_with_the_json_ones` 另外验证转发函数本身。
 - **写操作的输出会归一化**：分屏、插入、移动、提取、关闭 Pane 的接口返回并广播的布局都补全 `kind`、把 `direction` 存成轴。这是对外可见的变化，已写入 API 文档。
 - **没有改动树的写操作必须原样返回输入**：`purge_pane_from_layouts_locked` 靠比较“存的是什么”和“移除返回什么”来判断一个 tab 有没有变化。无变化的移除若返回归一化布局，客户端原始布局（没有 `kind`、`ratio` 是整数）就会被判为已修改——未触碰的 tab 被改写并丢掉 `title`，还会向所有客户端广播。写操作转发（`e46bbc6b`）引入过这个问题，测试套件当时没有覆盖；现在由 `closing_a_pane_leaves_the_other_tabs_alone` 守住。

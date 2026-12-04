@@ -468,7 +468,7 @@ pub async fn update_layout(
     Json(req): Json<UpdateLayoutRequest>,
 ) -> impl IntoResponse {
     // Verify tab exists
-    if !manager.tab_layouts.contains_key(&tab_id) {
+    if !manager.has_tab(&tab_id) {
         return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" })))
             .into_response();
     }

@@ -1110,8 +1110,8 @@ mod tests {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         assert_eq!(global.as_deref(), Some("pane-a"));
-        let stored = manager.tab_layouts.get("tab-1").expect("tab layout");
-        assert_eq!(stored["layout"]["paneId"], "pane-b");
+        let stored = manager.tab_layout_entry("tab-1").expect("tab layout");
+        assert_eq!(stored.layout_json().expect("layout")["paneId"], "pane-b");
 
         let received = observer.try_recv().expect("observer receives layout_updated");
         let msg: serde_json::Value = serde_json::from_str(&received).expect("valid json");
@@ -1169,8 +1169,12 @@ mod tests {
             true,
         );
 
-        let stored = manager.tab_layouts.get("tab-1").expect("tab layout");
-        assert_eq!(stored["layout"]["paneId"], "pane-a", "the stored layout is untouched");
+        let stored = manager.tab_layout_entry("tab-1").expect("tab layout");
+        assert_eq!(
+            stored.layout_json().expect("layout")["paneId"],
+            "pane-a",
+            "the stored layout is untouched"
+        );
         drop(stored);
         assert!(
             manager

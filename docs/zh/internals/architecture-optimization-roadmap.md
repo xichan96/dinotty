@@ -491,6 +491,7 @@
 | C2 写入入口校验 | 完成 | REST `PUT /api/tabs/:id/layout` 对无法解析的布局返回 400；WS `update_layout` / `create_tab` 忽略并记录。只校验结构，存储的仍是客户端提交的原始 JSON |
 | C2 类型化树操作 | 已实现并经差分验证，调用点未切换 | `PaneLayout::{leaves, terminal_leaves, remove, insert_leaf, insert_subtree, …}`；12 个 golden 样本 + 434 次与旧 JSON 实现的并排比较。运行时行为未变 |
 | C2 写操作切换到类型化 | 完成 | `layout.rs` 的 4 个写函数转发到 `PaneLayout`，调用点未改；解析不了的布局回退到保留的 JSON 写法。写接口返回的布局经过归一化（已写入 API 文档） |
+| C2 `tab_layouts` 类型化 | 完成 | `DashMap<String, TabLayoutEntry>`，字段 crate 私有，外部读取全部经访问器；管理器里不再有字符串键取值。顺带修复：关闭 pane 不再丢失 tab 标题；`GET /api/sessions` 的 `tab_id` 不再恒为 `null` |
 | D1 类型生成 | 完成 sync WS 契约 | `ts-rs` + `scripts/gen-types.sh`；已导出 `PaneLayout`、`TabInfo`、`ClientMsg`、`SizeClaim`、`SyncMsg` 及其依赖（`Workspace`、`Severity`、`StateDelta`、`Snapshot`、`MarkReadResult` 等）到 `frontend/src/types/generated/`；CI 校验重新生成无 diff |
 | D1 生成目录 lint | 按决策关闭 | ESLint / Prettier 忽略 `src/types/generated` |
 | D4 sync 套接字枚举缺口 | 完成 | `ssh_auth_prompt` 原先由 `src/ws/sync.rs` 手写 JSON 发送、不在 `SyncMsg` 内；已改为类型化变体，并用测试固定 wire 形状 |
@@ -512,7 +513,7 @@
 
 1. F4 已完成（v0.4 复核）：`src/`、`src-tauri/src`、`cli/src` 的生产代码整文件 `unwrap`/`expect` 豁免均为 0，仅剩 4 处限定在 `cfg(test)` 的豁免。复核方法见“CI 回归修复”一节；此前的“26 → 1 → 0”是单行 grep 的少算，曾两次被误报为完成。
 2. B1 迁移顺序已走完（tabs / workspace / settings / templates / sessions / plugins / proxy）。仍有约 24 条相同路径未纳入 builder（workspace_mgmt、history / notify / events、sessions extended、ws 等）；auth / token / info / static 按设计保留 host-local。
-3. C2 剩余：`tab_layouts` 包装类型化（第 4 步）。写操作、快照与恢复已走类型化；读操作仍是 JSON 实现，要等无法解析的布局有了单独的存放方式才能替换。各步骤状态与切换约束见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
+3. C2 剩余：第 6 步清理（删除 `ensure_leaf_kind`、前端的归一化兜底）和第 5 步后半（消息里的 `layout` 字段强类型、前端改用生成类型）。各步骤状态与切换约束见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
 4. D1 剩余：终端 WS 下行 `ServerMsg<'a>` 含生命周期，需先 spike 再决定导出范围；前端 `protocol.ts` 按上表切换到生成物，并用 `vue-tsc` 验证收窄后的类型。
 5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
 

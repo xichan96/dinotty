@@ -488,7 +488,7 @@
 | --- | --- | --- |
 | C2 强类型布局 | 第一切片完成 | `src/session/pane_layout.rs`；快照 v2；旧 v1 数据可读；未解析布局原样保留 |
 | C2 损坏快照隔离 | 完成 | 解析失败改为 `session.json.corrupt-<ts>`，不再删除 |
-| D1 类型生成 | 第一切片完成 | `ts-rs` + `scripts/gen-types.sh`；`frontend/src/types/generated/`；CI 校验重新生成无 diff |
+| D1 类型生成 | 第一切片完成 | `ts-rs` + `scripts/gen-types.sh`；已导出 `PaneLayout` 与 `TabInfo` 到 `frontend/src/types/generated/`；CI 校验重新生成无 diff |
 | D1 生成目录 lint | 按决策关闭 | ESLint / Prettier 忽略 `src/types/generated` |
 
 ### 待办

@@ -3,6 +3,7 @@ mod cwd;
 mod layout;
 pub mod ledger;
 mod manager;
+mod pane_layout;
 mod restore;
 mod snapshot;
 mod types;
@@ -15,6 +16,9 @@ pub use layout::{
     insert_pane_into_layout_with_info, insert_subtree_into_layout, remove_pane_from_layout,
 };
 pub use manager::SessionManager;
+pub use pane_layout::{
+    LayoutError, LeafPane, PaneKind, PaneLayout, SplitDirection, SplitPane, StoredTabLayout,
+};
 pub use restore::restore_session;
 pub use snapshot::{SessionSnapshot, SessionSnapshotStore, TabSnapshot};
 pub use types::{CloseReason, SessionStatus, SyncClient, SyncClientRole, SyncMsg, TabInfo};

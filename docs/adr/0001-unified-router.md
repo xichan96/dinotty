@@ -174,8 +174,12 @@ handlers are unified.
 
 ### Follow-up
 
-- Continue the migration order above; delete the remaining "Keep in sync"
-  comments as their groups move.
+- The seven domains in the migration order are done. About 24 identical paths
+  remain hand-mounted in both hosts (`workspace_mgmt`, `history`, `notify`,
+  `events`, sessions-extended, `ws`, and small single-route modules); migrate
+  them as follow-up builders. Auth, token, `/api/info`, and static assets stay
+  host-local by design until their handlers are unified.
+- Delete any remaining "Keep in sync" comments as their groups move.
 - When `B3` lands, add a snapshot of the full merged route set (paths +
   methods) generated from a test-only router so method drift is asserted too.
 - Revisit the `HOST_ONLY` and `HANDLER_OVERRIDES` lists at every domain

@@ -1,5 +1,4 @@
 //! Unit tests for MCP tool scope enforcement (pane + workspace path).
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use super::server::{handle_request, JsonRpcRequest, McpServer};
 use crate::session::test_support::stub_session;

@@ -334,10 +334,10 @@ export function createDiffWidget(
   const currentContent = editor.getValue()
   const curLines = currentContent.split('\n')
 
-  let origStart = (hunk.originalStart ?? 1) - 1
-  let origEnd = hunk.originalEnd ?? origStart
-  let modStart = hunk.modifiedStart - 1
-  let modEnd = hunk.modifiedEnd
+  const origStart = (hunk.originalStart ?? 1) - 1
+  const origEnd = hunk.originalEnd ?? origStart
+  const modStart = hunk.modifiedStart - 1
+  const modEnd = hunk.modifiedEnd
 
   const ctxBefore = 3
   const ctxAfter = 3

@@ -4,12 +4,12 @@
       <Search :size="14" />
       <input
         ref="inputRef"
+        v-model="query"
         type="text"
         class="search-bar-input"
         :placeholder="t('search.placeholder')"
         autocomplete="off"
         spellcheck="false"
-        v-model="query"
         @keydown="onKey"
       />
       <span v-if="resultText" class="search-bar-count">{{ resultText }}</span>

@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="visible" class="monitor-popover" :style="popoverStyle" ref="popoverEl">
+    <div v-if="visible" ref="popoverEl" class="monitor-popover" :style="popoverStyle">
       <!-- CPU Detail -->
       <div v-if="metric === 'cpu' && data" class="popover-content">
         <div class="popover-title">CPU</div>

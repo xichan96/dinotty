@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 //! Discovery, installation and removal of user-installed language packs.
 //!
 //! Packs live in `config_dir()/locales/*.json` and are read as *data*: the

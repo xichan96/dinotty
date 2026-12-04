@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 //! Discovery, installation and removal of user-installed theme files.
 //!
 //! Themes live in `config_dir()/themes/` and are read as *data*: the frontend

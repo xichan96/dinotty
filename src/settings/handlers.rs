@@ -189,23 +189,27 @@ pub async fn upload_background(
 /// # Panics
 /// Panics if the response builder fails (which should not happen with valid status codes and bodies).
 #[allow(clippy::unused_async)]
+#[expect(
+    clippy::expect_used,
+    reason = "every response is a static status plus a body, which cannot fail to build"
+)]
 pub async fn get_background() -> impl IntoResponse {
     let path = bg_image_path();
     if !path.exists() {
         return Response::builder()
             .status(StatusCode::NOT_FOUND)
             .body(Body::from("no background"))
-            .unwrap();
+            .expect("a static status and body cannot fail to build");
     }
     match std::fs::read(&path) {
         Ok(data) => Response::builder()
             .header(header::CONTENT_TYPE, "image/webp")
             .header(header::CACHE_CONTROL, "no-cache")
             .body(Body::from(data))
-            .unwrap(),
+            .expect("a static status and body cannot fail to build"),
         Err(_) => Response::builder()
             .status(StatusCode::INTERNAL_SERVER_ERROR)
             .body(Body::from("read error"))
-            .unwrap(),
+            .expect("a static status and body cannot fail to build"),
     }
 }

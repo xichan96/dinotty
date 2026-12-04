@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(clippy::too_many_lines)]
 use axum::{
     extract::{Path, State},
     http::StatusCode,
@@ -52,6 +52,7 @@ pub async fn plugin_storage_get(
 
 /// # Panics
 /// Panics if JSON serialization of the value fails (which should be infallible for `serde_json::Value`).
+#[expect(clippy::expect_used, reason = "serializing a JSON value is infallible")]
 pub async fn plugin_storage_set(
     Path((id, key)): Path<(String, String)>,
     State(pm): State<PluginManagerState>,

@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(clippy::too_many_lines)]
 mod managed;
 
 pub use managed::{
@@ -164,6 +164,10 @@ pub async fn plugin_exec(
 /// # Panics
 /// Panics if the child process stdout cannot be captured.
 #[allow(clippy::unused_async)]
+#[expect(
+    clippy::expect_used,
+    reason = "the child was spawned with piped stdout and stderr, so both handles exist"
+)]
 pub async fn plugin_spawn_ws(
     Path(id): Path<String>,
     Query(params): Query<SpawnQuery>,
@@ -270,8 +274,8 @@ pub async fn plugin_spawn_ws(
         let process_id = pid.to_string();
         let mut stdin = child.stdin.take();
 
-        let stdout = child.stdout.take().unwrap();
-        let stderr = child.stderr.take().unwrap();
+        let stdout = child.stdout.take().expect("stdout was configured as piped");
+        let stderr = child.stderr.take().expect("stderr was configured as piped");
         let mut stdout_reader = BufReader::new(stdout).lines();
         let mut stderr_reader = BufReader::new(stderr).lines();
 

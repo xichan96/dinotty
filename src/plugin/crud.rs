@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(clippy::too_many_lines)]
 use axum::{
     body::Body,
     extract::{Path, Query, State},
@@ -34,6 +34,10 @@ pub async fn plugin_detail(
 
 /// # Panics
 /// Panics if the response builder fails.
+#[expect(
+    clippy::expect_used,
+    reason = "the response is built from static headers and a body, which cannot fail"
+)]
 pub async fn plugin_asset(
     Path((id, subpath)): Path<(String, String)>,
     State(pm): State<PluginManagerState>,
@@ -68,7 +72,7 @@ pub async fn plugin_asset(
         .header("Cache-Control", cache_control)
         .header("X-Content-Type-Options", "nosniff")
         .body(Body::from(content))
-        .unwrap()
+        .expect("a static status and body cannot fail to build")
 }
 
 pub async fn install_plugin(

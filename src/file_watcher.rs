@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 use axum::{
     extract::{
         ws::{Message, WebSocket},
@@ -219,6 +218,7 @@ pub async fn watch_handler(
     .into_response()
 }
 
+#[expect(clippy::expect_used, reason = "serializing watch messages is infallible")]
 async fn handle_watch_socket(
     mut socket: WebSocket,
     pane_id: String,
@@ -232,7 +232,7 @@ async fn handle_watch_socket(
         let _ = socket
             .send(Message::Text(
                 serde_json::to_string(&WatchMessage::Error { message: "unknown pane".to_string() })
-                    .unwrap(),
+                    .expect("serialization is infallible"),
             ))
             .await;
         return;
@@ -247,7 +247,7 @@ async fn handle_watch_socket(
                 serde_json::to_string(&WatchMessage::Error {
                     message: "watch_unsupported_for_ssh".to_string(),
                 })
-                .unwrap(),
+                .expect("serialization is infallible"),
             ))
             .await;
         return;
@@ -259,7 +259,7 @@ async fn handle_watch_socket(
                 serde_json::to_string(&WatchMessage::Error {
                     message: "cwd_unavailable_for_backend".to_string(),
                 })
-                .unwrap(),
+                .expect("serialization is infallible"),
             ))
             .await;
         return;
@@ -281,7 +281,7 @@ async fn handle_watch_socket(
                 serde_json::to_string(&WatchMessage::Error {
                     message: "path not found".to_string(),
                 })
-                .unwrap(),
+                .expect("serialization is infallible"),
             ))
             .await;
         return;

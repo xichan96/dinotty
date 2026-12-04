@@ -3,13 +3,13 @@
 | 项 | 内容 |
 | --- | --- |
 | 状态 | Draft（待评审） |
-| 版本 | v0.2 |
+| 版本 | v0.3 |
 | 更新日期 | 2026-12-04 |
 | 适用版本 | 0.32.x |
 | 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
 | 目标读者 | 维护者、贡献者、后续接手的 agent |
 | 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
-| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。 |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。 |
 
 ---
 
@@ -261,9 +261,10 @@
 
 #### F4 · 收紧 `unwrap`/`expect` 豁免（P1 / M）
 
-- **证据**：`src` 中 **1428 处** `unwrap`/`expect`；**26 个文件**带整文件 `allow(clippy::unwrap_used, ...)`，其中 **24 个非测试文件**，覆盖 `src/` 167 个 Rust 文件的 14%。其中 6 个文件实际 0 处 `unwrap`/`expect`（`audit.rs`、`settings/remote_servers.rs`、`plugin/install_git.rs`、`workspace/mod.rs`、`mcp/transport.rs`、`plugin/crypto.rs`），可直接删除 allow；`workspace/viewer_tests.rs`、`mcp/tools_tests.rs` 的 allow 与 `lib.rs` 的 `cfg(test)` 豁免重复。违规密度最高的是 `proxy/relay.rs`（45）、`proxy/mod.rs`（25）、`proxy/external.rs`（22）、`settings/themes.rs`（19）、`proxy/rewrite.rs`（16）、`main.rs`（16 unwrap + 6 expect）。
-- **方案**：分三批清理——① 删除零违规文件与测试模块的冗余 allow；② proxy 模块（约 122 处）；③ settings/plugin/main/其余模块。对不可失败的场景改用 `unwrap_or_else(PoisonError::into_inner)` 或带不变量说明的 `expect`；禁止新增大范围 allow。
-- **验收**：生产代码整文件 allow 为 0；CI 对新增 `unwrap` 报警。
+- **证据（v0.3 修正）**：`src` 中 **1428 处** `unwrap`/`expect`；**35 个文件**带整文件 `allow(clippy::unwrap_used, ...)`，其中 **33 个非测试文件**，覆盖 `src/` 167 个 Rust 文件的 21%。v0.2 的 26/24 只统计了单行 `#![allow(...)]`，漏计 9 个多行写法：`agent.rs`、`auth/mod.rs`、`events/bridge.rs`、`events/webhook.rs`、`mcp/{resources,server,tools}.rs`、`token.rs`、`ws/mod.rs`。按生产代码（`#[cfg(test)]` 之前）统计，实际 panic 点约 120 处，集中在 `proxy/relay.rs`（45，含测试）、`proxy/mod.rs`（25）、`proxy/external.rs`（22）、`proxy/rewrite.rs`（16）、`main.rs`（19）；`themes.rs`、`locales.rs`、`settings/mod.rs`、`mcp/*`、`token.rs`、`events/bus.rs`、`ws/mod.rs`、`plugin/crypto.rs`、`plugin/install_git.rs` 等文件的 `unwrap` 全部位于测试模块，其 allow 与 `lib.rs` 的 `cfg(test)` 豁免重复，可直接删除。
+- **方案**：分三批清理——① 删除零违规文件与测试模块的冗余 allow；② proxy 模块（53 处）；③ settings/plugin/main/其余模块（约 67 处）。对不可失败的场景改用 `unwrap_or_else(PoisonError::into_inner)` 或带不变量说明的 `expect`，并用条目/函数级 `#[expect(clippy::expect_used, reason = "...")]` 收窄豁免；禁止新增大范围 allow。`rewrite.rs` 的固定正则字面量收敛到 `static_regex()` 单一 panic 点；bin target 使用自己的 `cfg_attr(test, allow(...))`，不依赖 `lib.rs`。
+- **进展**：三批已在 `opt/f4-proxy` 完成（生产代码整文件 allow 为 0，测试专用豁免仅剩 `lib.rs` / `main.rs` 的 `#![cfg_attr(test, allow(...))]`）；改动只替换 panic 表达式与豁免范围，行为零变化。
+- **验收**：生产代码整文件 allow 为 0；CI 对新增 `unwrap` 报警——`ci.yml` 已运行 `cargo clippy --workspace --all-targets -- -D warnings`，workspace lints 已将 `unwrap_used`/`expect_used` 设为 `warn`，二者叠加即为门禁，无需额外配置。
 
 #### F5 · 依赖与供应链治理（P1 / S）
 
@@ -415,7 +416,7 @@
 | ESLint 在 CI | 否 | 是（必需检查） | CI 配置 |
 | 前端单测在 Linux CI | 否 | 是（必需检查） | CI 配置 |
 | Rust workspace 检查 | Linux 仅根包 | `--workspace --all-targets` | CI 配置 |
-| 整文件 `unwrap` allow | 26 个（24 个非测试） | 0（测试除外） | `grep` + CI |
+| 整文件 `unwrap` allow | 35 个（33 个非测试；v0.3 修正，v0.2 漏计 9 个多行写法） | 0（测试除外；`opt/f4-proxy` 已达成） | `grep` + CI `-D warnings` |
 | > 1000 行前端文件 | 7 个（最大 2552） | 清单缩减 ≥ 50% | 脚本统计 |
 | 依赖安全扫描 | 无 | `cargo-deny` + Dependabot | CI |
 | 请求可追踪 | 无 request id | 全链路 `request_id` | 日志抽查 |

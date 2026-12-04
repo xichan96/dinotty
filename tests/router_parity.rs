@@ -24,8 +24,11 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// `(module path as used by the hosts, source file defining the builder)`.
-const SHARED_BUILDERS: &[(&str, &str)] =
-    &[("tabs", "src/tabs/router.rs"), ("workspace", "src/workspace/router.rs")];
+const SHARED_BUILDERS: &[(&str, &str)] = &[
+    ("tabs", "src/tabs/router.rs"),
+    ("workspace", "src/workspace/router.rs"),
+    ("settings", "src/settings/router.rs"),
+];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Host {

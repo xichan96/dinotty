@@ -4,6 +4,7 @@ mod locales;
 mod logging;
 mod normalize;
 mod remote_servers;
+mod router;
 mod themes;
 mod types;
 
@@ -11,6 +12,8 @@ mod types;
 mod tests;
 
 use std::path::PathBuf;
+
+pub use router::router;
 
 pub use handlers::{get_background, get_settings, put_settings, upload_background};
 pub use io::{create_settings_state, load_settings, load_token, save_settings_sync, save_token};

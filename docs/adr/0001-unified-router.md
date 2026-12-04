@@ -125,7 +125,10 @@ parity test:
 3. **settings / locales / themes** — **done in this change** (10 routes:
    locales, themes, log, background). `/api/settings` itself stays host-local
    because its PUT handler differs per host; it remains in `HANDLER_OVERRIDES`.
-4. **templates** — `SettingsState` + `Arc<SessionManager>`; tiny.
+4. **templates** — **done in this change** (3 routes). `apply_template` adds
+   `SettingsState`, `Arc<ShellProbeService>` and the
+   `(PluginManagerState, Arc<SessionManager>, WorkspacesState)` tuple to the
+   builder bounds.
 5. **sessions/openapi/input** — `Arc<SessionManager>`; mount order relative to
    the outer auth middleware must be preserved.
 6. **plugins** — largest group; several tuple extractors and a 64 MiB body

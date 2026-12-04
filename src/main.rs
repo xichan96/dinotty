@@ -1,4 +1,6 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(clippy::too_many_lines)]
+// The bin target does not inherit the library's `cfg(test)` allowance.
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 use dinotty_server::{
     agent, api::clipboard, audit, auth, events, file_watcher, history, mcp, mission_control,
@@ -40,6 +42,10 @@ use auth::handlers::{
 /// Dynamic CORS middleware that reads `allowed_origins` from settings on each request.
 /// Default empty = same-origin only (Origin = Host, which browsers allow without CORS).
 /// Tauri desktop mode does not go through CORS (`tauri_fetch` is not a browser fetch).
+#[expect(
+    clippy::expect_used,
+    reason = "the preflight response is static and the origin was parsed from a request header value"
+)]
 async fn dynamic_cors_middleware(
     State(state): State<AppState>,
     req: axum::extract::Request,
@@ -67,7 +73,10 @@ async fn dynamic_cors_middleware(
 
     let mut response = if is_preflight {
         // For preflight, return 204 without calling the next handler
-        Response::builder().status(StatusCode::NO_CONTENT).body(Body::empty()).unwrap()
+        Response::builder()
+            .status(StatusCode::NO_CONTENT)
+            .body(Body::empty())
+            .expect("a static status and body cannot fail to build")
     } else {
         next.run(req).await
     };
@@ -78,7 +87,10 @@ async fn dynamic_cors_middleware(
         headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     }
     if let Some(ref ao) = allowed_origin.filter(|_| !suppress_clipboard_origin) {
-        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, ao.parse().unwrap());
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            ao.parse().expect("the origin came from a request header value"),
+        );
         headers.insert(header::ACCESS_CONTROL_ALLOW_CREDENTIALS, HeaderValue::from_static("true"));
         headers.insert(
             header::ACCESS_CONTROL_ALLOW_METHODS,
@@ -93,6 +105,10 @@ async fn dynamic_cors_middleware(
     response
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "index.html is embedded from frontend/dist by the release build"
+)]
 async fn index(State(_state): State<AppState>) -> impl IntoResponse {
     let content = StaticFiles::get("index.html").expect("index.html must exist in frontend/dist/");
     let html = String::from_utf8_lossy(&content.data).into_owned();
@@ -116,6 +132,7 @@ fn read_git_info() -> GitInfo {
     }
 }
 
+#[expect(clippy::expect_used, reason = "the asset is embedded and the response headers are static")]
 async fn static_handler(Path(path): Path<String>) -> impl IntoResponse {
     let lookup = format!("assets/{path}");
     match StaticFiles::get(&lookup) {
@@ -129,11 +146,12 @@ async fn static_handler(Path(path): Path<String>) -> impl IntoResponse {
                 .header(header::CONTENT_TYPE, mime.as_ref())
                 .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
                 .body(Body::from(content.data.into_owned()))
-                .unwrap()
+                .expect("a static status and body cannot fail to build")
         }
-        None => {
-            Response::builder().status(StatusCode::NOT_FOUND).body(Body::from("not found")).unwrap()
-        }
+        None => Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Body::from("not found"))
+            .expect("a static status and body cannot fail to build"),
     }
 }
 
@@ -141,6 +159,10 @@ async fn static_handler(Path(path): Path<String>) -> impl IntoResponse {
 /// fetches it before any session exists) and must never be cached: the SW
 /// script itself is how updates are discovered, so a stale copy would pin
 /// users to an old cache strategy indefinitely.
+#[expect(
+    clippy::expect_used,
+    reason = "the service worker is embedded and the response headers are static"
+)]
 async fn sw_handler() -> impl IntoResponse {
     match StaticFiles::get("sw.js") {
         Some(content) => Response::builder()
@@ -148,25 +170,32 @@ async fn sw_handler() -> impl IntoResponse {
             .header(header::CACHE_CONTROL, "no-cache")
             .header("Service-Worker-Allowed", "/")
             .body(Body::from(content.data.into_owned()))
-            .unwrap(),
-        None => {
-            Response::builder().status(StatusCode::NOT_FOUND).body(Body::from("not found")).unwrap()
-        }
+            .expect("a static status and body cannot fail to build"),
+        None => Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Body::from("not found"))
+            .expect("a static status and body cannot fail to build"),
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "the manifest is embedded and the response headers are static"
+)]
 async fn manifest_handler() -> impl IntoResponse {
     match StaticFiles::get("manifest.json") {
         Some(content) => Response::builder()
             .header(header::CONTENT_TYPE, "application/manifest+json")
             .body(Body::from(content.data.into_owned()))
-            .unwrap(),
-        None => {
-            Response::builder().status(StatusCode::NOT_FOUND).body(Body::from("not found")).unwrap()
-        }
+            .expect("a static status and body cannot fail to build"),
+        None => Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Body::from("not found"))
+            .expect("a static status and body cannot fail to build"),
     }
 }
 
+#[expect(clippy::expect_used, reason = "the icon is embedded and the response headers are static")]
 async fn icon_handler(Path(path): Path<String>) -> impl IntoResponse {
     let lookup = format!("icons/{path}");
     match StaticFiles::get(&lookup) {
@@ -176,11 +205,12 @@ async fn icon_handler(Path(path): Path<String>) -> impl IntoResponse {
                 .header(header::CONTENT_TYPE, mime.as_ref())
                 .header(header::CACHE_CONTROL, "public, max-age=86400")
                 .body(Body::from(content.data.into_owned()))
-                .unwrap()
+                .expect("a static status and body cannot fail to build")
         }
-        None => {
-            Response::builder().status(StatusCode::NOT_FOUND).body(Body::from("not found")).unwrap()
-        }
+        None => Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Body::from("not found"))
+            .expect("a static status and body cannot fail to build"),
     }
 }
 
@@ -199,6 +229,10 @@ fn default_port() -> u16 {
     option_env!("DINOTTY_DEFAULT_PORT").and_then(|s| s.parse().ok()).unwrap_or(8999)
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "an invalid --port is a fatal CLI configuration error, reported with the bad value"
+)]
 fn parse_port() -> u16 {
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
@@ -266,6 +300,10 @@ async fn server_info(State(state): State<AppState>) -> Json<serde_json::Value> {
 }
 
 #[tokio::main]
+#[expect(
+    clippy::expect_used,
+    reason = "the embedded logo ships with the binary and a serve failure is fatal"
+)]
 async fn main() {
     let mcp_stdio = std::env::args().any(|a| a == "--mcp-stdio");
 
@@ -704,11 +742,11 @@ async fn main() {
                             .header(header::CONTENT_TYPE, "image/png")
                             .header(header::CACHE_CONTROL, "public, max-age=86400")
                             .body(Body::from(content.data.into_owned()))
-                            .unwrap(),
+                            .expect("a static status and body cannot fail to build"),
                         None => Response::builder()
                             .status(StatusCode::NOT_FOUND)
                             .body(Body::from("not found"))
-                            .unwrap(),
+                            .expect("a static status and body cannot fail to build"),
                     }
                 }),
             )
@@ -758,9 +796,13 @@ async fn main() {
             shutdown_manager.flush_snapshot_sync();
         })
         .await
-        .unwrap();
+        .expect("serving failed; the process cannot continue");
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "failing to install a process signal handler is a fatal startup error"
+)]
 async fn shutdown_signal() {
     let ctrl_c = async {
         tokio::signal::ctrl_c().await.expect("failed to install Ctrl+C handler");

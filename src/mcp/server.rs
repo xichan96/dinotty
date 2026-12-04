@@ -1,6 +1,4 @@
 #![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
     clippy::too_many_lines,
     clippy::unused_async,
     clippy::needless_pass_by_value,

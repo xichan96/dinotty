@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(clippy::too_many_lines)]
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
@@ -66,6 +66,7 @@ fn clear_session_cookie(port: u16) -> String {
 /// `login_method=token` rejects `{request_id, code}` bodies; `verification_code`
 /// rejects `{token}`. Brute-force lockout is enforced here (the middleware
 /// exempts /api/auth).
+#[expect(clippy::expect_used, reason = "a decimal retry delay is a valid header value")]
 pub async fn login(
     State(state): State<AuthHandlerState>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -139,7 +140,11 @@ pub async fn login(
             StatusCode::TOO_MANY_REQUESTS,
             [
                 (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
-                (header::RETRY_AFTER, HeaderValue::from_str(&retry_after.to_string()).unwrap()),
+                (
+                    header::RETRY_AFTER,
+                    HeaderValue::from_str(&retry_after.to_string())
+                        .expect("a decimal number is a valid header value"),
+                ),
             ],
             Json(serde_json::json!({"error": "too many failed attempts, please try again later"})),
         )
@@ -210,6 +215,10 @@ pub async fn login(
 
 /// Build the success response (session cookie + audit + 200 body) shared by
 /// token and code login paths.
+#[expect(
+    clippy::expect_used,
+    reason = "the session cookie is built from internally generated ASCII tokens"
+)]
 async fn create_session_response(
     state: &AuthHandlerState,
     real_ip: IpAddr,
@@ -234,7 +243,11 @@ async fn create_session_response(
     (
         StatusCode::OK,
         [
-            (header::SET_COOKIE, HeaderValue::from_str(&cookie).unwrap()),
+            (
+                header::SET_COOKIE,
+                HeaderValue::from_str(&cookie)
+                    .expect("the session cookie is built from ASCII tokens"),
+            ),
             (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
         ],
         Json(serde_json::json!({"ok": true})),
@@ -406,6 +419,10 @@ pub async fn request_code(
 }
 
 #[allow(clippy::unused_async)]
+#[expect(
+    clippy::expect_used,
+    reason = "the cleared cookie is built from a header-safe cookie name and fixed attributes"
+)]
 pub async fn logout(
     State(state): State<AuthHandlerState>,
     headers: axum::http::HeaderMap,
@@ -426,7 +443,11 @@ pub async fn logout(
     (
         StatusCode::OK,
         [
-            (header::SET_COOKIE, HeaderValue::from_str(&clear_session_cookie(state.port)).unwrap()),
+            (
+                header::SET_COOKIE,
+                HeaderValue::from_str(&clear_session_cookie(state.port))
+                    .expect("the cleared cookie is header-safe by construction"),
+            ),
             (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
         ],
         Json(serde_json::json!({"ok": true})),

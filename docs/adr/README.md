@@ -52,3 +52,4 @@ Start from [`0000-template.md`](0000-template.md).
 | ADR | Title | Status | Date |
 |-----|-------|--------|------|
 | [0000](0000-template.md) | Template (not a decision) | — | — |
+| [0001](0001-unified-router.md) | Unify the server and desktop HTTP route tables | Accepted | 2026-12-04 |

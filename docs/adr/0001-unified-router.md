@@ -1,6 +1,6 @@
 # 0001 - Unify the server and desktop HTTP route tables
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-04
 - **Deciders:** Dinotty maintainers
 - **Related:** B1/B3 in [`docs/zh/internals/architecture-optimization-roadmap.md`](../zh/internals/architecture-optimization-roadmap.md); `tests/router_parity.rs`; A1 (AppState consolidation, explicitly out of scope)

@@ -23,6 +23,8 @@ pub(crate) const WORKSPACE_PALETTE: [&str; 7] =
 mod tests;
 
 /// Workspace data model.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Workspace {
     pub id: String,
@@ -32,10 +34,13 @@ pub struct Workspace {
     /// References an `SshProfile.id` when this is a remote workspace.
     /// `None` means local workspace (the original behavior).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub connection_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub abbr: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub color: Option<String>,
 }
 

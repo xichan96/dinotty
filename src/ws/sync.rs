@@ -267,13 +267,14 @@ async fn handle_sync_socket(
                                 }
                             };
                             if let Some(prompts) = prompt_data {
-                                let msg = serde_json::json!({
-                                    "type": "ssh_auth_prompt",
-                                    "pane_id": pane_id,
-                                    "prompts": prompts,
-                                });
-                                if ws_out.try_send(Message::Text(msg.to_string())).is_err() {
-                                    break;
+                                // Typed so the generated `SyncMsg` union stays
+                                // the complete list of messages on this socket.
+                                let msg =
+                                    SyncMsg::SshAuthPrompt { pane_id: pane_id.clone(), prompts };
+                                if let Ok(text) = serde_json::to_string(&msg) {
+                                    if ws_out.try_send(Message::Text(text)).is_err() {
+                                        break;
+                                    }
                                 }
                             }
                         }

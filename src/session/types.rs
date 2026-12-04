@@ -33,6 +33,8 @@ pub struct SyncClient {
     pub role: SyncClientRole,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SyncMsg {
@@ -43,11 +45,16 @@ pub enum SyncMsg {
     TabCreated {
         tab_id: String,
         pane_id: String,
+        /// Always serialized (including `null`); typed once C2 lands on the
+        /// tab layout payload.
+        #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
         layout: Option<serde_json::Value>,
         cwd: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "typegen", ts(optional))]
         connection_id: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "typegen", ts(optional))]
         workspace_id: Option<String>,
     },
     TabClosed {
@@ -58,6 +65,7 @@ pub enum SyncMsg {
     },
     LayoutUpdated {
         pane_id: String,
+        #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
         layout: serde_json::Value,
         active_pane_id: String,
     },
@@ -74,6 +82,7 @@ pub enum SyncMsg {
         pane_id: String,
         command: String,
         exit_code: i32,
+        #[cfg_attr(feature = "typegen", ts(type = "number"))]
         duration_ms: u64,
         stdout: String,
         method: String,
@@ -99,33 +108,44 @@ pub enum SyncMsg {
     },
     Event {
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "typegen", ts(optional))]
         source_pane_id: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "typegen", ts(optional))]
         plugin_id: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "typegen", ts(optional))]
         target_plugin_id: Option<String>,
         event_name: String,
+        #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
         data: serde_json::Value,
     },
     SyncHello {
         client_id: String,
     },
     Bell {
+        #[cfg_attr(feature = "typegen", ts(type = "number"))]
         v: u64,
         pane_id: String,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "typegen", ts(optional))]
         title: Option<String>,
         body: String,
         notification_type: String,
         #[serde(rename = "eventSeq")]
         event_seq: String,
         #[serde(rename = "occurredAt")]
+        #[cfg_attr(feature = "typegen", ts(type = "number"))]
         occurred_at: u64,
         severity: Severity,
+        // ts-rs does not read `rename` from a multi-attribute `serde(...)`, so
+        // the wire name is repeated here.
         #[serde(rename = "notifId", skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "typegen", ts(optional, rename = "notifId"))]
         notif_id: Option<String>,
     },
     Notify {
+        #[cfg_attr(feature = "typegen", ts(type = "number"))]
         v: u64,
         pane_id: String,
         /// Which pane actually produced this, when one is known.
@@ -143,17 +163,21 @@ pub enum SyncMsg {
         /// consumers that route (which must not) can each read the field that
         /// fits. Absent when the event genuinely has no pane.
         #[serde(rename = "sourcePaneId", skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "typegen", ts(optional, rename = "sourcePaneId"))]
         source_pane_id: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "typegen", ts(optional))]
         title: Option<String>,
         body: String,
         notification_type: String,
         #[serde(rename = "eventSeq")]
         event_seq: String,
         #[serde(rename = "occurredAt")]
+        #[cfg_attr(feature = "typegen", ts(type = "number"))]
         occurred_at: u64,
         severity: Severity,
         #[serde(rename = "notifId", skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "typegen", ts(optional, rename = "notifId"))]
         notif_id: Option<String>,
     },
     StateDelta {
@@ -169,15 +193,18 @@ pub enum SyncMsg {
         result: MarkReadResult,
     },
     ResyncRequired {
+        #[cfg_attr(feature = "typegen", ts(type = "number"))]
         v: u64,
     },
     Suggestions {
         items: Vec<crate::history::SuggestionItem>,
     },
     MonitorData {
+        #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
         data: serde_json::Value,
     },
     MonitorHistory {
+        #[cfg_attr(feature = "typegen", ts(type = "Array<unknown>"))]
         data: Vec<serde_json::Value>,
     },
     TabRenamed {
@@ -215,6 +242,7 @@ pub enum SyncMsg {
         selected_workspace_id: Option<String>,
         selected_tab_id: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "typegen", ts(optional))]
         tab_title: Option<String>,
     },
     /// Initial MC snapshot sent on sync WS connect (after `tab_list` /
@@ -233,6 +261,44 @@ pub enum SyncMsg {
         path: String,
         title: Option<String>,
     },
+    /// SSH keyboard-interactive auth prompt. Carried on the sync socket so
+    /// every window attached to the session can present the dialog.
+    SshAuthPrompt {
+        pane_id: String,
+        prompts: Vec<crate::session::SshAuthPrompt>,
+    },
+}
+
+#[cfg(test)]
+mod ssh_auth_prompt_tests {
+    use super::SyncMsg;
+
+    /// The message used to be sent as a hand-built JSON literal, outside this
+    /// enum. Pin the wire shape so the typed variant stays a drop-in
+    /// replacement: same tag, same field names, same element shape.
+    #[test]
+    fn ssh_auth_prompt_keeps_the_hand_built_wire_shape() {
+        let msg = SyncMsg::SshAuthPrompt {
+            pane_id: "pane-1".to_owned(),
+            prompts: vec![
+                crate::session::SshAuthPrompt { prompt: "Password: ".to_owned(), echo: false },
+                crate::session::SshAuthPrompt {
+                    prompt: "Verification code: ".to_owned(),
+                    echo: true,
+                },
+            ],
+        };
+        let typed = serde_json::to_value(&msg).expect("SyncMsg serializes");
+        let hand_built = serde_json::json!({
+            "type": "ssh_auth_prompt",
+            "pane_id": "pane-1",
+            "prompts": [
+                {"prompt": "Password: ", "echo": false},
+                {"prompt": "Verification code: ", "echo": true},
+            ],
+        });
+        assert_eq!(typed, hand_built);
+    }
 }
 
 #[cfg_attr(feature = "typegen", derive(ts_rs::TS))]

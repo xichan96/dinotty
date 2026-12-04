@@ -43,6 +43,8 @@ pub enum SshCmd {
 }
 
 /// SSH keyboard-interactive auth prompt
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct SshAuthPrompt {
     pub prompt: String,

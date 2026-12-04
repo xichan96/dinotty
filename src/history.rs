@@ -23,9 +23,13 @@ struct HistoryInner {
     sync_clients: Arc<Mutex<Vec<SyncClient>>>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Clone)]
 pub struct SuggestionItem {
     pub command: String,
+    /// Serialized as a JSON number, so it is `number` on the wire.
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub frequency: usize,
 }
 

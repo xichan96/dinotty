@@ -93,6 +93,8 @@ Non-terminal panes carry an extra `kind` field on the leaf:
 
 Split layouts wrap children in `type: "split"` nodes (see the [unified layout system design](https://github.com/xichan96/dinotty/blob/dev/.claude/doc/layout-system-unification-design.md)). The API does not require callers to understand split nodes — `split_pane` / `create_*_pane` generate the new layout tree server-side; callers only pass `direction` and the target `pane_id`.
 
+Every endpoint where the server changes a layout (splitting, inserting a plugin / files / web pane, moving, extracting, closing a pane) returns and broadcasts the layout normalized: a terminal leaf gets `kind: "terminal"`, a split `direction` is always `horizontal` or `vertical`, a missing split `id` is filled in, and `ratios` that do not match the children are repaired. Fields the client sent and the server does not interpret are passed through. `PUT /api/tabs/:tab_id/layout` is the exception: it stores the submitted JSON as-is.
+
 ---
 
 ## Endpoints

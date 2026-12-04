@@ -7,12 +7,16 @@ pub struct WsQuery {
     pub argv: Option<String>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SizeClaim {
     pub cols: u16,
     pub rows: u16,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Deserialize, Serialize, Debug)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMsg {
@@ -22,6 +26,7 @@ pub enum ClientMsg {
         /// server applies the claim before writing `data`, which preserves
         /// resize-then-write ordering on both the WebSocket and Tauri IPC paths.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "typegen", ts(optional))]
         claim: Option<SizeClaim>,
     },
     Resize {

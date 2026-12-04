@@ -488,6 +488,7 @@
 | --- | --- | --- |
 | C2 强类型布局 | 第一切片完成 | `src/session/pane_layout.rs`；快照 v2；旧 v1 数据可读；未解析布局原样保留 |
 | C2 损坏快照隔离 | 完成 | 解析失败改为 `session.json.corrupt-<ts>`，不再删除 |
+| C2 写入入口校验 | 完成 | REST `PUT /api/tabs/:id/layout` 对无法解析的布局返回 400；WS `update_layout` / `create_tab` 忽略并记录。只校验结构，存储的仍是客户端提交的原始 JSON |
 | D1 类型生成 | 完成 sync WS 契约 | `ts-rs` + `scripts/gen-types.sh`；已导出 `PaneLayout`、`TabInfo`、`ClientMsg`、`SizeClaim`、`SyncMsg` 及其依赖（`Workspace`、`Severity`、`StateDelta`、`Snapshot`、`MarkReadResult` 等）到 `frontend/src/types/generated/`；CI 校验重新生成无 diff |
 | D1 生成目录 lint | 按决策关闭 | ESLint / Prettier 忽略 `src/types/generated` |
 | D4 sync 套接字枚举缺口 | 完成 | `ssh_auth_prompt` 原先由 `src/ws/sync.rs` 手写 JSON 发送、不在 `SyncMsg` 内；已改为类型化变体，并用测试固定 wire 形状 |
@@ -509,7 +510,7 @@
 
 1. F4 已完成（v0.4 复核）：`src/`、`src-tauri/src`、`cli/src` 的生产代码整文件 `unwrap`/`expect` 豁免均为 0，仅剩 4 处限定在 `cfg(test)` 的豁免。复核方法见“CI 回归修复”一节；此前的“26 → 1 → 0”是单行 grep 的少算，曾两次被误报为完成。
 2. B1 迁移顺序已走完（tabs / workspace / settings / templates / sessions / plugins / proxy）。仍有约 24 条相同路径未纳入 builder（workspace_mgmt、history / notify / events、sessions extended、ws 等）；auth / token / info / static 按设计保留 host-local。
-3. C2 剩余：`tab_layouts` 包装类型化、`layout.rs` 树操作替换、REST/WS 入口切到 `from_raw`。
+3. C2 剩余：`tab_layouts` 包装类型化、`layout.rs` 树操作替换。写入入口校验已完成（见第三轮进度表）；`session/tab_layouts` 里的布局目前仍是 `serde_json::Value`，后端对它做的树操作仍未经过类型。
 4. D1 剩余：终端 WS 下行 `ServerMsg<'a>` 含生命周期，需先 spike 再决定导出范围；前端 `protocol.ts` 按上表切换到生成物，并用 `vue-tsc` 验证收窄后的类型。
 5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
 

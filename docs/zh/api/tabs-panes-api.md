@@ -475,7 +475,9 @@ curl -H "Authorization: Bearer <token>" \
 
 **响应 (200)：** `{"ok": true}`
 
-服务端不做布局合法性深度校验，调用方需保证 `paneId` 引用的 Pane 在树中存在。
+**响应 (400)：** `layout` 不是服务端能解析的布局树，例如未知的节点 `type`、空的分屏、同一布局内重复的 `paneId`、或多个 `zoomed` 叶子。此时 Tab 保留原有布局，响应体为 `{ "error": "<原因>" }`。
+
+校验只针对结构，且不会重写客户端提交的 JSON：可以自动修复的旧格式仍被接受并原样保存，包括缺少 `kind`（视为 `terminal`）、`direction` 为 `left` / `right` / `top` / `bottom`、缺少分屏 `id` 或 `ratios`、未知的叶子字段，以及未知的 `kind`。调用方仍需保证 `paneId` 引用的 Pane 已存在。
 
 ---
 

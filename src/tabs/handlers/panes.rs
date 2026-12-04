@@ -500,6 +500,14 @@ pub async fn update_layout(
             .into_response();
     }
 
+    // Reject a layout the typed parser cannot read. The tab keeps its last
+    // valid layout instead of being overwritten with something the server
+    // would have to treat as opaque.
+    if let Err(error) = session::PaneLayout::validate_input(&req.layout) {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": error.to_string() })))
+            .into_response();
+    }
+
     // Store updated layout. Detached windows pass `activate: false` so their
     // focus changes do not move the server-global active pane.
     manager.update_layout(

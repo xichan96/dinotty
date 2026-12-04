@@ -1,9 +1,12 @@
 #![allow(clippy::items_after_test_module)]
 
 mod handlers;
+mod router;
 pub(crate) mod service;
 mod ssh;
 mod types;
+
+pub use router::router;
 
 pub use handlers::{
     activate_pane, close_pane, close_tab, create_files_pane, create_plugin_pane, create_plugin_tab,

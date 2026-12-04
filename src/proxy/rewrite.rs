@@ -1,33 +1,71 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 use bytes::Bytes;
 use lol_html::{element, HtmlRewriter, Settings};
 use std::sync::LazyLock;
 
-static CSS_URL_RE: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"(?i)url\(\s*(['"]?)([^)'"]+)['"]?\s*\)"#).unwrap());
+#[expect(
+    clippy::expect_used,
+    reason = "a fixed regex literal compiled in a static cannot be invalid"
+)]
+static CSS_URL_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"(?i)url\(\s*(['"]?)([^)'"]+)['"]?\s*\)"#)
+        .expect("the pattern is a fixed literal")
+});
 
-static JS_IMPORT_RE: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"((?:from|import)\s*\(?)(["'])/([^/"'])"#).unwrap());
+#[expect(
+    clippy::expect_used,
+    reason = "a fixed regex literal compiled in a static cannot be invalid"
+)]
+static JS_IMPORT_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"((?:from|import)\s*\(?)(["'])/([^/"'])"#)
+        .expect("the pattern is a fixed literal")
+});
 
 // Vite's production preload helper builds chunk URLs as `"/" + dep`, where
 // `dep` is a bare `assets/...` entry from `__vite__mapDeps`. The browser
 // resolves those against the origin, so lazy chunks 404 unless the map itself
 // carries the preview prefix.
-static VITE_DEP_DOUBLE_RE: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#""assets/([^"{}\s]+)""#).unwrap());
-static VITE_DEP_SINGLE_RE: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"'assets/([^'"{}\s]+)'"#).unwrap());
+#[expect(
+    clippy::expect_used,
+    reason = "a fixed regex literal compiled in a static cannot be invalid"
+)]
+static VITE_DEP_DOUBLE_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#""assets/([^"{}\s]+)""#).expect("the pattern is a fixed literal")
+});
+#[expect(
+    clippy::expect_used,
+    reason = "a fixed regex literal compiled in a static cannot be invalid"
+)]
+static VITE_DEP_SINGLE_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"'assets/([^'"{}\s]+)'"#).expect("the pattern is a fixed literal")
+});
 
 // Inline module scripts are part of the HTML document, so the response-level
 // JS rewriter never sees them. Vite's dev React refresh preamble, for example,
 // is an inline module with a root-absolute `import "/@react-refresh"`; without
 // the preview prefix that request hits Dinotty's origin and the preamble dies.
-static INLINE_SCRIPT_RE: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r"(?is)<script([^>]*)>(.*?)</script>").unwrap());
-static SCRIPT_TYPE_MODULE_RE: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"(?i)\btype\s*=\s*["']?module["']?(?:\s|$)"#).unwrap());
-static SCRIPT_SRC_ATTR_RE: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r"(?i)(?:^|\s)src\s*=").unwrap());
+#[expect(
+    clippy::expect_used,
+    reason = "a fixed regex literal compiled in a static cannot be invalid"
+)]
+static INLINE_SCRIPT_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r"(?is)<script([^>]*)>(.*?)</script>")
+        .expect("the pattern is a fixed literal")
+});
+#[expect(
+    clippy::expect_used,
+    reason = "a fixed regex literal compiled in a static cannot be invalid"
+)]
+static SCRIPT_TYPE_MODULE_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"(?i)\btype\s*=\s*["']?module["']?(?:\s|$)"#)
+        .expect("the pattern is a fixed literal")
+});
+#[expect(
+    clippy::expect_used,
+    reason = "a fixed regex literal compiled in a static cannot be invalid"
+)]
+static SCRIPT_SRC_ATTR_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r"(?i)(?:^|\s)src\s*=").expect("the pattern is a fixed literal")
+});
 
 /// The upstream a proxied page came from.
 #[derive(Clone)]
@@ -208,8 +246,14 @@ pub fn rewrite_html_urls(html: &str, base_url: &str, mode: &RewriteMode) -> Stri
         let http_equiv = el.get_attribute("http-equiv").unwrap_or_default();
         if http_equiv.eq_ignore_ascii_case("refresh") {
             if let Some(content) = el.get_attribute("content") {
-                static META_URL_RE: LazyLock<regex::Regex> =
-                    LazyLock::new(|| regex::Regex::new(r"(?i)(.*?url\s*=\s*)(.+)").unwrap());
+                #[expect(
+                    clippy::expect_used,
+                    reason = "a fixed regex literal compiled in a static cannot be invalid"
+                )]
+                static META_URL_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+                    regex::Regex::new(r"(?i)(.*?url\s*=\s*)(.+)")
+                        .expect("the pattern is a fixed literal")
+                });
                 if let Some(caps) = META_URL_RE.captures(&content) {
                     let prefix = &caps[1];
                     let url = &caps[2];
@@ -250,8 +294,14 @@ pub fn rewrite_html_urls(html: &str, base_url: &str, mode: &RewriteMode) -> Stri
 }
 
 fn rewrite_style_blocks(html: &str, base_url: &str, mode: &RewriteMode) -> String {
-    static STYLE_BLOCK_RE: LazyLock<regex::Regex> =
-        LazyLock::new(|| regex::Regex::new(r"(?is)<style[^>]*>(.*?)</style>").unwrap());
+    #[expect(
+        clippy::expect_used,
+        reason = "a fixed regex literal compiled in a static cannot be invalid"
+    )]
+    static STYLE_BLOCK_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(r"(?is)<style[^>]*>(.*?)</style>")
+            .expect("the pattern is a fixed literal")
+    });
     STYLE_BLOCK_RE
         .replace_all(html, |caps: &regex::Captures| {
             let full = &caps[0];
@@ -319,14 +369,30 @@ pub fn rewrite_form_urlencoded_body(
 }
 
 pub fn rewrite_set_cookie(cookie: &str, mode: Option<&RewriteMode>) -> String {
+    #[expect(
+        clippy::expect_used,
+        reason = "a fixed regex literal compiled in a static cannot be invalid"
+    )]
     static DOMAIN_RE: LazyLock<regex::Regex> =
-        LazyLock::new(|| regex::Regex::new(r"(?i);\s*domain=[^;]*").unwrap());
+        LazyLock::new(|| regex::Regex::new(r"(?i);\s*domain=[^;]*").expect("fixed literal"));
+    #[expect(
+        clippy::expect_used,
+        reason = "a fixed regex literal compiled in a static cannot be invalid"
+    )]
     static PATH_RE: LazyLock<regex::Regex> =
-        LazyLock::new(|| regex::Regex::new(r"(?i);\s*path=([^;]*)").unwrap());
+        LazyLock::new(|| regex::Regex::new(r"(?i);\s*path=([^;]*)").expect("fixed literal"));
+    #[expect(
+        clippy::expect_used,
+        reason = "a fixed regex literal compiled in a static cannot be invalid"
+    )]
     static SECURE_RE: LazyLock<regex::Regex> =
-        LazyLock::new(|| regex::Regex::new(r"(?i);\s*secure").unwrap());
+        LazyLock::new(|| regex::Regex::new(r"(?i);\s*secure").expect("fixed literal"));
+    #[expect(
+        clippy::expect_used,
+        reason = "a fixed regex literal compiled in a static cannot be invalid"
+    )]
     static SAMESITE_RE: LazyLock<regex::Regex> =
-        LazyLock::new(|| regex::Regex::new(r"(?i);\s*samesite=[^;]*").unwrap());
+        LazyLock::new(|| regex::Regex::new(r"(?i);\s*samesite=[^;]*").expect("fixed literal"));
 
     let mut result = DOMAIN_RE.replace_all(cookie, "").into_owned();
     result = SECURE_RE.replace_all(&result, "").into_owned();

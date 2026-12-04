@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(clippy::too_many_lines)]
 use axum::{body::Body, http::header, response::Response};
 use futures_util::StreamExt;
 
@@ -13,6 +13,10 @@ use super::BASE_TAG_RE;
 /// `base_url` is the *upstream request URL*, not just its origin: relative
 /// references resolve against the document's own path, so an app served from
 /// `/slaves/abc/` keeps its sub-path when its assets are rewritten.
+#[expect(
+    clippy::expect_used,
+    reason = "every header is copied from a parsed upstream response and body building is infallible"
+)]
 pub async fn build_proxied_response(
     upstream_resp: reqwest::Response,
     inject_base: &str,
@@ -92,7 +96,10 @@ pub async fn build_proxied_response(
             buf.push_str(&inject);
             buf.push_str(&html);
         }
-        builder.header(header::CONTENT_LENGTH, buf.len()).body(Body::from(buf)).unwrap()
+        builder
+            .header(header::CONTENT_LENGTH, buf.len())
+            .body(Body::from(buf))
+            .expect("headers come from a parsed upstream response")
     } else if is_css {
         if let Some(mode) = &rewrite_mode {
             let full_body = upstream_resp.bytes().await.unwrap_or_default();
@@ -101,11 +108,13 @@ pub async fn build_proxied_response(
             builder
                 .header(header::CONTENT_LENGTH, rewritten.len())
                 .body(Body::from(rewritten))
-                .unwrap()
+                .expect("headers come from a parsed upstream response")
         } else {
             let stream =
                 upstream_resp.bytes_stream().map(|result| result.map_err(std::io::Error::other));
-            builder.body(Body::from_stream(stream)).unwrap()
+            builder
+                .body(Body::from_stream(stream))
+                .expect("headers come from a parsed upstream response")
         }
     } else if is_js {
         if let Some(mode) = &rewrite_mode {
@@ -115,11 +124,13 @@ pub async fn build_proxied_response(
             builder
                 .header(header::CONTENT_LENGTH, rewritten.len())
                 .body(Body::from(rewritten))
-                .unwrap()
+                .expect("headers come from a parsed upstream response")
         } else {
             let stream =
                 upstream_resp.bytes_stream().map(|result| result.map_err(std::io::Error::other));
-            builder.body(Body::from_stream(stream)).unwrap()
+            builder
+                .body(Body::from_stream(stream))
+                .expect("headers come from a parsed upstream response")
         }
     } else if let Some(mode @ RewriteMode::Internal { .. }) = &rewrite_mode {
         if content_type.is_empty()
@@ -144,21 +155,25 @@ pub async fn build_proxied_response(
                 builder
                     .header(header::CONTENT_LENGTH, rewritten.len())
                     .body(Body::from(rewritten))
-                    .unwrap()
+                    .expect("headers come from a parsed upstream response")
             } else {
                 builder
                     .header(header::CONTENT_LENGTH, full_body.len())
                     .body(Body::from(full_body))
-                    .unwrap()
+                    .expect("headers come from a parsed upstream response")
             }
         } else {
             let stream =
                 upstream_resp.bytes_stream().map(|result| result.map_err(std::io::Error::other));
-            builder.body(Body::from_stream(stream)).unwrap()
+            builder
+                .body(Body::from_stream(stream))
+                .expect("headers come from a parsed upstream response")
         }
     } else {
         let stream =
             upstream_resp.bytes_stream().map(|result| result.map_err(std::io::Error::other));
-        builder.body(Body::from_stream(stream)).unwrap()
+        builder
+            .body(Body::from_stream(stream))
+            .expect("headers come from a parsed upstream response")
     }
 }

@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 //! Hub relay: re-serve a *remote* dinotty server's HTTP and WebSocket traffic
 //! under this hub's own origin, at `/__srv/<server id>/…`.
 //!
@@ -342,6 +341,7 @@ pub async fn relay_http_handler(
 /// traffic includes workspace uploads, and the buffered `/preview/` path's
 /// 10 MB ceiling does not exist on the hub's own upload route, so imposing it
 /// here would break exactly the calls the relay exists to carry.
+#[expect(clippy::expect_used, reason = "an axum `Method` always holds a valid method token")]
 async fn forward_http(
     req: Request,
     origin: &str,
@@ -375,8 +375,11 @@ async fn forward_http(
     // the regular client would cut off mid-stream.
     let client =
         if is_event_stream { &*super::HTTP_CLIENT_STREAMING } else { &*super::HTTP_CLIENT };
-    let mut proxy_req = client
-        .request(reqwest::Method::from_bytes(method.as_str().as_bytes()).unwrap(), target_url);
+    let mut proxy_req = client.request(
+        reqwest::Method::from_bytes(method.as_str().as_bytes())
+            .expect("an axum `Method` always holds a valid method token"),
+        target_url,
+    );
     for (name, value) in &headers {
         if !should_forward_header(name.as_str()) {
             continue;
@@ -409,6 +412,10 @@ async fn forward_http(
 /// Straight copy otherwise: a dinotty upstream's `set-cookie`, `location` and
 /// `content-length` describe the same resources the caller asked for, and
 /// rewriting them would break the very identity the relay is preserving.
+#[expect(
+    clippy::expect_used,
+    reason = "every header is copied from a parsed upstream response and body building is infallible"
+)]
 fn relay_response(upstream: reqwest::Response) -> Response {
     let mut builder = Response::builder().status(upstream.status().as_u16());
     for (name, value) in upstream.headers() {
@@ -418,7 +425,7 @@ fn relay_response(upstream: reqwest::Response) -> Response {
         builder = builder.header(name, value);
     }
     let stream = upstream.bytes_stream().map(|r| r.map_err(std::io::Error::other));
-    builder.body(Body::from_stream(stream)).unwrap()
+    builder.body(Body::from_stream(stream)).expect("headers come from a parsed upstream response")
 }
 
 /// Forward a relayed WebSocket upgrade.

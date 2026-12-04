@@ -663,7 +663,7 @@ Err(e) => {
 | --- | --- | --- |
 | 第 0 步：样本与类型 | 完成 | `src/session/pane_layout.rs`；12 个 golden 样本在 `src/session/testdata/layouts/` |
 | 第 1 步：入口影子校验 | 被决策取代 | 写入入口直接拒绝（REST 400、WS 忽略），不再只是“解析并记录” |
-| 第 2 步：快照强类型 + v2 | 大部分完成 | `StoredTabLayout`、快照 v2、损坏隔离已落地；`restore.rs` 仍走 `to_value()` 加手写递归，未改用 `terminal_leaves()` |
+| 第 2 步：快照强类型 + v2 | 完成 | `StoredTabLayout`、快照 v2、损坏隔离已落地；`restore.rs` 对可解析的布局直接读 `terminal_leaves()`，JSON 遍历只作为无法解析布局的回退 |
 | 第 3 步：树操作替换 | 操作已实现，调用点未切换 | 类型化的读取与增删操作已有，并与旧 JSON 实现做过差分验证；`layout.rs` 的调用方仍全部使用旧函数 |
 | 第 4 步：`tab_layouts` 包装类型化 | 未开始 | |
 | 第 5 步：WS/REST 强类型 | 部分完成 | 入口校验已做；消息与请求里的 `layout` 字段仍是 `serde_json::Value` |

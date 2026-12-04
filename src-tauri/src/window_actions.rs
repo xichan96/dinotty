@@ -89,9 +89,14 @@ pub fn desktop_capabilities(state: State<'_, TrayCapabilityState>) -> DesktopCap
     state.get().into()
 }
 
-fn prepare_main_window(_window: &WebviewWindow) {
+fn prepare_main_window(
+    // Only Windows and Linux remove the native menu; elsewhere the handle is
+    // accepted for a uniform call site and goes unused.
+    #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(unused_variables))]
+    window: &WebviewWindow,
+) {
     #[cfg(any(target_os = "windows", target_os = "linux"))]
-    if let Err(error) = _window.remove_menu() {
+    if let Err(error) = window.remove_menu() {
         tracing::warn!(%error, "failed to remove native main-window menu");
     }
 }

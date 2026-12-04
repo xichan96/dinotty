@@ -407,10 +407,7 @@ mod platform {
     use std::os::windows::ffi::OsStrExt;
     use std::path::{Component, Prefix};
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
-    use windows_sys::Win32::System::WindowsProgramming::{
-        DRIVE_CDROM, DRIVE_FIXED, DRIVE_NO_ROOT_DIR, DRIVE_RAMDISK, DRIVE_REMOTE, DRIVE_REMOVABLE,
-        DRIVE_UNKNOWN,
-    };
+    use windows_sys::Win32::System::WindowsProgramming::{DRIVE_FIXED, DRIVE_REMOVABLE};
     use winreg::enums::{HKEY_CURRENT_USER, REG_SZ};
     use winreg::RegKey;
 
@@ -469,6 +466,12 @@ mod platform {
         }
     }
 
+    // The `Result` is the signature every platform module shares; constructing
+    // the Windows backend has nothing that can fail.
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "the return type is the signature shared by every platform backend"
+    )]
     pub(super) fn backend() -> Result<Box<dyn AutostartBackend>, String> {
         Ok(Box::new(WindowsBackend))
     }
@@ -512,17 +515,10 @@ mod platform {
                     warnings,
                 }
             }
-            Some(
-                DRIVE_REMOTE | DRIVE_CDROM | DRIVE_RAMDISK | DRIVE_UNKNOWN | DRIVE_NO_ROOT_DIR,
-            )
-            | None => Capability {
-                package_kind: AutostartPackageKind::WindowsDesktop,
-                candidate: Some(candidate),
-                target_eligible: false,
-                support_reason: Some(AutostartSupportReason::UnstableInstallLocation),
-                warnings,
-            },
-            Some(_) => Capability {
+            // Any other drive type (network, optical, RAM disk, unknown) or a
+            // path whose drive cannot be resolved may disappear under a running
+            // app: registration is offered, but not targeted by default.
+            _ => Capability {
                 package_kind: AutostartPackageKind::WindowsDesktop,
                 candidate: Some(candidate),
                 target_eligible: false,
@@ -547,7 +543,11 @@ mod platform {
         {
             return Err("invalid Windows executable path".into());
         }
-        Ok(format!("\"{}\" {BACKGROUND_ARG}", path.to_str().expect("validated path")))
+        // `valid_text_path` already guarantees `to_str()` is `Some`; bind it
+        // once so the command is built from the text that was validated.
+        let path_text =
+            path.to_str().ok_or_else(|| "invalid Windows executable path".to_string())?;
+        Ok(format!("\"{path_text}\" {BACKGROUND_ARG}"))
     }
 
     fn parse_windows_command(command: &str) -> Result<PathBuf, String> {

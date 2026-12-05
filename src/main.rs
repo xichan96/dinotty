@@ -578,11 +578,6 @@ async fn main() {
             // External proxy, preview and hub-relay routes (single source of
             // truth in `proxy::router`).
             .merge(proxy::router())
-            .route(
-                "/api/remote-servers",
-                get(settings::get_remote_servers).put(settings::put_remote_servers),
-            )
-            .route("/api/remote-servers/probe", post(settings::probe_remote_server))
             .route("/assets/*path", get(static_handler))
             .route("/icons/*path", get(icon_handler))
             .route("/manifest.json", get(manifest_handler))

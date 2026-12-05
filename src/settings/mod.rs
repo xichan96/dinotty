@@ -21,7 +21,9 @@ pub use locales::{
     delete_locale, fetch_locale, get_locale_registry, get_locales, locales_dir, post_locale,
     LocaleFile, RegistryPack,
 };
-pub use logging::{get_log, init_logging, init_stderr_logging, log_dir, log_file_path};
+pub use logging::{
+    get_log, init_logging, init_stderr_logging, log_dir, log_file_path, post_client_log,
+};
 pub use remote_servers::{
     get_remote_servers, probe_remote_server, put_remote_servers, ProbeRemoteServerRequest,
     ProbeRemoteServerResponse,

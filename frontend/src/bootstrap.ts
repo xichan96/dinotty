@@ -11,6 +11,7 @@ import './styles/mobile-keyboard.css'
 import { installHostBridge } from './keyboard/installHostBridge'
 import { loadLocale, normalizeLocale } from './composables/useI18n'
 import { settings } from './composables/useSettings'
+import { installErrorReporting, reportVueError } from './utils/errorReport'
 
 /**
  * Shared bootstrap for every HTML entry (main window and detached terminal
@@ -19,8 +20,9 @@ import { settings } from './composables/useSettings'
  * Each entry must install the same runtime before its root component mounts:
  * the active locale table (`t()` is synchronous and falls back to raw keys
  * until the lazy chunk lands), the host bridge for externally-built plugin
- * bundles, Pinia, and Toast. Keeping the sequence here means a future entry
- * cannot silently skip one and still render `app.*` as untranslated keys.
+ * bundles, the reporting of unhandled errors, Pinia, and Toast. Keeping the
+ * sequence here means a future entry cannot silently skip one and still
+ * render `app.*` as untranslated keys, or lose its errors again.
  */
 
 const toastOptions: PluginOptions = {
@@ -50,6 +52,8 @@ export async function prepareRuntime(): Promise<void> {
   ;(window as unknown as Record<string, unknown>).__DINOTTY_VUE__ = vue
   await loadLocale(normalizeLocale(settings.locale))
   installHostBridge()
+  // From here on, an error that escapes to the window is reported, not lost.
+  installErrorReporting()
 }
 
 /** Create the root app with the shared plugins and mount it into `selector`. */
@@ -57,6 +61,9 @@ export function mountApp(root: Component, selector = '#app'): App {
   const app = createApp(root)
   app.use(createPinia())
   app.use(Toast, toastOptions)
+  // An error that escapes a component goes where one that escapes to the
+  // window goes.
+  app.config.errorHandler = reportVueError
   app.mount(selector)
   return app
 }

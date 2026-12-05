@@ -29,6 +29,9 @@ pub struct SshTimeouts {
     pub auth: Duration,
     pub channel_open: Duration,
     pub command_exec: Duration,
+    /// How long the user has to answer the prompts of a keyboard-interactive
+    /// authentication. It waits for a person, so it is far longer than the rest.
+    pub interactive_auth: Duration,
 }
 
 impl Default for SshTimeouts {
@@ -38,6 +41,7 @@ impl Default for SshTimeouts {
             auth: Duration::from_secs(15),
             channel_open: Duration::from_secs(5),
             command_exec: Duration::from_secs(5),
+            interactive_auth: Duration::from_secs(120),
         }
     }
 }
@@ -394,6 +398,30 @@ async fn authenticate_with_key(
         .map_err(|e| format!("Auth failed: {e}"))
 }
 
+/// The prompts of one keyboard-interactive authentication, as the frontend knows them.
+///
+/// Dropping it withdraws them, whichever way the attempt ends: by returning, by
+/// failing, or by being dropped because the client went away. An entry that
+/// stays behind keeps a task polling it twenty times a second, for good.
+struct PendingPrompts<'a> {
+    manager: &'a Arc<SessionManager>,
+    pane_id: &'a str,
+}
+
+impl<'a> PendingPrompts<'a> {
+    /// Registers the channels of an attempt for `pane_id`.
+    fn register(manager: &'a Arc<SessionManager>, pane_id: &'a str, auth: PendingSshAuth) -> Self {
+        manager.pending_ssh_auth.insert(pane_id.to_string(), auth);
+        Self { manager, pane_id }
+    }
+}
+
+impl Drop for PendingPrompts<'_> {
+    fn drop(&mut self) {
+        self.manager.pending_ssh_auth.remove(self.pane_id);
+    }
+}
+
 /// 尝试 keyboard-interactive 认证（2FA 场景）
 ///
 /// 通过 `SessionManager` 的 `pending_ssh_auth` 通道与前端交互：
@@ -405,7 +433,7 @@ async fn try_keyboard_interactive_auth(
     username: &str,
     manager: &Arc<SessionManager>,
     pane_id: &str,
-    _timeouts: &SshTimeouts,
+    timeouts: &SshTimeouts,
 ) -> Result<client::AuthResult, String> {
     use russh::client::KeyboardInteractiveAuthResponse;
 
@@ -414,12 +442,13 @@ async fn try_keyboard_interactive_auth(
     let (responses_tx, responses_rx) = mpsc::unbounded_channel::<Vec<String>>();
 
     // 注册到 SessionManager
-    manager.pending_ssh_auth.insert(
-        pane_id.to_string(),
+    let _prompts = PendingPrompts::register(
+        manager,
+        pane_id,
         PendingSshAuth {
-            prompts_tx: prompts_tx.clone(),
+            prompts_tx,
             prompts_rx: tokio::sync::Mutex::new(prompts_rx),
-            responses_tx: responses_tx.clone(),
+            responses_tx,
             responses_rx: tokio::sync::Mutex::new(responses_rx),
         },
     );
@@ -434,12 +463,8 @@ async fn try_keyboard_interactive_auth(
 
     loop {
         match current_result {
-            KeyboardInteractiveAuthResponse::Success => {
-                manager.pending_ssh_auth.remove(pane_id);
-                return Ok(client::AuthResult::Success);
-            }
+            KeyboardInteractiveAuthResponse::Success => return Ok(client::AuthResult::Success),
             KeyboardInteractiveAuthResponse::Failure { .. } => {
-                manager.pending_ssh_auth.remove(pane_id);
                 return Err("Keyboard-interactive auth failed".to_string());
             }
             KeyboardInteractiveAuthResponse::InfoRequest { name: _, instructions: _, prompts } => {
@@ -460,9 +485,14 @@ async fn try_keyboard_interactive_auth(
                     let auth =
                         manager.pending_ssh_auth.get(pane_id).ok_or("Auth channel not found")?;
                     let mut rx = auth.responses_rx.lock().await;
-                    tokio::time::timeout(Duration::from_mins(2), rx.recv())
+                    tokio::time::timeout(timeouts.interactive_auth, rx.recv())
                         .await
-                        .map_err(|_| "Keyboard-interactive response timed out".to_string())?
+                        .map_err(|_| {
+                            format!(
+                                "Keyboard-interactive response timed out after {}s",
+                                timeouts.interactive_auth.as_secs()
+                            )
+                        })?
                         .ok_or("Auth channel closed".to_string())?
                 };
 
@@ -586,6 +616,29 @@ async fn resize_debounce_task(
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// The prompts of an attempt do not outlive it. An entry left behind keeps
+    /// the task that forwards the prompts polling, for as long as the server runs.
+    #[test]
+    fn prompts_are_withdrawn_when_the_attempt_ends() {
+        let manager = Arc::new(SessionManager::new());
+        {
+            let (prompts_tx, prompts_rx) = mpsc::unbounded_channel();
+            let (responses_tx, responses_rx) = mpsc::unbounded_channel();
+            let _prompts = PendingPrompts::register(
+                &manager,
+                "pane",
+                PendingSshAuth {
+                    prompts_tx,
+                    prompts_rx: tokio::sync::Mutex::new(prompts_rx),
+                    responses_tx,
+                    responses_rx: tokio::sync::Mutex::new(responses_rx),
+                },
+            );
+            assert!(manager.pending_ssh_auth.contains_key("pane"));
+        }
+        assert!(!manager.pending_ssh_auth.contains_key("pane"));
+    }
 
     /// Test: `borrow()` + conditional apply with 300ms debounce.
     /// Simulates rapid frontend resize messages during a divider drag,

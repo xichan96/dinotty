@@ -58,6 +58,9 @@ pub enum ClientMsg {
     },
 }
 
+/// Messages a sync client sends to the server over `/ws/sync`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Deserialize, Debug)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SyncClientMsg {
@@ -65,10 +68,15 @@ pub enum SyncClientMsg {
         pane_id: String,
     },
     CreateTab {
+        #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
         layout: serde_json::Value,
+        // `serde(default)` is invisible to ts-rs, so the optionality it grants
+        // is spelled out for each field below.
         #[serde(default)]
+        #[cfg_attr(feature = "typegen", ts(optional = nullable))]
         tab_id: Option<String>,
         #[serde(default)]
+        #[cfg_attr(feature = "typegen", ts(optional = nullable))]
         pane_id: Option<String>,
     },
     CloseTab {
@@ -79,6 +87,7 @@ pub enum SyncClientMsg {
     },
     UpdateLayout {
         pane_id: String,
+        #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
         layout: serde_json::Value,
         active_pane_id: String,
         /// `false` updates and broadcasts the layout without touching the
@@ -86,6 +95,7 @@ pub enum SyncClientMsg {
         /// steal focus from the main window). Omitted by old clients, which
         /// keeps the historical activating behaviour.
         #[serde(default)]
+        #[cfg_attr(feature = "typegen", ts(optional = nullable))]
         activate: Option<bool>,
     },
     /// 前端返回 keyboard-interactive 认证响应

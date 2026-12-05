@@ -13,7 +13,10 @@ use crate::session::{
 use crate::settings::SshAuthMethod;
 use crate::vt_screen::VirtualScreen;
 use russh::client;
-use russh::keys::{decode_secret_key, load_secret_key, PrivateKeyWithHashAlg, PublicKey};
+use russh::keys::{
+    decode_secret_key, load_secret_key, PrivateKey, PrivateKeyWithHashAlg, PublicKey,
+    PublicKeyOrCertificate,
+};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -49,42 +52,54 @@ pub(crate) struct SshClientHandler {
 impl client::Handler for SshClientHandler {
     type Error = russh::Error;
 
-    #[allow(unknown_lints, clippy::unused_async_trait_impl)]
-    async fn check_server_key(
+    fn check_server_key(
         &mut self,
-        server_public_key: &PublicKey,
-    ) -> Result<bool, Self::Error> {
-        let key_bytes = server_public_key
-            .to_bytes()
-            .map_err(|e| russh::Error::from(std::io::Error::other(e.to_string())))?
-            .clone();
+        server_public_key: &PublicKeyOrCertificate,
+    ) -> impl std::future::Future<Output = Result<bool, Self::Error>> {
+        // A certificate is trusted for the key it certifies, as a plain key is:
+        // nothing here can vouch for the authority that signed it.
+        let key = match server_public_key {
+            PublicKeyOrCertificate::PublicKey { key, .. } => key.clone(),
+            PublicKeyOrCertificate::Certificate(certificate) => {
+                PublicKey::new(certificate.public_key().clone(), String::new())
+            }
+        };
         // The name OpenSSH knows the key by, such as `ssh-ed25519`. It is what
         // `known_hosts` records, so the Rust variant would not do.
-        let key_type = server_public_key.algorithm().to_string();
+        let key_type = key.algorithm().to_string();
 
-        match self.verifier.verify(&self.host, self.port, &key_bytes, &key_type) {
-            Ok(()) => Ok(true),
-            Err(host_key::HostKeyError::UnknownHost { .. }) => {
-                // 首次连接：自动接受并保存（类似 StrictHostKeyChecking=accept-new）
-                info!("Accepting new host key for {}:{}", self.host, self.port);
-                let _ = self.verifier.accept_and_save(&self.host, self.port, &key_bytes, &key_type);
-                Ok(true)
-            }
-            Err(host_key::HostKeyError::KeyMismatch {
-                host,
-                stored_fingerprint,
-                received_fingerprint,
-            }) => {
-                error!(
-                    "Host key MISMATCH for {}! stored={} received={}",
-                    host, stored_fingerprint, received_fingerprint
-                );
-                Err(russh::Error::from(std::io::Error::other(format!(
-                    "Host key mismatch for {host}. Potential MITM attack. \
-                         Remove the old key from known_hosts to reconnect."
-                ))))
-            }
-        }
+        // Nothing here waits on anything, so the answer is ready at once.
+        std::future::ready(
+            key.to_bytes()
+                .map_err(|e| russh::Error::from(std::io::Error::other(e.to_string())))
+                .and_then(|key_bytes| {
+                    match self.verifier.verify(&self.host, self.port, &key_bytes, &key_type) {
+                        Ok(()) => Ok(true),
+                        Err(host_key::HostKeyError::UnknownHost { .. }) => {
+                            // 首次连接：自动接受并保存（类似 StrictHostKeyChecking=accept-new）
+                            info!("Accepting new host key for {}:{}", self.host, self.port);
+                            let _ = self
+                                .verifier
+                                .accept_and_save(&self.host, self.port, &key_bytes, &key_type);
+                            Ok(true)
+                        }
+                        Err(host_key::HostKeyError::KeyMismatch {
+                            host,
+                            stored_fingerprint,
+                            received_fingerprint,
+                        }) => {
+                            error!(
+                                "Host key MISMATCH for {}! stored={} received={}",
+                                host, stored_fingerprint, received_fingerprint
+                            );
+                            Err(russh::Error::from(std::io::Error::other(format!(
+                                "Host key mismatch for {host}. Potential MITM attack. \
+                                 Remove the old key from known_hosts to reconnect."
+                            ))))
+                        }
+                    }
+                }),
+        )
     }
 }
 
@@ -136,35 +151,20 @@ pub async fn create_ssh_session(
         .map_err(|e| format!("Auth failed: {e}"))?,
         SshAuthMethod::KeyFile { key_path, passphrase } => {
             let key_path = key_path::validate_key_path(key_path)?;
-            let key_pair = load_secret_key(
+            let key = load_secret_key(
                 &key_path,
                 passphrase.as_ref().map(super::settings::SensitiveString::expose),
             )
             .map_err(|e| format!("Failed to load key: {e}"))?;
-            let key_with_alg = PrivateKeyWithHashAlg::new(Arc::new(key_pair), None);
-            tokio::time::timeout(
-                timeouts.auth,
-                session.authenticate_publickey(&params.username, key_with_alg),
-            )
-            .await
-            .map_err(|_| "Authentication timed out".to_string())?
-            .map_err(|e| format!("Auth failed: {e}"))?
+            authenticate_with_key(&mut session, &params.username, key, &timeouts).await?
         }
         SshAuthMethod::KeyInline { private_key, passphrase } => {
-            let key_str = private_key.expose();
-            let key_pair = decode_secret_key(
-                key_str,
+            let key = decode_secret_key(
+                private_key.expose(),
                 passphrase.as_ref().map(super::settings::SensitiveString::expose),
             )
             .map_err(|e| format!("Failed to parse key: {e}"))?;
-            let key_with_alg = PrivateKeyWithHashAlg::new(Arc::new(key_pair), None);
-            tokio::time::timeout(
-                timeouts.auth,
-                session.authenticate_publickey(&params.username, key_with_alg),
-            )
-            .await
-            .map_err(|_| "Authentication timed out".to_string())?
-            .map_err(|e| format!("Auth failed: {e}"))?
+            authenticate_with_key(&mut session, &params.username, key, &timeouts).await?
         }
     };
 
@@ -173,7 +173,7 @@ pub async fn create_ssh_session(
         auth_result
     } else {
         info!(
-            "Password auth failed for {}@{}, trying keyboard-interactive",
+            "Authentication failed for {}@{}, trying keyboard-interactive",
             params.username, params.host
         );
         match try_keyboard_interactive_auth(
@@ -366,6 +366,32 @@ pub async fn create_ssh_session(
 
     info!("SSH session created for {}", pane_id);
     Ok((session_arc, "ssh".to_string()))
+}
+
+/// 用私钥认证
+///
+/// RSA 密钥用服务端声明支持的最强哈希签名。russh 默认用 `ssh-rsa`（SHA-1），
+/// 而 OpenSSH 自 8.8 起默认拒绝它，密钥会像填错了一样认证失败。
+async fn authenticate_with_key(
+    session: &mut client::Handle<SshClientHandler>,
+    username: &str,
+    key: PrivateKey,
+    timeouts: &SshTimeouts,
+) -> Result<client::AuthResult, String> {
+    let hash = if key.algorithm().is_rsa() {
+        tokio::time::timeout(timeouts.auth, session.best_supported_rsa_hash())
+            .await
+            .map_err(|_| "Authentication timed out".to_string())?
+            .map_err(|e| format!("Auth failed: {e}"))?
+            .flatten()
+    } else {
+        None
+    };
+    let key = PrivateKeyWithHashAlg::new(Arc::new(key), hash);
+    tokio::time::timeout(timeouts.auth, session.authenticate_publickey(username, key))
+        .await
+        .map_err(|_| "Authentication timed out".to_string())?
+        .map_err(|e| format!("Auth failed: {e}"))
 }
 
 /// 尝试 keyboard-interactive 认证（2FA 场景）

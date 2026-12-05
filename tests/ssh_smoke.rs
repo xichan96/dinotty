@@ -6,16 +6,17 @@
 //! Nothing else in the test suite opens an SSH connection, yet a whole remote
 //! terminal passes through one: the handshake, the host-key check,
 //! authentication, the PTY request, and the channel that carries the input,
-//! the resizes and the output. These tests start an unprivileged `sshd` on a
-//! loopback port and a server whose home is a temporary directory, then check
-//! that path end to end. An upgrade of the SSH stack that changes how it
-//! behaves fails here instead of in a user's terminal.
+//! the resizes, the output and the files of an SSH workspace. These tests
+//! start an unprivileged `sshd` on a loopback port and a server whose home is
+//! a temporary directory, then check that path end to end. An upgrade of the
+//! SSH stack that changes how it behaves fails here instead of in a user's
+//! terminal.
 //!
 //! The server is given keys generated for the test and accepts only one of
 //! them, so no test reads or writes anything under the real `~/.ssh`.
 
 use std::fs;
-use std::io;
+use std::io::{self, Write as _};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -72,6 +73,16 @@ fn create_dir(path: &Path) -> TestResult {
     fs::create_dir_all(path).map_err(|err| test_error(format!("create {}: {err}", path.display())))
 }
 
+/// Generates a key pair of `kind` for `ssh-keygen`, without a passphrase.
+fn generate_key(path: &Path, kind: &str) -> TestResult<()> {
+    let status =
+        Command::new("ssh-keygen").args(["-q", "-t", kind, "-N", "", "-f"]).arg(path).status()?;
+    if !status.success() {
+        return Err(test_error(format!("ssh-keygen failed to generate a {kind} key")));
+    }
+    Ok(())
+}
+
 /// A key file in the form `known_hosts` records it: its type and its data,
 /// without the comment.
 fn public_key(path: &Path) -> TestResult<String> {
@@ -114,23 +125,18 @@ struct Sshd {
 }
 
 impl Sshd {
-    /// Starts a server, or returns `None` when `sshd` is not installed and
-    /// there is nothing to test against.
-    fn start() -> TestResult<Option<Self>> {
+    /// Starts a server with a host key of `kind`, or returns `None` when
+    /// `sshd` is not installed and there is nothing to test against.
+    fn start_with(host_key_kind: &str) -> TestResult<Option<Self>> {
         let Some(program) = find_sshd() else {
             eprintln!("skipping: sshd is not installed");
             return Ok(None);
         };
         let dir = tempfile::Builder::new().prefix("dinotty-sshd-").tempdir()?;
         let file = |name: &str| dir.path().join(name);
-        for name in ["host_key", "accepted_key", "guest_key"] {
-            let status = Command::new("ssh-keygen")
-                .args(["-q", "-t", "ed25519", "-N", "", "-f"])
-                .arg(file(name))
-                .status()?;
-            if !status.success() {
-                return Err(test_error(format!("ssh-keygen failed to generate {name}")));
-            }
+        generate_key(&file("host_key"), host_key_kind)?;
+        for name in ["accepted_key", "guest_key"] {
+            generate_key(&file(name), "ed25519")?;
         }
         // Only `accepted_key` may log in.
         fs::write(
@@ -153,7 +159,8 @@ impl Sshd {
                  KbdInteractiveAuthentication no\n\
                  UsePAM no\n\
                  StrictModes no\n\
-                 LogLevel VERBOSE\n",
+                 LogLevel VERBOSE\n\
+                 Subsystem sftp internal-sftp\n",
                 file("host_key").display(),
                 file("authorized_keys").display(),
                 file("sshd.pid").display(),
@@ -231,6 +238,18 @@ impl Sshd {
     /// The public half of the guest key.
     fn guest_public_key(&self) -> TestResult<String> {
         public_key(&self.dir.path().join("guest_key"))
+    }
+
+    /// Generates a key of `kind` that the server accepts from now on, and
+    /// returns its private half. The server reads `authorized_keys` again for
+    /// every connection.
+    fn add_accepted_key(&self, name: &str, kind: &str) -> TestResult<String> {
+        let key = self.dir.path().join(name);
+        generate_key(&key, kind)?;
+        let mut authorized_keys =
+            fs::OpenOptions::new().append(true).open(self.dir.path().join("authorized_keys"))?;
+        authorized_keys.write_all(fs::read_to_string(key.with_extension("pub"))?.as_bytes())?;
+        Ok(fs::read_to_string(key)?)
     }
 }
 
@@ -454,6 +473,67 @@ impl Server {
         Ok(terminal)
     }
 
+    /// Turns a refusal into a failure that quotes the log of the server.
+    async fn checked(&self, response: reqwest::Response) -> TestResult<reqwest::Response> {
+        let status = response.status();
+        if status.is_success() {
+            return Ok(response);
+        }
+        let body = response.text().await.unwrap_or_default();
+        Err(self.log.explain(format!("the server answered {status} to {body}")))
+    }
+
+    /// Writes a file on the host of the SSH session `pane_id`, the way the
+    /// editor of an SSH workspace saves one.
+    async fn put_remote_file(&self, pane_id: &str, path: &str, content: &str) -> TestResult<()> {
+        self.checked(
+            self.http
+                .put(format!("http://{HOST}:{}/api/workspace/file", self.port))
+                .query(&[("pane_id", pane_id), ("path", path)])
+                .bearer_auth(TOKEN)
+                .json(&json!({ "content": content }))
+                .send()
+                .await?,
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn read_remote_file(&self, pane_id: &str, path: &str) -> TestResult<String> {
+        Ok(self
+            .checked(
+                self.http
+                    .get(format!("http://{HOST}:{}/api/workspace/raw", self.port))
+                    .query(&[("pane_id", pane_id), ("path", path)])
+                    .bearer_auth(TOKEN)
+                    .send()
+                    .await?,
+            )
+            .await?
+            .text()
+            .await?)
+    }
+
+    /// The names of the entries of a directory on the host of the SSH session
+    /// `pane_id`.
+    async fn list_remote_dir(&self, pane_id: &str, path: &str) -> TestResult<Vec<String>> {
+        let list: Value = self
+            .checked(
+                self.http
+                    .get(format!("http://{HOST}:{}/api/workspace/list", self.port))
+                    .query(&[("pane_id", pane_id), ("path", path), ("free", "true")])
+                    .bearer_auth(TOKEN)
+                    .send()
+                    .await?,
+            )
+            .await?
+            .json()
+            .await?;
+        Ok(list["entries"].as_array().map_or_else(Vec::new, |entries| {
+            entries.iter().filter_map(|entry| entry["name"].as_str().map(str::to_string)).collect()
+        }))
+    }
+
     /// Ends a session the way a user leaving the shell does.
     async fn close_session(&self, session: &Session) -> TestResult<()> {
         let mut terminal = self.attach(&session.pane_id, 80, 24).await?;
@@ -585,7 +665,12 @@ impl Harness {
     /// `None` when `sshd` is not installed, in which case there is nothing to
     /// test against.
     async fn start() -> TestResult<Option<Self>> {
-        let Some(sshd) = Sshd::start()? else {
+        Self::start_with_host_key("ed25519").await
+    }
+
+    /// [`Harness::start`], with a host key of `kind`.
+    async fn start_with_host_key(kind: &str) -> TestResult<Option<Self>> {
+        let Some(sshd) = Sshd::start_with(kind)? else {
             return Ok(None);
         };
         let home = tempfile::Builder::new().prefix("dinotty-ssh-smoke-").tempdir()?;
@@ -682,6 +767,73 @@ async fn refused_ssh_credentials_return_an_error_and_leave_no_tab() -> TestResul
     let request = sshd.request(&auth);
     let session = server.open_session(sshd, &request).await?;
     server.close_session(&session).await
+}
+
+/// The file browser of an SSH workspace: SFTP on a second channel of the
+/// connection, in both directions.
+#[tokio::test]
+async fn remote_files_are_listed_read_and_written_over_sftp() -> TestResult {
+    let Some(harness) = Harness::start().await? else {
+        return Ok(());
+    };
+    let (server, sshd) = (&harness.server, &harness.sshd);
+    let request = sshd.request(&inline_key(&sshd.accepted_key()?));
+    let session = server.open_session(sshd, &request).await?;
+
+    // A directory on the host of the server. The file is larger than a
+    // packet, so that the transfer depends on the flow control of the channel.
+    let dir = server.home.join("remote files");
+    create_dir(&dir)?;
+    let path = |name: &str| dir.join(name).display().to_string();
+    let content = "a line of a file that travels over SFTP\n".repeat(5000);
+
+    server.put_remote_file(&session.pane_id, &path("notes.txt"), &content).await?;
+    assert_eq!(fs::read_to_string(dir.join("notes.txt"))?, content, "of what was written");
+    let read = server.read_remote_file(&session.pane_id, &path("notes.txt")).await?;
+    assert_eq!(read, content, "of what was read back");
+    assert_eq!(server.list_remote_dir(&session.pane_id, &path("")).await?, ["notes.txt"]);
+
+    server.close_session(&session).await
+}
+
+/// Users keep keys of more than one kind, and each has to get them in.
+#[tokio::test]
+async fn keys_of_each_type_log_in() -> TestResult {
+    let Some(harness) = Harness::start().await? else {
+        return Ok(());
+    };
+    let (server, sshd) = (&harness.server, &harness.sshd);
+    for kind in ["ed25519", "rsa", "ecdsa"] {
+        let key = sshd.add_accepted_key(&format!("accepted_{kind}"), kind)?;
+        let request = sshd.request(&inline_key(&key));
+        let session = server.open_session(sshd, &request).await;
+        let session = session.map_err(|err| test_error(format!("a {kind} key: {err}")))?;
+        server.close_session(&session).await?;
+    }
+    Ok(())
+}
+
+/// Whatever kind of key a server has, it is recorded under the name OpenSSH
+/// gives that kind.
+#[tokio::test]
+async fn each_host_key_type_is_recorded_under_its_name() -> TestResult {
+    for kind in ["ed25519", "rsa", "ecdsa"] {
+        let Some(harness) = Harness::start_with_host_key(kind).await? else {
+            return Ok(());
+        };
+        let (server, sshd) = (&harness.server, &harness.sshd);
+        let request = sshd.request(&inline_key(&sshd.accepted_key()?));
+        let session = server.open_session(sshd, &request).await?;
+
+        let recorded = fs::read_to_string(server.known_hosts())?;
+        assert_eq!(
+            recorded,
+            format!("[{HOST}]:{} {}\n", sshd.port, sshd.host_key),
+            "for a {kind} host key"
+        );
+        server.close_session(&session).await?;
+    }
+    Ok(())
 }
 
 /// A key the server reads from a file, and a shell that starts in the

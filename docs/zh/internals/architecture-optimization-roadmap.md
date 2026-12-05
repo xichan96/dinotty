@@ -3,13 +3,13 @@
 | 项 | 内容 |
 | --- | --- |
 | 状态 | Draft（待评审） |
-| 版本 | v0.5 |
+| 版本 | v0.6 |
 | 更新日期 | 2026-12-05 |
 | 适用版本 | 0.32.x |
 | 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
 | 目标读者 | 维护者、贡献者、后续接手的 agent |
 | 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
-| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。 |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。 |
 
 ---
 
@@ -455,6 +455,22 @@
 
 > 本节记录已落地的变更，基线数字以 `dev` 实测为准；未列出的项目仍按第 3 节计划执行。
 
+### 2026-12-05 · 清除剩余的安全公告
+
+`deny.toml` 不再豁免任何公告，lockfile 里也没有 yanked 的包。三步，各自独立提交：
+
+| 步骤 | 做法 | 结果 |
+| --- | --- | --- |
+| 删除未使用的 `russh-keys` | 代码里的密钥类型全部来自 `russh::keys`。这个预发布版 crate 无人引用，却带进了自己的旧加密栈：rsa 0.9、ed25519-dalek 2、curve25519-dalek 4、p256/p384/p521 0.13 | lockfile 少 67 个包，其余包的版本都不变；消除 2 条公告 |
+| `russh` 0.62 → 0.66 | 0.66 把算法拆成 feature，并把默认的加密 provider 换成 aws-lc-rs。依赖里列出默认集合的全部 feature，只把 provider 换回 `ring`——rustls 已经在用它，所以没有新的原生代码进来 | 消除 russh 的 2 条、rsa 与 curve25519-dalek 各 1 条；rsa、ed25519-dalek 与 NIST 曲线都离开预发布版。russh 自己仍依赖预发布版的 ssh-key、ssh-cipher、ssh-encoding |
+| `zip` 2 → 9 | 用 `deflate-flate2` 而不是 `deflate`：后者会带进只用于压缩的 zopfli，并把整个 workspace 的 flate2 后端换成 zlib-rs。插件包只读不写，继续走原有的 flate2 | 消除 6 条公告 |
+
+接口变化只有两处。`check_server_key` 现在收到的是“公钥或证书”：证书按它所认证的那把密钥对待，与普通密钥一样，因为这里没有可以核对签发者的权威。`ZipFile::name` 现在返回 `Result`。
+
+**冒烟测试查出的缺陷**（`4a633a1f`，与升级无关，v0.32.4 里就存在）：RSA 用户密钥一直用 `ssh-rsa`（SHA-1）签名，而 OpenSSH 自 8.8 起默认拒绝这种签名，密钥于是像填错了一样认证失败。原因是把哈希算法留给了 russh 自己选，它选了 SHA-1；要先问服务端（`best_supported_rsa_hash`）。补“各种类型的密钥都能登录”这条测试时，sshd 在日志里点名拒绝了 `ssh-rsa`，问题才暴露。
+
+**验证**：本机（macOS）上 workspace 的 fmt、clippy、全部测试通过，7 个 SSH 冒烟测试连跑 25 次全部通过。与 OpenSSH 10.5 实际协商出的算法是 `mlkem768x25519-sha256` 与 `chacha20-poly1305@openssh.com`。Linux 与 Windows 以 CI 为准。
+
 ### 2026-12-05 · SSH 冒烟测试
 
 SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级要改动它用到的全部依赖，所以先补测试。
@@ -464,8 +480,9 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 | SSH 端到端冒烟测试 | 完成 | `tests/ssh_smoke.rs`：4 个用例，对真实 `sshd` 走前端的完整链路（HTTP 建会话 → WebSocket 输入与 resize → 退出通知）。本机 25 次连跑共 100 个用例全部通过，单轮约 0.3 秒，没有残留进程 |
 | `known_hosts` 的算法名 | 已修复 | 此前写入的是 Rust 枚举名 `Ed25519`，而不是 OpenSSH 的 `ssh-ed25519`。测试第一次运行就在这里断言失败：`check_server_key` 用 `{:?}` 格式化算法。读取时不校验该字段，已有的条目照常生效 |
 | CI | 完成 | 后端 job 安装 `openssh-server` 并创建 `/run/sshd`。测试在找不到 `sshd` 时跳过，所以这一步在 `sshd` 缺失时直接失败，测试不会静默通过 |
+| 覆盖扩充 | 完成 | 随“清除剩余的安全公告”一轮补上 SFTP 上的文件读写与目录列举、三种用户密钥、三种主机密钥，现为 7 个用例 |
 
-覆盖的行为：握手与首次信任、记录服务端公钥、公钥变更后拒绝且不覆盖记录、公钥认证（内联与文件）与密码认证、认证失败后的 keyboard-interactive 回退、PTY 与交互 shell、`initial_cwd` 的引号转义、输入、`window-change`、远程退出后的 tab 清理。不覆盖：SFTP、依赖 PAM 的键盘交互认证、`~/.ssh/config` 与 agent 转发。
+覆盖的行为：握手与首次信任、记录服务端公钥、公钥变更后拒绝且不覆盖记录、公钥认证（内联与文件）与密码认证、认证失败后的 keyboard-interactive 回退、PTY 与交互 shell、`initial_cwd` 的引号转义、输入、`window-change`、远程退出后的 tab 清理；SFTP 上的文件读写与目录列举；Ed25519、RSA、ECDSA 三种用户密钥与主机密钥。不覆盖：依赖 PAM 的键盘交互认证、`~/.ssh/config` 与 agent 转发。
 
 隔离方式：`sshd` 以当前用户在回环地址的临时端口上运行，主机密钥与授权密钥都是临时生成的；被测 server 用临时 `HOME` 启动，它的 `known_hosts` 与会话账本都落在临时目录里。
 
@@ -553,7 +570,7 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 3. C2 剩余：第 6 步清理（删除 `ensure_leaf_kind`、前端的归一化兜底）和第 5 步后半（消息里的 `layout` 字段强类型、前端改用生成类型）。各步骤状态与切换约束见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
 4. D1 剩余：终端 WS 下行 `ServerMsg<'a>` 含生命周期，需先 spike 再决定导出范围；前端 `protocol.ts` 按上表切换到生成物，并用 `vue-tsc` 验证收窄后的类型。
 5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
-6. 清除 `deny.toml` 里的 14 条豁免：把 `russh`、`russh-keys` 升到修复版本（`>=0.65.0`），把 `zip` 从 2 升到 `>=9.0.5`；`curve25519-dalek 4.x` 没有修复版本，只能等上游迁移。冒烟测试已补（见“SSH 冒烟测试”一节），升级后以它和 CI 的结果为准。完成后发 PATCH 版本。
+6. 发 PATCH 版本：`dev` 上在 v0.32.4 之后累积了 SSH 冒烟测试、RSA 密钥登录的修复（v0.32.4 里就存在）、`known_hosts` 算法名的修复，以及清空安全公告的依赖升级。
 
 ### 2026-12-04 · CI 回归修复
 

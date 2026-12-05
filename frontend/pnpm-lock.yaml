@@ -49,7 +49,7 @@ importers:
         version: 0.19.1
       lucide-vue-next:
         specifier: ^1.0.0
-        version: 1.0.0(vue@3.5.46(typescript@5.7.2))
+        version: 1.0.0(vue@3.5.46(typescript@6.0.3))
       marked:
         specifier: ^18.4.0
         version: 18.4.0
@@ -64,13 +64,13 @@ importers:
         version: 0.58.0
       motion-v:
         specifier: ^2.13.0
-        version: 2.13.0(@vueuse/core@14.3.0(vue@3.5.46(typescript@5.7.2)))(vue@3.5.46(typescript@5.7.2))
+        version: 2.13.0(@vueuse/core@14.3.0(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3))
       officeparser:
         specifier: ^6.1.0
         version: 6.1.1
       pinia:
         specifier: ^3.0.4
-        version: 3.0.4(typescript@5.7.2)(vue@3.5.46(typescript@5.7.2))
+        version: 3.0.4(typescript@6.0.3)(vue@3.5.46(typescript@6.0.3))
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
@@ -79,13 +79,13 @@ importers:
         version: 1.0.3
       vue:
         specifier: ^3.5.46
-        version: 3.5.46(typescript@5.7.2)
+        version: 3.5.46(typescript@6.0.3)
       vue-chartjs:
         specifier: ^5.3.7
-        version: 5.3.7(chart.js@4.6.2)(vue@3.5.46(typescript@5.7.2))
+        version: 5.3.7(chart.js@4.6.2)(vue@3.5.46(typescript@6.0.3))
       vue-toastification:
         specifier: ^2.0.0-rc.5
-        version: 2.0.0-rc.5(vue@3.5.46(typescript@5.7.2))
+        version: 2.0.0-rc.5(vue@3.5.46(typescript@6.0.3))
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -98,10 +98,10 @@ importers:
         version: 1.5.6
       '@vitejs/plugin-vue':
         specifier: ^5.2.3
-        version: 5.2.3(vite@6.4.2(@types/node@25.9.1)(yaml@2.9.1))(vue@3.5.46(typescript@5.7.2))
+        version: 5.2.3(vite@6.4.2(@types/node@25.9.1)(yaml@2.9.1))(vue@3.5.46(typescript@6.0.3))
       '@vue/test-utils':
         specifier: ^2.6.0
-        version: 2.6.0(@vue/compiler-dom@3.5.46)(@vue/server-renderer@3.5.46)(vue@3.5.46(typescript@5.7.2))
+        version: 2.6.0(@vue/compiler-dom@3.5.46)(@vue/server-renderer@3.5.46)(vue@3.5.46(typescript@6.0.3))
       eslint:
         specifier: ^10.16.0
         version: 10.16.0
@@ -113,7 +113,7 @@ importers:
         version: 5.5.7(eslint-config-prettier@10.1.9(eslint@10.16.0))(eslint@10.16.0)(prettier@3.10.1)
       eslint-plugin-vue:
         specifier: ^10.13.0
-        version: 10.13.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.7.2))(eslint@10.16.0)(vue-eslint-parser@10.5.1(eslint@10.16.0))
+        version: 10.13.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0)(vue-eslint-parser@10.5.1(eslint@10.16.0))
       globals:
         specifier: ^17.15.0
         version: 17.15.0
@@ -133,11 +133,11 @@ importers:
         specifier: ^3.10.1
         version: 3.10.1
       typescript:
-        specifier: ~5.7.0
-        version: 5.7.2
+        specifier: ~6.0.3
+        version: 6.0.3
       typescript-eslint:
         specifier: ^8.74.0
-        version: 8.74.0(eslint@10.16.0)(typescript@5.7.2)
+        version: 8.74.0(eslint@10.16.0)(typescript@6.0.3)
       vite:
         specifier: ^6.3.0
         version: 6.4.2(@types/node@25.9.1)(yaml@2.9.1)
@@ -149,7 +149,7 @@ importers:
         version: 2.1.9(@types/node@25.9.1)(happy-dom@15.11.7)(jsdom@27.4.0)
       vue-tsc:
         specifier: ^2.2.0
-        version: 2.2.0(typescript@5.7.2)
+        version: 2.2.0(typescript@6.0.3)
 
 packages:
 
@@ -2402,8 +2402,8 @@ packages:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
 
-  typescript@5.7.2:
-    resolution: {integrity: sha512-i5t66RHxDvVN40HfDd1PsEThGNnlMCMT3jMUuoh9/0TaqWevNontacunWyN02LA9/fIbEWlcHZcgTKb9QoaLfg==}
+  typescript@6.0.3:
+    resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -3277,42 +3277,42 @@ snapshots:
 
   '@types/web-bluetooth@0.0.21': {}
 
-  '@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.7.2))(eslint@10.16.0)(typescript@5.7.2)':
+  '@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0)(typescript@6.0.3)':
     dependencies:
       '@eslint-community/regexpp': 4.12.2
-      '@typescript-eslint/parser': 8.74.0(eslint@10.16.0)(typescript@5.7.2)
+      '@typescript-eslint/parser': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
       '@typescript-eslint/scope-manager': 8.74.0
-      '@typescript-eslint/type-utils': 8.74.0(eslint@10.16.0)(typescript@5.7.2)
-      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0)(typescript@5.7.2)
+      '@typescript-eslint/type-utils': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
       '@typescript-eslint/visitor-keys': 8.74.0
       eslint: 10.16.0
       ignore: 7.0.5
       natural-compare: 1.4.0
-      ts-api-utils: 2.5.0(typescript@5.7.2)
-      typescript: 5.7.2
+      ts-api-utils: 2.5.0(typescript@6.0.3)
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
 
-  '@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.7.2)':
+  '@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3)':
     dependencies:
       '@typescript-eslint/scope-manager': 8.74.0
       '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@5.7.2)
+      '@typescript-eslint/typescript-estree': 8.74.0(typescript@6.0.3)
       '@typescript-eslint/visitor-keys': 8.74.0
       debug: 4.4.3
       eslint: 10.16.0
-      typescript: 5.7.2
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
 
-  '@typescript-eslint/project-service@8.74.0(typescript@5.7.2)':
+  '@typescript-eslint/project-service@8.74.0(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@5.7.2)
+      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@6.0.3)
       '@typescript-eslint/types': 8.74.0
       debug: 4.4.3
-      typescript: 5.7.2
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
@@ -3321,48 +3321,48 @@ snapshots:
       '@typescript-eslint/types': 8.74.0
       '@typescript-eslint/visitor-keys': 8.74.0
 
-  '@typescript-eslint/tsconfig-utils@8.74.0(typescript@5.7.2)':
+  '@typescript-eslint/tsconfig-utils@8.74.0(typescript@6.0.3)':
     dependencies:
-      typescript: 5.7.2
+      typescript: 6.0.3
 
-  '@typescript-eslint/type-utils@8.74.0(eslint@10.16.0)(typescript@5.7.2)':
+  '@typescript-eslint/type-utils@8.74.0(eslint@10.16.0)(typescript@6.0.3)':
     dependencies:
       '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@5.7.2)
-      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0)(typescript@5.7.2)
+      '@typescript-eslint/typescript-estree': 8.74.0(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
       debug: 4.4.3
       eslint: 10.16.0
-      ts-api-utils: 2.5.0(typescript@5.7.2)
-      typescript: 5.7.2
+      ts-api-utils: 2.5.0(typescript@6.0.3)
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
 
   '@typescript-eslint/types@8.74.0': {}
 
-  '@typescript-eslint/typescript-estree@8.74.0(typescript@5.7.2)':
+  '@typescript-eslint/typescript-estree@8.74.0(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/project-service': 8.74.0(typescript@5.7.2)
-      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@5.7.2)
+      '@typescript-eslint/project-service': 8.74.0(typescript@6.0.3)
+      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@6.0.3)
       '@typescript-eslint/types': 8.74.0
       '@typescript-eslint/visitor-keys': 8.74.0
       debug: 4.4.3
       minimatch: 11.0.10
       semver: 7.8.6
       tinyglobby: 0.2.16
-      ts-api-utils: 2.5.0(typescript@5.7.2)
-      typescript: 5.7.2
+      ts-api-utils: 2.5.0(typescript@6.0.3)
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/utils@8.74.0(eslint@10.16.0)(typescript@5.7.2)':
+  '@typescript-eslint/utils@8.74.0(eslint@10.16.0)(typescript@6.0.3)':
     dependencies:
       '@eslint-community/eslint-utils': 4.9.1(eslint@10.16.0)
       '@typescript-eslint/scope-manager': 8.74.0
       '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@5.7.2)
+      '@typescript-eslint/typescript-estree': 8.74.0(typescript@6.0.3)
       eslint: 10.16.0
-      typescript: 5.7.2
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
@@ -3377,10 +3377,10 @@ snapshots:
       d3-selection: 3.0.0
       d3-transition: 3.0.1(d3-selection@3.0.0)
 
-  '@vitejs/plugin-vue@5.2.3(vite@6.4.2(@types/node@25.9.1)(yaml@2.9.1))(vue@3.5.46(typescript@5.7.2))':
+  '@vitejs/plugin-vue@5.2.3(vite@6.4.2(@types/node@25.9.1)(yaml@2.9.1))(vue@3.5.46(typescript@6.0.3))':
     dependencies:
       vite: 6.4.2(@types/node@25.9.1)(yaml@2.9.1)
-      vue: 3.5.46(typescript@5.7.2)
+      vue: 3.5.46(typescript@6.0.3)
 
   '@vitest/expect@2.1.9':
     dependencies:
@@ -3502,7 +3502,7 @@ snapshots:
     dependencies:
       rfdc: 1.4.1
 
-  '@vue/language-core@2.2.0(typescript@5.7.2)':
+  '@vue/language-core@2.2.0(typescript@6.0.3)':
     dependencies:
       '@volar/language-core': 2.4.28
       '@vue/compiler-dom': 3.5.34
@@ -3513,7 +3513,7 @@ snapshots:
       muggle-string: 0.4.1
       path-browserify: 1.0.1
     optionalDependencies:
-      typescript: 5.7.2
+      typescript: 6.0.3
 
   '@vue/reactivity@3.5.46':
     dependencies:
@@ -3541,27 +3541,27 @@ snapshots:
 
   '@vue/shared@3.5.46': {}
 
-  '@vue/test-utils@2.6.0(@vue/compiler-dom@3.5.46)(@vue/server-renderer@3.5.46)(vue@3.5.46(typescript@5.7.2))':
+  '@vue/test-utils@2.6.0(@vue/compiler-dom@3.5.46)(@vue/server-renderer@3.5.46)(vue@3.5.46(typescript@6.0.3))':
     dependencies:
       '@vue/compiler-dom': 3.5.46
       js-beautify: 2.0.3
-      vue: 3.5.46(typescript@5.7.2)
+      vue: 3.5.46(typescript@6.0.3)
       vue-component-type-helpers: 3.3.5
     optionalDependencies:
       '@vue/server-renderer': 3.5.46
 
-  '@vueuse/core@14.3.0(vue@3.5.46(typescript@5.7.2))':
+  '@vueuse/core@14.3.0(vue@3.5.46(typescript@6.0.3))':
     dependencies:
       '@types/web-bluetooth': 0.0.21
       '@vueuse/metadata': 14.3.0
-      '@vueuse/shared': 14.3.0(vue@3.5.46(typescript@5.7.2))
-      vue: 3.5.46(typescript@5.7.2)
+      '@vueuse/shared': 14.3.0(vue@3.5.46(typescript@6.0.3))
+      vue: 3.5.46(typescript@6.0.3)
 
   '@vueuse/metadata@14.3.0': {}
 
-  '@vueuse/shared@14.3.0(vue@3.5.46(typescript@5.7.2))':
+  '@vueuse/shared@14.3.0(vue@3.5.46(typescript@6.0.3))':
     dependencies:
-      vue: 3.5.46(typescript@5.7.2)
+      vue: 3.5.46(typescript@6.0.3)
 
   '@xmldom/xmldom@0.9.10': {}
 
@@ -4028,7 +4028,7 @@ snapshots:
     optionalDependencies:
       eslint-config-prettier: 10.1.9(eslint@10.16.0)
 
-  eslint-plugin-vue@10.13.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.7.2))(eslint@10.16.0)(vue-eslint-parser@10.5.1(eslint@10.16.0)):
+  eslint-plugin-vue@10.13.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0)(vue-eslint-parser@10.5.1(eslint@10.16.0)):
     dependencies:
       '@eslint-community/eslint-utils': 4.9.1(eslint@10.16.0)
       eslint: 10.16.0
@@ -4039,7 +4039,7 @@ snapshots:
       vue-eslint-parser: 10.5.1(eslint@10.16.0)
       xml-name-validator: 5.0.0
     optionalDependencies:
-      '@typescript-eslint/parser': 8.74.0(eslint@10.16.0)(typescript@5.7.2)
+      '@typescript-eslint/parser': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
 
   eslint-scope@9.1.2:
     dependencies:
@@ -4352,9 +4352,9 @@ snapshots:
 
   lru-cache@11.5.4: {}
 
-  lucide-vue-next@1.0.0(vue@3.5.46(typescript@5.7.2)):
+  lucide-vue-next@1.0.0(vue@3.5.46(typescript@6.0.3)):
     dependencies:
-      vue: 3.5.46(typescript@5.7.2)
+      vue: 3.5.46(typescript@6.0.3)
 
   magic-string@0.30.21:
     dependencies:
@@ -4427,14 +4427,14 @@ snapshots:
 
   motion-utils@14.7.0: {}
 
-  motion-v@2.13.0(@vueuse/core@14.3.0(vue@3.5.46(typescript@5.7.2)))(vue@3.5.46(typescript@5.7.2)):
+  motion-v@2.13.0(@vueuse/core@14.3.0(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3)):
     dependencies:
-      '@vueuse/core': 14.3.0(vue@3.5.46(typescript@5.7.2))
+      '@vueuse/core': 14.3.0(vue@3.5.46(typescript@6.0.3))
       framer-motion: 14.14.0
       hey-listen: 1.0.8
       motion-dom: 14.14.0
       motion-utils: 14.7.0
-      vue: 3.5.46(typescript@5.7.2)
+      vue: 3.5.46(typescript@6.0.3)
     transitivePeerDependencies:
       - react
       - react-dom
@@ -4541,12 +4541,12 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  pinia@3.0.4(typescript@5.7.2)(vue@3.5.46(typescript@5.7.2)):
+  pinia@3.0.4(typescript@6.0.3)(vue@3.5.46(typescript@6.0.3)):
     dependencies:
       '@vue/devtools-api': 7.7.7
-      vue: 3.5.46(typescript@5.7.2)
+      vue: 3.5.46(typescript@6.0.3)
     optionalDependencies:
-      typescript: 5.7.2
+      typescript: 6.0.3
 
   pngjs@5.0.0: {}
 
@@ -4767,9 +4767,9 @@ snapshots:
     dependencies:
       punycode: 2.3.1
 
-  ts-api-utils@2.5.0(typescript@5.7.2):
+  ts-api-utils@2.5.0(typescript@6.0.3):
     dependencies:
-      typescript: 5.7.2
+      typescript: 6.0.3
 
   ts-dedent@2.3.0: {}
 
@@ -4779,19 +4779,19 @@ snapshots:
     dependencies:
       prelude-ls: 1.2.1
 
-  typescript-eslint@8.74.0(eslint@10.16.0)(typescript@5.7.2):
+  typescript-eslint@8.74.0(eslint@10.16.0)(typescript@6.0.3):
     dependencies:
-      '@typescript-eslint/eslint-plugin': 8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.7.2))(eslint@10.16.0)(typescript@5.7.2)
-      '@typescript-eslint/parser': 8.74.0(eslint@10.16.0)(typescript@5.7.2)
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@5.7.2)
-      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0)(typescript@5.7.2)
+      '@typescript-eslint/eslint-plugin': 8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0)(typescript@6.0.3)
+      '@typescript-eslint/parser': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
+      '@typescript-eslint/typescript-estree': 8.74.0(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0)(typescript@6.0.3)
       eslint: 10.16.0
-      typescript: 5.7.2
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
 
-  typescript@5.7.2: {}
+  typescript@6.0.3: {}
 
   uint8array-extras@1.5.0: {}
 
@@ -4886,10 +4886,10 @@ snapshots:
 
   vscode-uri@3.1.0: {}
 
-  vue-chartjs@5.3.7(chart.js@4.6.2)(vue@3.5.46(typescript@5.7.2)):
+  vue-chartjs@5.3.7(chart.js@4.6.2)(vue@3.5.46(typescript@6.0.3)):
     dependencies:
       chart.js: 4.6.2
-      vue: 3.5.46(typescript@5.7.2)
+      vue: 3.5.46(typescript@6.0.3)
 
   vue-component-type-helpers@3.3.5: {}
 
@@ -4905,17 +4905,17 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  vue-toastification@2.0.0-rc.5(vue@3.5.46(typescript@5.7.2)):
+  vue-toastification@2.0.0-rc.5(vue@3.5.46(typescript@6.0.3)):
     dependencies:
-      vue: 3.5.46(typescript@5.7.2)
+      vue: 3.5.46(typescript@6.0.3)
 
-  vue-tsc@2.2.0(typescript@5.7.2):
+  vue-tsc@2.2.0(typescript@6.0.3):
     dependencies:
       '@volar/typescript': 2.4.28
-      '@vue/language-core': 2.2.0(typescript@5.7.2)
-      typescript: 5.7.2
+      '@vue/language-core': 2.2.0(typescript@6.0.3)
+      typescript: 6.0.3
 
-  vue@3.5.46(typescript@5.7.2):
+  vue@3.5.46(typescript@6.0.3):
     dependencies:
       '@vue/compiler-dom': 3.5.46
       '@vue/compiler-sfc': 3.5.46
@@ -4923,7 +4923,7 @@ snapshots:
       '@vue/server-renderer': 3.5.46
       '@vue/shared': 3.5.46
     optionalDependencies:
-      typescript: 5.7.2
+      typescript: 6.0.3
 
   w3c-xmlserializer@5.0.0:
     dependencies:

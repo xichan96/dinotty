@@ -62,6 +62,15 @@ impl FromRef<AppState> for auth::handlers::AuthHandlerState {
     }
 }
 
+impl FromRef<AppState> for token::SessionsAuthState {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            global_token: state.auth_token.clone(),
+            tokens: state.tokens.clone(),
+            sessions: state.sessions.clone(),
+        }
+    }
+}
 impl FromRef<AppState> for Arc<SessionManager> {
     fn from_ref(state: &AppState) -> Self {
         state.manager.clone()

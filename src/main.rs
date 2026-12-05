@@ -548,34 +548,11 @@ async fn main() {
             .route("/api/token", get(get_token).put(update_token))
             // Plugin management (single source of truth in `plugin::router`).
             .merge(plugin::router())
-            // Sessions extended API (run/send/read/events) + Token management + MCP
-            // - dual-track auth via sessions_token_middleware
+            // Sessions extended API (run/send/read/events) + Token management
+            // + MCP (single source of truth in `token::router`): dual-track
+            // auth via sessions_token_middleware
             //   (session cookie / global Bearer -> TokenInfo::global(); agent Bearer -> capability check)
-            .merge(
-                Router::new()
-                    .route("/api/sessions/:pane_id/run", post(agent::sessions_run))
-                    .route("/api/sessions/:pane_id/send", post(agent::sessions_send))
-                    .route("/api/sessions/:pane_id/read", get(agent::sessions_read))
-                    .route("/api/sessions/:pane_id/viewer", post(workspace::open_viewer_handler))
-                    .route("/ws/events", get(agent::events_ws_handler))
-                    .route("/api/tokens", post(token::create_token).get(token::list_tokens))
-                    .route(
-                        "/api/tokens/:id",
-                        get(token::get_token_detail)
-                            .put(token::update_token)
-                            .delete(token::revoke_token),
-                    )
-                    .route("/mcp/sse", get(mcp::transport::mcp_sse_handler))
-                    .route("/mcp/message", post(mcp::transport::mcp_message_handler))
-                    .layer(middleware::from_fn_with_state(
-                        token::SessionsAuthState {
-                            global_token: auth_token.clone(),
-                            tokens: state.tokens.clone(),
-                            sessions: state.sessions.clone(),
-                        },
-                        token::sessions_token_middleware,
-                    )),
-            )
+            .merge(token::router(state.clone()))
             // External proxy, preview and hub-relay routes (single source of
             // truth in `proxy::router`).
             .merge(proxy::router())

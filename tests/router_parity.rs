@@ -39,6 +39,7 @@ const SHARED_BUILDERS: &[(&str, &str)] = &[
     ("openapi", "src/openapi.rs"),
     ("plugin", "src/plugin/router.rs"),
     ("proxy", "src/proxy/router.rs"),
+    ("token", "src/token.rs"),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -74,7 +75,8 @@ fn read(path: &Path) -> String {
         .unwrap_or_else(|e| panic!("could not read {}: {e}", path.display()))
 }
 
-/// Every `"/api/..."` or `"/ws..."` string literal in a router source file.
+/// Every `"/api/..."`, `"/ws..."`, or `"/mcp/..."` string literal in a router
+/// source file.
 ///
 /// A textual scan rather than a parse: the point is to catch a route that is
 /// absent or duplicated, and both are visible in the text. Scanning keeps this
@@ -82,7 +84,7 @@ fn read(path: &Path) -> String {
 fn routes_in(path: &Path) -> HashSet<String> {
     let source = read(path);
     let mut found = HashSet::new();
-    for prefix in ["\"/api/", "\"/ws"] {
+    for prefix in ["\"/api/", "\"/ws", "\"/mcp/"] {
         let mut rest = source.as_str();
         while let Some(start) = rest.find(prefix) {
             rest = &rest[start + 1..];
@@ -110,7 +112,9 @@ fn shared_builders_are_merged_by_both_hosts() {
     let server = read(&server_path);
     let desktop = read(&desktop_path);
     for (module, source) in SHARED_BUILDERS {
-        let call = format!(".merge({module}::router())");
+        // Matched up to the argument list: `token::router` takes the host
+        // state, the other builders take nothing.
+        let call = format!(".merge({module}::router(");
         assert!(
             server.contains(&call),
             "src/main.rs does not mount the shared `{source}` builder; expected `{call}`"

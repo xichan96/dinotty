@@ -65,6 +65,7 @@
     "globals": "^17.15.0",
     "happy-dom": "^15.11.7",
     "husky": "^9.1.7",
+    "jsdom": "^27.4.0",
     "lint-staged": "^17.6.3",
     "prettier": "^3.10.1",
     "typescript": "~5.7.0",

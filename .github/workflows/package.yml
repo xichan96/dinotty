@@ -149,7 +149,7 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.checkout_ref }}
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1  # v4.3.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
         with:
           version: 10
 
@@ -433,7 +433,7 @@ jobs:
       # pnpm 必须先装：setup-node 的 `cache: pnpm` 要执行 `pnpm --version`
       # 才能算出 lockfile 的 cache key，顺序反了会直接报 "Unable to locate
       # executable file: pnpm"。与上面 package job 的顺序保持一致。
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1  # v4.3.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
         with:
           version: 10
 

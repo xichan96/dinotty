@@ -60,6 +60,10 @@ pnpm exec vue-tsc --noEmit
 pnpm test
 ```
 
+`tests/ssh_smoke.rs` runs SSH sessions against a real `sshd`. It needs an
+`sshd` binary (`openssh-server` on Debian and Ubuntu) and skips itself, with a
+note, where there is none.
+
 Run the same checks on Windows PowerShell when touching Windows-sensitive code. For frontend checks:
 
 ```powershell

@@ -35,7 +35,7 @@
     "mermaid": "^12.4.1",
     "monaco-editor": "^0.58.0",
     "motion-v": "^2.13.0",
-    "officeparser": "^6.1.0",
+    "officeparser": "^8.9.0",
     "pinia": "^3.0.4",
     "qrcode": "^1.5.4",
     "toml-eslint-parser": "^1.0.3",
@@ -74,5 +74,10 @@
     "vite-plugin-monaco-editor": "^1.1.0",
     "vitest": "^2.1.9",
     "vue-tsc": "^2.2.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "dompurify": "^3.5.0"
+    }
   }
 }

@@ -56,9 +56,9 @@ export function useOfficePreview(opts: { paneId: () => string }) {
       const [officeMod, dp] = await Promise.all([import('officeparser'), getDOMPurify()])
       const ast: any = await (officeMod.default as any).parseOffice(buf)
       const nodes = Array.isArray(ast?.content) ? ast.content : []
-      const html =
-        nodes.map(officeNodeToHtml).join('') || `<pre>${esc(ast?.toText?.() || '')}</pre>`
-      officeHtml.value = dp.default.sanitize(html)
+      // The shape of the nodes is pinned down by `officeParser.test.ts`, which
+      // runs the real parser over the files in `src/test/fixtures/office`.
+      officeHtml.value = dp.default.sanitize(nodes.map(officeNodeToHtml).join(''))
     } catch {
       officeErr.value = 'unsupported'
     } finally {

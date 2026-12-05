@@ -276,12 +276,8 @@ pub async fn create_ssh_session(
                 _ => {}
             }
         }
-        let home_str = String::from_utf8_lossy(&home_out).trim().to_string();
-        if home_str.is_empty() || !home_str.starts_with('/') {
-            dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
-        } else {
-            PathBuf::from(home_str)
-        }
+        // The local home stands in when the remote one cannot be read.
+        remote_home_from(&home_out).or_else(dirs::home_dir).unwrap_or_else(|| PathBuf::from("/"))
     };
     info!("Remote home for {}: {}", pane_id, remote_home.display());
 
@@ -370,6 +366,18 @@ pub async fn create_ssh_session(
 
     info!("SSH session created for {}", pane_id);
     Ok((session_arc, "ssh".to_string()))
+}
+
+/// The home directory out of what `echo $HOME` printed on the remote host.
+///
+/// A startup file of the remote shell may print lines of its own around the
+/// command, so it is the last line that is an absolute path.
+fn remote_home_from(output: &[u8]) -> Option<PathBuf> {
+    String::from_utf8_lossy(output)
+        .lines()
+        .map(str::trim)
+        .rfind(|line| line.starts_with('/'))
+        .map(PathBuf::from)
 }
 
 /// 用私钥认证
@@ -638,6 +646,22 @@ mod tests {
             assert!(manager.pending_ssh_auth.contains_key("pane"));
         }
         assert!(!manager.pending_ssh_auth.contains_key("pane"));
+    }
+
+    /// The home directory is the path among whatever the remote shell printed
+    /// around `echo $HOME`.
+    #[test]
+    fn remote_home_is_the_last_path_the_shell_printed() {
+        let home = |output: &str| remote_home_from(output.as_bytes());
+        assert_eq!(home("/home/user\n"), Some(PathBuf::from("/home/user")));
+        // CRLF line endings.
+        assert_eq!(home("/home/user\r\n"), Some(PathBuf::from("/home/user")));
+        // A startup file that speaks before the command runs.
+        assert_eq!(home("Welcome!\n/home/user\n"), Some(PathBuf::from("/home/user")));
+        // A path with blanks in it is still a path.
+        assert_eq!(home("/Users/me/My Home\n"), Some(PathBuf::from("/Users/me/My Home")));
+        assert_eq!(home("relative/home\n"), None);
+        assert_eq!(home(""), None);
     }
 
     /// Test: `borrow()` + conditional apply with 300ms debounce.

@@ -7,6 +7,13 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // The app loads officeparser's build for browsers; left alone, Node
+      // gets its build for Node, which takes a Buffer instead of the
+      // ArrayBuffer the app hands it. The mocks of other tests still apply:
+      // they go through the same resolution.
+      officeparser: fileURLToPath(
+        new URL('./node_modules/officeparser/dist/officeparser.browser.mjs', import.meta.url)
+      ),
     },
   },
   test: {
@@ -17,6 +24,7 @@ export default defineConfig({
     // The tests that render through it run in jsdom instead.
     environmentMatchGlobs: [
       ['src/test/*arkdown*.test.ts', 'jsdom'],
+      ['src/test/*ffice*.test.ts', 'jsdom'],
       ['src/test/File{Viewer,PreviewContent}*.test.ts', 'jsdom'],
       [
         'src/test/{csvPreview,editorPaneBuffers,ipynb,PluginsTab,PreviewWindowApp,useFileEditor*,useFileViewerPresenter}*.test.ts',

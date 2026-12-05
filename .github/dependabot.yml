@@ -4,8 +4,10 @@ version: 2
 # dependency audit in dependency-audit.yml.
 #
 # Minor and patch updates are grouped into one pull request per ecosystem, so a
-# quiet week produces a few pull requests rather than dozens. A major update
-# comes on its own, because it needs the changelog read before it is merged.
+# quiet week produces a few pull requests rather than dozens. A major update of
+# a library comes on its own, because it needs the changelog read before it is
+# merged. Every pull request queues for the one Windows runner, so a batch of
+# them takes hours to validate: fewer, larger requests cost less.
 
 updates:
   - package-ecosystem: cargo
@@ -13,7 +15,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
     groups:
       cargo-minor-and-patch:
         update-types: ["minor", "patch"]
@@ -23,10 +25,15 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
     groups:
       frontend-minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # plugin-vue 6 needs a Vite that vitest 2 does not bring. It moves once
+      # vitest does.
+      - dependency: "@vitejs/plugin-vue"
+        update-types: ["version-update:semver-major"]
 
   # The docs site at the repository root has its own package.json and lockfile.
   - package-ecosystem: npm
@@ -46,7 +53,10 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
+    # A major of an action is usually a new runtime for the same steps. All of
+    # them go together: eight pull requests for eight pins queue for the
+    # Windows runner eight times over.
     groups:
-      actions-minor-and-patch:
-        update-types: ["minor", "patch"]
+      actions:
+        patterns: ["*"]

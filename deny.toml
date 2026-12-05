@@ -3,13 +3,16 @@
 #
 # The `advisories` check runs in CI on every pull request that touches a
 # dependency and once a day (`.github/workflows/dependency-audit.yml`). A
-# RustSec advisory that matches a crate in the lockfile fails the check unless
-# it is listed under `ignore` below, so a new advisory is caught on the day it
-# is published rather than at the next release.
+# RustSec advisory that matches a crate in the lockfile fails the check, so a
+# new advisory is caught on the day it is published rather than at the next
+# release.
 #
-# To add an entry, fix the dependency instead whenever a compatible version
-# exists (`cargo update -p <crate>`). Only an advisory with no fix inside the
-# current version requirements belongs here, with the upgrade that removes it.
+# Nothing is ignored. To keep it that way, fix the dependency whenever a
+# compatible version exists (`cargo update -p <crate>`). Only an advisory with
+# no fix inside the current version requirements goes into an `ignore` entry,
+# with the upgrade that removes it:
+#
+# ignore = [{ id = "RUSTSEC-0000-0000", reason = "crate 1 -> 2: what is wrong" }]
 
 [advisories]
 version = 2
@@ -17,18 +20,3 @@ version = 2
 # downloads it. None is expected. `cargo update -p <crate>` replaces one
 # whenever a compatible release exists.
 yanked = "warn"
-ignore = [
-  # ── Tracked: zip 2.4.2 needs the 9.x major upgrade ───────────────────────
-  # Only `src/plugin/helpers/archive.rs` uses the crate. It validates every
-  # entry name and then calls `ZipArchive::extract`, which is where these live.
-  # The archive is the one GitHub builds for a plugin's git URL, so a user has
-  # to choose to install a hostile repository; the packaged server runs as an
-  # unprivileged user with `NoNewPrivileges`, which rules out the privilege
-  # escalation. What remains is a file write as that user, or a process abort.
-  { id = "RUSTSEC-2026-0367", reason = "zip 2 -> >=9.0.0: extract keeps SUID/SGID bits" },
-  { id = "RUSTSEC-2026-0368", reason = "zip 2 -> >=9.0.0: extract creates symlinks that leave the destination" },
-  { id = "RUSTSEC-2026-0369", reason = "zip 2 -> >=9.0.0: extract applies permissions through symlinks" },
-  { id = "RUSTSEC-2026-0429", reason = "zip 2 -> >=9.0.0: extract aborts on a symlink entry with a large declared size" },
-  { id = "RUSTSEC-2026-0545", reason = "zip 2 -> >=9.0.0: AES entries are returned without their authentication code being checked" },
-  { id = "RUSTSEC-2026-0548", reason = "zip 2 -> >=9.0.5: entry names can differ between the local header and the central directory" },
-]

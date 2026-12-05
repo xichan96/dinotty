@@ -65,10 +65,10 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 tempfile = "3"
 tar = "0.4"
 flate2 = "1"
-# 只用 deflate/stored：默认 features 会带上 xz → xz2 → lzma-sys，
-# 把 liblzma 的 C 源码一起编进来并动态链接（deb 因此多出 liblzma5 依赖），
-# 而我们只做插件包的常规解压，用不到 lzma/bzip2/zstd/deflate64。
-zip = { version = "2", default-features = false, features = ["deflate"] }
+# 只用 deflate/stored：默认 features 会带进 bzip2、zstd 等 C 解码库，以及
+# 一套独立的 zlib-rs 后端和只用于高压缩率写包的 zopfli，而插件包只做常规
+# 解压。解压走项目已有的 flate2，不引入任何 C 代码。
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 libc = "0.2"
 # `default-features = false` only swaps the crypto provider: everything the
 # default enables is listed here, with `ring` in place of `aws-lc-rs`. `ring`

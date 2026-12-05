@@ -24,7 +24,7 @@ pub fn extract_zip(data: &[u8], dest: &std::path::Path) -> Result<(), String> {
 
     for i in 0..archive.len() {
         let file = archive.by_index(i).map_err(|e| format!("zip read error: {e}"))?;
-        let raw_name = file.name().to_string();
+        let raw_name = file.name().map_err(|e| format!("zip read error: {e}"))?.into_owned();
         validate_archive_path(&raw_name, std::path::Path::new(&raw_name), dest)?;
     }
 
@@ -162,9 +162,10 @@ mod tests {
         let dest = tmp.path().join("dest");
         std::fs::create_dir(&dest).unwrap();
 
-        let err = extract_zip(BZIP2_ZIP, &dest).unwrap_err();
+        // How zip words the refusal has changed between its major versions.
+        let err = extract_zip(BZIP2_ZIP, &dest).unwrap_err().to_lowercase();
         assert!(
-            err.contains("Compression method not supported") || err.contains("unsupported"),
+            err.contains("compression method not supported") || err.contains("unsupported"),
             "unexpected error: {err}"
         );
     }

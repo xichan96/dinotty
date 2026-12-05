@@ -1,4 +1,5 @@
-//! Shared settings route table: locales, themes, log and background upload.
+//! Shared settings route table: locales, themes, the log and its reports from
+//! frontends, and background upload.
 //!
 //! `/api/settings` itself stays host-local because the PUT handler differs
 //! (`put_settings_with_session_ttl` vs `put_settings`); see
@@ -19,8 +20,8 @@ use crate::session::SessionManager;
 
 use super::{
     delete_locale, delete_theme, fetch_locale, get_background, get_locale_registry, get_locales,
-    get_log, get_theme_registry, get_themes, install_registry_theme, post_locale, post_theme,
-    upload_background, SettingsState,
+    get_log, get_theme_registry, get_themes, install_registry_theme, post_client_log, post_locale,
+    post_theme, upload_background, SettingsState,
 };
 
 /// Locales, themes, log and background routes, shared by every host.
@@ -32,6 +33,7 @@ where
     Router::new()
         .route("/api/settings/background", post(upload_background).get(get_background))
         .route("/api/log", get(get_log))
+        .route("/api/log/client", post(post_client_log))
         .route("/api/locales", get(get_locales).post(post_locale))
         // Static segments outrank `/api/locales/:tag` below, so
         // `GET /api/locales/registry` is the listing and never a pack that

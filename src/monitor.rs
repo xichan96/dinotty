@@ -128,9 +128,14 @@ impl MonitorState {
 
     pub fn start_collector(self) {
         tokio::spawn(async move {
-            let mut sys = System::new_all();
-            let mut disks = Disks::new_with_refreshed_list();
-            let mut networks = Networks::new_with_refreshed_list();
+            // Without any of the three there is nothing to collect.
+            let (Some(mut sys), Some(mut disks), Some(mut networks)) = (
+                read("processors and memory", System::new_all()),
+                read("disks", Disks::new_with_refreshed_list()),
+                read("network interfaces", Networks::new_with_refreshed_list()),
+            ) else {
+                return;
+            };
             let mut prev_net: HashMap<String, (u64, u64)> = HashMap::new();
             let mut tick = interval(Duration::from_secs(2));
             let mut gpu_available: Option<bool> = None;
@@ -176,6 +181,17 @@ impl MonitorState {
     }
 }
 
+/// Takes one of the lists the monitor reads, or says why there is none.
+fn read<T>(what: &str, result: Result<T, sysinfo::Error>) -> Option<T> {
+    match result {
+        Ok(list) => Some(list),
+        Err(error) => {
+            warn!(%error, "System monitoring is unavailable: cannot read the {what}");
+            None
+        }
+    }
+}
+
 #[allow(clippy::too_many_lines)]
 async fn collect_metrics(
     sys: &mut System,
@@ -191,10 +207,12 @@ async fn collect_metrics(
     networks.refresh(true);
 
     let cpu = {
-        let cores: Vec<f32> = sys.cpus().iter().map(sysinfo::Cpu::cpu_usage).collect();
+        let cores: Vec<f32> = sys.cpus().iter().map(sysinfo::Cpu::usage).collect();
         let avg =
             if cores.is_empty() { 0.0 } else { cores.iter().sum::<f32>() / cores.len() as f32 };
-        let load = System::load_average();
+        // Windows has no load average, and other hosts may refuse to tell it.
+        let load_avg =
+            System::load_average().map_or_default(|load| [load.one, load.five, load.fifteen]);
         CpuData {
             usage: avg,
             cores,
@@ -202,7 +220,7 @@ async fn collect_metrics(
                 physical: System::physical_core_count().unwrap_or(0),
                 logical: sys.cpus().len(),
             },
-            load_avg: [load.one, load.five, load.fifteen],
+            load_avg,
         }
     };
 
@@ -242,7 +260,10 @@ async fn collect_metrics(
     let mut new_net = HashMap::new();
     let network: Vec<NetworkData> = networks
         .iter()
-        .filter_map(|(name, data)| {
+        // An interface goes by an OS string; what is sent, and what the rates
+        // are kept against from one tick to the next, is its name.
+        .filter_map(|(interface, data)| {
+            let name = interface.to_string_lossy();
             let ip = data
                 .ip_networks()
                 .iter()
@@ -251,16 +272,17 @@ async fn collect_metrics(
 
             let rx_total = data.total_received();
             let tx_total = data.total_transmitted();
-            let (rx_rate, tx_rate) = if let Some(&(prev_rx, prev_tx)) = prev_net.get(name) {
+            let (rx_rate, tx_rate) = if let Some(&(prev_rx, prev_tx)) = prev_net.get(name.as_ref())
+            {
                 let rx = ((rx_total.saturating_sub(prev_rx)) as f64 / elapsed_secs) as u64;
                 let tx = ((tx_total.saturating_sub(prev_tx)) as f64 / elapsed_secs) as u64;
                 (rx, tx)
             } else {
                 (0, 0)
             };
-            new_net.insert(name.clone(), (rx_total, tx_total));
+            new_net.insert(name.to_string(), (rx_total, tx_total));
 
-            Some(NetworkData { name: name.clone(), ip, rx_rate, tx_rate, rx_total, tx_total })
+            Some(NetworkData { name: name.into_owned(), ip, rx_rate, tx_rate, rx_total, tx_total })
         })
         .collect();
 

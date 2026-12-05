@@ -1,0 +1,69 @@
+version: 2
+# Dependabot opens pull requests against the default branch (`dev`) to keep
+# dependencies current; every one of them runs the usual CI, including the
+# dependency audit in dependency-audit.yml.
+#
+# Minor and patch updates are grouped into one pull request per ecosystem, so a
+# quiet week produces a few pull requests rather than dozens. A major update of
+# a library comes on its own, because it needs the changelog read before it is
+# merged. Every pull request queues for the one Windows runner, so a batch of
+# them takes hours to validate: fewer, larger requests cost less.
+
+updates:
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      cargo-minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # portable-pty 0.9 compiles everywhere, but on Windows a shell that
+      # exits is no longer noticed: the pane never closes. It is the layer
+      # every local terminal stands on, so it stays on 0.8 until that is
+      # understood and fixed with the Windows runner in reach.
+      - dependency: "portable-pty"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      frontend-minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # plugin-vue 6 needs a Vite that vitest 2 does not bring. It moves once
+      # vitest does.
+      - dependency: "@vitejs/plugin-vue"
+        update-types: ["version-update:semver-major"]
+
+  # The docs site at the repository root has its own package.json and lockfile.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      docs-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # Every action is pinned to a commit with its version in a comment, which is
+  # what lets Dependabot propose the next release as a new commit.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 1
+    # A major of an action is usually a new runtime for the same steps. All of
+    # them go together: eight pull requests for eight pins queue for the
+    # Windows runner eight times over.
+    groups:
+      actions:
+        patterns: ["*"]

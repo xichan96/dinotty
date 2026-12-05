@@ -30,7 +30,11 @@ describe('markdown math', function mathSuite() {
 
     expect(clean).toContain('class="katex"')
     expect(clean).toContain('<math')
-    expect(clean).toContain('annotation')
+    // The MathML that KaTeX renders survives. The TeX source that it keeps
+    // in an `<annotation>` beside it does not: the sanitizer drops that
+    // element, as it always did in a browser.
+    expect(clean).toContain('<msup')
+    expect(clean).not.toContain('<annotation')
     expect(clean).not.toContain('<script')
   })
 

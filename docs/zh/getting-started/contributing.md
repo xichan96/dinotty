@@ -60,6 +60,8 @@ pnpm exec vue-tsc --noEmit
 pnpm test
 ```
 
+`tests/ssh_smoke.rs` 会连真实的 `sshd` 跑 SSH 会话，需要本机有 `sshd`（Debian、Ubuntu 上是 `openssh-server`）；找不到时跳过并输出提示。
+
 Windows PowerShell 下同样需要执行上述检查；前端目录切换可以使用：
 
 ```powershell

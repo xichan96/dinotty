@@ -1,0 +1,61 @@
+name: Dependency audit
+
+# Checks the dependencies against their advisory databases: the Rust graph
+# against RustSec with cargo-deny (policy in deny.toml), and the frontend's
+# production dependencies with pnpm audit.
+#
+# A dependency change is audited when it is proposed, and the lockfiles are
+# audited again once a day: an advisory is published against code that has not
+# changed, so checking only on a push would miss it until the next release.
+
+on:
+  schedule:
+    # Daily at 06:23 UTC; off the top of the hour, when scheduled runs compete.
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, dev]
+    paths: &dependency-paths
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - deny.toml
+      - frontend/package.json
+      - frontend/pnpm-lock.yaml
+      - .github/workflows/dependency-audit.yml
+  pull_request:
+    branches: [main, dev]
+    paths: *dependency-paths
+
+permissions:
+  contents: read
+
+jobs:
+  advisories:
+    name: RustSec advisories (cargo-deny)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      # cargo-deny reads the graph through `cargo metadata`, so it needs cargo.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # stable
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa  # v2.1.5
+        with:
+          command: check advisories
+
+  npm-advisories:
+    name: npm advisories (pnpm audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 10
+
+      # Reads the lockfile alone; nothing is installed. Development tools are
+      # left out: they never reach a user, and their advisories would drown
+      # the ones that do.
+      - name: Audit the production dependencies of the frontend
+        run: pnpm audit --prod --audit-level=low

@@ -3,8 +3,23 @@ name: Windows CI (self-hosted)
 on:
   push:
     branches: [main, dev]
+    paths-ignore: &nothing-to-test
+      - "**.md"
+      - "docs/**"
+      # The manifest of the docs site at the root; the frontend has its own.
+      - "package.json"
+      - "pnpm-lock.yaml"
   pull_request:
     branches: [main, dev]
+    paths-ignore: *nothing-to-test
+
+# One self-hosted runner serves this workflow and a run takes a quarter of an
+# hour, so runs queue up behind each other. A push that supersedes another one
+# cancels the run of the one it replaces, on a branch as on `dev`: only the
+# newest commit is worth the runner's time.
+concurrency:
+  group: windows-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

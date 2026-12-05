@@ -35,14 +35,14 @@ OpenSSH and PEM formats are supported.
 
 ## host_key Verification
 
-On first connect to a host, the server fetches the host_key and shows the fingerprint:
+On the first connection to a host, Dinotty accepts its host_key and records it, as OpenSSH does with `StrictHostKeyChecking=accept-new`:
 
-- **Verify**: compare against the known correct fingerprint (e.g., from your cloud provider's console)
-- **Accept**: once accepted, the host_key is saved to `~/.ssh/known_hosts` locally
-- **Change alert**: if the host_key changes on subsequent connects, the connection is refused with a warning (mitigates man-in-the-middle attacks)
+- **First connection**: the key is trusted and saved without a prompt. When a server presents a host certificate, the key inside it is what gets recorded; the authority that signed it is not checked
+- **Where it is saved**: in the `known_hosts` file of the Dinotty config directory. It is not `~/.ssh/known_hosts`, and neither file reads the other (the paths per platform are under [Deployment](../getting-started/deployment.md#config-and-data-directories))
+- **Change alert**: if the host_key changes on a later connection, the connection is refused and the log holds both fingerprints, the recorded one and the received one, which mitigates man-in-the-middle attacks
 
-::: warning Refuse unknown host_keys
-Do not accept unknown host_keys on untrusted networks -- it could be a man-in-the-middle attack.
+::: warning The first connection is not verified
+Accepting automatically means that the trust placed in the first connection is unchecked: if a machine is already in the way at that moment, its key is what gets recorded, and no alert follows. For a host that matters, list the fingerprints afterwards with `ssh-keygen -lf <config directory>/known_hosts` and compare them with the console of the cloud provider or with the output of `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the host. If they differ, remove the line for that host from the file and connect again.
 :::
 
 ## SFTP File Management

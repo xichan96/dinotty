@@ -64,9 +64,9 @@ impl HostKeyVerifier {
         let entries = self.load_known_hosts();
 
         // 查找匹配的 host:port
-        if let Some(entry) =
-            entries.iter().find(|e| e.host == host && (e.port == port || e.port == 22))
-        {
+        // An entry is about an address, port included. The key recorded for port 22
+        // says nothing about another server on another port of the same host.
+        if let Some(entry) = entries.iter().find(|e| e.host == host && e.port == port) {
             if entry.key_data == base64_encode(key_bytes) {
                 return Ok(());
             }
@@ -107,11 +107,11 @@ impl HostKeyVerifier {
             String::new()
         };
 
-        // 移除旧条目（如果有）
-        let old_entry_prefix = format_host_prefix(host, port);
+        // 移除同一地址的旧条目。按解析出的地址比对，而不是按行首的前缀：
+        // 记录 `10.0.0.1` 不能把 `10.0.0.10` 的条目一起带走。
         content = content
             .lines()
-            .filter(|line| !line.starts_with(&old_entry_prefix))
+            .filter(|line| !is_entry_for(line, host, port))
             .collect::<Vec<_>>()
             .join("\n");
 
@@ -169,7 +169,8 @@ fn parse_host_port(host_field: &str) -> (String, u16) {
     (host_field.to_string(), 22)
 }
 
-fn format_host_prefix(host: &str, port: u16) -> String {
+/// `known_hosts` 里写在行首的地址：22 端口只写主机名，其他端口写成 `[host]:port`。
+fn format_host_field(host: &str, port: u16) -> String {
     if port == 22 {
         host.to_string()
     } else {
@@ -177,8 +178,14 @@ fn format_host_prefix(host: &str, port: u16) -> String {
     }
 }
 
+/// Whether a line of `known_hosts` is the entry for `host` on `port`.
+fn is_entry_for(line: &str, host: &str, port: u16) -> bool {
+    let (entry_host, entry_port) = parse_host_port(line.split(' ').next().unwrap_or_default());
+    entry_host == host && entry_port == port
+}
+
 fn format_host_entry(host: &str, port: u16, key_bytes: &[u8], key_type: &str) -> String {
-    let host_field = format_host_prefix(host, port);
+    let host_field = format_host_field(host, port);
     let key_data = base64_encode(key_bytes);
     format!("{host_field} {key_type} {key_data}")
 }
@@ -242,5 +249,78 @@ mod tests {
         let key = b"test-key-data";
         verifier.accept_and_save("host", 2222, key, "ssh-rsa").unwrap();
         assert!(verifier.verify("host", 2222, key, "ssh-rsa").is_ok());
+    }
+
+    /// Recording a host leaves the entries of every other host where they
+    /// were. The removal used to go by the start of the line, so recording
+    /// `10.0.0.1` took the entry of `10.0.0.10` with it, and `[nas]:2222`
+    /// that of `[nas]:22222`. A host without its entry is met as a stranger
+    /// again, and whatever key it presents next is trusted.
+    #[test]
+    fn saving_a_key_keeps_the_entries_of_other_hosts() {
+        let verifier = HostKeyVerifier::new_temp();
+        let others = [
+            ("10.0.0.10", 22),
+            ("10.0.0.100", 22),
+            ("host-a", 22),
+            ("nas.example.org", 22),
+            ("nas", 22222),
+        ];
+        for (host, port) in others {
+            verifier.accept_and_save(host, port, b"other key", "ssh-ed25519").unwrap();
+        }
+
+        for (host, port) in [("10.0.0.1", 22), ("host", 22), ("nas", 22), ("nas", 2222)] {
+            verifier.accept_and_save(host, port, b"new key", "ssh-ed25519").unwrap();
+        }
+
+        for (host, port) in others {
+            assert!(
+                verifier.verify(host, port, b"other key", "ssh-ed25519").is_ok(),
+                "the entry of {host}:{port} is gone"
+            );
+        }
+    }
+
+    /// The key recorded for port 22 says nothing about another server on
+    /// another port of the same host. It used to be consulted for every port,
+    /// which refused that server as a man in the middle.
+    #[test]
+    fn an_entry_for_one_port_does_not_speak_for_another() {
+        let verifier = HostKeyVerifier::new_temp();
+        let key_22 = b"key of the server on port 22";
+        let key_2222 = b"key of the server on port 2222";
+        verifier.accept_and_save("host", 22, key_22, "ssh-ed25519").unwrap();
+
+        assert!(matches!(
+            verifier.verify("host", 2222, key_2222, "ssh-ed25519"),
+            Err(HostKeyError::UnknownHost { .. })
+        ));
+
+        // The other server is met for the first time, and each keeps its own key.
+        verifier.accept_and_save("host", 2222, key_2222, "ssh-ed25519").unwrap();
+        assert!(verifier.verify("host", 22, key_22, "ssh-ed25519").is_ok());
+        assert!(verifier.verify("host", 2222, key_2222, "ssh-ed25519").is_ok());
+        assert!(matches!(
+            verifier.verify("host", 22, key_2222, "ssh-ed25519"),
+            Err(HostKeyError::KeyMismatch { .. })
+        ));
+    }
+
+    /// Meeting the same address again with another key replaces its entry,
+    /// and leaves the one entry behind.
+    #[test]
+    fn saving_again_for_the_same_address_replaces_the_entry() {
+        let verifier = HostKeyVerifier::new_temp();
+        verifier.accept_and_save("host", 2222, b"old key", "ssh-ed25519").unwrap();
+        verifier.accept_and_save("host", 2222, b"new key", "ssh-ed25519").unwrap();
+
+        let file = std::fs::read_to_string(&verifier.known_hosts_path).unwrap();
+        assert_eq!(file.lines().count(), 1, "{file}");
+        assert!(verifier.verify("host", 2222, b"new key", "ssh-ed25519").is_ok());
+        assert!(matches!(
+            verifier.verify("host", 2222, b"old key", "ssh-ed25519"),
+            Err(HostKeyError::KeyMismatch { .. })
+        ));
     }
 }

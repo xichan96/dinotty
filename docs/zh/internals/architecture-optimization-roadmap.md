@@ -3,13 +3,13 @@
 | 项 | 内容 |
 | --- | --- |
 | 状态 | Draft（待评审） |
-| 版本 | v0.4 |
-| 更新日期 | 2026-12-04 |
+| 版本 | v0.9 |
+| 更新日期 | 2026-12-05 |
 | 适用版本 | 0.32.x |
 | 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
 | 目标读者 | 维护者、贡献者、后续接手的 agent |
 | 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
-| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。 |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。 |
 
 ---
 
@@ -455,6 +455,87 @@
 
 > 本节记录已落地的变更，基线数字以 `dev` 实测为准；未列出的项目仍按第 3 节计划执行。
 
+### 2026-12-05 · 前端的错误进了服务端日志
+
+前端的未处理错误此前只写在浏览器的控制台里，在手机上等于没有。现在三处会被接住：逃出 Vue 组件的（应用的 `errorHandler`）、逃到 `window` 的、没人处理的 Promise。每一处照常写进控制台，并成批发给提供这个页面的那台 server，由它写进自己的日志（`POST /api/log/client`，日志里的 target 是 `dinotty_frontend`），与服务端自己的记录挨在一起。
+
+两端都限流，一个坏掉的前端刷不出日志洪水：
+
+| 位置 | 限制 |
+| --- | --- |
+| 页面 | 一小时最多报 60 条，超出的直接丢；一次请求最多带 10 条，攒 5 秒或页面离开时发出 |
+| server | 全局每分钟最多写 120 条，超出的丢掉并记一行 |
+| 内容 | 换行压成空格，一条上报伪造不出一行日志；消息 512 字符、调用栈 2048 字符 |
+
+server 没有这个路由时（版本较旧），页面不再上报。`tests/client_log.rs` 验证一条上报确实落进日志、伪造的行被压平、格式不对的请求体返回 422；`errorReport.spec.ts` 覆盖批量、截断、限流、连接失败与停止上报。
+
+### 2026-12-05 · 终端 socket 的重复循环
+
+`handle_socket` 有 454 行。“加入已有会话”与“新建会话”两个分支各有一份转发器、输入写入任务、读循环和收尾，约 130 行重复两遍，协议每改一次要改两处。
+
+现在连接的状态和为它服务的任务归一个 `Connection` 所有，循环只保留一份；处理函数剩下两个场景函数（`attach_to_session`、`start_session`），由 32 行的 `handle_socket` 负责选择。行为不变，只有两处日志不同：读不懂的客户端消息从 ERROR 降为 WARN 并带上 pane；任务日志不再标注是加入还是新建，这两种情况在连接建立时各有一行。
+
+**先补的测试**：`tests/terminal_socket.rs` 固定了前端可以依赖的行为。
+
+- 客户端能发的每种消息都生效：`resize`、`claim`、带 claim 的 `input`。
+- 第二个前端加入同一终端时被带到最新状态；任一前端离开都不结束终端；回来的前端看到的是离开时的内容。
+- 不是终端的 pane 报告会话已结束，而不是新建一个。
+- 未知 pane 或带命令的请求在升级之前就被拒绝。
+
+跑这些测试用的 server 与终端客户端夹具从 SSH 测试里抽到了 `tests/support`。三个 socket 测试套件各连跑 25 次全部通过。
+
+### 2026-12-05 · SSH 的三处小缺陷
+
+清点“还需要改代码的地方”时，在 SSH 里查出三处缺陷，各带回归测试：
+
+| 位置 | 缺陷 | 修复 |
+| --- | --- | --- |
+| `host_key.rs`，保存 | 按行首的前缀删除“旧条目”。记录 `10.0.0.1` 会带走 `10.0.0.10` 的记录，该主机下次连接被当作首次连接，那一刻的密钥变更被直接接受 | 按解析出的地址比对 |
+| `host_key.rs`，查找 | 22 端口的条目被用来匹配同一主机的所有端口，另一个端口上的服务被误报为中间人 | 只匹配相同的主机与端口 |
+| `try_keyboard_interactive_auth` | 提示只在 7 个出口中的 2 个被清理；请求被客户端中断时也不清理。留下的条目让转发提示的任务每秒轮询 20 次，直到 server 重启。等待时间写死两分钟 | 用守卫在离开时清理；等待时间进 `SshTimeouts` |
+| 远程 home 探测 | `echo $HOME` 的全部输出被当作路径，启动文件的输出会变成会话的工作目录 | 取最后一行绝对路径 |
+
+**代码清点**（`dev` 实测，按建议顺序）：
+
+1. `handle_socket` 的重复已消除，见“终端 socket 的重复循环”一节。`handle_sync_socket`（`src/ws/sync.rs`，420 行）是另一回事，此前记成“形状相同”并不对：它长是因为十几种消息在同一段里内联分派；两个 socket 之间真正重复的是 writer 与 ping 任务的搭建。
+2. 前端的全局错误出口已补，见“前端的错误进了服务端日志”一节。前端仍有约 250 处吞掉异常的 `catch`，这是另一件事：它们不会到达任何全局出口。
+3. 42 个函数超过 100 行（终端 socket 去重前是 43），其中 18 个靠 `#[allow(clippy::too_many_lines)]` 放行。本地分支 `opt/f4-rest` 里有 `plugin_spawn_ws` 的一份拆分，尚未合并。
+4. 插件压缩包没有解压上限（zip 9 提供了 `with_size_limit`）；客户端发来格式错误的消息会打 ERROR 日志。
+5. 没有 `[profile.release]`，没有请求级追踪，225 处 `Json(json!)`，生成的 TS 类型零引用，192 处锁中毒样板。
+
+不单独立项，碰到相关代码时推进：`SessionManager`（1346 行）、`ws/sync.rs`、`proxy/relay.rs` 的拆分，组合根，无类型响应的迁移。
+
+### 2026-12-05 · 清除剩余的安全公告
+
+`deny.toml` 不再豁免任何公告，lockfile 里也没有 yanked 的包。三步，各自独立提交：
+
+| 步骤 | 做法 | 结果 |
+| --- | --- | --- |
+| 删除未使用的 `russh-keys` | 代码里的密钥类型全部来自 `russh::keys`。这个预发布版 crate 无人引用，却带进了自己的旧加密栈：rsa 0.9、ed25519-dalek 2、curve25519-dalek 4、p256/p384/p521 0.13 | lockfile 少 67 个包，其余包的版本都不变；消除 2 条公告 |
+| `russh` 0.62 → 0.66 | 0.66 把算法拆成 feature，并把默认的加密 provider 换成 aws-lc-rs。依赖里列出默认集合的全部 feature，只把 provider 换回 `ring`——rustls 已经在用它，所以没有新的原生代码进来 | 消除 russh 的 2 条、rsa 与 curve25519-dalek 各 1 条；rsa、ed25519-dalek 与 NIST 曲线都离开预发布版。russh 自己仍依赖预发布版的 ssh-key、ssh-cipher、ssh-encoding |
+| `zip` 2 → 9 | 用 `deflate-flate2` 而不是 `deflate`：后者会带进只用于压缩的 zopfli，并把整个 workspace 的 flate2 后端换成 zlib-rs。插件包只读不写，继续走原有的 flate2 | 消除 6 条公告 |
+
+接口变化只有两处。`check_server_key` 现在收到的是“公钥或证书”：证书按它所认证的那把密钥对待，与普通密钥一样，因为这里没有可以核对签发者的权威。`ZipFile::name` 现在返回 `Result`。
+
+**冒烟测试查出的缺陷**（`4a633a1f`，与升级无关，v0.32.4 里就存在）：RSA 用户密钥一直用 `ssh-rsa`（SHA-1）签名，而 OpenSSH 自 8.8 起默认拒绝这种签名，密钥于是像填错了一样认证失败。原因是把哈希算法留给了 russh 自己选，它选了 SHA-1；要先问服务端（`best_supported_rsa_hash`）。补“各种类型的密钥都能登录”这条测试时，sshd 在日志里点名拒绝了 `ssh-rsa`，问题才暴露。
+
+**验证**：本机（macOS）上 workspace 的 fmt、clippy、全部测试通过，7 个 SSH 冒烟测试连跑 25 次全部通过。与 OpenSSH 10.5 实际协商出的算法是 `mlkem768x25519-sha256` 与 `chacha20-poly1305@openssh.com`。Linux 与 Windows 以 CI 为准。
+
+### 2026-12-05 · SSH 冒烟测试
+
+SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级要改动它用到的全部依赖，所以先补测试。
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| SSH 端到端冒烟测试 | 完成 | `tests/ssh_smoke.rs`：4 个用例，对真实 `sshd` 走前端的完整链路（HTTP 建会话 → WebSocket 输入与 resize → 退出通知）。本机 25 次连跑共 100 个用例全部通过，单轮约 0.3 秒，没有残留进程 |
+| `known_hosts` 的算法名 | 已修复 | 此前写入的是 Rust 枚举名 `Ed25519`，而不是 OpenSSH 的 `ssh-ed25519`。测试第一次运行就在这里断言失败：`check_server_key` 用 `{:?}` 格式化算法。读取时不校验该字段，已有的条目照常生效 |
+| CI | 完成 | 后端 job 安装 `openssh-server` 并创建 `/run/sshd`。测试在找不到 `sshd` 时跳过，所以这一步在 `sshd` 缺失时直接失败，测试不会静默通过 |
+| 覆盖扩充 | 完成 | 随“清除剩余的安全公告”一轮补上 SFTP 上的文件读写与目录列举、三种用户密钥、三种主机密钥，现为 7 个用例 |
+
+覆盖的行为：握手与首次信任、记录服务端公钥、公钥变更后拒绝且不覆盖记录、公钥认证（内联与文件）与密码认证、认证失败后的 keyboard-interactive 回退、PTY 与交互 shell、`initial_cwd` 的引号转义、输入、`window-change`、远程退出后的 tab 清理；SFTP 上的文件读写与目录列举；Ed25519、RSA、ECDSA 三种用户密钥与主机密钥。不覆盖：依赖 PAM 的键盘交互认证、`~/.ssh/config` 与 agent 转发。
+
+隔离方式：`sshd` 以当前用户在回环地址的临时端口上运行，主机密钥与授权密钥都是临时生成的；被测 server 用临时 `HOME` 启动，它的 `known_hosts` 与会话账本都落在临时目录里。
+
 ### 2026-12-05 · 供应链加固
 
 | 项 | 状态 | 证据 |
@@ -462,6 +543,7 @@
 | F5 GitHub Actions 固定到提交 | 完成 | 4 个 workflow 里 29 处按版本名的 `uses` 改为完整提交哈希并注明版本；新增的审计 workflow 同样如此 |
 | F5 依赖安全公告检查 | 完成 | `deny.toml` + `.github/workflows/dependency-audit.yml`：依赖变更时检查，并每日定时检查（公告是针对未变的代码发布的） |
 | F5 Dependabot | 完成 | `.github/dependabot.yml`：cargo、npm、GitHub Actions，小版本与补丁分组合并 |
+| F5 验证 | 完成 | 用固定后的 Action 手动跑了一次 `Package`，macOS 签名公证、Windows、Linux 桌面包、两个 server deb 全部通过 |
 | 依赖升级 | 11 条公告已消除 | 第一次扫描命中 25 条 RustSec 公告、13 个 crate；其中 10 个 crate 在兼容范围内有修复，已 `cargo update`（rustls、tokio、url、cookie、webpki-roots 等） |
 | 剩余 14 条公告 | 已追踪，未修复 | 都需要大版本升级，逐条列在 `deny.toml` 的 `ignore` 里并写明修法。见下方待办 |
 
@@ -538,11 +620,11 @@
 3. C2 剩余：第 6 步清理（删除 `ensure_leaf_kind`、前端的归一化兜底）和第 5 步后半（消息里的 `layout` 字段强类型、前端改用生成类型）。各步骤状态与切换约束见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
 4. D1 剩余：终端 WS 下行 `ServerMsg<'a>` 含生命周期，需先 spike 再决定导出范围；前端 `protocol.ts` 按上表切换到生成物，并用 `vue-tsc` 验证收窄后的类型。
 5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
-6. 清除 `deny.toml` 里的 14 条豁免：把 `russh`、`russh-keys` 升到修复版本（`>=0.65.0`），把 `zip` 从 2 升到 `>=9.0.5`；`curve25519-dalek 4.x` 没有修复版本，只能等上游迁移。SSH 没有 CI 可用的集成测试，升级前要先补一个对真实 sshd 的冒烟测试。完成后发 PATCH 版本。
+6. 发 PATCH 版本：`dev` 上在 v0.32.4 之后累积了 SSH 冒烟测试、RSA 密钥登录的修复（v0.32.4 里就存在）、`known_hosts` 算法名的修复、清空安全公告的依赖升级，以及“SSH 的三处小缺陷”一节的修复。
 
 ### 2026-12-04 · CI 回归修复
 
-推送 `dev` 后 CI 失败。每修好一层就露出下一层，前后共六个问题，均已修复：
+推送 `dev` 后 CI 失败。每修好一层就露出下一层，前后共七个问题，均已修复：
 
 | 问题 | 成因 | 修复 |
 | --- | --- | --- |
@@ -551,6 +633,7 @@
 | F4 被误报为完成：仍有 3 个生产文件带整文件豁免 | `attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 用多行 `#![allow(...)]`，`expect_used` 混在其他 lint 里；单行 grep 看不到。模块级豁免还掩护了子模块里的 9 处 `expect` | `eac966da`：移除豁免；9 处均为有说明的不变量，保留 panic 并改为条目级 `#[expect]`，行为零变化 |
 | Linux CI：后端 job 在 `glib-sys` / `gobject-sys` 处构建失败 | F3 把检查扩到 `--workspace` 后包含 `dinotty-desktop`，它在 Linux 上需要 GTK/WebKit 开发包，托管 runner 没有。此前一直被 build OOM 挡住，没有机会暴露 | `23ec8a41`：后端 job 先安装依赖，清单是 `package.yml` 对应步骤的编译期子集 |
 | Linux CI：`autostart.rs` 3 处 pedantic 错误 | Linux 专属代码：两处在纯 Linux 模块（`Result` 上用了 `.ok().is_some_and`），一处在 `cfg(any(target_os = "linux", test))` 函数里——macOS 只在测试构建中编译它，而测试构建豁免 `expect`，本机无法发现 | `06308c90`：改用 `is_ok_and`；绑定已校验的 `&str`，不可达分支返回同一错误 |
+| 发布流水线里同一处堆内存溢出（既有，2026-12-05 发现） | 前面只修了 `ci.yml` 的 Build 步骤；`package.yml` 的 server deb job 有自己的前端构建步骤，从未设置堆上限，间歇性溢出。v0.32.4 发布时是碰巧通过的，打 tag 那次若溢出，发布会卡在半途 | `#406`：`NODE_OPTIONS` 提到 workflow 级别，四个 job 都继承。用修复后的 workflow 手动跑了一次 Package，7 个构建 job 全部通过 |
 | 关闭一个 pane 会改写并广播所有其他 tab（`e46bbc6b` 引入） | 写操作转发到类型化实现后，无变化的移除也返回归一化布局；而清理逻辑靠比较输入与输出判断 tab 是否变化。CI 全绿，因为没有测试覆盖这个场景 | 无变化的写操作原样返回输入；三个测试在修复前失败、修复后通过，其中包括一个管理器层面的回归测试 |
 
 **F4 最终数字**（多行感知的统计，范围 `src/`、`src-tauri/src`、`cli/src`）：

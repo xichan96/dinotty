@@ -77,6 +77,10 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --all-targets
 ```
 
+`tests/ssh_smoke.rs` runs SSH sessions against a real `sshd`. It needs an
+`sshd` binary (`openssh-server` on Debian and Ubuntu) and skips itself, with a
+note, where there is none.
+
 If your change adds or updates a dependency, also run the advisory check that CI runs:
 
 ```bash

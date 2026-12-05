@@ -100,6 +100,8 @@ git push -u origin chore/bump-version-0.19.0
 
 如需在正式发布前检查安装包，可从 GitHub Actions 手动运行 `Package`，将 `target_branch` 设为 `dev` 或 `main`。手动运行会构建并上传保留 14 天的 Actions artifacts，但不会创建 GitHub Release，也不需要 Git tag。
 
+改动 `.github/workflows/package.yml` 之后（例如升级其中用到的 Action），合并前先这样手动运行一次。打 tag 是唯一会自动触发它的时机，不要等到正式发布才发现问题。
+
 ## 4. 创建正式 tag
 
 同步并检出远端 `main`，再次确认版本：

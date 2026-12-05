@@ -13,7 +13,10 @@ use crate::session::{
 use crate::settings::SshAuthMethod;
 use crate::vt_screen::VirtualScreen;
 use russh::client;
-use russh::keys::{decode_secret_key, load_secret_key, PrivateKeyWithHashAlg, PublicKey};
+use russh::keys::{
+    decode_secret_key, load_secret_key, PrivateKey, PrivateKeyWithHashAlg, PublicKey,
+    PublicKeyOrCertificate,
+};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -26,6 +29,9 @@ pub struct SshTimeouts {
     pub auth: Duration,
     pub channel_open: Duration,
     pub command_exec: Duration,
+    /// How long the user has to answer the prompts of a keyboard-interactive
+    /// authentication. It waits for a person, so it is far longer than the rest.
+    pub interactive_auth: Duration,
 }
 
 impl Default for SshTimeouts {
@@ -35,6 +41,7 @@ impl Default for SshTimeouts {
             auth: Duration::from_secs(15),
             channel_open: Duration::from_secs(5),
             command_exec: Duration::from_secs(5),
+            interactive_auth: Duration::from_secs(120),
         }
     }
 }
@@ -49,40 +56,54 @@ pub(crate) struct SshClientHandler {
 impl client::Handler for SshClientHandler {
     type Error = russh::Error;
 
-    #[allow(unknown_lints, clippy::unused_async_trait_impl)]
-    async fn check_server_key(
+    fn check_server_key(
         &mut self,
-        server_public_key: &PublicKey,
-    ) -> Result<bool, Self::Error> {
-        let key_bytes = server_public_key
-            .to_bytes()
-            .map_err(|e| russh::Error::from(std::io::Error::other(e.to_string())))?
-            .clone();
-        let key_type = format!("{:?}", server_public_key.algorithm());
+        server_public_key: &PublicKeyOrCertificate,
+    ) -> impl std::future::Future<Output = Result<bool, Self::Error>> {
+        // A certificate is trusted for the key it certifies, as a plain key is:
+        // nothing here can vouch for the authority that signed it.
+        let key = match server_public_key {
+            PublicKeyOrCertificate::PublicKey { key, .. } => key.clone(),
+            PublicKeyOrCertificate::Certificate(certificate) => {
+                PublicKey::new(certificate.public_key().clone(), String::new())
+            }
+        };
+        // The name OpenSSH knows the key by, such as `ssh-ed25519`. It is what
+        // `known_hosts` records, so the Rust variant would not do.
+        let key_type = key.algorithm().to_string();
 
-        match self.verifier.verify(&self.host, self.port, &key_bytes, &key_type) {
-            Ok(()) => Ok(true),
-            Err(host_key::HostKeyError::UnknownHost { .. }) => {
-                // 首次连接：自动接受并保存（类似 StrictHostKeyChecking=accept-new）
-                info!("Accepting new host key for {}:{}", self.host, self.port);
-                let _ = self.verifier.accept_and_save(&self.host, self.port, &key_bytes, &key_type);
-                Ok(true)
-            }
-            Err(host_key::HostKeyError::KeyMismatch {
-                host,
-                stored_fingerprint,
-                received_fingerprint,
-            }) => {
-                error!(
-                    "Host key MISMATCH for {}! stored={} received={}",
-                    host, stored_fingerprint, received_fingerprint
-                );
-                Err(russh::Error::from(std::io::Error::other(format!(
-                    "Host key mismatch for {host}. Potential MITM attack. \
-                         Remove the old key from known_hosts to reconnect."
-                ))))
-            }
-        }
+        // Nothing here waits on anything, so the answer is ready at once.
+        std::future::ready(
+            key.to_bytes()
+                .map_err(|e| russh::Error::from(std::io::Error::other(e.to_string())))
+                .and_then(|key_bytes| {
+                    match self.verifier.verify(&self.host, self.port, &key_bytes, &key_type) {
+                        Ok(()) => Ok(true),
+                        Err(host_key::HostKeyError::UnknownHost { .. }) => {
+                            // 首次连接：自动接受并保存（类似 StrictHostKeyChecking=accept-new）
+                            info!("Accepting new host key for {}:{}", self.host, self.port);
+                            let _ = self
+                                .verifier
+                                .accept_and_save(&self.host, self.port, &key_bytes, &key_type);
+                            Ok(true)
+                        }
+                        Err(host_key::HostKeyError::KeyMismatch {
+                            host,
+                            stored_fingerprint,
+                            received_fingerprint,
+                        }) => {
+                            error!(
+                                "Host key MISMATCH for {}! stored={} received={}",
+                                host, stored_fingerprint, received_fingerprint
+                            );
+                            Err(russh::Error::from(std::io::Error::other(format!(
+                                "Host key mismatch for {host}. Potential MITM attack. \
+                                 Remove the old key from known_hosts to reconnect."
+                            ))))
+                        }
+                    }
+                }),
+        )
     }
 }
 
@@ -134,35 +155,20 @@ pub async fn create_ssh_session(
         .map_err(|e| format!("Auth failed: {e}"))?,
         SshAuthMethod::KeyFile { key_path, passphrase } => {
             let key_path = key_path::validate_key_path(key_path)?;
-            let key_pair = load_secret_key(
+            let key = load_secret_key(
                 &key_path,
                 passphrase.as_ref().map(super::settings::SensitiveString::expose),
             )
             .map_err(|e| format!("Failed to load key: {e}"))?;
-            let key_with_alg = PrivateKeyWithHashAlg::new(Arc::new(key_pair), None);
-            tokio::time::timeout(
-                timeouts.auth,
-                session.authenticate_publickey(&params.username, key_with_alg),
-            )
-            .await
-            .map_err(|_| "Authentication timed out".to_string())?
-            .map_err(|e| format!("Auth failed: {e}"))?
+            authenticate_with_key(&mut session, &params.username, key, &timeouts).await?
         }
         SshAuthMethod::KeyInline { private_key, passphrase } => {
-            let key_str = private_key.expose();
-            let key_pair = decode_secret_key(
-                key_str,
+            let key = decode_secret_key(
+                private_key.expose(),
                 passphrase.as_ref().map(super::settings::SensitiveString::expose),
             )
             .map_err(|e| format!("Failed to parse key: {e}"))?;
-            let key_with_alg = PrivateKeyWithHashAlg::new(Arc::new(key_pair), None);
-            tokio::time::timeout(
-                timeouts.auth,
-                session.authenticate_publickey(&params.username, key_with_alg),
-            )
-            .await
-            .map_err(|_| "Authentication timed out".to_string())?
-            .map_err(|e| format!("Auth failed: {e}"))?
+            authenticate_with_key(&mut session, &params.username, key, &timeouts).await?
         }
     };
 
@@ -171,7 +177,7 @@ pub async fn create_ssh_session(
         auth_result
     } else {
         info!(
-            "Password auth failed for {}@{}, trying keyboard-interactive",
+            "Authentication failed for {}@{}, trying keyboard-interactive",
             params.username, params.host
         );
         match try_keyboard_interactive_auth(
@@ -270,12 +276,8 @@ pub async fn create_ssh_session(
                 _ => {}
             }
         }
-        let home_str = String::from_utf8_lossy(&home_out).trim().to_string();
-        if home_str.is_empty() || !home_str.starts_with('/') {
-            dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
-        } else {
-            PathBuf::from(home_str)
-        }
+        // The local home stands in when the remote one cannot be read.
+        remote_home_from(&home_out).or_else(dirs::home_dir).unwrap_or_else(|| PathBuf::from("/"))
     };
     info!("Remote home for {}: {}", pane_id, remote_home.display());
 
@@ -366,6 +368,68 @@ pub async fn create_ssh_session(
     Ok((session_arc, "ssh".to_string()))
 }
 
+/// The home directory out of what `echo $HOME` printed on the remote host.
+///
+/// A startup file of the remote shell may print lines of its own around the
+/// command, so it is the last line that is an absolute path.
+fn remote_home_from(output: &[u8]) -> Option<PathBuf> {
+    String::from_utf8_lossy(output)
+        .lines()
+        .map(str::trim)
+        .rfind(|line| line.starts_with('/'))
+        .map(PathBuf::from)
+}
+
+/// 用私钥认证
+///
+/// RSA 密钥用服务端声明支持的最强哈希签名。russh 默认用 `ssh-rsa`（SHA-1），
+/// 而 OpenSSH 自 8.8 起默认拒绝它，密钥会像填错了一样认证失败。
+async fn authenticate_with_key(
+    session: &mut client::Handle<SshClientHandler>,
+    username: &str,
+    key: PrivateKey,
+    timeouts: &SshTimeouts,
+) -> Result<client::AuthResult, String> {
+    let hash = if key.algorithm().is_rsa() {
+        tokio::time::timeout(timeouts.auth, session.best_supported_rsa_hash())
+            .await
+            .map_err(|_| "Authentication timed out".to_string())?
+            .map_err(|e| format!("Auth failed: {e}"))?
+            .flatten()
+    } else {
+        None
+    };
+    let key = PrivateKeyWithHashAlg::new(Arc::new(key), hash);
+    tokio::time::timeout(timeouts.auth, session.authenticate_publickey(username, key))
+        .await
+        .map_err(|_| "Authentication timed out".to_string())?
+        .map_err(|e| format!("Auth failed: {e}"))
+}
+
+/// The prompts of one keyboard-interactive authentication, as the frontend knows them.
+///
+/// Dropping it withdraws them, whichever way the attempt ends: by returning, by
+/// failing, or by being dropped because the client went away. An entry that
+/// stays behind keeps a task polling it twenty times a second, for good.
+struct PendingPrompts<'a> {
+    manager: &'a Arc<SessionManager>,
+    pane_id: &'a str,
+}
+
+impl<'a> PendingPrompts<'a> {
+    /// Registers the channels of an attempt for `pane_id`.
+    fn register(manager: &'a Arc<SessionManager>, pane_id: &'a str, auth: PendingSshAuth) -> Self {
+        manager.pending_ssh_auth.insert(pane_id.to_string(), auth);
+        Self { manager, pane_id }
+    }
+}
+
+impl Drop for PendingPrompts<'_> {
+    fn drop(&mut self) {
+        self.manager.pending_ssh_auth.remove(self.pane_id);
+    }
+}
+
 /// 尝试 keyboard-interactive 认证（2FA 场景）
 ///
 /// 通过 `SessionManager` 的 `pending_ssh_auth` 通道与前端交互：
@@ -377,7 +441,7 @@ async fn try_keyboard_interactive_auth(
     username: &str,
     manager: &Arc<SessionManager>,
     pane_id: &str,
-    _timeouts: &SshTimeouts,
+    timeouts: &SshTimeouts,
 ) -> Result<client::AuthResult, String> {
     use russh::client::KeyboardInteractiveAuthResponse;
 
@@ -386,12 +450,13 @@ async fn try_keyboard_interactive_auth(
     let (responses_tx, responses_rx) = mpsc::unbounded_channel::<Vec<String>>();
 
     // 注册到 SessionManager
-    manager.pending_ssh_auth.insert(
-        pane_id.to_string(),
+    let _prompts = PendingPrompts::register(
+        manager,
+        pane_id,
         PendingSshAuth {
-            prompts_tx: prompts_tx.clone(),
+            prompts_tx,
             prompts_rx: tokio::sync::Mutex::new(prompts_rx),
-            responses_tx: responses_tx.clone(),
+            responses_tx,
             responses_rx: tokio::sync::Mutex::new(responses_rx),
         },
     );
@@ -406,12 +471,8 @@ async fn try_keyboard_interactive_auth(
 
     loop {
         match current_result {
-            KeyboardInteractiveAuthResponse::Success => {
-                manager.pending_ssh_auth.remove(pane_id);
-                return Ok(client::AuthResult::Success);
-            }
+            KeyboardInteractiveAuthResponse::Success => return Ok(client::AuthResult::Success),
             KeyboardInteractiveAuthResponse::Failure { .. } => {
-                manager.pending_ssh_auth.remove(pane_id);
                 return Err("Keyboard-interactive auth failed".to_string());
             }
             KeyboardInteractiveAuthResponse::InfoRequest { name: _, instructions: _, prompts } => {
@@ -432,9 +493,14 @@ async fn try_keyboard_interactive_auth(
                     let auth =
                         manager.pending_ssh_auth.get(pane_id).ok_or("Auth channel not found")?;
                     let mut rx = auth.responses_rx.lock().await;
-                    tokio::time::timeout(Duration::from_mins(2), rx.recv())
+                    tokio::time::timeout(timeouts.interactive_auth, rx.recv())
                         .await
-                        .map_err(|_| "Keyboard-interactive response timed out".to_string())?
+                        .map_err(|_| {
+                            format!(
+                                "Keyboard-interactive response timed out after {}s",
+                                timeouts.interactive_auth.as_secs()
+                            )
+                        })?
                         .ok_or("Auth channel closed".to_string())?
                 };
 
@@ -558,6 +624,45 @@ async fn resize_debounce_task(
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// The prompts of an attempt do not outlive it. An entry left behind keeps
+    /// the task that forwards the prompts polling, for as long as the server runs.
+    #[test]
+    fn prompts_are_withdrawn_when_the_attempt_ends() {
+        let manager = Arc::new(SessionManager::new());
+        {
+            let (prompts_tx, prompts_rx) = mpsc::unbounded_channel();
+            let (responses_tx, responses_rx) = mpsc::unbounded_channel();
+            let _prompts = PendingPrompts::register(
+                &manager,
+                "pane",
+                PendingSshAuth {
+                    prompts_tx,
+                    prompts_rx: tokio::sync::Mutex::new(prompts_rx),
+                    responses_tx,
+                    responses_rx: tokio::sync::Mutex::new(responses_rx),
+                },
+            );
+            assert!(manager.pending_ssh_auth.contains_key("pane"));
+        }
+        assert!(!manager.pending_ssh_auth.contains_key("pane"));
+    }
+
+    /// The home directory is the path among whatever the remote shell printed
+    /// around `echo $HOME`.
+    #[test]
+    fn remote_home_is_the_last_path_the_shell_printed() {
+        let home = |output: &str| remote_home_from(output.as_bytes());
+        assert_eq!(home("/home/user\n"), Some(PathBuf::from("/home/user")));
+        // CRLF line endings.
+        assert_eq!(home("/home/user\r\n"), Some(PathBuf::from("/home/user")));
+        // A startup file that speaks before the command runs.
+        assert_eq!(home("Welcome!\n/home/user\n"), Some(PathBuf::from("/home/user")));
+        // A path with blanks in it is still a path.
+        assert_eq!(home("/Users/me/My Home\n"), Some(PathBuf::from("/Users/me/My Home")));
+        assert_eq!(home("relative/home\n"), None);
+        assert_eq!(home(""), None);
+    }
 
     /// Test: `borrow()` + conditional apply with 300ms debounce.
     /// Simulates rapid frontend resize messages during a divider drag,

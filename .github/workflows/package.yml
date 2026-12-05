@@ -26,6 +26,13 @@ env:
   CARGO_TERM_COLOR: always
   CI: true
   TAURI_CLI_VERSION: 2.11.4
+  # Mermaid roughly triples the module graph of the frontend bundle, which does
+  # not fit the ~2 GB V8 heap a runner gives Node by default. Every job here
+  # runs the frontend build (Tauri's beforeBuildCommand in the matrix jobs, and
+  # a plain `pnpm build` in the server deb job), so the limit is raised for the
+  # whole workflow. The failure is intermittent: the amd64 server deb build got
+  # through on one run and ran out of memory on the next with no code change.
+  NODE_OPTIONS: --max-old-space-size=4096
 
 jobs:
   prepare:
@@ -120,10 +127,6 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.should_build == 'true'
     runs-on: ${{ matrix.os }}
-    env:
-      # Tauri's beforeBuildCommand runs `pnpm build`; Mermaid enlarged the module
-      # graph enough to exceed the default ~2 GB V8 heap on some runners.
-      NODE_OPTIONS: --max-old-space-size=4096
     strategy:
       fail-fast: false
       matrix:

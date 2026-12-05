@@ -455,6 +455,22 @@
 
 > 本节记录已落地的变更，基线数字以 `dev` 实测为准；未列出的项目仍按第 3 节计划执行。
 
+### 2026-12-05 · 供应链加固
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| F5 GitHub Actions 固定到提交 | 完成 | 4 个 workflow 里 29 处按版本名的 `uses` 改为完整提交哈希并注明版本；新增的审计 workflow 同样如此 |
+| F5 依赖安全公告检查 | 完成 | `deny.toml` + `.github/workflows/dependency-audit.yml`：依赖变更时检查，并每日定时检查（公告是针对未变的代码发布的） |
+| F5 Dependabot | 完成 | `.github/dependabot.yml`：cargo、npm、GitHub Actions，小版本与补丁分组合并 |
+| 依赖升级 | 11 条公告已消除 | 第一次扫描命中 25 条 RustSec 公告、13 个 crate；其中 10 个 crate 在兼容范围内有修复，已 `cargo update`（rustls、tokio、url、cookie、webpki-roots 等） |
+| 剩余 14 条公告 | 已追踪，未修复 | 都需要大版本升级，逐条列在 `deny.toml` 的 `ignore` 里并写明修法。见下方待办 |
+
+第一次扫描的结果与影响评估：
+
+- **`zip 2.4.2`，6 条**。`src/plugin/helpers/archive.rs` 在校验条目名称后调用 `ZipArchive::extract`，正是这些公告所在。压缩包是用户选择从 git 地址安装插件时 GitHub 生成的仓库归档，所以需要用户主动安装一个带恶意归档的地址。打包的 server 以非特权用户运行并带有 `NoNewPrivileges`，因此不构成提权；剩余风险是该用户权限下的文件写入或进程崩溃。
+- **SSH 加密栈，8 条**。全部来自 `russh 0.62`、`russh-keys 0.50.0-beta.7` 及其带进来的预发布版 `ssh-key`、`rsa`、`ed25519-dalek` 与曲线库。`russh` 自身两条中有一条针对客户端（`Handler` 回调为从未打开的通道执行），与本项目作为 SSH 客户端的用法相关。
+- 以上 crate 在全部四个发布平台上都会被编进 server。
+
 ### 发布记录
 
 | 版本 | 日期 | 内容 |
@@ -522,6 +538,7 @@
 3. C2 剩余：第 6 步清理（删除 `ensure_leaf_kind`、前端的归一化兜底）和第 5 步后半（消息里的 `layout` 字段强类型、前端改用生成类型）。各步骤状态与切换约束见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
 4. D1 剩余：终端 WS 下行 `ServerMsg<'a>` 含生命周期，需先 spike 再决定导出范围；前端 `protocol.ts` 按上表切换到生成物，并用 `vue-tsc` 验证收窄后的类型。
 5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
+6. 清除 `deny.toml` 里的 14 条豁免：把 `russh`、`russh-keys` 升到修复版本（`>=0.65.0`），把 `zip` 从 2 升到 `>=9.0.5`；`curve25519-dalek 4.x` 没有修复版本，只能等上游迁移。SSH 没有 CI 可用的集成测试，升级前要先补一个对真实 sshd 的冒烟测试。完成后发 PATCH 版本。
 
 ### 2026-12-04 · CI 回归修复
 

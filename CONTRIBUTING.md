@@ -77,6 +77,14 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --all-targets
 ```
 
+If your change adds or updates a dependency, also run the advisory check that CI runs:
+
+```bash
+cargo deny check advisories
+```
+
+It fails for any crate in `Cargo.lock` that has a RustSec advisory. Fix the dependency when a compatible version exists (`cargo update -p <crate>`). An advisory with no fix inside the current version requirements goes into the `ignore` list in `deny.toml`, with the upgrade that removes it.
+
 ### Docs
 
 If you change documentation, make sure the site still builds:

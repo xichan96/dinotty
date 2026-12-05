@@ -25,7 +25,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CI: true
-  TAURI_CLI_VERSION: 2.11.4
+  TAURI_CLI_VERSION: 2.13.0
   # Mermaid roughly triples the module graph of the frontend bundle, which does
   # not fit the ~2 GB V8 heap a runner gives Node by default. Every job here
   # runs the frontend build (Tauri's beforeBuildCommand in the matrix jobs, and

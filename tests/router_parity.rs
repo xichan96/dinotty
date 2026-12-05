@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 
 /// `(module path as used by the hosts, source file defining the builder)`.
 const SHARED_BUILDERS: &[(&str, &str)] = &[
+    ("ws", "src/ws/router.rs"),
     ("tabs", "src/tabs/router.rs"),
     ("workspace", "src/workspace/router.rs"),
     ("settings", "src/settings/router.rs"),
@@ -67,7 +68,7 @@ fn read(path: &Path) -> String {
         .unwrap_or_else(|e| panic!("could not read {}: {e}", path.display()))
 }
 
-/// Every `"/api/..."` string literal in a router source file.
+/// Every `"/api/..."` or `"/ws..."` string literal in a router source file.
 ///
 /// A textual scan rather than a parse: the point is to catch a route that is
 /// absent or duplicated, and both are visible in the text. Scanning keeps this
@@ -75,12 +76,14 @@ fn read(path: &Path) -> String {
 fn routes_in(path: &Path) -> HashSet<String> {
     let source = read(path);
     let mut found = HashSet::new();
-    let mut rest = source.as_str();
-    while let Some(start) = rest.find("\"/api/") {
-        rest = &rest[start + 1..];
-        let Some(end) = rest[1..].find('"') else { break };
-        found.insert(rest[..=end].to_string());
-        rest = &rest[end + 1..];
+    for prefix in ["\"/api/", "\"/ws"] {
+        let mut rest = source.as_str();
+        while let Some(start) = rest.find(prefix) {
+            rest = &rest[start + 1..];
+            let Some(end) = rest[1..].find('"') else { break };
+            found.insert(rest[..=end].to_string());
+            rest = &rest[end + 1..];
+        }
     }
     found
 }

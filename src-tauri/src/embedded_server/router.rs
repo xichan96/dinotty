@@ -12,7 +12,6 @@ use dinotty_server::agent;
 use dinotty_server::api::clipboard;
 use dinotty_server::auth;
 use dinotty_server::events;
-use dinotty_server::file_watcher;
 use dinotty_server::history;
 use dinotty_server::mcp;
 use dinotty_server::notification;
@@ -43,11 +42,8 @@ use super::StaticFiles;
     reason = "single route table for the desktop embedded server; splitting would obscure the route map"
 )]
 pub fn build_router(state: AppState) -> Router {
-    Router::new()
-        .route("/ws", get(ws::ws_handler))
-        .route("/ws/sync", get(ws::sync_handler))
-        .route("/ws/watch", get(file_watcher::watch_handler))
-        .route("/ws/plugins/:id/workspace/watch", get(plugin::plugin_workspace_watch))
+    Router::<AppState>::new()
+        .merge(ws::router())
         // Tab/Pane management (single source of truth in `tabs::router`).
         .merge(tabs::router())
         // Open API - public endpoints (session cookie / global Bearer via outer

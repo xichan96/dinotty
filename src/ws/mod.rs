@@ -6,11 +6,13 @@
 )]
 
 mod openapi;
+mod router;
 mod sync;
 mod terminal;
 mod types;
 
 pub use openapi::post_input;
+pub use router::router;
 pub use sync::sync_handler;
 pub use terminal::ws_handler;
 pub use types::{ClientMsg, InputRequest, ServerMsg, SyncClientMsg, WsQuery};

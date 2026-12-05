@@ -8,7 +8,7 @@ use dinotty_server::{
 
 use crate::auth::session::SessionStore;
 use crate::auth::verification_code::CodeStore;
-use crate::file_watcher::FileWatcherState;
+use dinotty_server::file_watcher::FileWatcherState;
 use crate::history::HistoryState;
 use crate::monitor::MonitorState;
 use crate::notification::NotificationBroadcast;

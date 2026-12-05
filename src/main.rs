@@ -3,9 +3,9 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 use dinotty_server::{
-    agent, api::clipboard, audit, auth, events, file_watcher, history, mcp, mission_control,
-    monitor, notification, openapi, plugin, proxy, session, settings, tabs, templates, token,
-    update_check, workspace, workspace_mgmt, ws,
+    agent, api::clipboard, audit, auth, events, history, mcp, mission_control, monitor,
+    notification, openapi, plugin, proxy, session, settings, tabs, templates, token, update_check,
+    workspace, workspace_mgmt, ws,
 };
 
 use axum::{
@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use crate::auth::session::SessionStore;
 use crate::auth::verification_code::CodeStore;
-use crate::file_watcher::FileWatcherState;
+use dinotty_server::file_watcher::FileWatcherState;
 use crate::history::HistoryState;
 use crate::monitor::MonitorState;
 use crate::notification::NotificationBroadcast;
@@ -510,11 +510,8 @@ async fn main() {
     let notify_manager = state.manager.clone();
 
     let app =
-        Router::new()
-            .route("/ws", get(ws::ws_handler))
-            .route("/ws/sync", get(ws::sync_handler))
-            .route("/ws/watch", get(file_watcher::watch_handler))
-            .route("/ws/plugins/:id/workspace/watch", get(plugin::plugin_workspace_watch))
+        Router::<AppState>::new()
+            .merge(ws::router())
             .route("/api/notify", post(notification::post_notify))
             .route("/api/events/emit", post(events::emit_event))
             // Open API - public endpoints (session cookie / global Bearer via

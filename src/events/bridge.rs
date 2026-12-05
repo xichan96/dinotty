@@ -1,9 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::must_use_candidate,
-    clippy::needless_pass_by_value
-)]
+#![allow(clippy::must_use_candidate, clippy::needless_pass_by_value)]
 use super::BusEvent;
 use crate::session::SyncMsg;
 

@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 use axum::{
     body::Body,
     extract::Query,
@@ -150,12 +149,20 @@ fn proxy_authority(url: &reqwest::Url) -> String {
     format!("{}://{host}{port}", url.scheme())
 }
 
+#[expect(clippy::expect_used, reason = "a static status plus a plain body cannot fail to build")]
 fn forbidden(msg: &str) -> Response {
-    Response::builder().status(StatusCode::FORBIDDEN).body(Body::from(msg.to_string())).unwrap()
+    Response::builder()
+        .status(StatusCode::FORBIDDEN)
+        .body(Body::from(msg.to_string()))
+        .expect("a static status and body cannot fail to build")
 }
 
 /// Also used outside this module: the language-pack registry route downloads a
 /// client-named URL and needs the same guard (see `settings::locales`).
+#[expect(
+    clippy::expect_used,
+    reason = "the rejection is a static status plus a static body, which cannot fail to build"
+)]
 pub(crate) async fn resolve_target(
     parsed: &reqwest::Url,
     msg: &str,
@@ -182,7 +189,7 @@ pub(crate) async fn resolve_target(
                 Response::builder()
                     .status(StatusCode::BAD_GATEWAY)
                     .body(Body::from("DNS resolution failed"))
-                    .unwrap(),
+                    .expect("a static status and body cannot fail to build"),
             )
         })?
         .collect();
@@ -198,6 +205,7 @@ pub(crate) async fn resolve_target(
 /// Per-hop client with DNS pinned to the validated addresses. Built per hop
 /// because reqwest has no per-request resolver override; redirects are handled
 /// manually so every hop is resolved + validated before connecting.
+#[expect(clippy::expect_used, reason = "static client configuration is valid by construction")]
 pub(crate) fn pinned_client(target: &ResolvedTarget) -> reqwest::Client {
     let mut builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
@@ -214,12 +222,16 @@ pub(crate) fn pinned_client(target: &ResolvedTarget) -> reqwest::Client {
             builder = builder.resolve_to_addrs(domain, addrs);
         }
     }
-    builder.build().unwrap()
+    builder.build().expect("static client configuration is valid")
 }
 
 /// # Panics
 /// Panics if the response builder fails (which should not happen with valid status codes and bodies).
 #[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::expect_used,
+    reason = "static responses cannot fail to build, the method came from a parsed request, and every header was validated upstream"
+)]
 pub async fn external_proxy_handler(
     Query(params): Query<ExternalProxyParams>,
     req: axum::extract::Request,
@@ -230,14 +242,14 @@ pub async fn external_proxy_handler(
         return Response::builder()
             .status(StatusCode::BAD_REQUEST)
             .body(Body::from("Missing url parameter"))
-            .unwrap();
+            .expect("a static status and body cannot fail to build");
     }
 
     let Ok(parsed) = reqwest::Url::parse(&target_url) else {
         return Response::builder()
             .status(StatusCode::BAD_REQUEST)
             .body(Body::from("Invalid URL"))
-            .unwrap();
+            .expect("a static status and body cannot fail to build");
     };
 
     let scheme = parsed.scheme();
@@ -245,7 +257,7 @@ pub async fn external_proxy_handler(
         return Response::builder()
             .status(StatusCode::BAD_REQUEST)
             .body(Body::from("Only http/https URLs are supported"))
-            .unwrap();
+            .expect("a static status and body cannot fail to build");
     }
 
     if let Err(r) =
@@ -260,7 +272,8 @@ pub async fn external_proxy_handler(
     };
 
     let mut current_url = parsed;
-    let mut current_method = reqwest::Method::from_bytes(method.as_str().as_bytes()).unwrap();
+    let mut current_method = reqwest::Method::from_bytes(method.as_str().as_bytes())
+        .expect("an axum `Method` always holds a valid method token");
     let mut current_body = body_bytes;
     let mut upstream_resp = None;
     for _hop in 0..10 {
@@ -323,7 +336,7 @@ pub async fn external_proxy_handler(
                     .status(StatusCode::BAD_GATEWAY)
                     .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
                     .body(Body::from(msg))
-                    .unwrap();
+                    .expect("a static status and body cannot fail to build");
             }
         };
 
@@ -342,7 +355,7 @@ pub async fn external_proxy_handler(
                 return Response::builder()
                     .status(StatusCode::BAD_REQUEST)
                     .body(Body::from("Only http/https redirects are supported"))
-                    .unwrap();
+                    .expect("a static status and body cannot fail to build");
             }
             // Browser-like redirect semantics: 303 always rewrites to GET;
             // 301/302 rewrite POST/PUT/DELETE to GET; 307/308 preserve.
@@ -365,7 +378,7 @@ pub async fn external_proxy_handler(
         return Response::builder()
             .status(StatusCode::BAD_GATEWAY)
             .body(Body::from("Too many redirects"))
-            .unwrap();
+            .expect("a static status and body cannot fail to build");
     };
 
     let final_url_str = current_url.to_string();

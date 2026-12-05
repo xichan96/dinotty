@@ -1,6 +1,7 @@
 //! Read-only and input commands built on the HTTP client.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 use serde_json::Value;
 
@@ -289,7 +290,7 @@ pub fn sessions_summary(value: &Value, tabs: Option<&Value>) -> String {
     let Some(sessions) = sessions.filter(|sessions| !sessions.is_empty()) else {
         return "No active sessions.".to_string();
     };
-    let tab_ids = tabs.map(pane_tab_map).unwrap_or_default();
+    let tab_ids = tabs.map_or_else(HashMap::default, pane_tab_map);
 
     let mut rows = vec![vec![
         "PANE ID".to_string(),
@@ -438,6 +439,10 @@ pub fn workspace_list_summary(value: &Value) -> String {
     table(&rows)
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "byte sizes are rendered for display only; fractional KiB/MiB/GiB is intentional"
+)]
 fn human_size(bytes: u64) -> String {
     const KIB: f64 = 1024.0;
     let bytes_f = bytes as f64;
@@ -465,7 +470,7 @@ pub fn workspace_git_status_summary(value: &Value) -> String {
         output.push_str(root);
         if let Some(head) = value.get("head").and_then(Value::as_str) {
             let short: String = head.chars().take(8).collect();
-            output.push_str(&format!(" (HEAD {short})"));
+            let _ = write!(output, " (HEAD {short})");
         }
         output.push('\n');
     }
@@ -502,10 +507,11 @@ pub fn workspace_git_status_summary(value: &Value) -> String {
         let added = summary.get("additions").and_then(Value::as_u64).unwrap_or(0);
         let removed = summary.get("deletions").and_then(Value::as_u64).unwrap_or(0);
         let incomplete = !summary.get("counts_complete").and_then(Value::as_bool).unwrap_or(true);
-        output.push_str(&format!(
+        let _ = write!(
+            output,
             "\n{count} file(s), +{added} -{removed}{}",
             if incomplete { " (counts incomplete)" } else { "" }
-        ));
+        );
     }
     output
 }

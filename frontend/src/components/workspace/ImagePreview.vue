@@ -20,8 +20,8 @@
     @keydown="onKeyDown"
   >
     <img
-      ref="imgEl"
       v-show="!loadFailed"
+      ref="imgEl"
       class="image-preview-media"
       data-testid="image-preview-img"
       :src="src"

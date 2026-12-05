@@ -1,6 +1,5 @@
 #![allow(
     clippy::duration_suboptimal_units,
-    clippy::expect_used,
     clippy::if_not_else,
     clippy::manual_let_else,
     clippy::must_use_candidate,

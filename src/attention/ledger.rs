@@ -445,6 +445,16 @@ impl AttentionLedger {
         });
     }
 
+    /// Evicts tracked identities until both maps are within `IDENTITY_CAP`.
+    ///
+    /// # Panics
+    /// Each loop body only runs while its map is over the cap, so the eviction
+    /// search always has a victim; a victim chosen for its unread queue always
+    /// has a head to compare.
+    #[expect(
+        clippy::expect_used,
+        reason = "cap enforcement only runs while the map is over the cap, so a victim always exists"
+    )]
     fn enforce_identity_caps(
         &mut self,
         pane_deltas: &mut Vec<PaneDelta>,
@@ -555,12 +565,30 @@ impl AttentionLedger {
         Some(self.delta(revision, panes, notifs))
     }
 
+    /// Hands out the next event sequence number.
+    ///
+    /// # Panics
+    /// If the `u64` sequence is exhausted. Wrapping or pinning would hand out a
+    /// sequence number that was already used, which corrupts read tracking.
+    #[expect(
+        clippy::expect_used,
+        reason = "a u64 sequence cannot be exhausted in a process lifetime; wrapping would reuse an id"
+    )]
     fn take_event_seq(&mut self) -> u64 {
         let event_seq = self.next_event_seq;
         self.next_event_seq = self.next_event_seq.checked_add(1).expect("event sequence exhausted");
         event_seq
     }
 
+    /// Hands out the next dedup reservation generation.
+    ///
+    /// # Panics
+    /// If the `u64` generation is exhausted. Wrapping would let a stale waiter
+    /// be mistaken for a live reservation.
+    #[expect(
+        clippy::expect_used,
+        reason = "a u64 generation cannot be exhausted in a process lifetime; wrapping would reuse one"
+    )]
     fn take_dedup_generation(&mut self) -> u64 {
         let generation = self.next_dedup_generation;
         self.next_dedup_generation = self
@@ -570,6 +598,15 @@ impl AttentionLedger {
         generation
     }
 
+    /// Advances and returns the ledger revision.
+    ///
+    /// # Panics
+    /// If the `u64` revision is exhausted. Wrapping would make a stale client
+    /// look current.
+    #[expect(
+        clippy::expect_used,
+        reason = "a u64 revision cannot be exhausted in a process lifetime; wrapping would break change detection"
+    )]
     fn bump_revision(&mut self) -> u64 {
         self.revision = self.revision.checked_add(1).expect("attention revision exhausted");
         self.revision

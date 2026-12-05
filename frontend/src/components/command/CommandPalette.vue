@@ -4,13 +4,13 @@
       <div id="palette-input-wrap">
         <Search :size="14" />
         <input
-          ref="inputRef"
           id="palette-input"
+          ref="inputRef"
+          v-model="query"
           type="text"
           :placeholder="t('palette.search')"
           autocomplete="off"
           spellcheck="false"
-          v-model="query"
           @keydown="onKey"
         />
       </div>

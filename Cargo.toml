@@ -1,8 +1,14 @@
 [workspace]
 members = ["src-tauri", "cli"]
 
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+
 [workspace.package]
-version = "0.32.3"
+version = "0.32.4"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/xichan96/dinotty"
@@ -70,6 +76,7 @@ russh-sftp = "2.3"
 zeroize = { version = "1", features = ["derive"] }
 base64 = "0.22"
 arboard = "3"
+ts-rs = { version = "10", optional = true }
 
 [package.metadata.deb]
 maintainer = "Dinotty Contributors <noreply@github.com>"
@@ -91,15 +98,15 @@ unit-name = "dinotty"
 enable = true
 start = true
 
-[lints.clippy]
-all = { level = "warn", priority = -1 }
-pedantic = { level = "warn", priority = -1 }
-unwrap_used = "warn"
-expect_used = "warn"
+[lints]
+workspace = true
 
 [features]
 default = ["server"]
 server = []
+# Only enable when generating TypeScript bindings; production builds must not
+# include the export code.
+typegen = ["dep:ts-rs"]
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

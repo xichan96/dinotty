@@ -93,6 +93,8 @@ Non-terminal panes carry an extra `kind` field on the leaf:
 
 Split layouts wrap children in `type: "split"` nodes (see the [unified layout system design](https://github.com/xichan96/dinotty/blob/dev/.claude/doc/layout-system-unification-design.md)). The API does not require callers to understand split nodes — `split_pane` / `create_*_pane` generate the new layout tree server-side; callers only pass `direction` and the target `pane_id`.
 
+Every endpoint where the server changes a layout (splitting, inserting a plugin / files / web pane, moving, extracting, closing a pane) returns and broadcasts the layout normalized: a terminal leaf gets `kind: "terminal"`, a split `direction` is always `horizontal` or `vertical`, a missing split `id` is filled in, and `ratios` that do not match the children are repaired. Fields the client sent and the server does not interpret are passed through. `PUT /api/tabs/:tab_id/layout` behaves the same way: it validates the structure and stores the layout, which then reads back normalized.
+
 ---
 
 ## Endpoints
@@ -475,7 +477,9 @@ Replace the tab's entire layout tree. Typically called after the client rearrang
 
 **Response (200):** `{"ok": true}`
 
-The server does not deeply validate layout legality; the caller must ensure referenced `paneId`s exist in the tree.
+**Response (400):** `layout` is not a layout tree the server can parse, for example an unknown node `type`, an empty split, a `paneId` that repeats within one layout, or more than one zoomed leaf. The tab keeps its previous layout and the body is `{ "error": "<reason>" }`.
+
+Validation covers structure only. Older shapes that can be repaired are still accepted, including a missing `kind` (read as `terminal`), a `direction` of `left` / `right` / `top` / `bottom`, a missing split `id` or `ratios`, unknown leaf fields, and an unknown `kind`. The layout is stored as a typed tree and reads back normalized: the direction is the axis, a terminal leaf carries its `kind`, and missing `ratios` are filled in. The caller is still responsible for making sure the `paneId`s it references exist.
 
 ---
 

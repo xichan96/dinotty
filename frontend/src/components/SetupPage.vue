@@ -19,8 +19,8 @@
           <button
             type="button"
             class="setup-gen-btn"
-            @click="generate"
             :title="t('setup.generate')"
+            @click="generate"
           >
             <RefreshCw :size="14" />
           </button>

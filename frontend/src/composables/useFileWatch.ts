@@ -26,7 +26,7 @@ export function useFileWatch(opts: FileWatchOptions): FileWatch {
   // shallowRef keeps the raw WebSocket (a deep ref would proxy it and break
   // identity checks in the onclose handler).
   const socket = shallowRef<WebSocket | null>(null)
-  let pendingDirs = new Set<string>()
+  const pendingDirs = new Set<string>()
   let batchTimer: ReturnType<typeof setTimeout> | null = null
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
   let reconnectDelay = 1000

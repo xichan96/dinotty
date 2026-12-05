@@ -20,7 +20,9 @@ use tracing::warn;
 
 use crate::settings::config_dir;
 
-const SNAPSHOT_VERSION: u32 = 1;
+use super::pane_layout::StoredTabLayout;
+
+const SNAPSHOT_VERSION: u32 = 2;
 const SNAPSHOT_FILENAME: &str = "session.json";
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -51,7 +53,7 @@ impl SessionSnapshot {
 pub struct TabSnapshot {
     pub tab_id: String,
     pub pane_id: String,
-    pub layout: serde_json::Value,
+    pub layout: StoredTabLayout,
     pub active_pane_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connection_id: Option<String>,
@@ -104,8 +106,11 @@ impl SessionSnapshotStore {
         match serde_json::from_slice::<SessionSnapshot>(&bytes) {
             Ok(s) => s,
             Err(e) => {
-                warn!("session snapshot corrupt ({}), removing: {}", e, path.display());
-                let _ = std::fs::remove_file(&path);
+                if let Some(target) = quarantine_corrupt(&path) {
+                    warn!("session snapshot corrupt ({}), isolated as {}", e, target.display());
+                } else {
+                    warn!("session snapshot corrupt ({}), could not isolate file", e);
+                }
                 SessionSnapshot::default()
             }
         }
@@ -139,6 +144,15 @@ impl Default for SessionSnapshotStore {
     }
 }
 
+/// Move a corrupt snapshot aside instead of deleting it. Returns the new path
+/// on success; a failure is logged by the caller and leaves the original file
+/// in place.
+fn quarantine_corrupt(path: &Path) -> Option<PathBuf> {
+    let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    let target = path.with_extension(format!("json.corrupt-{ts}"));
+    std::fs::rename(path, &target).ok().map(|()| target)
+}
+
 /// Atomically write a JSON value to `path` via a temp file in the same directory.
 /// `persist` is atomic on POSIX (rename(2)) and Windows (`MoveFileEx`).
 fn atomic_write_json(path: &Path, value: &SessionSnapshot) -> std::io::Result<()> {
@@ -168,21 +182,18 @@ fn build_snapshot(manager: &crate::session::SessionManager) -> SessionSnapshot {
     let order = manager.tab_order.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
 
     for tab_id in &order {
-        let Some(layout_entry) = manager.tab_layouts.get(tab_id) else {
+        let Some(tab) = manager.tab_layout_entry(tab_id) else {
             continue;
         };
-        let layout_obj = layout_entry.value().clone();
-        let layout = layout_obj.get("layout").cloned().unwrap_or(serde_json::Value::Null);
-        let active_pane_id =
-            layout_obj.get("active_pane_id").and_then(|v| v.as_str()).map(str::to_string);
-        drop(layout_entry);
+        let layout = tab.layout_json().unwrap_or(serde_json::Value::Null);
+        let active_pane_id = tab.active_pane_id;
 
         let enriched_layout = enrich_leaf_cwd(&layout, manager);
 
         let tab_snapshot = TabSnapshot {
             tab_id: tab_id.clone(),
             pane_id: active_pane_id.clone().unwrap_or_else(|| tab_id.clone()),
-            layout: enriched_layout,
+            layout: StoredTabLayout::from_value(enriched_layout),
             active_pane_id,
             connection_id: None,
             workspace_id: manager.explicit_tab_workspace(tab_id),
@@ -275,7 +286,8 @@ mod tests {
                     "cwd": "/tmp",
                     "ratio": 1,
                     "zoomed": false
-                }),
+                })
+                .into(),
                 active_pane_id: Some("pane-1".into()),
                 connection_id: None,
                 workspace_id: Some("ws-1".into()),
@@ -335,14 +347,44 @@ mod tests {
     }
 
     #[test]
-    fn corrupt_file_is_removed_and_returns_default() {
+    fn corrupt_file_is_quarantined_and_returns_default() {
         let store = fresh_store();
         let path = store.path();
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, b"not valid json").unwrap();
         let snap = store.load();
         assert!(snap.tabs.is_empty());
-        assert!(!path.exists(), "corrupt file should be removed");
+        assert!(!path.exists(), "corrupt file should be moved aside");
+        let quarantined: Vec<String> = std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.contains(".corrupt-"))
+            .collect();
+        assert_eq!(quarantined.len(), 1, "expected one quarantined file: {quarantined:?}");
+    }
+
+    #[test]
+    fn v1_snapshot_layout_loads_typed() {
+        let legacy = serde_json::json!({
+            "version": 1,
+            "saved_at": 1,
+            "active_pane_id": "p1",
+            "tab_order": ["t1"],
+            "tabs": [{
+                "tab_id": "t1",
+                "pane_id": "p1",
+                "layout": {"type": "leaf", "paneId": "p1", "title": "Terminal"},
+                "active_pane_id": "p1"
+            }]
+        });
+
+        let snap: SessionSnapshot = serde_json::from_value(legacy).expect("v1 snapshot loads");
+        let parsed = snap.tabs[0].layout.parsed().expect("legacy layout parses");
+        let crate::session::PaneLayout::Leaf(leaf) = parsed else {
+            panic!("expected leaf");
+        };
+        assert_eq!(leaf.kind, Some(crate::session::PaneKind::Terminal));
     }
 
     #[test]

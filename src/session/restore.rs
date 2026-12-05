@@ -49,14 +49,25 @@ pub async fn restore_session(manager: &Arc<SessionManager>, snapshot: &SessionSn
 }
 
 fn restore_single_tab(manager: &Arc<SessionManager>, tab: &TabSnapshot) -> Result<(), String> {
-    let leaves = collect_terminal_leaves_with_cwd(&tab.layout);
+    // What gets stored below is the typed tree, so read the leaves off it
+    // instead of walking the JSON a second time. A layout the parser cannot
+    // read is restored verbatim; for those the JSON walk is the only option.
+    let leaves: Vec<(String, Option<String>)> = match tab.layout.parsed() {
+        Some(layout) => layout
+            .terminal_leaves()
+            .into_iter()
+            .map(|leaf| (leaf.pane_id.clone(), leaf.cwd.clone()))
+            .collect(),
+        None => collect_terminal_leaves_with_cwd(&tab.layout.to_value()),
+    };
+    let layout_value = tab.layout.to_value();
 
     if leaves.is_empty() {
         // No terminal leaves (e.g. plugin-only tab) - just commit the layout.
         manager.insert_tab(
             tab.tab_id.clone(),
             serde_json::json!({
-                "layout": tab.layout,
+                "layout": layout_value,
                 "active_pane_id": tab.active_pane_id,
             }),
         );
@@ -82,7 +93,7 @@ fn restore_single_tab(manager: &Arc<SessionManager>, tab: &TabSnapshot) -> Resul
     manager.insert_tab(
         tab.tab_id.clone(),
         serde_json::json!({
-            "layout": tab.layout,
+            "layout": layout_value,
             "active_pane_id": tab.active_pane_id,
         }),
     );
@@ -142,6 +153,39 @@ fn collect_leaves_rec(v: &serde_json::Value, leaves: &mut Vec<(String, Option<St
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// Restore reads the leaves to spawn off the typed tree. Over every golden
+    /// sample that tree has to name the same leaves, in the same order, as
+    /// the JSON walk it replaced.
+    #[test]
+    fn the_typed_tree_names_the_same_terminal_leaves_as_the_json_walk() {
+        let samples = [
+            include_str!("testdata/layouts/leaf_terminal.json"),
+            include_str!("testdata/layouts/leaf_plugin.json"),
+            include_str!("testdata/layouts/leaf_files.json"),
+            include_str!("testdata/layouts/leaf_web.json"),
+            include_str!("testdata/layouts/split_nested.json"),
+            include_str!("testdata/layouts/split_legacy_direction.json"),
+            include_str!("testdata/layouts/split_missing_id.json"),
+            include_str!("testdata/layouts/split_siblings_same_axis.json"),
+            include_str!("testdata/layouts/split_three_children.json"),
+            include_str!("testdata/layouts/unknown_kind.json"),
+            include_str!("testdata/layouts/template_extra_fields.json"),
+        ];
+        for text in samples {
+            let stored = crate::session::StoredTabLayout::from_value(
+                serde_json::from_str(text).expect("golden sample is valid JSON"),
+            );
+            let layout = stored.parsed().expect("sample parses");
+            let typed: Vec<(String, Option<String>)> = layout
+                .terminal_leaves()
+                .into_iter()
+                .map(|leaf| (leaf.pane_id.clone(), leaf.cwd.clone()))
+                .collect();
+            let walked = collect_terminal_leaves_with_cwd(&stored.to_value());
+            assert_eq!(typed, walked, "sample: {text}");
+        }
+    }
 
     #[test]
     fn collect_leaves_single_terminal() {
@@ -236,7 +280,8 @@ mod tests {
                     "cwd": "/tmp",
                     "ratio": 1,
                     "zoomed": false
-                }),
+                })
+                .into(),
                 active_pane_id: Some("restore-pane-1".into()),
                 connection_id: None,
                 workspace_id: None,
@@ -278,7 +323,8 @@ mod tests {
                     "kind": "plugin",
                     "paneId": "plugin-pane",
                     "pluginId": "test-plugin"
-                }),
+                })
+                .into(),
                 active_pane_id: Some("plugin-pane".into()),
                 connection_id: None,
                 workspace_id: Some("workspace-b".into()),
@@ -313,7 +359,8 @@ mod tests {
                     "paneId": "ssh-pane",
                     "cwd": "/tmp",
                     "shell_type": "ssh"
-                }),
+                })
+                .into(),
                 active_pane_id: Some("ssh-pane".into()),
                 connection_id: Some("profile-1".into()),
                 workspace_id: None,
@@ -354,7 +401,8 @@ mod tests {
                     "kind": "terminal",
                     "paneId": "dup-pane",
                     "cwd": "/tmp"
-                }),
+                })
+                .into(),
                 active_pane_id: Some("dup-pane".into()),
                 connection_id: None,
                 workspace_id: None,

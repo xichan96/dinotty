@@ -99,6 +99,7 @@ fn remove_pane_removes_leaf() {
 fn remove_pane_keeps_other_leaf() {
     let layout = leaf("p1");
     let result = remove_pane_from_layout(&layout, "p2").unwrap();
+    // Untouched means untouched: no `kind` filled in, the ratio still `1`.
     assert_eq!(result, layout);
 }
 

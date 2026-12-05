@@ -18,7 +18,7 @@ use crate::history::HistoryState;
 use crate::mission_control::{MissionControlState, NavDir};
 use crate::monitor::MonitorState;
 use crate::notification::NotificationBroadcast;
-use crate::session::{SessionManager, SyncClientRole, SyncMsg, TabInfo};
+use crate::session::{PaneLayout, SessionManager, SyncClientRole, SyncMsg, TabInfo};
 use crate::settings::SettingsState;
 use crate::workspace_mgmt::{tab_workspace_id, Workspace, WorkspacesState};
 
@@ -72,6 +72,7 @@ pub async fn sync_handler(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[expect(clippy::expect_used, reason = "serializing sync messages is infallible")]
 async fn handle_sync_socket(
     socket: WebSocket,
     manager: Arc<SessionManager>,
@@ -266,13 +267,14 @@ async fn handle_sync_socket(
                                 }
                             };
                             if let Some(prompts) = prompt_data {
-                                let msg = serde_json::json!({
-                                    "type": "ssh_auth_prompt",
-                                    "pane_id": pane_id,
-                                    "prompts": prompts,
-                                });
-                                if ws_out.try_send(Message::Text(msg.to_string())).is_err() {
-                                    break;
+                                // Typed so the generated `SyncMsg` union stays
+                                // the complete list of messages on this socket.
+                                let msg =
+                                    SyncMsg::SshAuthPrompt { pane_id: pane_id.clone(), prompts };
+                                if let Ok(text) = serde_json::to_string(&msg) {
+                                    if ws_out.try_send(Message::Text(text)).is_err() {
+                                        break;
+                                    }
                                 }
                             }
                         }
@@ -317,7 +319,13 @@ async fn handle_sync_socket(
                                 &client_id,
                             );
                         }
-                        SyncClientMsg::CreateTab { layout, tab_id, pane_id } => {
+                        SyncClientMsg::CreateTab { layout, tab_id, pane_id } => 'create: {
+                            // A layout the typed parser cannot read is dropped
+                            // rather than stored; the socket stays up.
+                            if let Err(error) = PaneLayout::validate_input(&layout) {
+                                tracing::warn!(%error, "ignoring create_tab with an invalid layout");
+                                break 'create;
+                            }
                             let tab_id = tab_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
                             let leaf_id = pane_id
                                 .or_else(|| crate::session::first_leaf_id(&layout))
@@ -340,7 +348,7 @@ async fn handle_sync_socket(
                                     connection_id: None,
                                     workspace_id: None,
                                 })
-                                .unwrap(),
+                                .expect("serialization is infallible"),
                             );
                             // Broadcast to other clients
                             manager.broadcast_sync_others(
@@ -357,13 +365,9 @@ async fn handle_sync_socket(
                         }
                         SyncClientMsg::CloseTab { pane_id } => {
                             // Collect leaf pane IDs from the layout before removing it
-                            let leaf_ids: Vec<String> = manager
-                                .tab_layouts
-                                .get(&pane_id)
-                                .and_then(|v| v.get("layout").cloned())
-                                .map_or_else(Vec::new, |layout| {
-                                    crate::session::collect_leaf_pane_ids(&layout)
-                                });
+                            let leaf_ids = manager
+                                .tab_layout_entry(&pane_id)
+                                .map_or_else(Vec::new, |tab| tab.leaf_ids());
                             // Each session close prunes its leaf and emits the close protocol.
                             for leaf_id in &leaf_ids {
                                 manager.close_pane(leaf_id);
@@ -490,24 +494,16 @@ async fn handle_sync_socket(
     notifier.unregister_client(&client_id);
 }
 
-/// Tab title for a given tab_id, read from the layout JSON's `title` field.
-/// Returns None if the tab does not exist or has no title.
+/// Tab title for a given tab_id. Returns None if the tab does not exist or
+/// has no title.
 fn tab_title_for(manager: &SessionManager, tab_id: &str) -> Option<String> {
-    manager
-        .tab_layouts
-        .get(tab_id)
-        .and_then(|v| v.get("title").and_then(|t| t.as_str()).map(String::from))
+    manager.tab_title(tab_id)
 }
 
 /// Resolve the leaf pane id for a tab (the pane that should be activated when
 /// the user confirms this tab in MC). Falls back to the tab_id itself.
 fn tab_leaf_for(manager: &SessionManager, tab_id: &str) -> Option<String> {
-    manager.tab_layouts.get(tab_id).and_then(|v| {
-        v.get("active_pane_id")
-            .and_then(|a| a.as_str())
-            .map(String::from)
-            .or_else(|| v.get("layout").and_then(crate::session::first_leaf_id))
-    })
+    manager.tab_focus_pane(tab_id)
 }
 
 /// Resolve the pane an `ActivateTab` message should focus and verify it exists
@@ -535,6 +531,12 @@ fn apply_layout_update(
     active_pane_id: String,
     activate: bool,
 ) {
+    // A layout the typed parser cannot read is ignored: nothing is stored and
+    // nothing is broadcast, so other clients keep the last valid layout.
+    if let Err(error) = PaneLayout::validate_input(&layout) {
+        tracing::warn!(%pane_id, %error, "ignoring invalid layout update");
+        return;
+    }
     manager.update_layout(
         pane_id.clone(),
         serde_json::json!({
@@ -637,20 +639,8 @@ async fn seed_mission_control_selection(
     let Some(active_id) = active else {
         return;
     };
-    // Resolve from active leaf -> tab id by scanning layouts.
-    let mut found_tab: Option<String> = None;
-    for entry in &manager.tab_layouts {
-        let v = entry.value();
-        let leaf = v
-            .get("active_pane_id")
-            .and_then(|a| a.as_str())
-            .map(String::from)
-            .or_else(|| v.get("layout").and_then(crate::session::first_leaf_id));
-        if leaf.as_deref() == Some(active_id.as_str()) || entry.key() == &active_id {
-            found_tab = Some(entry.key().clone());
-            break;
-        }
-    }
+    // Resolve from active leaf -> tab id by scanning the tabs.
+    let found_tab = manager.tab_with_focus_pane(&active_id);
     // Seed both the tab and its workspace so the seeded tab is
     // visible in the overview's filtered grid (frontend
     // `filteredCards` shows only the selected workspace). Same
@@ -1120,8 +1110,8 @@ mod tests {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         assert_eq!(global.as_deref(), Some("pane-a"));
-        let stored = manager.tab_layouts.get("tab-1").expect("tab layout");
-        assert_eq!(stored["layout"]["paneId"], "pane-b");
+        let stored = manager.tab_layout_entry("tab-1").expect("tab layout");
+        assert_eq!(stored.layout_json().expect("layout")["paneId"], "pane-b");
 
         let received = observer.try_recv().expect("observer receives layout_updated");
         let msg: serde_json::Value = serde_json::from_str(&received).expect("valid json");
@@ -1152,6 +1142,50 @@ mod tests {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         assert_eq!(global.as_deref(), Some("pane-b"));
+    }
+
+    /// A layout the typed parser cannot read is dropped: nothing is stored and
+    /// nothing is broadcast, so every client keeps the last valid layout.
+    #[test]
+    fn invalid_layout_update_is_ignored() {
+        let manager = SessionManager::new();
+        manager.update_layout(
+            "tab-1".to_string(),
+            serde_json::json!({
+                "layout": { "type": "leaf", "paneId": "pane-a" },
+                "active_pane_id": "pane-a",
+            }),
+            Some("pane-a".to_string()),
+        );
+        let (_, mut observer) = manager.add_sync_client();
+        let (origin_id, _origin) = manager.add_sync_client();
+
+        apply_layout_update(
+            &manager,
+            &origin_id,
+            "tab-1".to_string(),
+            serde_json::json!({ "type": "grid", "cells": [] }),
+            "pane-b".to_string(),
+            true,
+        );
+
+        let stored = manager.tab_layout_entry("tab-1").expect("tab layout");
+        assert_eq!(
+            stored.layout_json().expect("layout")["paneId"],
+            "pane-a",
+            "the stored layout is untouched"
+        );
+        drop(stored);
+        assert!(
+            manager
+                .active_pane_id
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_deref()
+                == Some("pane-a"),
+            "a rejected update does not move the active pane"
+        );
+        assert!(observer.try_recv().is_err(), "nothing is broadcast for a rejected layout");
     }
 
     /// Wire compatibility: an old `update_layout` without `activate` still

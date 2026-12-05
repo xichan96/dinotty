@@ -34,11 +34,11 @@ pub struct MainWindowState(Mutex<MainWindowPhase>);
 
 impl MainWindowState {
     fn mark_ready(&self) {
-        *self.0.lock().unwrap_or_else(|error| error.into_inner()) = MainWindowPhase::Ready;
+        *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = MainWindowPhase::Ready;
     }
 
     fn begin_create(&self) -> bool {
-        let mut phase = self.0.lock().unwrap_or_else(|error| error.into_inner());
+        let mut phase = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if *phase == MainWindowPhase::Creating {
             return false;
         }
@@ -47,7 +47,7 @@ impl MainWindowState {
     }
 
     fn mark_absent(&self) {
-        *self.0.lock().unwrap_or_else(|error| error.into_inner()) = MainWindowPhase::Absent;
+        *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = MainWindowPhase::Absent;
     }
 }
 
@@ -81,13 +81,22 @@ impl From<TrayCapability> for DesktopCapabilities {
 }
 
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command extractors are passed by value by the macro"
+)]
 pub fn desktop_capabilities(state: State<'_, TrayCapabilityState>) -> DesktopCapabilities {
     state.get().into()
 }
 
-fn prepare_main_window(_window: &WebviewWindow) {
+fn prepare_main_window(
+    // Only Windows and Linux remove the native menu; elsewhere the handle is
+    // accepted for a uniform call site and goes unused.
+    #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(unused_variables))]
+    window: &WebviewWindow,
+) {
     #[cfg(any(target_os = "windows", target_os = "linux"))]
-    if let Err(error) = _window.remove_menu() {
+    if let Err(error) = window.remove_menu() {
         tracing::warn!(%error, "failed to remove native main-window menu");
     }
 }
@@ -117,7 +126,7 @@ pub fn initialize_existing_main_window(app: &AppHandle) {
     }
 }
 
-/// Creates the configured main WebView only when the user explicitly asks for it.
+/// Creates the configured main `WebView` only when the user explicitly asks for it.
 pub fn request_main_window(app: &AppHandle, action: &'static str) {
     if let Some(window) = app.get_webview_window("main") {
         app.state::<MainWindowState>().mark_ready();
@@ -144,7 +153,7 @@ pub fn request_main_window(app: &AppHandle, action: &'static str) {
         config.visible = false;
 
         match tauri::WebviewWindowBuilder::from_config(&app_handle, &config)
-            .and_then(|builder| builder.build())
+            .and_then(tauri::WebviewWindowBuilder::build)
         {
             Ok(window) => {
                 prepare_main_window(&window);
@@ -198,16 +207,19 @@ pub fn toggle_main_window_checked(app: &AppHandle) -> Result<(), String> {
         request_main_window(app, "toggle");
         return Ok(());
     };
-    match window.is_visible() {
-        Ok(true) => hide_main_window_checked(app),
-        Ok(false) | Err(_) => {
-            reveal_main_window(app);
-            Ok(())
-        }
+    if matches!(window.is_visible(), Ok(true)) {
+        hide_main_window_checked(app)
+    } else {
+        reveal_main_window(app);
+        Ok(())
     }
 }
 
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command arguments are passed by value by the macro"
+)]
 pub fn hide_main_window(app: AppHandle) -> Result<(), WindowActionError> {
     hide_main_window_checked(&app)
         .map_err(|message| WindowActionError { code: "tray_hide_unavailable", message })

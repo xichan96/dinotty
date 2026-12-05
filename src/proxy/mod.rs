@@ -1,9 +1,9 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 mod external;
 mod inject;
 mod relay;
 mod response;
 mod rewrite;
+mod router;
 mod websocket;
 
 use axum::{
@@ -22,6 +22,8 @@ use std::time::Duration;
 use crate::auth::session::SessionStore;
 use crate::settings::SettingsState;
 
+pub use router::router;
+
 pub use external::external_proxy_handler;
 // The private-address guard, reused by any route that fetches a URL the client
 // named (currently the language-pack registry). Re-exported rather than copied
@@ -36,9 +38,18 @@ use response::build_proxied_response;
 use rewrite::RewriteMode;
 use websocket::proxy_websocket;
 
-static BASE_TAG_RE: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r"(?i)<base\s[^>]*>").unwrap());
+/// Compile a regex whose pattern is a fixed literal in the proxy module tree.
+///
+/// The pattern cannot be invalid: it is a compile-time constant, so a parse
+/// failure is a programming error. Panicking here keeps every call site free
+/// of repeated `expect` boilerplate.
+fn static_regex(pattern: &str) -> regex::Regex {
+    regex::Regex::new(pattern).unwrap_or_else(|e| panic!("invalid static regex {pattern:?}: {e}"))
+}
 
+static BASE_TAG_RE: LazyLock<regex::Regex> = LazyLock::new(|| static_regex(r"(?i)<base\s[^>]*>"));
+
+#[expect(clippy::expect_used, reason = "static client configuration is valid by construction")]
 static HTTP_CLIENT: LazyLock<Client> = LazyLock::new(|| {
     Client::builder()
         .redirect(reqwest::redirect::Policy::none())
@@ -50,9 +61,10 @@ static HTTP_CLIENT: LazyLock<Client> = LazyLock::new(|| {
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(30))
         .build()
-        .unwrap()
+        .expect("static client configuration is valid")
 });
 
+#[expect(clippy::expect_used, reason = "static client configuration is valid by construction")]
 static HTTP_CLIENT_STREAMING: LazyLock<Client> = LazyLock::new(|| {
     Client::builder()
         .redirect(reqwest::redirect::Policy::none())
@@ -61,9 +73,10 @@ static HTTP_CLIENT_STREAMING: LazyLock<Client> = LazyLock::new(|| {
         .pool_max_idle_per_host(5)
         .connect_timeout(Duration::from_secs(5))
         .build()
-        .unwrap()
+        .expect("static client configuration is valid")
 });
 
+#[expect(clippy::expect_used, reason = "static client configuration is valid by construction")]
 pub static HTTP_CLIENT_FOLLOW_REDIRECTS: LazyLock<Client> = LazyLock::new(|| {
     Client::builder()
         .redirect(reqwest::redirect::Policy::limited(10))
@@ -76,7 +89,7 @@ pub static HTTP_CLIENT_FOLLOW_REDIRECTS: LazyLock<Client> = LazyLock::new(|| {
         .gzip(true)
         .brotli(true)
         .build()
-        .unwrap()
+        .expect("static client configuration is valid")
 });
 
 pub(crate) const PROXY_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -209,6 +222,10 @@ fn is_valid_proxy_host(host: &str) -> bool {
 ///   - `allow_external = true`: must have a valid session cookie or Bearer token.
 ///
 /// Returns `Some(Response)` if the request should be rejected, `None` to proceed.
+#[expect(
+    clippy::expect_used,
+    reason = "every rejection is a static status plus a static body, which cannot fail to build"
+)]
 fn check_preview_auth(
     req: &Request,
     real_ip: std::net::IpAddr,
@@ -229,7 +246,7 @@ fn check_preview_auth(
                 Response::builder()
                     .status(StatusCode::FORBIDDEN)
                     .body(Body::from("Cross-site requests are not allowed"))
-                    .unwrap(),
+                    .expect("a static status and body cannot fail to build"),
             );
         }
         return None;
@@ -242,7 +259,7 @@ fn check_preview_auth(
                     "Preview proxy is only available from localhost. Enable \"Allow External \
                      Preview Access\" in Settings to preview from other devices.",
                 ))
-                .unwrap(),
+                .expect("a static status and body cannot fail to build"),
         );
     }
     if !crate::auth::has_valid_auth(req, sessions, token) {
@@ -251,7 +268,7 @@ fn check_preview_auth(
                 .status(StatusCode::UNAUTHORIZED)
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(r#"{"error":"unauthorized"}"#))
-                .unwrap(),
+                .expect("a static status and body cannot fail to build"),
         );
     }
     None
@@ -259,6 +276,10 @@ fn check_preview_auth(
 
 /// # Panics
 /// Panics if the response builder fails (which should not happen with valid status codes and bodies).
+#[expect(
+    clippy::expect_used,
+    reason = "the rejection is a static status plus a static body, which cannot fail to build"
+)]
 pub async fn proxy_handler_wildcard(
     State(settings): State<SettingsState>,
     State(sessions): State<Arc<SessionStore>>,
@@ -288,7 +309,7 @@ pub async fn proxy_handler_wildcard(
         return Response::builder()
             .status(StatusCode::BAD_REQUEST)
             .body(Body::from("Invalid preview path"))
-            .unwrap();
+            .expect("a static status and body cannot fail to build");
     };
     let relay = relay_prefix(req.headers());
     proxy_internal(&target, &relay, req, &allowed_origins, &trusted_proxies).await
@@ -416,6 +437,10 @@ fn same_origin_headers(scheme: &str, host: &str, port: u16) -> [(&'static str, S
     [("origin", format!("{scheme}://{host}:{port}")), ("sec-fetch-site", "same-origin".to_string())]
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "each rejection is a static status plus a static body, which cannot fail to build"
+)]
 async fn proxy_internal(
     target: &PreviewTarget,
     relay: &str,
@@ -433,7 +458,7 @@ async fn proxy_internal(
         return Response::builder()
             .status(StatusCode::BAD_REQUEST)
             .body(Body::from("Invalid scheme"))
-            .unwrap();
+            .expect("a static status and body cannot fail to build");
     }
 
     // Intranet pages frequently live on privileged ports (80/443), so the
@@ -444,14 +469,14 @@ async fn proxy_internal(
         return Response::builder()
             .status(StatusCode::BAD_REQUEST)
             .body(Body::from("Invalid port"))
-            .unwrap();
+            .expect("a static status and body cannot fail to build");
     }
 
     if !is_valid_proxy_host(host) {
         return Response::builder()
             .status(StatusCode::BAD_REQUEST)
             .body(Body::from("Invalid host"))
-            .unwrap();
+            .expect("a static status and body cannot fail to build");
     }
 
     let query = req.uri().query().map_or_else(String::new, |q| format!("?{q}"));
@@ -542,6 +567,7 @@ fn js_literal(value: &str) -> String {
 /// Kept apart from [`proxy_internal`] so the shape of the outgoing request is
 /// readable in one place: hop-by-hop headers and the browser's relationship to
 /// Dinotty are dropped, and the proxy presents itself as a same-origin caller.
+#[expect(clippy::expect_used, reason = "an axum `Method` always holds a valid method token")]
 async fn send_upstream(
     target: &PreviewTarget,
     target_url: &str,
@@ -555,8 +581,11 @@ async fn send_upstream(
         .is_some_and(|v| v.contains("text/event-stream"));
 
     let client = if is_event_stream { &*HTTP_CLIENT_STREAMING } else { &*HTTP_CLIENT };
-    let mut proxy_req = client
-        .request(reqwest::Method::from_bytes(method.as_str().as_bytes()).unwrap(), target_url);
+    let mut proxy_req = client.request(
+        reqwest::Method::from_bytes(method.as_str().as_bytes())
+            .expect("an axum `Method` always holds a valid method token"),
+        target_url,
+    );
 
     for (name, value) in headers {
         if !should_forward_header(name.as_str()) {
@@ -577,6 +606,10 @@ async fn send_upstream(
     proxy_req.send().await.map_err(|e| Box::new(connect_error_response(target, target_url, &e)))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "a static status plus a generated body cannot fail to build"
+)]
 fn connect_error_response(
     target: &PreviewTarget,
     target_url: &str,
@@ -599,9 +632,13 @@ p{{color:#888;font-size:14px}}a{{color:#89b4fa;text-decoration:none}}a:hover{{te
         .status(StatusCode::BAD_GATEWAY)
         .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
         .body(Body::from(error_html))
-        .unwrap()
+        .expect("a static status and body cannot fail to build")
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "the rejection is a static status plus a static body, which cannot fail to build"
+)]
 async fn extract_request(
     req: Request,
 ) -> Result<(axum::http::Method, axum::http::HeaderMap, Bytes), Box<Response>> {
@@ -613,7 +650,7 @@ async fn extract_request(
                 Response::builder()
                     .status(StatusCode::BAD_REQUEST)
                     .body(Body::from("Request body too large"))
-                    .unwrap(),
+                    .expect("a static status and body cannot fail to build"),
             )
         })?;
     Ok((method, headers, body_bytes))

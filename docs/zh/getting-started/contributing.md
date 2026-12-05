@@ -1,5 +1,7 @@
 # 贡献指南
 
+> 完整的协作规范（分支模型、提交信息、检查与 PR 流程）见根目录 [CONTRIBUTING.md](https://github.com/xichan96/dinotty/blob/dev/CONTRIBUTING.md)；本文保留语言与平台相关的补充说明。
+
 欢迎为 Dinotty 提交 PR！请遵循以下规则。
 
 ## 分支策略

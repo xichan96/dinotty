@@ -1,4 +1,6 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(clippy::too_many_lines)]
+// The bin target does not inherit the library's `cfg(test)` allowance.
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 use dinotty_server::{
     agent, api::clipboard, audit, auth, events, file_watcher, history, mcp, mission_control,
@@ -12,7 +14,7 @@ use axum::{
     http::{header, HeaderValue, Response, StatusCode},
     middleware,
     response::{Html, IntoResponse},
-    routing::{any, delete, get, post, put},
+    routing::{delete, get, post, put},
     Json, Router,
 };
 use rust_embed::Embed;
@@ -40,6 +42,10 @@ use auth::handlers::{
 /// Dynamic CORS middleware that reads `allowed_origins` from settings on each request.
 /// Default empty = same-origin only (Origin = Host, which browsers allow without CORS).
 /// Tauri desktop mode does not go through CORS (`tauri_fetch` is not a browser fetch).
+#[expect(
+    clippy::expect_used,
+    reason = "the preflight response is static and the origin was parsed from a request header value"
+)]
 async fn dynamic_cors_middleware(
     State(state): State<AppState>,
     req: axum::extract::Request,
@@ -67,7 +73,10 @@ async fn dynamic_cors_middleware(
 
     let mut response = if is_preflight {
         // For preflight, return 204 without calling the next handler
-        Response::builder().status(StatusCode::NO_CONTENT).body(Body::empty()).unwrap()
+        Response::builder()
+            .status(StatusCode::NO_CONTENT)
+            .body(Body::empty())
+            .expect("a static status and body cannot fail to build")
     } else {
         next.run(req).await
     };
@@ -78,7 +87,10 @@ async fn dynamic_cors_middleware(
         headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     }
     if let Some(ref ao) = allowed_origin.filter(|_| !suppress_clipboard_origin) {
-        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, ao.parse().unwrap());
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            ao.parse().expect("the origin came from a request header value"),
+        );
         headers.insert(header::ACCESS_CONTROL_ALLOW_CREDENTIALS, HeaderValue::from_static("true"));
         headers.insert(
             header::ACCESS_CONTROL_ALLOW_METHODS,
@@ -93,6 +105,10 @@ async fn dynamic_cors_middleware(
     response
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "index.html is embedded from frontend/dist by the release build"
+)]
 async fn index(State(_state): State<AppState>) -> impl IntoResponse {
     let content = StaticFiles::get("index.html").expect("index.html must exist in frontend/dist/");
     let html = String::from_utf8_lossy(&content.data).into_owned();
@@ -116,6 +132,7 @@ fn read_git_info() -> GitInfo {
     }
 }
 
+#[expect(clippy::expect_used, reason = "the asset is embedded and the response headers are static")]
 async fn static_handler(Path(path): Path<String>) -> impl IntoResponse {
     let lookup = format!("assets/{path}");
     match StaticFiles::get(&lookup) {
@@ -129,11 +146,12 @@ async fn static_handler(Path(path): Path<String>) -> impl IntoResponse {
                 .header(header::CONTENT_TYPE, mime.as_ref())
                 .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
                 .body(Body::from(content.data.into_owned()))
-                .unwrap()
+                .expect("a static status and body cannot fail to build")
         }
-        None => {
-            Response::builder().status(StatusCode::NOT_FOUND).body(Body::from("not found")).unwrap()
-        }
+        None => Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Body::from("not found"))
+            .expect("a static status and body cannot fail to build"),
     }
 }
 
@@ -141,6 +159,10 @@ async fn static_handler(Path(path): Path<String>) -> impl IntoResponse {
 /// fetches it before any session exists) and must never be cached: the SW
 /// script itself is how updates are discovered, so a stale copy would pin
 /// users to an old cache strategy indefinitely.
+#[expect(
+    clippy::expect_used,
+    reason = "the service worker is embedded and the response headers are static"
+)]
 async fn sw_handler() -> impl IntoResponse {
     match StaticFiles::get("sw.js") {
         Some(content) => Response::builder()
@@ -148,25 +170,32 @@ async fn sw_handler() -> impl IntoResponse {
             .header(header::CACHE_CONTROL, "no-cache")
             .header("Service-Worker-Allowed", "/")
             .body(Body::from(content.data.into_owned()))
-            .unwrap(),
-        None => {
-            Response::builder().status(StatusCode::NOT_FOUND).body(Body::from("not found")).unwrap()
-        }
+            .expect("a static status and body cannot fail to build"),
+        None => Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Body::from("not found"))
+            .expect("a static status and body cannot fail to build"),
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "the manifest is embedded and the response headers are static"
+)]
 async fn manifest_handler() -> impl IntoResponse {
     match StaticFiles::get("manifest.json") {
         Some(content) => Response::builder()
             .header(header::CONTENT_TYPE, "application/manifest+json")
             .body(Body::from(content.data.into_owned()))
-            .unwrap(),
-        None => {
-            Response::builder().status(StatusCode::NOT_FOUND).body(Body::from("not found")).unwrap()
-        }
+            .expect("a static status and body cannot fail to build"),
+        None => Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Body::from("not found"))
+            .expect("a static status and body cannot fail to build"),
     }
 }
 
+#[expect(clippy::expect_used, reason = "the icon is embedded and the response headers are static")]
 async fn icon_handler(Path(path): Path<String>) -> impl IntoResponse {
     let lookup = format!("icons/{path}");
     match StaticFiles::get(&lookup) {
@@ -176,11 +205,12 @@ async fn icon_handler(Path(path): Path<String>) -> impl IntoResponse {
                 .header(header::CONTENT_TYPE, mime.as_ref())
                 .header(header::CACHE_CONTROL, "public, max-age=86400")
                 .body(Body::from(content.data.into_owned()))
-                .unwrap()
+                .expect("a static status and body cannot fail to build")
         }
-        None => {
-            Response::builder().status(StatusCode::NOT_FOUND).body(Body::from("not found")).unwrap()
-        }
+        None => Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Body::from("not found"))
+            .expect("a static status and body cannot fail to build"),
     }
 }
 
@@ -199,6 +229,10 @@ fn default_port() -> u16 {
     option_env!("DINOTTY_DEFAULT_PORT").and_then(|s| s.parse().ok()).unwrap_or(8999)
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "an invalid --port is a fatal CLI configuration error, reported with the bad value"
+)]
 fn parse_port() -> u16 {
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
@@ -266,6 +300,10 @@ async fn server_info(State(state): State<AppState>) -> Json<serde_json::Value> {
 }
 
 #[tokio::main]
+#[expect(
+    clippy::expect_used,
+    reason = "the embedded logo ships with the binary and a serve failure is fatal"
+)]
 async fn main() {
     let mcp_stdio = std::env::args().any(|a| a == "--mcp-stdio");
 
@@ -479,31 +517,11 @@ async fn main() {
             .route("/ws/plugins/:id/workspace/watch", get(plugin::plugin_workspace_watch))
             .route("/api/notify", post(notification::post_notify))
             .route("/api/events/emit", post(events::emit_event))
-            .route("/api/input", post(ws::post_input))
-            // Open API - public endpoints (session cookie / global Bearer via outer auth_middleware)
-            .route("/api/sessions", get(openapi::list_sessions))
-            .route("/api/sessions/:pane_id/screen", get(openapi::get_screen))
-            .route("/api/sessions/:pane_id/scrollback", get(openapi::get_scrollback))
-            .route("/api/sessions/:pane_id/input", post(openapi::session_input))
-            .route("/api/sessions/:pane_id/resize", post(openapi::session_resize))
-            // Tab/Pane management
-            .route("/api/tabs", get(tabs::list_tabs).post(tabs::create_tab))
-            // SSH tab routes (must be before :tab_id routes)
-            .route("/api/tabs/ssh/quick", post(tabs::create_ssh_quick_tab))
-            .route("/api/tabs/ssh", post(tabs::create_ssh_tab))
-            .route("/api/tabs/:tab_id", delete(tabs::close_tab))
-            .route("/api/tabs/:tab_id/rename", post(tabs::rename_tab))
-            .route("/api/tabs/:tab_id/workspace", put(tabs::set_tab_workspace))
-            .route("/api/tabs/:tab_id/pane", post(tabs::split_pane))
-            .route("/api/tabs/:tab_id/pane/plugin", post(tabs::create_plugin_pane))
-            .route("/api/tabs/:tab_id/pane/files", post(tabs::create_files_pane))
-            .route("/api/tabs/:tab_id/pane/web", post(tabs::create_web_pane))
-            .route("/api/tabs/:tab_id/pane/move", post(tabs::move_pane))
-            .route("/api/tabs/extract", post(tabs::extract_pane))
-            .route("/api/tabs/plugin", post(tabs::create_plugin_tab))
-            .route("/api/tabs/:tab_id/pane/:pane_id", delete(tabs::close_pane))
-            .route("/api/tabs/:tab_id/pane/:pane_id/activate", put(tabs::activate_pane))
-            .route("/api/tabs/:tab_id/layout", put(tabs::update_layout))
+            // Open API - public endpoints (session cookie / global Bearer via
+            // outer auth_middleware). Single source of truth in `openapi::router`.
+            .merge(openapi::router())
+            // Tab/Pane management (single source of truth in `tabs::router`).
+            .merge(tabs::router())
             .route("/api/auth", post(login))
             .route("/api/auth/request-code", post(request_code))
             .route("/api/auth/check", get(check_auth))
@@ -515,73 +533,15 @@ async fn main() {
             .route("/api/settings", get(settings::get_settings).put(put_settings_with_session_ttl))
             .route("/api/shells", get(dinotty_server::api::shells::get_shells))
             .route("/api/clipboard", get(clipboard::get_clipboard))
-            .route(
-                "/api/settings/background",
-                post(settings::upload_background).get(settings::get_background),
-            )
-            .route("/api/log", get(settings::get_log))
-            .route("/api/locales", get(settings::get_locales).post(settings::post_locale))
-            // Static segments outrank `/api/locales/:tag` below, so
-            // `GET /api/locales/registry` is the listing and never a pack
-            // that happens to be named "registry".
-            .route("/api/locales/registry", get(settings::get_locale_registry))
-            .route("/api/locales/fetch", post(settings::fetch_locale))
-            .route("/api/locales/:tag", delete(settings::delete_locale))
-            .route("/api/themes", get(settings::get_themes).post(settings::post_theme))
-            .route("/api/themes/registry", get(settings::get_theme_registry))
-            .route("/api/themes/install/:id", post(settings::install_registry_theme))
-            .route("/api/themes/:id", delete(settings::delete_theme))
-            .route(
-                "/api/templates",
-                get(templates::list_templates).post(templates::create_template),
-            )
-            .route("/api/templates/apply", post(templates::apply_template))
-            .route(
-                "/api/templates/:id",
-                get(templates::get_template)
-                    .put(templates::update_template)
-                    .delete(templates::delete_template),
-            )
-            .route("/api/workspace/resolve", get(workspace::workspace_resolve))
-            .route("/api/workspace/resolve_abs", get(workspace::workspace_resolve_abs))
-            .route("/api/workspace/list", get(workspace::workspace_list))
-            .route("/api/workspace/meta", get(workspace::workspace_meta))
-            .route("/api/workspace/raw", get(workspace::workspace_raw))
-            // Token for the sandboxed HTML preview's own asset loads; the
-            // companion reader is `/preview-ws/:token/*path`, mounted below the
-            // auth layer because a sandboxed frame cannot carry the cookie.
-            .route("/api/workspace/preview-token", post(workspace::workspace_preview_token))
-            .merge(
-                Router::new()
-                    .route("/api/workspace/upload", post(workspace::workspace_upload))
-                    .layer(axum::extract::DefaultBodyLimit::max(512 * 1024 * 1024)),
-            )
-            .merge(
-                Router::new()
-                    .route(
-                        "/api/uploads",
-                        post(workspace::workspace_uploads).get(workspace::uploads_status),
-                    )
-                    .layer(axum::extract::DefaultBodyLimit::max(2 * 1024 * 1024 * 1024)),
-            )
-            .route("/api/uploads/clear", post(workspace::uploads_clear))
-            .route("/api/uploads/adopt", post(workspace::uploads_adopt))
-            .route("/api/uploads/default-dir", get(workspace::uploads_default_dir))
-            .route("/api/workspace/create", post(workspace::workspace_create_entry))
-            .route("/api/workspace/file", put(workspace::workspace_put_file))
-            .route("/api/workspace/delete", delete(workspace::workspace_delete))
-            .route("/api/workspace/rename", post(workspace::workspace_rename))
-            .route("/api/workspace/move", post(workspace::workspace_move))
-            .route("/api/workspace/git-status", get(workspace::workspace_git_status))
-            .route("/api/workspace/git-diff", get(workspace::workspace_git_diff))
-            .route("/api/workspace/git-changes", get(workspace::workspace_git_changes))
-            .route("/api/workspace/git-file-diff", get(workspace::workspace_git_file_diff))
-            .route("/api/workspace/reveal", get(workspace::workspace_reveal))
-            .route("/api/workspace/cwd", get(workspace::workspace_cwd))
-            .route("/api/workspace/git-stage-lines", post(workspace::workspace_git_stage_lines))
-            .route("/api/workspace/git-revert-lines", post(workspace::workspace_git_revert_lines))
-            .route("/api/workspace/syntax-check", post(workspace::workspace_syntax_check))
-            .route("/api/workspace/search", post(workspace::workspace_search))
+            // Locales, themes, log and background (single source of truth in
+            // `settings::router`); `/api/settings` itself stays host-local
+            // because its PUT handler differs per host.
+            .merge(settings::router())
+            // Layout templates (single source of truth in `templates::router`).
+            .merge(templates::router())
+            // Workspace files, uploads, git and search (single source of truth
+            // in `workspace::router`).
+            .merge(workspace::router())
             // Workspace management
             .route(
                 "/api/workspaces",
@@ -596,53 +556,11 @@ async fn main() {
             .route("/api/workspaces/active", delete(workspace_mgmt::deactivate_workspace))
             .route("/api/list-dirs", get(workspace_mgmt::list_dirs))
             .route("/api/history", get(history::get_history).delete(history::delete_history))
-            .route("/api/proxy", any(proxy::external_proxy_handler))
             .route("/api/info", get(server_info))
             .route("/api/update-check", get(update_check::get_update_status))
             .route("/api/token", get(get_token).put(update_token))
-            // Plugin management
-            .route("/api/plugins", get(plugin::list_plugins))
-            .route("/api/plugins/market", get(plugin::get_market_registry))
-            .route("/api/plugins/market/:id/readme", get(plugin::get_market_readme))
-            .route("/api/plugins/dev-link", post(plugin::dev_link_plugin))
-            .route("/api/plugins/install-dir", post(plugin::install_from_dir))
-            .merge(
-                Router::new()
-                    .route("/api/plugins/install", post(plugin::install_plugin))
-                    .route("/api/plugins/install-git", post(plugin::install_from_git))
-                    .route("/api/plugins/:id/update", post(plugin::update_plugin))
-                    .layer(axum::extract::DefaultBodyLimit::max(64 * 1024 * 1024)),
-            )
-            .route("/api/plugins/:id", get(plugin::plugin_detail).delete(plugin::delete_plugin))
-            .route("/api/plugins/:id/exec", post(plugin::plugin_exec))
-            .route("/api/plugins/:id/spawn", get(plugin::plugin_spawn_ws))
-            .route("/api/plugins/:id/process/start", post(plugin::plugin_process_start))
-            .route(
-                "/api/plugins/:id/process",
-                get(plugin::plugin_process_list).delete(plugin::plugin_process_stop_all),
-            )
-            .route("/api/plugins/:id/process/:pid", delete(plugin::plugin_process_stop))
-            .route("/api/plugins/:id/storage", get(plugin::plugin_storage_list))
-            .route(
-                "/api/plugins/:id/storage/:key",
-                get(plugin::plugin_storage_get)
-                    .put(plugin::plugin_storage_set)
-                    .delete(plugin::plugin_storage_delete),
-            )
-            .route("/api/plugins/:id/crypto/hash", post(plugin::plugin_crypto_hash))
-            .route("/api/plugins/:id/crypto/hmac", post(plugin::plugin_crypto_hmac))
-            .route("/api/plugins/:id/events/subscribe", post(plugin::subscribe))
-            .route("/api/plugins/:id/events/unsubscribe", post(plugin::unsubscribe))
-            .route("/api/plugins/events/has-subscriber", get(plugin::has_subscriber))
-            .route("/api/plugins/:id/workspace/readDir", get(plugin::plugin_workspace_read_dir))
-            .route("/api/plugins/:id/workspace/readFile", get(plugin::plugin_workspace_read_file))
-            .route("/api/plugins/:id/workspace/file", put(plugin::plugin_workspace_put_file))
-            .route("/api/plugins/:id/workspace/stat", get(plugin::plugin_workspace_stat))
-            .route("/api/plugins/:id/workspace/mkdir", post(plugin::plugin_workspace_mkdir))
-            .route("/api/plugins/:id/workspace/delete", delete(plugin::plugin_workspace_delete))
-            .route("/api/plugins/:id/workspace/rename", post(plugin::plugin_workspace_rename))
-            .route("/api/plugins/:id/workspace/move", post(plugin::plugin_workspace_move))
-            .route("/api/plugins/:id/*path", get(plugin::plugin_asset))
+            // Plugin management (single source of truth in `plugin::router`).
+            .merge(plugin::router())
             // Sessions extended API (run/send/read/events) + Token management + MCP
             // - dual-track auth via sessions_token_middleware
             //   (session cookie / global Bearer -> TokenInfo::global(); agent Bearer -> capability check)
@@ -671,22 +589,9 @@ async fn main() {
                         token::sessions_token_middleware,
                     )),
             )
-            // One wildcard handler: the canonical form puts the upstream
-            // origin in a single opaque segment, so the old `:port` pattern
-            // would capture it and reject the URL before parsing.
-            .route("/preview", any(proxy::proxy_handler_wildcard))
-            .route("/preview/", any(proxy::proxy_handler_wildcard))
-            .route("/preview/*path", any(proxy::proxy_handler_wildcard))
-            // `preview-ws`, not `preview`, so this does not collide with the
-            // catch-all above. Token-authenticated: see workspace::preview_ws.
-            .route("/preview-ws/:token/*path", get(workspace::serve_preview_asset))
-            // Hub relay to a roster server. One dispatcher serves all three
-            // shapes and splits HTTP from WebSocket on the Upgrade header; the
-            // gate lives inside the relay, not in auth_middleware (see the
-            // `/__srv/` early return there).
-            .route("/__srv/:id", any(proxy::relay_dispatch_handler))
-            .route("/__srv/:id/", any(proxy::relay_dispatch_handler))
-            .route("/__srv/:id/*rest", any(proxy::relay_dispatch_handler))
+            // External proxy, preview and hub-relay routes (single source of
+            // truth in `proxy::router`).
+            .merge(proxy::router())
             .route(
                 "/api/remote-servers",
                 get(settings::get_remote_servers).put(settings::put_remote_servers),
@@ -704,11 +609,11 @@ async fn main() {
                             .header(header::CONTENT_TYPE, "image/png")
                             .header(header::CACHE_CONTROL, "public, max-age=86400")
                             .body(Body::from(content.data.into_owned()))
-                            .unwrap(),
+                            .expect("a static status and body cannot fail to build"),
                         None => Response::builder()
                             .status(StatusCode::NOT_FOUND)
                             .body(Body::from("not found"))
-                            .unwrap(),
+                            .expect("a static status and body cannot fail to build"),
                     }
                 }),
             )
@@ -758,9 +663,13 @@ async fn main() {
             shutdown_manager.flush_snapshot_sync();
         })
         .await
-        .unwrap();
+        .expect("serving failed; the process cannot continue");
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "failing to install a process signal handler is a fatal startup error"
+)]
 async fn shutdown_signal() {
     let ctrl_c = async {
         tokio::signal::ctrl_c().await.expect("failed to install Ctrl+C handler");

@@ -8,13 +8,13 @@
     ></div>
     <div class="web-preview-panel">
       <div class="web-preview-toolbar">
-        <button type="button" :disabled="!canGoBack" @click="goBack" title="Back">
+        <button type="button" :disabled="!canGoBack" title="Back" @click="goBack">
           <ChevronLeft :size="14" />
         </button>
-        <button type="button" :disabled="!canGoForward" @click="goForward" title="Forward">
+        <button type="button" :disabled="!canGoForward" title="Forward" @click="goForward">
           <ChevronRight :size="14" />
         </button>
-        <button type="button" @click="refresh" title="Refresh"><RotateCw :size="14" /></button>
+        <button type="button" title="Refresh" @click="refresh"><RotateCw :size="14" /></button>
         <div class="preview-address-wrap">
           <form class="web-preview-address" @submit.prevent="navigateFromInput">
             <input
@@ -42,8 +42,8 @@
         <button
           v-if="currentUrl"
           type="button"
-          @click="openInBrowser"
           :title="t('previewPanel.openInBrowser')"
+          @click="openInBrowser"
         >
           <ExternalLink :size="14" />
         </button>
@@ -51,20 +51,20 @@
           v-if="currentUrl"
           type="button"
           :class="{ 'star-active': isBookmarked }"
-          @click="onToggleBookmark"
           :title="isBookmarked ? t('webBookmark.removeFrom') : t('webBookmark.addTo')"
+          @click="onToggleBookmark"
         >
           <Star :size="14" :fill="isBookmarked ? 'currentColor' : 'none'" />
         </button>
         <button
           type="button"
           :class="{ 'devtools-active': devtoolsVisible }"
-          @click="devtoolsVisible = !devtoolsVisible"
           :title="t('devtools.toggleDevtools')"
+          @click="devtoolsVisible = !devtoolsVisible"
         >
           <Bug :size="14" />
         </button>
-        <button v-if="!inLeaf" type="button" @click="close" title="Close">
+        <button v-if="!inLeaf" type="button" title="Close" @click="close">
           <X :size="14" />
         </button>
       </div>

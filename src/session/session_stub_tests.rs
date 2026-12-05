@@ -23,11 +23,13 @@ fn layoutless_session_registration_adds_terminal_leaf_and_broadcasts() {
 
     assert!(manager.register_singleton_tab(pane_id, &session, &session.shell_type));
 
-    let tab = manager.tab_layouts.get(pane_id).expect("singleton tab must be registered");
-    let layout = tab.get("layout").expect("singleton tab must contain a layout");
-    assert_eq!(collect_terminal_leaf_pane_ids(layout), vec![pane_id]);
-    assert_eq!(first_leaf_id(layout).as_deref(), Some(pane_id));
-    drop(tab);
+    let layout = manager
+        .tab_layout_entry(pane_id)
+        .expect("singleton tab must be registered")
+        .layout_json()
+        .expect("singleton tab must contain a layout");
+    assert_eq!(collect_terminal_leaf_pane_ids(&layout), vec![pane_id]);
+    assert_eq!(first_leaf_id(&layout).as_deref(), Some(pane_id));
 
     let created: serde_json::Value =
         serde_json::from_str(&rx.try_recv().expect("tab_created must be broadcast")).unwrap();

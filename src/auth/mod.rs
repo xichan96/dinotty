@@ -1,9 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::missing_panics_doc,
-    clippy::manual_assert
-)]
+#![allow(clippy::missing_panics_doc, clippy::manual_assert)]
 use axum::{
     body::Body,
     extract::Request,
@@ -33,6 +28,10 @@ fn check_port_conflict(existing: u16, new: u16) -> bool {
     existing != new
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "the preceding set() failed, so the OnceLock is initialized"
+)]
 pub fn set_session_cookie_port(port: u16) {
     if SESSION_COOKIE_PORT.set(port).is_err() {
         let existing = *SESSION_COOKIE_PORT.get().expect("session cookie port must be initialized");
@@ -145,6 +144,10 @@ pub fn check_lockout(
 /// # Panics
 /// Panics if the response builder fails (which should not happen with valid status codes and bodies).
 #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
+#[expect(
+    clippy::expect_used,
+    reason = "every rejection is a static status plus a body, which cannot fail to build"
+)]
 pub async fn auth_middleware(
     request: Request,
     next: Next,
@@ -220,7 +223,7 @@ pub async fn auth_middleware(
                 .status(StatusCode::FORBIDDEN)
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(r#"{"error":"cross-site requests are not allowed"}"#))
-                .unwrap();
+                .expect("a static status and body cannot fail to build");
         }
         return next.run(request).await;
     }
@@ -239,7 +242,7 @@ pub async fn auth_middleware(
             .header(header::CONTENT_TYPE, "application/json")
             .header(header::CACHE_CONTROL, "no-store")
             .body(Body::from(r#"{"error":"no auth token configured; local access only"}"#))
-            .unwrap();
+            .expect("a static status and body cannot fail to build");
     }
 
     // /api/auto-token exposes the raw auth token - local requests only.
@@ -256,7 +259,7 @@ pub async fn auth_middleware(
                 .header(header::CONTENT_TYPE, "application/json")
                 .header(header::CACHE_CONTROL, "no-store")
                 .body(Body::from(r#"{"error":"auto-token is only available from localhost"}"#))
-                .unwrap();
+                .expect("a static status and body cannot fail to build");
         }
     }
 
@@ -291,7 +294,7 @@ pub async fn auth_middleware(
                     .status(StatusCode::FORBIDDEN)
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(r#"{"error":"cross-site requests are not allowed"}"#))
-                    .unwrap();
+                    .expect("a static status and body cannot fail to build");
             }
             return next.run(request).await;
         }
@@ -331,7 +334,7 @@ pub async fn auth_middleware(
             .header(header::CACHE_CONTROL, "no-store")
             .header("Retry-After", retry_after.to_string())
             .body(Body::from(r#"{"error":"too many failed attempts, please try again later"}"#))
-            .unwrap();
+            .expect("a static status and body cannot fail to build");
     }
 
     // Routes that carry their own `sessions_token_middleware`: it validates
@@ -365,7 +368,7 @@ pub async fn auth_middleware(
         .header(header::CONTENT_TYPE, "application/json")
         .header(header::CACHE_CONTROL, "no-store")
         .body(Body::from(r#"{"error":"unauthorized"}"#))
-        .unwrap()
+        .expect("a static status and body cannot fail to build")
 }
 
 /// Check whether a request carries a valid session cookie or Bearer token.

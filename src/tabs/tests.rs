@@ -315,7 +315,14 @@ mod update_layout_route {
 
         assert_eq!(status, StatusCode::OK);
         assert_eq!(global_active(&manager).as_deref(), Some("pane-a"));
-        assert_eq!(manager.tab_layouts.get("tab-1").expect("layout")["layout"]["paneId"], "pane-b");
+        assert_eq!(
+            manager
+                .tab_layout_entry("tab-1")
+                .expect("the tab survives")
+                .layout_json()
+                .expect("layout")["paneId"],
+            "pane-b"
+        );
     }
 
     #[tokio::test]
@@ -330,5 +337,67 @@ mod update_layout_route {
 
         assert_eq!(status, StatusCode::OK);
         assert_eq!(global_active(&manager).as_deref(), Some("pane-b"));
+    }
+
+    /// A layout the typed parser cannot read is refused, and the tab keeps its
+    /// last valid layout instead of being overwritten.
+    #[tokio::test]
+    async fn unknown_node_type_is_rejected_and_keeps_the_stored_layout() {
+        let manager = manager_with_tab();
+
+        let status = put_layout(
+            manager.clone(),
+            r#"{"layout":{"type":"grid","cells":[]},"active_pane_id":"pane-b"}"#,
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(global_active(&manager).as_deref(), Some("pane-a"));
+        let stored = manager
+            .tab_layout_entry("tab-1")
+            .expect("the tab survives")
+            .layout_json()
+            .expect("layout");
+        assert_eq!(stored["type"], "leaf");
+        assert_eq!(stored["paneId"], "pane-a");
+    }
+
+    #[tokio::test]
+    async fn duplicate_pane_ids_are_rejected() {
+        let manager = manager_with_tab();
+
+        let status = put_layout(
+            manager,
+            r#"{"layout":{"type":"split","direction":"horizontal","children":[{"type":"leaf","paneId":"pane-a"},{"type":"leaf","paneId":"pane-a"}],"ratios":[0.5,0.5]},"active_pane_id":"pane-a"}"#,
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    /// Shapes that older clients still send keep being accepted. What is stored
+    /// is the typed tree, so the layout reads back normalized: the direction is
+    /// the axis, a terminal leaf carries its `kind`, and missing ratios are
+    /// filled in.
+    #[tokio::test]
+    async fn legacy_layout_shapes_are_accepted_and_read_back_normalized() {
+        let manager = manager_with_tab();
+
+        let status = put_layout(
+            manager.clone(),
+            r#"{"layout":{"type":"split","direction":"top","children":[{"type":"leaf","paneId":"pane-a"},{"type":"leaf","paneId":"pane-b"}]},"active_pane_id":"pane-b"}"#,
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::OK);
+        let stored = manager
+            .tab_layout_entry("tab-1")
+            .expect("the tab survives")
+            .layout_json()
+            .expect("layout");
+        assert_eq!(stored["direction"], "vertical");
+        assert_eq!(stored["children"][0]["kind"], "terminal");
+        assert_eq!(stored["ratios"], serde_json::json!([0.5, 0.5]));
+        assert_eq!(stored["children"][1]["paneId"], "pane-b", "the leaves are kept");
     }
 }

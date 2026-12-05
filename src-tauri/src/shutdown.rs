@@ -85,7 +85,7 @@ impl ShutdownCoordinator {
         let started = self
             .model
             .lock()
-            .unwrap_or_else(|error| error.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .request(source.clone(), request_id.clone());
         if !started {
             tracing::info!(source, "desktop.quit.duplicate_ignored");
@@ -115,8 +115,11 @@ impl ShutdownCoordinator {
     }
 
     fn finalize_if_current(&self, app: &AppHandle, request_id: &str, trigger: &str) -> bool {
-        let Some((request_id, source)) =
-            self.model.lock().unwrap_or_else(|error| error.into_inner()).finalize(request_id)
+        let Some((request_id, source)) = self
+            .model
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .finalize(request_id)
         else {
             return false;
         };
@@ -145,7 +148,7 @@ impl ShutdownCoordinator {
     }
 
     pub fn is_finalizing(&self) -> bool {
-        self.model.lock().unwrap_or_else(|error| error.into_inner()).is_finalizing()
+        self.model.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_finalizing()
     }
 
     pub fn force_cleanup(&self) {
@@ -162,11 +165,19 @@ impl ShutdownCoordinator {
 }
 
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command arguments are deserialized by value"
+)]
 pub fn request_desktop_quit(source: String, app: AppHandle, state: State<'_, ShutdownCoordinator>) {
     state.request_quit(&app, source);
 }
 
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command arguments are deserialized by value"
+)]
 pub fn desktop_quit_ack(
     request_id: String,
     persistence: String,

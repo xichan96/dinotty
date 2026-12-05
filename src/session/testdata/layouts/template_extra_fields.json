@@ -1,0 +1,28 @@
+{
+  "type": "split",
+  "id": "s-tpl",
+  "direction": "horizontal",
+  "ratio": 0.5,
+  "children": [
+    {
+      "type": "leaf",
+      "paneId": "p1",
+      "title": "claude",
+      "ratio": 0.5,
+      "zoomed": false,
+      "startup_command": "claude --resume",
+      "load_error": "plugin not installed"
+    },
+    {
+      "type": "leaf",
+      "kind": "plugin",
+      "paneId": "p2",
+      "title": "Plugin",
+      "ratio": 0.5,
+      "zoomed": false,
+      "pluginId": "monitor",
+      "plugin_options": { "theme": "dark", "refresh_ms": 1000 }
+    }
+  ],
+  "ratios": [0.5, 0.5]
+}

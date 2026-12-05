@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::{Path, Query, State},
+    extract::{FromRef, Path, Query, State},
     http::StatusCode,
     response::IntoResponse,
-    Json,
+    routing::{get, post},
+    Json, Router,
 };
 use serde::Deserialize;
 use tokio::sync::RwLock;
@@ -13,6 +14,22 @@ use crate::session::SessionManager;
 use crate::settings::Settings;
 
 type SettingsState = Arc<RwLock<Settings>>;
+
+/// Session read/write routes shared by the standalone server and the desktop
+/// embedded server. Mounted before the outer auth layer by both hosts.
+pub fn router<S>() -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+    (Arc<SessionManager>, SettingsState): FromRef<S>,
+{
+    Router::new()
+        .route("/api/input", post(crate::ws::post_input))
+        .route("/api/sessions", get(list_sessions))
+        .route("/api/sessions/:pane_id/screen", get(get_screen))
+        .route("/api/sessions/:pane_id/scrollback", get(get_scrollback))
+        .route("/api/sessions/:pane_id/input", post(session_input))
+        .route("/api/sessions/:pane_id/resize", post(session_resize))
+}
 
 async fn check_open_api(
     settings: &SettingsState,
@@ -47,15 +64,8 @@ pub async fn list_sessions(
             };
         let cwd = session.cwd_for_workspace().map(|path| path.display().to_string());
 
-        // Find which tab this pane belongs to
-        let mut tab_id = None;
-        for tab_entry in &manager.tab_layouts {
-            let layout = tab_entry.value();
-            if find_pane_in_layout(layout, &pane_id) {
-                tab_id = Some(tab_entry.key().clone());
-                break;
-            }
-        }
+        // The tab this pane belongs to, if any
+        let tab_id = manager.tab_for_pane(&pane_id);
 
         sessions.push(serde_json::json!({
             "pane_id": pane_id,
@@ -232,14 +242,56 @@ pub async fn session_resize(
     Json(serde_json::json!({ "ok": true })).into_response()
 }
 
-// ─── Helpers ───
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-fn find_pane_in_layout(layout: &serde_json::Value, pane_id: &str) -> bool {
-    if let Some(pid) = layout.get("paneId").and_then(|v| v.as_str()) {
-        return pid == pane_id;
+    fn tab_of(body: &serde_json::Value, pane_id: &str) -> serde_json::Value {
+        body["sessions"]
+            .as_array()
+            .expect("sessions is a list")
+            .iter()
+            .find(|session| session["pane_id"] == pane_id)
+            .unwrap_or_else(|| panic!("{pane_id} is listed"))["tab_id"]
+            .clone()
     }
-    if let Some(children) = layout.get("children").and_then(|v| v.as_array()) {
-        return children.iter().any(|c| find_pane_in_layout(c, pane_id));
+
+    async fn list(manager: Arc<SessionManager>) -> serde_json::Value {
+        let mut config = Settings::default();
+        config.open_api.enabled = true;
+        let response = list_sessions(State((manager, Arc::new(tokio::sync::RwLock::new(config)))))
+            .await
+            .into_response();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.expect("a body");
+        serde_json::from_slice(&bytes).expect("json")
     }
-    false
+
+    /// `GET /api/sessions` promises a `tab_id` for every session. Each pane of
+    /// a tab reports that tab, and a pane that belongs to no tab reports none.
+    #[tokio::test]
+    async fn a_session_reports_the_tab_that_holds_it() {
+        let manager = Arc::new(SessionManager::new());
+        manager.insert_tab(
+            "tab-1".to_owned(),
+            serde_json::json!({
+                "layout": {
+                    "type": "split", "id": "s", "direction": "horizontal",
+                    "children": [{"type": "leaf", "paneId": "pane-1"}, {"type": "leaf", "paneId": "pane-2"}],
+                    "ratios": [0.5, 0.5]
+                },
+                "active_pane_id": "pane-1",
+            }),
+        );
+        for pane_id in ["pane-1", "pane-2", "loose"] {
+            manager
+                .sessions
+                .insert(pane_id.to_owned(), crate::session::test_support::stub_session());
+        }
+
+        let body = list(manager).await;
+
+        assert_eq!(tab_of(&body, "pane-1"), "tab-1");
+        assert_eq!(tab_of(&body, "pane-2"), "tab-1");
+        assert_eq!(tab_of(&body, "loose"), serde_json::Value::Null);
+    }
 }

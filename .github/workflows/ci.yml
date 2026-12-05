@@ -30,12 +30,26 @@ jobs:
         working-directory: frontend
         run: pnpm install --frozen-lockfile
 
+      - name: Lint
+        working-directory: frontend
+        run: pnpm lint
+
       - name: Type check
         working-directory: frontend
         run: pnpm exec vue-tsc --noEmit
 
+      - name: Test
+        working-directory: frontend
+        run: pnpm test
+
       - name: Build
         working-directory: frontend
+        env:
+          # Mermaid roughly triples the module graph; the hosted runner's
+          # default ~2 GB V8 heap is not enough to render the chunks. Without
+          # this the build OOMs intermittently and the backend job, which
+          # depends on this artifact, is skipped entirely.
+          NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm run build
 
       - name: Upload frontend/dist
@@ -64,11 +78,33 @@ jobs:
           name: frontend-dist
           path: frontend/dist/
 
+      # `--workspace` includes the Tauri desktop crate, whose Linux build needs
+      # the GTK/WebKit development packages. The hosted runner does not ship
+      # them, so without this step clippy fails inside `glib-sys`/`gobject-sys`
+      # before any workspace code is checked. This is the compile-time subset
+      # of package.yml's "Install Linux bundle dependencies" step.
+      - name: Install Linux desktop build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            libayatana-appindicator3-dev \
+            libgtk-3-dev \
+            libjavascriptcoregtk-4.1-dev \
+            libssl-dev \
+            libsoup-3.0-dev \
+            libwebkit2gtk-4.1-dev \
+            libxdo-dev \
+            librsvg2-dev
+
       - name: Check formatting
         run: cargo fmt --check
 
       - name: Clippy
-        run: cargo clippy -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Run tests
-        run: cargo test --all-targets
+        run: cargo test --workspace --all-targets
+
+      - name: Check generated TypeScript types
+        run: bash scripts/check-generated-types.sh

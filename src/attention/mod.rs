@@ -4,7 +4,6 @@
 //! locking, blocking dedup waiters, and producer validation belong to integration layers.
 
 #![allow(
-    clippy::expect_used,
     clippy::field_reassign_with_default,
     clippy::match_same_arms,
     clippy::must_use_candidate,

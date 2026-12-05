@@ -1,0 +1,581 @@
+# 架构优化路线图
+
+| 项 | 内容 |
+| --- | --- |
+| 状态 | Draft（待评审） |
+| 版本 | v0.4 |
+| 更新日期 | 2026-12-04 |
+| 适用版本 | 0.32.x |
+| 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
+| 目标读者 | 维护者、贡献者、后续接手的 agent |
+| 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。 |
+
+---
+
+## 目录
+
+- [0. 摘要](#0-摘要)
+- [1. 背景与目标](#1-背景与目标)
+- [2. 评估方法与优先级](#2-评估方法与优先级)
+- [3. 优化项清单](#3-优化项清单)
+- [4. 分阶段路线图](#4-分阶段路线图)
+- [5. 度量与验收](#5-度量与验收)
+- [6. 风险与非目标](#6-风险与非目标)
+- [7. 需要保留的现有设计](#7-需要保留的现有设计)
+- [附录 A：证据索引](#附录-a证据索引)
+- [附录 B：术语](#附录-b术语)
+
+---
+
+## 0. 摘要
+
+当前架构的能力与纪律明显高于普通个人项目：pane 抽象、事件总线、token 路径级 scope、快照原子写、契约测试、多平台发布流水线都已就位。主要问题不在"缺少设计"，而在**设计没有被结构强制**：
+
+1. **两个手写 Router 已经漂移**：`src/main.rs` 与 `src-tauri/src/embedded_server/router.rs` 各维护一份路由表，后者注释自认是拷贝；parity 测试只钉住子集。
+2. **组合根中心化**：`AppState` 25+ 字段、34 个 `impl FromRef<AppState>`，大量 tuple extractor 把依赖关系藏进类型组合里。
+3. **跨端契约靠人肉同步**：布局在 Rust 侧是 `serde_json::Value`，前端才是真相源；没有生成的 TS 类型或机器可读 API schema。
+4. **质量门有缺口**：主 CI 不跑 ESLint、不跑前端单测、Rust 检查不含 `--workspace`；`unwrap_used` 在多个文件被整文件放行。
+5. **前端缺少服务层边界**：152 个 composable、30 个手写 API 函数、11 处裸 `fetch`，巨型文件（最大 2552 行）持续增长。
+
+本路线图的原则是**先加护栏、再做搬运**：每个阶段都产出可回滚的独立变更，不进行大爆炸式重写。
+
+---
+
+## 1. 背景与目标
+
+### 1.1 现状基线
+
+| 指标 | 数值 |
+| --- | --- |
+| Rust 代码 | `src/` ≈ 60k 行，`src-tauri/src` ≈ 6.4k 行 |
+| 前端代码 | `frontend/src` ≈ 157k 行 / 772 个文件 |
+| Rust 测试 | 1103 处 `#[test]` / `#[tokio::test]`，9 个集成测试文件 |
+| 前端测试 | 296 个测试文件（vitest） |
+| 提交 | 1615 次，10+ 贡献者，其中 1326 次来自单一作者 |
+| 发布 | GitHub Actions 打包桌面端 + server deb，含签名/公证与 glibc 下限校验 |
+
+### 1.2 目标
+
+- **降低变更成本**：新增一个 API/面板时，需要理解和修改的位置可预期。
+- **降低交接成本**：边界、所有权、契约能从代码和文档直接读出，而不是依赖作者记忆。
+- **把已有纪律变成门禁**：测试、lint、契约校验进入 CI，而不是靠自觉。
+- **不改产品行为**：本路线图不包含功能变更；所有重构以现有测试为安全网。
+
+### 1.3 非目标
+
+- 不重写服务端，不更换 axum / Vue / Pinia / Tauri。
+- 不为了"看起来像大厂"引入抽象层；每项优化必须有可度量的收益。
+- 不引入数据库（除非第 3.H 节的决策门槛被触发）。
+- 不在本阶段做性能优化；当前优先正确性与可维护性。
+
+---
+
+## 2. 评估方法与优先级
+
+### 2.1 证据来源
+
+每个问题必须至少满足一项：有 `file:line` 证据、有 CI 配置证据、有可复现的漂移/失败。禁止仅凭"感觉不规范"立项。
+
+### 2.2 优先级定义
+
+| 级别 | 含义 | 处理时限 |
+| --- | --- | --- |
+| **P0** | 正确性/安全风险，或已发生结构性漂移 | 下个迭代内 |
+| **P1** | 显著抬高变更成本，或质量门失效 | 1 个月内 |
+| **P2** | 可维护性/可观测性改善 | 排期处理 |
+| **P3** | 记录在案，暂不处理 | 无 |
+
+### 2.3 工作量
+
+`S` ≤ 1 天，`M` ≤ 3 天，`L` > 3 天（按单人估算）。
+
+### 2.4 实施原则
+
+1. **Strangler（绞杀者）**：新路径先与旧路径并存，用测试保证等价，再删除旧路径。
+2. **护栏先行**：能写成测试/CI 检查的约束，优先写检查，再改代码。
+3. **单向依赖**：`frontend → HTTP/WS 契约 → server`；不允许前端反向定义后端类型。
+4. **每项独立可回滚**：一个 PR 只做一件事，禁止"顺手重构"。
+
+---
+
+## 3. 优化项清单
+
+### A. 组合根与依赖注入
+
+#### A1 · 用领域子状态替代 tuple extractor（P0 / M）
+
+- **证据**：`src/app_state.rs:21` 的 `AppState` 有 25+ 字段；同文件有 34 个 `impl FromRef<AppState>`，其中大量 `(A, B)`、`(A, B, C)` tuple 实现（如 `(PluginManagerState, SettingsState, SubscriptionRegistry)`）。
+- **影响**：handler 签名看不出真实依赖；新增字段会扩散到所有 tuple；任何人可取任意状态，模块边界失效。
+- **方案**：
+  1. 为每个领域定义具名上下文，如 `SessionCtx { manager, settings }`、`PluginCtx { plugins, settings, subscriptions }`。
+  2. 保留单一 `AppState` 作为组合根，但 `FromRef` 只实现到具名结构体，删除 tuple 实现。
+  3. handler 参数从 `State<(A, B)>` 改为 `State<SessionCtx>`。
+- **验收**：`grep -c 'impl FromRef<AppState>'` 中 tuple 形式为 0；`cargo clippy --workspace --all-targets` 通过。
+- **风险**：改动面广但机械，建议按模块分批（tabs → workspace → plugin → settings）。
+
+#### A2 · workspace 级 lint 策略（P1 / S）
+
+- **证据**：`Cargo.toml:95` 的 `[lints.clippy]` 只作用于根包 `dinotty-server`；没有 `[workspace.lints]`，`src-tauri` 与 `cli` 不继承 `pedantic` / `unwrap_used` / `expect_used`。
+- **影响**：桌面壳与 CLI 的代码质量门弱于服务端；同一仓库两套标准。
+- **方案**：迁移为 `[workspace.lints.clippy]`，各成员加 `[lints] workspace = true`；对历史违规用**定向** `#[allow]` 并附理由与 issue 链接，禁止整文件放行。
+- **验收**：三个包均继承同一 lint 集；新增整文件 `allow` 需要 PR 说明。
+
+### B. 路由与双端一致性
+
+#### B1 · 统一后端 Router 构造（P0 / L）
+
+- **证据**：`src/main.rs` 与 `src-tauri/src/embedded_server/router.rs:45` 各维护一份 **143 条** 的平铺路由表；2026-12-04 实测两份**路径集合完全一致**（差异为 0），但 handler 装配与两端 `AppState` 不同；`router.rs` 仍带 "Keep in sync with `src/main.rs`" 的注释，`tests/router_parity.rs:1-12` 里的 128/121 数字已过时。
+- **影响**：主要成本是重复维护——新增路由要改两处，漏改没有编译错误；路径集合暂时一致不代表 HTTP 方法、中间件、body limit 一致，也没有机制阻止下一次漂移；parity 测试只覆盖白名单子集。
+- **方案**：
+  1. 在 `dinotty_server` 暴露按域拆分的 route-group builder（`tabs::router()`、`workspace::router()` 等），作为唯一路由真相源。
+  2. 桌面壳只叠加 desktop-only 路由（静态资源、原生能力）并**显式覆盖**自有 handler（auth/token），不再复制整表。
+  3. 两端 `AppState` 类型不同（server 的 `AppState` 在二进制 crate，desktop 在 `src-tauri`），先做 builder 的参数化/适配层，不急着合并 state。
+  4. parity 测试改为断言同一 builder 的产物 + 显式 override 列表，而不是手工列表。
+- **验收**：仓库中只有一处主路由表；`router.rs` 的整表拷贝删除；CI 有路由集合与 override 列表的一致性检查。
+- **风险**：路径集合当前一致，机械去重风险低于原估计；主要成本在 handler 装配差异与两套 state，建议按域分批迁移，不做一次性替换。
+
+#### B2 · 路由按域 `nest`，而不是平铺（P1 / M）
+
+- **证据**：`src/main.rs` 中 0 个 `.nest(`，所有 `/api/tabs/*`、`/api/workspace/*`、`/api/auth/*` 混在同一张表里。
+- **影响**：领域边界只在 URL 里，不在代码结构里；中间件无法按域施加。
+- **方案**：`tabs::router()`、`workspace::router()`、`auth::router()` 各自返回子 Router，组合根只负责 `merge`/`nest`；鉴权、body limit、CORS 按域配置。
+- **验收**：每个领域一个 `router()` 函数；组合根行数显著下降；路由行为由现有集成测试覆盖。
+
+#### B3 · 路由契约测试扩展（P1 / S）
+
+- **证据**：`tests/router_parity.rs` 目前是手工维护的 `SHARED` 列表。
+- **方案**：B1 完成后改为基于 builder 的快照测试；未列入 shared 的路由必须显式标注 `desktop_only` / `server_only`。
+- **验收**：新增路由若只挂一端，CI 失败并给出明确提示。
+
+### C. 领域状态与会话核心
+
+#### C1 · 拆分 `SessionManager`（P1 / L）
+
+- **证据**：`src/session/manager.rs:86` 同时持有 `sessions`、`sync_clients`、`active_pane_id`、`tab_layouts`、`tab_workspaces`、`tab_order`、`pending_ssh_auth`、`event_bus`、快照通道，并依赖 `lifecycle` 锁的全局顺序维持一致性（`manager.rs:99-106` 注释）。
+- **影响**：共享可变状态接近复杂度上限；任何新字段都要重新论证锁序；测试难以隔离。
+- **方案**：按生命周期拆为 `SessionRegistry`（PTY/SSH 会话）、`TabLayoutStore`（布局与顺序）、`SyncHub`（WS 客户端）、`Snapshotter`；`SessionManager` 退化为组合与事务协调器。
+- **验收**：每个子组件有独立单元测试；`lifecycle` 锁覆盖范围缩小并在文档中重新定义锁序。
+- **风险**：高。必须先在 C2 完成布局类型化，且依赖 A1。
+
+#### C2 · 布局从 `serde_json::Value` 改为强类型（P0 / M）
+
+- **证据**：`src/session/snapshot.rs:54` 的 `TabSnapshot.layout: serde_json::Value`；后端 `src/` 中 161 处 `serde_json::Value`；布局的真实语义由 `frontend/src/types/pane.ts` 定义，前端另有一套历史迁移（`pane.ts:88` `migrateTab`、`:151` `migratePreviewToLeaf`）。
+- **影响**：后端无法校验布局；前后端各写一套迁移；字段拼写错误只在运行时暴露。
+- **方案**：
+  1. 在 Rust 定义 `PaneLayout` tagged enum（`#[serde(tag = "type")]`），与 TS 类型一一对应。
+  2. 反序列化时做版本迁移；未知字段/未知 kind 明确报错或降级。
+  3. 通过 D1 生成 TS 类型，前端删除手写镜像。
+- **验收**：布局字段在 Rust 侧强类型；`session.json` 旧数据可迁移；非法布局有明确错误。
+- **风险**：与前端 `pane.ts` 的枚举必须逐字段对齐；先用快照样本做迁移测试。
+
+#### C3 · 锁序与并发不变量测试（P2 / S）
+
+- **证据**：`manager.rs:99-106` 已用注释记录"lifecycle 锁与 per-session 锁永不同时持有"。
+- **方案**：把注释升级为 `debug_assert`/受 feature 控制的检查；对关键路径补并发测试（`snapshot_concurrency_tests.rs` 已是良好起点）。
+- **验收**：锁序规则有可执行检查；新增并发测试覆盖快照与关闭竞态。
+
+#### C4 · 持久化迁移机制统一（P1 / S）
+
+- **证据**：settings 已有 `CURRENT_SETTINGS_VERSION` 与 `migrate_settings`（`src/settings/io.rs:102`），但 `session.json` 只有 `SNAPSHOT_VERSION = 1`（`src/session/snapshot.rs:23`），没有迁移分派结构。
+- **方案**：抽出通用 `VersionedDocument` 读取流程：读版本 → 逐级迁移 → 校验 → 原子写；settings 与 snapshot 共用。
+- **验收**：两个持久化文件都有显式迁移函数与旧版本测试样本。
+
+### D. 跨端契约
+
+#### D1 · Rust → TS 类型生成（P0 / M）
+
+- **证据**：没有 `ts-rs`/`typeshare`/`schemars` 依赖；前端 `types/` 与后端 `types.rs` 手工镜像；`src/openapi.rs` 实际是"Open API（会话读写）"的 handler，不是 OpenAPI 规范。
+- **影响**：契约变更靠人肉同步，是本项目最系统性的维护成本来源。
+- **方案**：选 `ts-rs`（侵入小）为 `PaneLayout`、tab/session DTO、WS 消息派生 TS；生成物提交到 `frontend/src/types/generated/`，CI 校验"重新生成后无 diff"。
+- **验收**：至少布局、tab、WS 三类消息由生成物定义；手写镜像删除；CI 有生成物一致性检查。
+
+#### D2 · 统一 API 错误模型（P1 / M）
+
+- **证据**：handler 普遍返回 `(StatusCode, Json<serde_json::Value>)`（如 `src/openapi.rs:15-22`）；仅少数模块有自定义错误枚举（`src/tabs/service.rs:19`、`src/workspace/viewer.rs:48`）。
+- **影响**：错误码/错误体格式不统一；前端 `apiError.ts` 需做兼容分支；审计与日志难以聚合。
+- **方案**：定义 `AppError`（含 code、message、details、status），实现 `IntoResponse`；新代码必须使用；旧 handler 按域逐步替换。不引入 `anyhow`（保持依赖轻量），可用 `thiserror` 派生。
+- **验收**：错误响应有稳定 schema；前端只保留一个解析路径；新增错误类型不需要写响应拼装。
+
+#### D3 · 机器可读 API 契约（P2 / M）
+
+- **证据**：有 `src/openapi.rs` 但无 OpenAPI spec；API 文档为手写（`docs/zh/api/*`）。
+- **方案**：用 `utoipa` 或手写 `openapi.json` 覆盖公开 API；文档站从 spec 渲染；`/api/sessions` 等公开接口优先。
+- **验收**：公开 API 有 spec 且与路由 parity 测试联动；文档不再手工维护字段表。
+
+#### D4 · WS 消息类型共享（P1 / S）
+
+- **证据**：后端 `src/ws/types.rs`、`src/ws/sync.rs`（1201 行）与前端 `useSyncWebSocket.ts`（958 行）各自定义消息形状。
+- **方案**：复用 D1 生成机制；消息加 `type` 判别字段与版本号；未知消息按"忽略并记录"处理。
+- **验收**：WS 消息类型来自生成物；新增消息只需改 Rust 一处。
+
+### E. 前端架构
+
+#### E1 · 拆分巨型模块（P1 / L）
+
+- **证据**（行数）：`useTerminal.ts` 2552、`OutlinePanel.vue` 1618、`GeneralTab.vue` 1573、`useAppCore.ts` 1556、`PluginsTab.vue` 1425、`TabBar.vue` 1276、`TerminalPane.vue` 1271。
+- **影响**：单文件承担过多职责，改动冲突概率高，测试只能覆盖外层行为。
+- **方案**：按职责拆分（如 terminal：输入编码 / 尺寸与 fit / 选区与剪贴板 / 链接处理 / 搜索）；每次拆一个文件，先补特征测试再移动代码；目标新增文件 ≤ 800 行。
+- **验收**：存量 > 1000 行文件数量逐季度下降；拆分后原测试全绿。
+
+#### E2 · 统一前端 API 服务层（P1 / M）
+
+- **证据**：30 个 `export async function api*`，11 处裸 `fetch(`，基础封装仅在 `frontend/src/composables/apiBase.ts:341`。
+- **影响**：鉴权、错误处理、超时、重试逻辑分散；换 base URL / 加 request id 需要全量搜索。
+- **方案**：建立 `frontend/src/api/`：`client.ts`（唯一 fetch 出口）+ 按域模块（tabs/workspace/auth/plugin）；所有调用返回生成类型（依赖 D1）；禁止组件内裸 `fetch`，用 ESLint 规则约束。
+- **验收**：`grep 'fetch(' frontend/src` 只命中 `api/client.ts`（插件运行时等明确例外需注释）。
+
+#### E3 · 去重与共享工具（P2 / S）
+
+- **证据**：`genPaneId` 在 `useAppCore.ts:629` 与 `useDetachedTab.ts:135` 各有一份；`apiPaneId` 推导逻辑在多个预览组件重复。
+- **方案**：抽到 `utils/id.ts` / `utils/workspace.ts`；配合 E2 清理。
+- **验收**：重复实现为 0；有单元测试。
+
+#### E4 · 明确 Pinia 与 composable 的边界（P2 / S）
+
+- **证据**：18 个 Pinia store 与 152 个 composable 并存，没有书面规则说明何时用哪个。
+- **方案**：在贡献指南中约定：跨组件持久状态 → Pinia；组件生命周期内的行为/资源 → composable；服务端数据 → API 层 + query composable。
+- **验收**：新增状态有明确归类；评审清单包含此项。
+
+### F. 质量门
+
+#### F1 · CI 增加 ESLint（P0 / S）
+
+- **证据**：`frontend/eslint.config.js` 存在，`package.json` 有 `lint` 脚本，但所有 workflow 中都没有执行 ESLint。
+- **方案**：主 CI 增加 `pnpm lint`；存量问题一次性修复或按目录加临时忽略，并记录退出计划。
+- **验收**：PR 无法合入 lint 失败。
+
+#### F2 · 前端单测进入 Linux 主 CI（P0 / S）
+
+- **证据**：`pnpm test` 只出现在 `windows-ci.yml:100`（自托管 Windows）；`ci.yml` 只跑 `vue-tsc` 与 `build`。
+- **影响**：PR 在 Linux/开源贡献者环境不跑 296 个测试文件；自托管 runner 不可用时门禁直接失效。
+- **方案**：`ci.yml` 的 frontend job 增加 `pnpm test`；如需缩短时间，先按目录分片，不要跳过。
+- **验收**：Linux CI 上 `pnpm test` 为必需检查。
+
+#### F3 · Linux CI 的 Rust 检查覆盖整个 workspace（P0 / S）
+
+- **证据**：`ci.yml:71` 为 `cargo clippy -- -D warnings`，`:74` 为 `cargo test --all-targets`，均未带 `--workspace`；Windows job 才使用 `--workspace --all-targets`。
+- **影响**：`src-tauri`、`cli` 在 Linux PR 上未被 clippy/test 覆盖。
+- **方案**：统一为 `cargo clippy --workspace --all-targets -- -D warnings` 与 `cargo test --workspace --all-targets`。
+- **验收**：三个包在 Linux CI 中均被检查。
+
+#### F4 · 收紧 `unwrap`/`expect` 豁免（P1 / M）
+
+- **证据（v0.3 修正）**：`src` 中 **1428 处** `unwrap`/`expect`；**35 个文件**带整文件 `allow(clippy::unwrap_used, ...)`，其中 **33 个非测试文件**，覆盖 `src/` 167 个 Rust 文件的 21%。v0.2 的 26/24 只统计了单行 `#![allow(...)]`，漏计 9 个多行写法：`agent.rs`、`auth/mod.rs`、`events/bridge.rs`、`events/webhook.rs`、`mcp/{resources,server,tools}.rs`、`token.rs`、`ws/mod.rs`。按生产代码（`#[cfg(test)]` 之前）统计，实际 panic 点约 120 处，集中在 `proxy/relay.rs`（45，含测试）、`proxy/mod.rs`（25）、`proxy/external.rs`（22）、`proxy/rewrite.rs`（16）、`main.rs`（19）；`themes.rs`、`locales.rs`、`settings/mod.rs`、`mcp/*`、`token.rs`、`events/bus.rs`、`ws/mod.rs`、`plugin/crypto.rs`、`plugin/install_git.rs` 等文件的 `unwrap` 全部位于测试模块，其 allow 与 `lib.rs` 的 `cfg(test)` 豁免重复，可直接删除。
+- **方案**：分三批清理——① 删除零违规文件与测试模块的冗余 allow；② proxy 模块（53 处）；③ settings/plugin/main/其余模块（约 67 处）。对不可失败的场景改用 `unwrap_or_else(PoisonError::into_inner)` 或带不变量说明的 `expect`，并用条目/函数级 `#[expect(clippy::expect_used, reason = "...")]` 收窄豁免；禁止新增大范围 allow。`rewrite.rs` 的固定正则字面量收敛到 `static_regex()` 单一 panic 点；bin target 使用自己的 `cfg_attr(test, allow(...))`，不依赖 `lib.rs`。
+- **进展**：三批已在 `opt/f4-proxy` 完成（生产代码整文件 allow 为 0，测试专用豁免仅剩 `lib.rs` / `main.rs` 的 `#![cfg_attr(test, allow(...))]`）；改动只替换 panic 表达式与豁免范围，行为零变化。
+- **验收**：生产代码整文件 allow 为 0；CI 对新增 `unwrap` 报警——`ci.yml` 已运行 `cargo clippy --workspace --all-targets -- -D warnings`，workspace lints 已将 `unwrap_used`/`expect_used` 设为 `warn`，二者叠加即为门禁，无需额外配置。
+
+#### F5 · 依赖与供应链治理（P1 / S）
+
+- **证据**：无 Dependabot/Renovate 配置，无 `cargo-deny`/`cargo-audit`；部分 action 已按 SHA 固定（良好），但仍混用 tag。
+- **方案**：启用 Dependabot（cargo + npm + actions）；CI 增加 `cargo-deny`（advisories/licenses/bans）；GitHub Actions 全部固定到 SHA。
+- **验收**：安全公告可在 CI 中发现；依赖升级有自动 PR。
+
+#### F6 · 覆盖率基线（P2 / M）
+
+- **方案**：用 `cargo llvm-cov` 与 `vitest --coverage` 产出报告，先只报告不设门禁；稳定后对核心模块（session/token/workspace）设下限。
+- **验收**：PR 可看到覆盖率变化；核心模块有基线数字。
+
+#### F7 · 测试分层与 flaky 治理（P2 / M）
+
+- **证据**：测试数量充足，但集成测试与前端组件测试共用一个 `test` 命令，缺少快/慢分层；`scripts/repro-*.mjs` 显示曾出现难以复现的问题。
+- **方案**：拆 `test:unit` / `test:integration`；对 flaky 测试打标签并单列；复现脚本沉淀为回归测试后删除。
+- **验收**：主 CI 只跑稳定集；flaky 有 owner 与修复期限。
+
+### G. 可观测性
+
+#### G1 · 结构化请求追踪（P1 / S）
+
+- **证据**：日志调用约 287 处，但没有统一的请求级 span/request id；`tower-http` 已引入，可加 `TraceLayer`。
+- **方案**：为 HTTP/WS 加 `TraceLayer`，span 字段包含 `pane_id`、`tab_id`、`request_id`、`client_ip`；错误日志带同一 `request_id`。
+- **验收**：一次请求的日志可串联；排障不再依赖时间戳猜测。
+
+#### G2 · 指标端点（P2 / M）
+
+- **证据**：无 metrics/prometheus/opentelemetry 依赖；`monitor.rs` 只做主机指标采集。
+- **方案**：可选 feature 暴露 `/metrics`：活跃 PTY/SSH 会话数、WS 连接数（按角色）、事件总线丢弃计数、快照写入耗时、API 5xx 计数。
+- **验收**：关键资源有 gauge/counter；可据此发现慢客户端与泄漏。
+
+#### G3 · 健康检查分层（P2 / S）
+
+- **方案**：区分 liveness（进程存活）与 readiness（配置可读、路由就绪）；发布脚本与 systemd 使用正确探针。
+- **验收**：启动失败不会被误判为健康。
+
+#### G4 · 前端错误上报统一（P2 / S）
+
+- **方案**：统一 `window.onerror` / `unhandledrejection` / Vue `errorHandler` 出口，带上 app 版本与当前 pane 上下文；避免各组件自行 `console.error`。
+- **验收**：前端异常有一个可查询的出口。
+
+### H. 存储与状态边界
+
+#### H1 · 持久化边界文档化（P2 / S）
+
+- **证据**：settings 与 session snapshot 为 JSON 文件，使用原子写（`src/session/snapshot.rs:144` 等），但 `history`、`audit`、`tokens` 各有自己的读写方式。
+- **方案**：写一份"持久化清单"：文件、schema 版本、迁移函数、原子写方式、损坏时的降级策略；统一实现。
+- **验收**：新增持久化数据必须登记；损坏场景有测试。
+
+#### H2 · 是否引入 SQLite 的决策记录（P2 / S）
+
+- **触发条件**（满足任一才考虑）：历史/审计需要跨维度查询；单文件超过 100 MB 或启动读取超过 500 ms；需要事务级一致性。
+- **方案**：先写 ADR 记录触发条件与候选方案，不提前实现。
+- **验收**：ADR 存在；未触发前不引入新数据库依赖。
+
+### I. 协作与治理
+
+#### I1 · `CONTRIBUTING.md`（P1 / S）
+
+- **证据**：仓库无 `CONTRIBUTING.md`；规范散落在 README、PR 模板与 `docs/en/internals/dev-map.md`。
+- **内容**：分支模型（`dev` → `main`）、Conventional Commits、提交信息语言、测试/lint 要求、端口隔离约定（`589xx`）、禁止触碰用户运行实例。
+- **验收**：新贡献者按文档可完成一次 PR。
+
+#### I2 · ADR 目录与模板（P2 / S）
+
+- **方案**：`docs/adr/NNNN-title.md`，模板含 Context / Decision / Consequences / Alternatives；首批记录：双 Router 统一、类型生成方案、SQLite 门槛。
+- **验收**：重大架构决策可在仓库中追溯。
+
+#### I3 · 文档双语 parity 检查（P2 / M）
+
+- **证据**：`docs/zh/internals` 有 7 篇，`docs/en/internals` 有 6 篇（不含本文档）；本文档暂无英文镜像。
+- **方案**：文档站构建时检查 zh/en 文件集合差异；允许显式 `translation-pending` 标记。
+- **验收**：差异可见，不再靠人工记忆。
+
+#### I4 · 评审清单与 CODEOWNERS（P2 / S）
+
+- **方案**：PR 模板加入清单：契约是否生成、是否新增整文件 allow、是否跑前端测试、是否更新文档；添加 `CODEOWNERS`（即使当前只有一人，也固定责任边界）。
+- **验收**：PR 模板可勾选；关键目录有 owner。
+
+#### I5 · 降低 bus factor（P2 / 持续）
+
+- **证据**：1326/1615 次提交来自单一作者。
+- **方案**：模块 owner 表 + "第二读者"评审；把 `dev-map.md` 从 worktree 临时简报升级为长期架构导览（去掉机器特定路径）。
+- **验收**：每个核心模块至少有一名非原作者能独立改动并评审。
+
+---
+
+## 4. 分阶段路线图
+
+> 每个阶段结束必须满足退出条件；未满足不进入下一阶段。
+
+### Phase 0 · 护栏（约 2–3 天）
+
+| 项 | 内容 |
+| --- | --- |
+| 包含 | F1、F2、F3、A2、I1 |
+| 目标 | 让现有纪律变成 CI 门禁，不改业务代码 |
+| 退出条件 | Linux CI 跑 ESLint + 前端单测 + workspace clippy/test；lint 策略统一；CONTRIBUTING 合并 |
+| 风险 | 存量 lint 失败可能较多，先按目录临时忽略并登记退出计划 |
+
+### Phase 1 · 契约与状态模型（约 1 周）
+
+| 项 | 内容 |
+| --- | --- |
+| 包含 | C2、D1、D2、D4 |
+| 目标 | 布局、tab、WS 消息成为强类型单一真相源；错误响应统一 |
+| 退出条件 | 生成物进入仓库且 CI 校验无 diff；前端手写镜像删除；错误 schema 稳定 |
+| 依赖 | 无（可与 Phase 0 并行） |
+
+### Phase 2 · 组合根与路由收敛（约 2–3 周）
+
+| 项 | 内容 |
+| --- | --- |
+| 包含 | A1、B1、B2、B3、C1、C4、F4 |
+| 目标 | 一个路由真相源、具名依赖注入、SessionManager 拆分、unwrap 收口 |
+| 退出条件 | 双 Router 合并；`build_router` 唯一；tuple extractor 为 0；SessionManager 拆为 4 个组件 |
+| 依赖 | Phase 1 的强类型布局 |
+| 风险 | 最高。B1 与 C1 必须分 PR、分批迁移；每批保持测试全绿 |
+
+### Phase 3 · 前端结构（约 2–4 周，可与 Phase 2 并行）
+
+| 项 | 内容 |
+| --- | --- |
+| 包含 | E1、E2、E3、E4 |
+| 目标 | 服务层唯一出口；巨型文件下降；状态归类有规则 |
+| 退出条件 | 裸 `fetch` 仅存在于 `api/client.ts`；> 1000 行文件清单缩减 ≥ 50%；新增文件 ≤ 800 行 |
+| 依赖 | Phase 1 生成类型 |
+
+### Phase 4 · 可观测性与治理（持续）
+
+| 项 | 内容 |
+| --- | --- |
+| 包含 | G1–G4、H1–H2、I2–I5、F5–F7 |
+| 目标 | 排障可追踪、依赖可治理、决策可追溯 |
+| 退出条件 | 请求日志可串联；`/metrics` 可用；ADR 与文档 parity 检查上线 |
+
+---
+
+## 5. 度量与验收
+
+| 指标 | 当前基线 | 目标 | 采集方式 |
+| --- | --- | --- | --- |
+| 后端 Router 表数量 | 2 份手工拷贝（路径集合当前一致，各 143 条） | 1 份 builder + 显式 override | 代码审查 + parity 测试 |
+| tuple `FromRef` 数量 | 大量（34 个 impl 中含多个 tuple） | 0 | `grep` + clippy 自定义检查 |
+| 布局类型 | `serde_json::Value` | 强类型枚举 + 版本迁移 | 代码审查 |
+| 跨端类型来源 | 手写双份 | 生成物 + CI 无 diff | CI |
+| 前端裸 `fetch` | 11 处 | 仅 `api/client.ts` | ESLint 规则 |
+| ESLint 在 CI | 否 | 是（必需检查） | CI 配置 |
+| 前端单测在 Linux CI | 否 | 是（必需检查） | CI 配置 |
+| Rust workspace 检查 | Linux 仅根包 | `--workspace --all-targets` | CI 配置 |
+| 整文件 `unwrap` allow | 35 个（33 个非测试；v0.3 修正，v0.2 漏计 9 个多行写法） | 0（测试除外；`opt/f4-proxy` 已达成） | `grep` + CI `-D warnings` |
+| > 1000 行前端文件 | 7 个（最大 2552） | 清单缩减 ≥ 50% | 脚本统计 |
+| 依赖安全扫描 | 无 | `cargo-deny` + Dependabot | CI |
+| 请求可追踪 | 无 request id | 全链路 `request_id` | 日志抽查 |
+
+---
+
+## 6. 风险与非目标
+
+| 风险 | 缓解 |
+| --- | --- |
+| 双 Router 合并引发桌面端回归 | 先迁移路由表到共享 builder，保留 desktop-only 叠加；每次只合并一个域；用 parity + 冒烟测试 |
+| 类型生成增加构建复杂度 | 生成物提交仓库，CI 只做一致性校验；生成器升级单独 PR |
+| SessionManager 拆分引入并发 bug | 先补并发测试与锁序检查（C3），再拆；按组件分批，不一次性移动 |
+| 前端拆分产生大 diff | 只移动代码不改逻辑；先补特征测试；单个 PR 只拆一个文件 |
+| 质量门一次性变严阻塞发布 | 存量按目录临时忽略并设退出日期；新代码立即生效 |
+
+**非目标**：重写、换框架、引入数据库、为抽象而抽象、在本阶段做性能优化。
+
+---
+
+## 7. 需要保留的现有设计
+
+以下设计已经在正确方向上，重构时不应回退：
+
+- **pane 统一抽象与递归布局树**（`frontend/src/types/pane.ts`）：产品形态与前端实现一致。
+- **事件总线的语义声明**（`docs/en/internals/event-bus.md:218`）：明确不保证投递/顺序、要求消费者幂等——比"假装可靠"更成熟。
+- **token 的 capability + 路径级 scope**（`src/token.rs:77`、`check_path_scope`）。
+- **原子写与"恢复失败不阻塞启动"**（`src/session/snapshot.rs` 文件头注释）。
+- **契约型测试**：`tests/router_parity.rs`、`tests/token_scope.rs`、`tests/asset_hash_invariant.rs`。
+- **settings 版本迁移框架**（`src/settings/io.rs:102`）：应作为其他持久化数据的模板。
+- **发布流水线**：签名、公证、glibc 下限、架构校验、版本一致性校验。
+
+---
+
+## 8. 实施进展
+
+> 本节记录已落地的变更，基线数字以 `dev` 实测为准；未列出的项目仍按第 3 节计划执行。
+
+### 2026-12-04 · 第一轮（Phase 0 + 设计预研）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| F1 ESLint 进 CI | 完成 | `.github/workflows/ci.yml` 的 frontend job |
+| F2 前端单测进 Linux CI | 完成（Node 20：295 files / 2824 tests） | 同上 |
+| F3 Rust 检查覆盖 workspace | 完成 | `cargo clippy/test --workspace --all-targets` |
+| A2 workspace lint 统一 | 完成 | `[workspace.lints]`，三包继承 |
+| I1 / I2 / I4 治理文档 | 完成 | `CONTRIBUTING.md`、`CODEOWNERS`、`docs/adr/` |
+| C2 / D1 设计 | 完成，待拍板 | `typed-pane-layout-design.md`、`type-generation-design.md` |
+
+### 2026-12-04 · 第二轮（F4 + B1 第一刀）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| F4 整文件 unwrap/expect 豁免 | **35 → 0**（生产代码，v0.4 更正） | 此行原记为“26 → 1”，是基于单行 grep 的少算；最终数字见下方“CI 回归修复”一节的复核结果 |
+| F4 生产代码 lint | 通过 | `cargo clippy --workspace --all-targets -- -D warnings` |
+| B1 ADR | Accepted（v0.4 更正，原记为 Proposed） | `docs/adr/0001-unified-router.md` |
+| B1 tabs domain | 完成（16 条路由） | `src/tabs/router.rs`；两端 `.merge(tabs::router())` |
+| B1 workspace domain | 完成（26 条路由，含 512 MiB / 2 GiB body limit） | `src/workspace/router.rs`；两端 `.merge(workspace::router())` |
+| B1 settings domain | 完成（10 条路由；`/api/settings` 保持 host-local） | `src/settings/router.rs`；两端 `.merge(settings::router())` |
+| B1 templates domain | 完成（3 条路由） | `src/templates/router.rs`；两端 `.merge(templates::router())` |
+| B1 sessions domain | 完成（6 条路由，含 `/api/input`） | `src/openapi.rs`；两端 `.merge(openapi::router())` |
+| B1 plugins domain | 完成（30 条路由，64 MiB 组保持嵌套） | `src/plugin/router.rs`；两端 `.merge(plugin::router())` |
+| B1 proxy / preview / relay | 完成（8 条路由） | `src/proxy/router.rs`；两端 `.merge(proxy::router())` |
+| B3 parity 测试 | 重写 | 断言共享 builder 与 `HOST_ONLY` / `HANDLER_OVERRIDES` |
+
+### 2026-12-04 · 第三轮（C2 + D1 第一切片）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| C2 强类型布局 | 第一切片完成 | `src/session/pane_layout.rs`；快照 v2；旧 v1 数据可读；未解析布局原样保留 |
+| C2 损坏快照隔离 | 完成 | 解析失败改为 `session.json.corrupt-<ts>`，不再删除 |
+| C2 写入入口校验 | 完成 | REST `PUT /api/tabs/:id/layout` 对无法解析的布局返回 400；WS `update_layout` / `create_tab` 忽略并记录。只校验结构，存储的仍是客户端提交的原始 JSON |
+| C2 类型化树操作 | 已实现并经差分验证，调用点未切换 | `PaneLayout::{leaves, terminal_leaves, remove, insert_leaf, insert_subtree, …}`；12 个 golden 样本 + 434 次与旧 JSON 实现的并排比较。运行时行为未变 |
+| C2 写操作切换到类型化 | 完成 | `layout.rs` 的 4 个写函数转发到 `PaneLayout`，调用点未改；解析不了的布局回退到保留的 JSON 写法。写接口返回的布局经过归一化（已写入 API 文档） |
+| C2 `tab_layouts` 类型化 | 完成 | `DashMap<String, TabLayoutEntry>`，字段 crate 私有，外部读取全部经访问器；管理器里不再有字符串键取值。顺带修复：关闭 pane 不再丢失 tab 标题；`GET /api/sessions` 的 `tab_id` 不再恒为 `null` |
+| D1 类型生成 | 完成 sync WS 契约 | `ts-rs` + `scripts/gen-types.sh`；已导出 `PaneLayout`、`TabInfo`、`ClientMsg`、`SizeClaim`、`SyncMsg` 及其依赖（`Workspace`、`Severity`、`StateDelta`、`Snapshot`、`MarkReadResult` 等）到 `frontend/src/types/generated/`；CI 校验重新生成无 diff |
+| D1 生成目录 lint | 按决策关闭 | ESLint / Prettier 忽略 `src/types/generated` |
+| D4 sync 套接字枚举缺口 | 完成 | `ssh_auth_prompt` 原先由 `src/ws/sync.rs` 手写 JSON 发送、不在 `SyncMsg` 内；已改为类型化变体，并用测试固定 wire 形状 |
+
+#### D1 对比出的前端镜像漂移（`frontend/src/types/protocol.ts`）
+
+生成物与手写镜像逐项对比的结果，是前端切换到生成物时的工作清单：
+
+| 漂移 | 手写镜像 | wire 事实（生成物） | 性质 |
+| --- | --- | --- | --- |
+| `process_exited`、`command_finished` | 未出现在 `SyncServerMsg` 联合中 | 服务端会广播这两个变体 | 类型缺失；前端当前忽略，无行为影响 |
+| `notify.sourcePaneId` | 字段不存在 | `sourcePaneId?: string` | 类型缺失；归因字段无法被类型化消费 |
+| `mission_control_toggled` / `selection_changed` / `mc_snapshot` 的 `selected_*` | `?: string` | `string \| null`（总是发送） | 类型偏松；前端 `!== undefined` 守卫恒真，行为正确 |
+| `tab_created` 的 `layout`、`cwd` | `?: any`、`?: string` | 总是发送（`layout: unknown`、`cwd: string \| null`） | 类型偏松 |
+| `open_file_viewer.title` | `?: string` | `string \| null` | 类型偏松 |
+| `pane_delta.severity` | `string \| null` | `Severity \| null` | 类型偏松 |
+
+### 待办
+
+1. F4 已完成（v0.4 复核）：`src/`、`src-tauri/src`、`cli/src` 的生产代码整文件 `unwrap`/`expect` 豁免均为 0，仅剩 4 处限定在 `cfg(test)` 的豁免。复核方法见“CI 回归修复”一节；此前的“26 → 1 → 0”是单行 grep 的少算，曾两次被误报为完成。
+2. B1 迁移顺序已走完（tabs / workspace / settings / templates / sessions / plugins / proxy）。仍有约 24 条相同路径未纳入 builder（workspace_mgmt、history / notify / events、sessions extended、ws 等）；auth / token / info / static 按设计保留 host-local。
+3. C2 剩余：第 6 步清理（删除 `ensure_leaf_kind`、前端的归一化兜底）和第 5 步后半（消息里的 `layout` 字段强类型、前端改用生成类型）。各步骤状态与切换约束见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
+4. D1 剩余：终端 WS 下行 `ServerMsg<'a>` 含生命周期，需先 spike 再决定导出范围；前端 `protocol.ts` 按上表切换到生成物，并用 `vue-tsc` 验证收窄后的类型。
+5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
+
+### 2026-12-04 · CI 回归修复
+
+推送 `dev` 后 CI 失败。每修好一层就露出下一层，前后共六个问题，均已修复：
+
+| 问题 | 成因 | 修复 |
+| --- | --- | --- |
+| Windows CI：`dinotty-desktop` 6 处 pedantic 错误 | A2 把 lint 策略扩到 `src-tauri`，但 `cfg(windows)` 代码在 macOS 开发机上不参与编译，本地验证覆盖不到 | `477106ef`：`autostart`、`pointer_state`、`window_actions`；其中 `window_actions` 的 `used_underscore_binding` 同样影响 Linux |
+| Linux CI：前端 `vite build` 堆内存溢出（既有） | Mermaid 使模块图膨胀，默认约 2 GB 的 V8 堆不够；`windows-ci.yml` 与 `package.yml` 早已设置 `--max-old-space-size=4096`，仅 `ci.yml` 遗漏。至少自 2026-11-15 起在 `main`/`dev` 间歇出现，且会让后端 job 整体被跳过 | `394517fc`：`ci.yml` Build 步骤对齐 |
+| F4 被误报为完成：仍有 3 个生产文件带整文件豁免 | `attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 用多行 `#![allow(...)]`，`expect_used` 混在其他 lint 里；单行 grep 看不到。模块级豁免还掩护了子模块里的 9 处 `expect` | `eac966da`：移除豁免；9 处均为有说明的不变量，保留 panic 并改为条目级 `#[expect]`，行为零变化 |
+| Linux CI：后端 job 在 `glib-sys` / `gobject-sys` 处构建失败 | F3 把检查扩到 `--workspace` 后包含 `dinotty-desktop`，它在 Linux 上需要 GTK/WebKit 开发包，托管 runner 没有。此前一直被 build OOM 挡住，没有机会暴露 | `23ec8a41`：后端 job 先安装依赖，清单是 `package.yml` 对应步骤的编译期子集 |
+| Linux CI：`autostart.rs` 3 处 pedantic 错误 | Linux 专属代码：两处在纯 Linux 模块（`Result` 上用了 `.ok().is_some_and`），一处在 `cfg(any(target_os = "linux", test))` 函数里——macOS 只在测试构建中编译它，而测试构建豁免 `expect`，本机无法发现 | `06308c90`：改用 `is_ok_and`；绑定已校验的 `&str`，不可达分支返回同一错误 |
+| 关闭一个 pane 会改写并广播所有其他 tab（`e46bbc6b` 引入） | 写操作转发到类型化实现后，无变化的移除也返回归一化布局；而清理逻辑靠比较输入与输出判断 tab 是否变化。CI 全绿，因为没有测试覆盖这个场景 | 无变化的写操作原样返回输入；三个测试在修复前失败、修复后通过，其中包括一个管理器层面的回归测试 |
+
+**F4 最终数字**（多行感知的统计，范围 `src/`、`src-tauri/src`、`cli/src`）：
+
+| | 生产代码整文件豁免 | 仅 `cfg(test)` |
+| --- | --- | --- |
+| 基线 `6cbc3d4b` | 35（全部在 `src/`） | 4 |
+| 当前 `dev` | **0** | 4（三个 crate 的 `lib.rs` / `main.rs`） |
+
+**验证边界**：本机为 macOS，没有 Windows MSVC 工具链，也没有 GTK/WebKit 与 musl 交叉编译所需的 C 工具链（`ring` 无法为 musl 构建），平台专属代码只能靠 CI 验证。macOS 上看不见三类代码：`cfg(windows)` 与 `cfg(target_os = "linux")` 的项整段不编译；`cfg(any(target_os = "linux", test))` 的项只在测试构建里编译，而测试构建豁免 `unwrap` / `expect`；模块级 `#![allow]` 会掩护整个子模块树。对 Linux 专属代码做过的人工审查漏掉了上述 3 处，人工审查不能替代 CI。
+
+**结果**：Windows CI 在 `87f29d3b` 全部通过；Linux CI 在 `1f026f12` 全部通过（fmt、clippy、全 workspace 测试、类型生成物校验）。此后改动 lint 策略或平台专属代码，以这两个 workflow 的结果为准。
+
+---
+
+## 附录 A：证据索引
+
+| 编号 | 证据 |
+| --- | --- |
+| A1 | `src/app_state.rs:21`（AppState）；34 个 `impl FromRef<AppState>` |
+| A2 | `Cargo.toml:95`（`[lints.clippy]` 仅根包）；无 `[workspace.lints]` |
+| B1 | `src/main.rs` 与 `src-tauri/src/embedded_server/router.rs:45`（各 143 条、路径集合一致）；`router.rs` 的 "Keep in sync" 注释；`tests/router_parity.rs:1-12`（128/121 已过时） |
+| B2 | `src/main.rs` 中 `.nest(` 数量为 0 |
+| C1 | `src/session/manager.rs:86`、`:103-106` |
+| C2 | `src/session/snapshot.rs:54`；`frontend/src/types/pane.ts:88`、`:151`；`src/` 中 161 处 `serde_json::Value` |
+| C4 | `src/settings/io.rs:102`；`src/session/snapshot.rs:23` |
+| D1 | 无类型生成依赖；`src/openapi.rs` 为会话 handler，非 OpenAPI spec |
+| D2 | `src/openapi.rs:17`；`src/tabs/service.rs:19`；`src/workspace/viewer.rs:48` |
+| D4 | `src/ws/types.rs`；`src/ws/sync.rs`（1201 行）；`frontend/src/composables/useSyncWebSocket.ts`（958 行） |
+| E1 | `useTerminal.ts` 2552；`OutlinePanel.vue` 1618；`GeneralTab.vue` 1573；`useAppCore.ts` 1556；`PluginsTab.vue` 1425；`TabBar.vue` 1276；`TerminalPane.vue` 1271 |
+| E2 | 30 个 `export async function api*`；11 处裸 `fetch(`；`frontend/src/composables/apiBase.ts:341` |
+| E3 | `useAppCore.ts:629` 与 `useDetachedTab.ts:135` 重复 `genPaneId` |
+| F1 | `frontend/eslint.config.js` 存在；workflow 中无 ESLint |
+| F2 | `ci.yml:34-39` 仅 type check + build；`windows-ci.yml:100` 才跑 `pnpm test` |
+| F3 | `ci.yml:71`、`:74` 未带 `--workspace` |
+| F4 | `src/` 1428 处 `unwrap`/`expect`；基线 35 个生产文件带整文件 allow，另有 4 个仅测试文件（v0.4 多行感知复核；此前记为 26 是单行 grep 的少算）；热点：`proxy/relay.rs` 45、`proxy/mod.rs` 25、`proxy/external.rs` 22 |
+| F5 | 无 Dependabot 配置；无 cargo-deny/cargo-audit |
+| G1 | `tower-http` 已依赖；无 `TraceLayer` |
+| G2 | 无 metrics 依赖；`src/monitor.rs` 仅主机指标 |
+| I3 | `docs/zh/internals` 7 篇 vs `docs/en/internals` 6 篇（不含本文档） |
+| I5 | 1326/1615 次提交来自单一作者 |
+
+## 附录 B：术语
+
+| 术语 | 含义 |
+| --- | --- |
+| 组合根（Composition Root） | 应用启动时装配所有依赖的地方，本项目为 `src/main.rs` 与 `src-tauri/src/embedded_server/` |
+| Strangler | 新旧实现并存、逐块替换、最后删除旧实现的迁移模式 |
+| 契约测试 | 验证跨模块/跨端接口形状与不变量的测试，而非验证具体业务输出 |
+| ADR | Architecture Decision Record，记录架构决策及其后果 |
+| P0/P1/P2 | 本文件第 2.2 节定义的优先级 |

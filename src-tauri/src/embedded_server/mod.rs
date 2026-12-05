@@ -55,6 +55,10 @@ pub fn bind_listener(port: u16) -> std::io::Result<std::net::TcpListener> {
     Ok(listener)
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "startup sequence keeps listener, auth, monitor and router wiring in one ordered block"
+)]
 pub fn run_server(
     listener: std::net::TcpListener,
     manager: Arc<SessionManager>,
@@ -76,7 +80,13 @@ pub fn run_server(
                 return;
             }
         };
-        let local_port = listener.local_addr().expect("bound listener").port();
+        let Ok(local_addr) = listener.local_addr() else {
+            tracing::error!(
+                "Bound embedded server listener has no address; notifications disabled"
+            );
+            return;
+        };
+        let local_port = local_addr.port();
         auth::set_session_cookie_port(local_port);
         manager.set_notify_port(local_port);
         let monitor_state = MonitorState::new(Arc::clone(&manager.sync_clients));
@@ -222,8 +232,10 @@ pub fn run_server(
         let app = router::build_router(state);
 
         tracing::info!("Embedded server listening on http://0.0.0.0:{}", local_port);
-        axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
-            .await
-            .unwrap();
+        if let Err(error) =
+            axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await
+        {
+            tracing::error!("Embedded server stopped: {error}");
+        }
     }
 }

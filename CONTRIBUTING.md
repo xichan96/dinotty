@@ -1,0 +1,128 @@
+# Contributing to Dinotty
+
+Thanks for taking the time to contribute. This file is the entry point for
+GitHub: it covers the branch model, commit rules, required checks, and the PR
+flow. For language-specific notes and platform details, see the full guides:
+
+- [English contributor guide](docs/en/getting-started/contributing.md)
+- [中文贡献指南](docs/zh/getting-started/contributing.md)
+
+## Branch model
+
+Dinotty uses a two-branch model:
+
+| Branch | Purpose |
+|--------|---------|
+| `main` | Always stable and releasable. Never open a feature PR against it. |
+| `dev` | Integration branch. **All pull requests target `dev`.** |
+
+Start every change from an up-to-date `dev`:
+
+```bash
+git checkout dev
+git pull origin dev
+git checkout -b feat/your-feature
+```
+
+Branch prefixes: `feat/`, `fix/`, `docs/`, `refactor/`, `chore/`, `test/`.
+Promotion from `dev` to `main`, version bumps, and tags are maintainer tasks;
+see the [releasing guide](docs/en/getting-started/releasing.md).
+
+## Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+<type>(optional scope): <short summary>
+
+[optional body]
+
+[optional footer]
+```
+
+Common types: `feat` / `fix` / `docs` / `refactor` / `chore` / `style` / `test`.
+Keep the summary imperative and under ~72 characters, and keep each commit to
+one logical change.
+
+**Do not add assistant attribution to commits.** Contributions made with AI
+assistance are welcome, but commit messages must not contain `Co-Authored-By`
+trailers naming an assistant, or "Generated with Claude"/similar attribution.
+Commit as the human contributor responsible for the change.
+
+## Required checks
+
+Run the relevant checks before opening a PR. CI uses Node.js 20 and stable Rust.
+
+### Frontend
+
+Use **pnpm**, not `npx`:
+
+```bash
+cd frontend
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm exec vue-tsc --noEmit
+pnpm test
+```
+
+If you run on a newer local Node.js than CI's Node 20, a few vitest files may
+fail for environment reasons. Report them in the PR instead of skipping or
+deleting tests.
+
+### Rust
+
+```bash
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --all-targets
+```
+
+### Docs
+
+If you change documentation, make sure the site still builds:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm docs:build
+```
+
+Keep `docs/zh/` and `docs/en/` paired pages in sync. Architecture decisions go
+through an [ADR](docs/adr/README.md).
+
+## Isolated local instances (worktrees and ports)
+
+Never start, stop, restart, or send requests to a Dinotty instance you did not
+start. In particular, do **not** touch the maintainer/user instance on port
+**8999**.
+
+- Use a dedicated port in the **589xx** range for manual testing.
+- Isolate settings, tokens, and session state with `DINOTTY_CONFIG_SUFFIX`.
+- Give every parallel task its own port and config suffix; do not reuse another
+  contributor's or agent's instance.
+- Clean up the tab/process you created when you are done.
+
+```bash
+DINOTTY_CONFIG_SUFFIX=-my-test DINOTTY_TOKEN=<random> \
+  ./target/debug/dinotty-server --port 58901
+```
+
+When working in parallel, use `git worktree` instead of checking out multiple
+branches in one directory.
+
+## Pull request flow
+
+1. Branch from `dev` and keep the change focused; avoid unrelated refactors.
+2. Open the PR against `dev` and fill in the PR template checklist.
+3. Ensure CI passes: frontend build/type-check, Rust `fmt`/`clippy`/`test`.
+4. Address review from the owners listed in [`.github/CODEOWNERS`](.github/CODEOWNERS).
+5. Use a Conventional Commit-style PR title; the maintainer squash-merges.
+
+If a change touches request/response shapes, update the Rust and TypeScript
+sides together, including contract tests. Do not introduce file-wide
+`#![allow(...)]` attributes without explaining why in the PR.
+
+## Questions
+
+Bug reports and feature requests are welcome via
+[GitHub Issues](https://github.com/xichan96/dinotty/issues), in Chinese or
+English.

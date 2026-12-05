@@ -356,9 +356,16 @@ impl NotificationBroadcast {
                         }
                         IngestGateResult::Accepted => {
                             if let Some(ref pane_id) = pane_id {
-                                if !(pane_is_live.take().expect("liveness closure used once"))(
+                                // The liveness probe is a `FnOnce`; this branch
+                                // is the only place that takes it.
+                                #[expect(
+                                    clippy::expect_used,
+                                    reason = "the liveness probe is a `FnOnce` consumed here and nowhere else"
+                                )]
+                                let live = pane_is_live.take().expect("liveness closure used once")(
                                     pane_id,
-                                ) {
+                                );
+                                if !live {
                                     ProducerOutcome::NotFound
                                 } else {
                                     let (event_seq, delta) =

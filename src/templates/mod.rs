@@ -7,8 +7,11 @@
 
 pub mod apply;
 pub mod handlers;
+mod router;
 pub mod store;
 pub mod types;
+
+pub use router::router;
 
 pub use apply::apply_template;
 pub use handlers::{

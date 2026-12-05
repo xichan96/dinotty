@@ -76,7 +76,8 @@ const zhSidebar = [
           { text: 'Token 权限系统', link: '/zh/internals/token-system' },
           { text: '审计与 Webhook', link: '/zh/internals/audit-webhook' },
           { text: '游离终端窗口（设计稿）', link: '/zh/internals/detached-terminal-window' },
-          { text: '独立文件查看器（设计稿）', link: '/zh/internals/standalone-file-viewer' }
+          { text: '独立文件查看器（设计稿）', link: '/zh/internals/standalone-file-viewer' },
+          { text: '架构优化路线图', link: '/zh/internals/architecture-optimization-roadmap' }
         ]
       },
       { text: '贡献指南', link: '/zh/getting-started/contributing' },

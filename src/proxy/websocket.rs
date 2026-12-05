@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 use axum::{
     body::Body,
     extract::{
@@ -13,6 +12,10 @@ use tokio_tungstenite::tungstenite;
 use tungstenite::client::IntoClientRequest;
 
 #[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::expect_used,
+    reason = "static responses, copied client header names and visible-ASCII protocol values cannot be invalid"
+)]
 /// `inject_headers` are added to the upstream handshake after the client's own
 /// headers are forwarded, so they win on conflict. The relay uses this to
 /// present the roster's `Authorization` to the upstream - the credential the
@@ -29,13 +32,13 @@ pub async fn proxy_websocket(
     let conn_ip = req
         .extensions()
         .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
-        .map_or_else(|| "127.0.0.1".parse().unwrap(), |ci| ci.ip());
+        .map_or_else(|| std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), |ci| ci.ip());
     let real_ip = crate::auth::real_client_ip(req.headers(), conn_ip, trusted_proxies);
     if !crate::auth::check_ws_origin(req.headers(), allowed_origins, real_ip, trusted_proxies) {
         return Response::builder()
             .status(StatusCode::FORBIDDEN)
             .body(Body::from("origin not allowed"))
-            .unwrap();
+            .expect("a static status and body cannot fail to build");
     }
 
     let protocols: Vec<String> = req
@@ -72,7 +75,7 @@ pub async fn proxy_websocket(
             return Response::builder()
                 .status(StatusCode::BAD_REQUEST)
                 .body(Body::from(format!("WebSocket upgrade failed: {e}")))
-                .unwrap();
+                .expect("a static status and body cannot fail to build");
         }
     };
 
@@ -92,15 +95,19 @@ pub async fn proxy_websocket(
         for (name, value) in &forward_headers {
             if let Ok(v) = value.parse() {
                 request.headers_mut().insert(
-                    axum::http::header::HeaderName::from_bytes(name.as_bytes()).unwrap(),
+                    axum::http::header::HeaderName::from_bytes(name.as_bytes())
+                        .expect("the name came from the client's own header map"),
                     v,
                 );
             }
         }
         if !protocols.is_empty() {
-            request
-                .headers_mut()
-                .insert("Sec-WebSocket-Protocol", protocols.join(", ").parse().unwrap());
+            request.headers_mut().insert(
+                "Sec-WebSocket-Protocol",
+                protocols.join(", ").parse().expect(
+                    "`to_str` only yields visible ASCII, and joining on \", \" keeps it valid",
+                ),
+            );
         }
         // Same-origin `Origin` for the upstream, derived from the `Host` that
         // `into_client_request` set from `upstream_url` — so the two always

@@ -204,17 +204,25 @@ fn status_from_registration(
 }
 
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command extractors are passed by value by the macro"
+)]
 pub fn autostart_status(tray: State<'_, TrayCapabilityState>) -> AutostartStatus {
     status_with_tray(tray_available(&tray.get()))
 }
 
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command extractors are passed by value by the macro"
+)]
 pub fn set_autostart(
     enabled: bool,
     tray: State<'_, TrayCapabilityState>,
     controller: State<'_, AutostartController>,
 ) -> SetAutostartResult {
-    let _guard = controller.0.lock().unwrap_or_else(|error| error.into_inner());
+    let _guard = controller.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let tray_is_available = tray_available(&tray.get());
     let capability = platform::capability(Some(tray_is_available));
     let before = status_from_capability(capability);
@@ -313,7 +321,12 @@ fn encode_desktop_exec(path: &Path) -> Result<String, String> {
         return Err("executable path cannot be represented in a desktop entry".into());
     }
     let mut exec = String::from("\"");
-    for character in path.to_str().expect("validated UTF-8 path").chars() {
+    // `valid_text_path` already guarantees this is `Some`; binding it keeps
+    // the unreachable case on the same error path as the guard above.
+    let Some(path_text) = path.to_str() else {
+        return Err("executable path cannot be represented in a desktop entry".into());
+    };
+    for character in path_text.chars() {
         match character {
             '"' | '\\' | '`' | '$' => {
                 exec.push('\\');
@@ -390,15 +403,16 @@ fn decode_desktop_exec(value: &str) -> Result<PathBuf, String> {
 
 #[cfg(target_os = "windows")]
 mod platform {
+    #[allow(
+        clippy::wildcard_imports,
+        reason = "platform backend reuses the parent module's shared autostart types"
+    )]
     use super::*;
     use std::io;
     use std::os::windows::ffi::OsStrExt;
     use std::path::{Component, Prefix};
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
-    use windows_sys::Win32::System::WindowsProgramming::{
-        DRIVE_CDROM, DRIVE_FIXED, DRIVE_NO_ROOT_DIR, DRIVE_RAMDISK, DRIVE_REMOTE, DRIVE_REMOVABLE,
-        DRIVE_UNKNOWN,
-    };
+    use windows_sys::Win32::System::WindowsProgramming::{DRIVE_FIXED, DRIVE_REMOVABLE};
     use winreg::enums::{HKEY_CURRENT_USER, REG_SZ};
     use winreg::RegKey;
 
@@ -457,6 +471,12 @@ mod platform {
         }
     }
 
+    // The `Result` is the signature every platform module shares; constructing
+    // the Windows backend has nothing that can fail.
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "the return type is the signature shared by every platform backend"
+    )]
     pub(super) fn backend() -> Result<Box<dyn AutostartBackend>, String> {
         Ok(Box::new(WindowsBackend))
     }
@@ -500,17 +520,10 @@ mod platform {
                     warnings,
                 }
             }
-            Some(
-                DRIVE_REMOTE | DRIVE_CDROM | DRIVE_RAMDISK | DRIVE_UNKNOWN | DRIVE_NO_ROOT_DIR,
-            )
-            | None => Capability {
-                package_kind: AutostartPackageKind::WindowsDesktop,
-                candidate: Some(candidate),
-                target_eligible: false,
-                support_reason: Some(AutostartSupportReason::UnstableInstallLocation),
-                warnings,
-            },
-            Some(_) => Capability {
+            // Any other drive type (network, optical, RAM disk, unknown) or a
+            // path whose drive cannot be resolved may disappear under a running
+            // app: registration is offered, but not targeted by default.
+            _ => Capability {
                 package_kind: AutostartPackageKind::WindowsDesktop,
                 candidate: Some(candidate),
                 target_eligible: false,
@@ -535,7 +548,11 @@ mod platform {
         {
             return Err("invalid Windows executable path".into());
         }
-        Ok(format!("\"{}\" {BACKGROUND_ARG}", path.to_str().expect("validated path")))
+        // `valid_text_path` already guarantees `to_str()` is `Some`; bind it
+        // once so the command is built from the text that was validated.
+        let path_text =
+            path.to_str().ok_or_else(|| "invalid Windows executable path".to_string())?;
+        Ok(format!("\"{path_text}\" {BACKGROUND_ARG}"))
     }
 
     fn parse_windows_command(command: &str) -> Result<PathBuf, String> {
@@ -635,6 +652,10 @@ mod platform {
 
 #[cfg(target_os = "macos")]
 mod platform {
+    #[allow(
+        clippy::wildcard_imports,
+        reason = "platform backend reuses the parent module's shared autostart types"
+    )]
     use super::*;
     use plist::{Dictionary, Value};
     use std::ffi::CString;
@@ -822,6 +843,10 @@ mod platform {
 
 #[cfg(target_os = "linux")]
 mod platform {
+    #[allow(
+        clippy::wildcard_imports,
+        reason = "platform backend reuses the parent module's shared autostart types"
+    )]
     use super::*;
     use std::collections::BTreeMap;
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -928,8 +953,8 @@ mod platform {
             && image.metadata().is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
             && appdir.is_absolute()
             && appdir.is_dir()
-            && appdir.canonicalize().ok().is_some_and(|appdir| {
-                current.canonicalize().ok().is_some_and(|current| current.starts_with(appdir))
+            && appdir.canonicalize().is_ok_and(|appdir| {
+                current.canonicalize().is_ok_and(|current| current.starts_with(appdir))
             });
         if !runtime_valid {
             return invalid();
@@ -1055,6 +1080,10 @@ mod platform {
 
 #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
 mod platform {
+    #[allow(
+        clippy::wildcard_imports,
+        reason = "platform backend reuses the parent module's shared autostart types"
+    )]
     use super::*;
 
     pub(super) fn backend() -> Result<Box<dyn AutostartBackend>, String> {

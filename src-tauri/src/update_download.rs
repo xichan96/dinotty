@@ -24,7 +24,7 @@ use tokio::{io::AsyncWriteExt, time::Instant};
 pub const PROGRESS_EVENT: &str = "update-download-progress";
 
 /// Progress is emitted on this cadence at most. `AppHandle::emit` can block when
-/// the WKWebView IPC queue is full (see the note above `spawn_tauri_output_forwarder`
+/// the `WKWebView` IPC queue is full (see the note above `spawn_tauri_output_forwarder`
 /// in `main.rs`), so the per-chunk volume must never reach the IPC queue raw.
 const PROGRESS_INTERVAL: StdDuration = StdDuration::from_millis(250);
 
@@ -193,6 +193,10 @@ pub async fn download_update_asset(
 /// was running. The download command notices within one chunk, removes its
 /// `.part` file, and reports `cancelled`.
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tauri command extractors are passed by value by the macro"
+)]
 pub fn cancel_update_download(state: State<'_, UpdateDownloadState>) -> bool {
     state.cancel.swap(true, Ordering::SeqCst)
 }

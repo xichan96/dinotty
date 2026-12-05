@@ -1,6 +1,4 @@
 #![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
     clippy::too_many_lines,
     clippy::unused_async,
     clippy::needless_pass_by_value,
@@ -213,6 +211,7 @@ pub fn strip_ansi(s: &str) -> String {
 
 // ── POST /api/sessions/:pane_id/run ──
 
+#[expect(clippy::expect_used, reason = "serializing an agent response is infallible")]
 pub async fn sessions_run(
     State(state): State<AgentState>,
     axum::Extension(token_info): axum::Extension<TokenInfo>,
@@ -306,7 +305,11 @@ pub async fn sessions_run(
                     }),
                 );
             }
-            (StatusCode::OK, Json(serde_json::to_value(&resp).unwrap())).into_response()
+            (
+                StatusCode::OK,
+                Json(serde_json::to_value(&resp).expect("serialization is infallible")),
+            )
+                .into_response()
         }
         Err((status, err)) => error_response(status, &err.code, &err.message),
     }
@@ -591,6 +594,7 @@ pub async fn events_ws_handler(
     ws.on_upgrade(move |socket| handle_agent_ws(socket, state)).into_response()
 }
 
+#[expect(clippy::expect_used, reason = "serializing an agent event is infallible")]
 async fn handle_agent_ws(socket: WebSocket, state: AgentState) {
     let (ws_tx, mut ws_rx) = socket.split();
     let (ws_out_tx, mut ws_out_rx) = mpsc::unbounded_channel::<Message>();
@@ -629,7 +633,12 @@ async fn handle_agent_ws(socket: WebSocket, state: AgentState) {
                 "type": "event",
                 "event": event,
             });
-            if evt_ws_out.send(Message::Text(serde_json::to_string(&msg).unwrap())).is_err() {
+            if evt_ws_out
+                .send(Message::Text(
+                    serde_json::to_string(&msg).expect("serialization is infallible"),
+                ))
+                .is_err()
+            {
                 break;
             }
         }
@@ -730,6 +739,10 @@ fn error_response(status: StatusCode, code: &str, message: &str) -> axum::respon
     (status, Json(serde_json::json!({"error": {"code": code, "message": message}}))).into_response()
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "serializing the error payload is infallible, and the response headers are static"
+)]
 fn error_response_with_headers(
     status: StatusCode,
     code: &str,
@@ -743,8 +756,10 @@ fn error_response_with_headers(
     let body = Json(serde_json::json!({"error": {"code": code, "message": message}}));
     builder
         .header("content-type", "application/json")
-        .body(axum::body::Body::from(serde_json::to_string(&body.0).unwrap()))
-        .unwrap()
+        .body(axum::body::Body::from(
+            serde_json::to_string(&body.0).expect("serialization is infallible"),
+        ))
+        .expect("a static status and body cannot fail to build")
 }
 
 #[cfg(test)]

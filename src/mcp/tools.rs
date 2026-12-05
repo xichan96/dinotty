@@ -1,6 +1,4 @@
 #![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
     clippy::too_many_lines,
     clippy::missing_errors_doc,
     clippy::missing_panics_doc,
@@ -464,19 +462,11 @@ impl McpTools {
         let source_pane_id = if let Some(id) = args.get("pane_id").and_then(|v| v.as_str()) {
             id.to_string()
         } else {
-            let tab_val = self
-                .manager
-                .tab_layouts
-                .get(&tab_id)
-                .ok_or_else(|| format!("tab not found: {tab_id}"))?;
-            let pane_id = tab_val
-                .get("active_pane_id")
-                .and_then(|v| v.as_str())
-                .map(String::from)
-                .or_else(|| tab_val.get("layout").and_then(crate::session::first_leaf_id))
-                .ok_or("tab has no panes")?;
-            drop(tab_val);
-            pane_id
+            self.manager
+                .tab_layout_entry(&tab_id)
+                .ok_or_else(|| format!("tab not found: {tab_id}"))?
+                .focus_pane()
+                .ok_or("tab has no panes")?
         };
 
         if !token_info.check_scope("terminal:create", &source_pane_id) {

@@ -55,15 +55,37 @@ const HOST_ONLY: &[(Host, &str)] = &[];
 ///
 /// The markers are the handler expressions each host mounts. Update a row when
 /// the override is removed or the two hosts are unified; do not delete the test.
+///
+/// Some rows carry the same marker on both hosts: the handler *names* coincide
+/// but resolve to different modules. [`SAME_NAMED_HANDLERS`] pins where each
+/// host imports those from, so the expression alone is not taken as proof.
 const HANDLER_OVERRIDES: &[(&str, &str, &str)] = &[
     ("/api/auth", "post(login)", "post(check_auth)"),
+    ("/api/auth/request-code", "post(request_code)", "post(request_code)"),
     ("/api/auth/check", "get(check_auth)", "get(check_auth_session)"),
+    ("/api/auth/logout", "post(logout)", "post(logout)"),
     ("/api/auth/sessions", "get(list_sessions)", "get(list_sessions_handler)"),
     ("/api/auth/sessions/:id", "delete(revoke_session)", "delete(revoke_session_handler)"),
+    ("/api/token-configured", "get(token_configured)", "get(token_configured)"),
+    ("/api/auto-token", "get(auto_token)", "get(auto_token)"),
+    ("/api/token", "get(get_token).put(update_token)", "get(get_token).put(update_token)"),
     ("/api/settings", "put_settings_with_session_ttl", "settings::put_settings"),
     // Static asset responses are built against each host's own embedded
     // `StaticFiles`, so `/logo.png` is intentionally host-local.
     ("/logo.png", "StaticFiles::get", "StaticFiles::get"),
+];
+
+/// Handlers mounted under the same name by both hosts, but imported from
+/// different modules: the server's come from the library's `auth::handlers`,
+/// the desktop app's from its own `handlers.rs`. `(name, server use, desktop
+/// use)` names the `use` block each host has to list the handler in.
+const SAME_NAMED_HANDLERS: &[(&str, &str, &str)] = &[
+    ("request_code", "use auth::handlers::{", "use super::handlers::{"),
+    ("logout", "use auth::handlers::{", "use super::handlers::{"),
+    ("token_configured", "use auth::handlers::{", "use super::handlers::{"),
+    ("auto_token", "use auth::handlers::{", "use super::handlers::{"),
+    ("get_token", "use auth::handlers::{", "use super::handlers::{"),
+    ("update_token", "use auth::handlers::{", "use super::handlers::{"),
 ];
 
 fn repo_root() -> PathBuf {
@@ -189,6 +211,38 @@ fn handler_overrides_keep_their_host_specific_wiring() {
         assert!(
             desktop.contains(desktop_marker),
             "the embedded router no longer mounts `{desktop_marker}` for overridden route `{path}`"
+        );
+    }
+}
+
+/// Whether `source` lists `name` among the items of the `use` block that opens
+/// with `prefix`.
+fn use_block_lists(source: &str, prefix: &str, name: &str) -> bool {
+    let Some((_, after_prefix)) = source.split_once(prefix) else {
+        return false;
+    };
+    after_prefix
+        .split_once("};")
+        .map_or(after_prefix, |(items, _)| items)
+        .split([',', ' ', '\n', '\t'])
+        .any(|item| item == name)
+}
+
+#[test]
+fn same_named_handlers_are_still_imported_from_different_modules() {
+    let (server_path, desktop_path) = host_sources();
+    let server = read(&server_path);
+    let desktop = read(&desktop_path);
+    for (name, server_use, desktop_use) in SAME_NAMED_HANDLERS {
+        assert!(
+            use_block_lists(&server, server_use, name),
+            "src/main.rs no longer imports `{name}` via `{server_use} …`; if both hosts now \
+             share one handler, drop its row from HANDLER_OVERRIDES"
+        );
+        assert!(
+            use_block_lists(&desktop, desktop_use, name),
+            "the embedded router no longer imports `{name}` via `{desktop_use} …`; if both \
+             hosts now share one handler, drop its row from HANDLER_OVERRIDES"
         );
     }
 }

@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 /// `(module path as used by the hosts, source file defining the builder)`.
 const SHARED_BUILDERS: &[(&str, &str)] = &[
     ("ws", "src/ws/router.rs"),
+    ("events", "src/events/router.rs"),
     ("tabs", "src/tabs/router.rs"),
     ("workspace", "src/workspace/router.rs"),
     ("settings", "src/settings/router.rs"),

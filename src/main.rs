@@ -25,11 +25,11 @@ use std::sync::Arc;
 
 use crate::auth::session::SessionStore;
 use crate::auth::verification_code::CodeStore;
-use dinotty_server::file_watcher::FileWatcherState;
 use crate::history::HistoryState;
 use crate::monitor::MonitorState;
 use crate::notification::NotificationBroadcast;
 use crate::session::SessionManager;
+use dinotty_server::file_watcher::FileWatcherState;
 
 mod app_state;
 use app_state::AppState;
@@ -512,8 +512,7 @@ async fn main() {
     let app =
         Router::<AppState>::new()
             .merge(ws::router())
-            .route("/api/notify", post(notification::post_notify))
-            .route("/api/events/emit", post(events::emit_event))
+            .merge(events::router())
             // Open API - public endpoints (session cookie / global Bearer via
             // outer auth_middleware). Single source of truth in `openapi::router`.
             .merge(openapi::router())

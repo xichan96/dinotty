@@ -14,7 +14,6 @@ use dinotty_server::auth;
 use dinotty_server::events;
 use dinotty_server::history;
 use dinotty_server::mcp;
-use dinotty_server::notification;
 use dinotty_server::openapi;
 use dinotty_server::plugin;
 use dinotty_server::proxy;
@@ -74,8 +73,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/workspaces/:id/activate", put(workspace_mgmt::activate_workspace))
         .route("/api/workspaces/active", delete(workspace_mgmt::deactivate_workspace))
         .route("/api/list-dirs", get(workspace_mgmt::list_dirs))
-        .route("/api/notify", post(notification::post_notify))
-        .route("/api/events/emit", post(events::emit_event))
+        .merge(events::router())
         .route("/api/history", get(history::get_history).delete(history::delete_history))
         .route("/api/info", get(server_info))
         .route("/api/update-check", get(update_check::get_update_status))

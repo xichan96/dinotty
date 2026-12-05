@@ -1,0 +1,52 @@
+version: 2
+# Dependabot opens pull requests against the default branch (`dev`) to keep
+# dependencies current; every one of them runs the usual CI, including the
+# dependency audit in dependency-audit.yml.
+#
+# Minor and patch updates are grouped into one pull request per ecosystem, so a
+# quiet week produces a few pull requests rather than dozens. A major update
+# comes on its own, because it needs the changelog read before it is merged.
+
+updates:
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      cargo-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      frontend-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # The docs site at the repository root has its own package.json and lockfile.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      docs-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # Every action is pinned to a commit with its version in a comment, which is
+  # what lets Dependabot propose the next release as a new commit.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      actions-minor-and-patch:
+        update-types: ["minor", "patch"]

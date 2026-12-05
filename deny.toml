@@ -14,8 +14,8 @@
 [advisories]
 version = 2
 # A yanked crate is reported but does not fail the check: a locked build still
-# downloads it, and most of the yanked crates in the lockfile are pinned by the
-# same pre-release SSH stack that the entries below track.
+# downloads it. None is expected. `cargo update -p <crate>` replaces one
+# whenever a compatible release exists.
 yanked = "warn"
 ignore = [
   # ── Tracked: zip 2.4.2 needs the 9.x major upgrade ───────────────────────
@@ -31,12 +31,4 @@ ignore = [
   { id = "RUSTSEC-2026-0429", reason = "zip 2 -> >=9.0.0: extract aborts on a symlink entry with a large declared size" },
   { id = "RUSTSEC-2026-0545", reason = "zip 2 -> >=9.0.0: AES entries are returned without their authentication code being checked" },
   { id = "RUSTSEC-2026-0548", reason = "zip 2 -> >=9.0.5: entry names can differ between the local header and the central directory" },
-
-  # ── Tracked: the SSH stack is on pre-release versions ────────────────────
-  # `russh 0.62` pins pre-release releases of ssh-key, rsa, ed25519-dalek and
-  # the curves. Every entry here goes away with its upgrade.
-  { id = "RUSTSEC-2026-0492", reason = "russh 0.62 -> >=0.63.1: client Handler callbacks run for channels the client never opened" },
-  { id = "RUSTSEC-2026-0495", reason = "russh 0.62 -> >=0.65.0: the agent server signs with confirm-constrained keys without Agent::confirm" },
-  { id = "RUSTSEC-2023-0071", reason = "rsa 0.10.0-rc.18 -> >=0.10.0, via russh: Marvin timing attack" },
-  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 5.0.0-rc.1 -> >=5.1.0, via russh and ed25519-dalek 3.0.0-rc.1. AVX-512 backend only, so x86_64 CPUs that support it" },
 ]

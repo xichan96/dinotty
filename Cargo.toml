@@ -70,7 +70,25 @@ flate2 = "1"
 # 而我们只做插件包的常规解压，用不到 lzma/bzip2/zstd/deflate64。
 zip = { version = "2", default-features = false, features = ["deflate"] }
 libc = "0.2"
-russh = { version = "0.62", default-features = false, features = ["flate2", "ring", "rsa"] }
+# `default-features = false` only swaps the crypto provider: everything the
+# default enables is listed here, with `ring` in place of `aws-lc-rs`. `ring`
+# is the provider rustls already uses, so no other native code comes in.
+russh = { version = "0.66", default-features = false, features = [
+    "flate2",
+    "ring",
+    "rsa",
+    "cipher-aes-cbc",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "hash-sha1",
+    "kex-dh",
+    "kex-ecdh",
+    "kex-mlkem",
+    "kex-mlkem-nistp",
+    "key-ecdsa",
+    "key-encryption",
+    "key-mldsa",
+] }
 russh-sftp = "2.3"
 zeroize = { version = "1", features = ["derive"] }
 base64 = "0.22"

@@ -4,20 +4,28 @@
 # The `typegen` feature is not part of production builds; ts-rs writes the
 # files during `cargo test --lib export_bindings`.
 #
-# The output directory is rebuilt from scratch: files left over from an
-# earlier run are removed first, so a type that is no longer exported does not
-# linger. The result is always exactly one fresh generation. `index.ts` is
-# hand-written (the barrel) and is kept.
+# Usage: gen-types.sh [OUTPUT_DIR]
+#
+# The output directory ends up holding exactly one fresh generation: files
+# left over from an earlier run are removed, so a type that is no longer
+# exported does not linger. The hand-written barrel, index.ts, is kept.
+#
+# The generation runs in a scratch directory first and is copied over only
+# when it succeeds, so a failed build leaves the previous files untouched.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+out="${1:-frontend/src/types/generated}"
+
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
 
 # ts-rs writes each type to <base>/<export_to>, where <base> is
 # TS_RS_EXPORT_DIR or ./bindings by default. Keep the suffix in step with the
 # `export_to` attributes on the Rust types.
-out="${TS_RS_EXPORT_DIR:-./bindings}/../frontend/src/types/generated"
+TS_RS_EXPORT_DIR="$scratch/bindings" cargo test --lib --features typegen export_bindings
+fresh="$scratch/frontend/src/types/generated"
 
 mkdir -p "$out"
 find "$out" -type f -name '*.ts' ! -name 'index.ts' -delete
-
-cargo test --lib --features typegen export_bindings
+cp "$fresh"/*.ts "$out"/

@@ -20,12 +20,11 @@ generated="frontend/src/types/generated"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 
-# ts-rs resolves each `export_to` against TS_RS_EXPORT_DIR. The default base
-# directory is ./bindings, which is what puts the files in $generated.
-TS_RS_EXPORT_DIR="$scratch/bindings" bash scripts/gen-types.sh
+# Generate into the scratch area instead of the repository.
+bash scripts/gen-types.sh "$scratch/fresh"
 
 # -x keeps the barrel out of the comparison; diff exits 1 when the trees differ.
-if ! diff -r -x 'index.ts' "$generated" "$scratch/$generated" >&2; then
+if ! diff -r -x 'index.ts' "$generated" "$scratch/fresh" >&2; then
   {
     echo
     echo "Generated TypeScript bindings are stale (< committed, > fresh generation)."

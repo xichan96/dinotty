@@ -9,7 +9,7 @@ use axum::{
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use dinotty_server::agent;
-use dinotty_server::api::clipboard;
+use dinotty_server::api::{clipboard, shells};
 use dinotty_server::auth;
 use dinotty_server::events;
 use dinotty_server::history;
@@ -49,12 +49,12 @@ pub fn build_router(state: AppState) -> Router {
         // auth_middleware). Single source of truth in `openapi::router`.
         .merge(openapi::router())
         .route("/api/settings", get(settings::get_settings).put(settings::put_settings))
-        .route("/api/shells", get(dinotty_server::api::shells::get_shells))
-        .route("/api/clipboard", get(clipboard::get_clipboard))
         // Locales, themes, log and background (single source of truth in
         // `settings::router`); `/api/settings` itself stays host-local because
         // its PUT handler differs per host.
         .merge(settings::router())
+        .merge(shells::router())
+        .merge(clipboard::router())
         // Layout templates (single source of truth in `templates::router`).
         .merge(templates::router())
         // Workspace files, uploads, git and search (single source of truth in
@@ -64,9 +64,9 @@ pub fn build_router(state: AppState) -> Router {
         // `workspace_mgmt::router`).
         .merge(workspace_mgmt::router())
         .merge(events::router())
-        .route("/api/history", get(history::get_history).delete(history::delete_history))
+        .merge(history::router())
         .route("/api/info", get(server_info))
-        .route("/api/update-check", get(update_check::get_update_status))
+        .merge(update_check::router())
         .route("/api/auth", post(check_auth))
         .route("/api/auth/request-code", post(request_code))
         .route("/api/auth/check", get(check_auth_session))
@@ -160,7 +160,7 @@ pub fn build_router(state: AppState) -> Router {
         ))
         .layer(middleware::from_fn(
             |req: axum::extract::Request, next: middleware::Next| async move {
-                let is_clipboard = req.uri().path() == "/api/clipboard";
+                let is_clipboard = req.uri().path() == clipboard::ROUTE_PATH;
                 let origin = req
                     .headers()
                     .get(header::ORIGIN)

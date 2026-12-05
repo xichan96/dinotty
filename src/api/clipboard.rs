@@ -2,8 +2,10 @@ use std::sync::Arc;
 
 use axum::{
     body::Body,
-    extract::{Request, State},
+    extract::{FromRef, Request, State},
     http::{header, HeaderMap, HeaderValue, Response, StatusCode, Uri},
+    routing::get,
+    Router,
 };
 use serde::Serialize;
 
@@ -11,6 +13,10 @@ use crate::auth::{constant_time_eq, session::SessionStore, session_cookie_name};
 
 const MAX_CLIPBOARD_BYTES: usize = 256 * 1024;
 const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");
+
+/// The one place the clipboard path is spelled. Both the route and the host
+/// CORS middlewares (which special-case this path) read it from here.
+pub const ROUTE_PATH: &str = "/api/clipboard";
 
 /// Clipboard read failed or is unavailable on this host.
 #[derive(Debug, Clone, Copy)]
@@ -171,6 +177,15 @@ pub async fn get_clipboard(
         Ok(body) => json_response(StatusCode::OK, body),
         Err(_) => error_response(StatusCode::SERVICE_UNAVAILABLE, "clipboard unavailable"),
     }
+}
+
+/// Clipboard route, shared by every host.
+pub fn router<S>() -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+    ClipboardState: FromRef<S>,
+{
+    Router::new().route(ROUTE_PATH, get(get_clipboard))
 }
 
 #[cfg(test)]

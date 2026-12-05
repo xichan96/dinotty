@@ -3,9 +3,10 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 use dinotty_server::{
-    agent, api::clipboard, audit, auth, events, history, mcp, mission_control, monitor,
-    notification, openapi, plugin, proxy, session, settings, tabs, templates, token, update_check,
-    workspace, workspace_mgmt, ws,
+    agent,
+    api::{clipboard, shells},
+    audit, auth, events, history, mcp, mission_control, monitor, notification, openapi, plugin,
+    proxy, session, settings, tabs, templates, token, update_check, workspace, workspace_mgmt, ws,
 };
 
 use axum::{
@@ -53,7 +54,7 @@ async fn dynamic_cors_middleware(
 ) -> Response<Body> {
     let origin =
         req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()).map(str::to_string);
-    let is_clipboard = req.uri().path() == "/api/clipboard";
+    let is_clipboard = req.uri().path() == clipboard::ROUTE_PATH;
 
     let allowed_origins = {
         let s = state.settings.read().await;
@@ -527,12 +528,12 @@ async fn main() {
             .route("/api/token-configured", get(token_configured))
             .route("/api/auto-token", get(auto_token))
             .route("/api/settings", get(settings::get_settings).put(put_settings_with_session_ttl))
-            .route("/api/shells", get(dinotty_server::api::shells::get_shells))
-            .route("/api/clipboard", get(clipboard::get_clipboard))
             // Locales, themes, log and background (single source of truth in
             // `settings::router`); `/api/settings` itself stays host-local
             // because its PUT handler differs per host.
             .merge(settings::router())
+            .merge(shells::router())
+            .merge(clipboard::router())
             // Layout templates (single source of truth in `templates::router`).
             .merge(templates::router())
             // Workspace files, uploads, git and search (single source of truth
@@ -541,9 +542,9 @@ async fn main() {
             // Workspace management (single source of truth in
             // `workspace_mgmt::router`).
             .merge(workspace_mgmt::router())
-            .route("/api/history", get(history::get_history).delete(history::delete_history))
+            .merge(history::router())
             .route("/api/info", get(server_info))
-            .route("/api/update-check", get(update_check::get_update_status))
+            .merge(update_check::router())
             .route("/api/token", get(get_token).put(update_token))
             // Plugin management (single source of truth in `plugin::router`).
             .merge(plugin::router())

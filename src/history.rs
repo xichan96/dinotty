@@ -1,4 +1,9 @@
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{
+    extract::{FromRef, State},
+    http::StatusCode,
+    routing::get,
+    Json, Router,
+};
 use notify::{PollWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -312,6 +317,15 @@ pub async fn delete_history(
 ) -> StatusCode {
     state.delete(&body.command).await;
     StatusCode::NO_CONTENT
+}
+
+/// History routes, shared by every host.
+pub fn router<S>() -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+    HistoryState: FromRef<S>,
+{
+    Router::new().route("/api/history", get(get_history).delete(delete_history))
 }
 
 #[cfg(test)]

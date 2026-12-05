@@ -27,6 +27,7 @@ use std::path::{Path, PathBuf};
 const SHARED_BUILDERS: &[(&str, &str)] = &[
     ("ws", "src/ws/router.rs"),
     ("events", "src/events/router.rs"),
+    ("workspace_mgmt", "src/workspace_mgmt/router.rs"),
     ("tabs", "src/tabs/router.rs"),
     ("workspace", "src/workspace/router.rs"),
     ("settings", "src/settings/router.rs"),

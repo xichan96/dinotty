@@ -3,7 +3,7 @@ use axum::{
     extract::State as AxumState,
     http::{header, Response, StatusCode},
     middleware,
-    routing::{delete, get, post, put},
+    routing::{delete, get, post},
     Router,
 };
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -60,19 +60,9 @@ pub fn build_router(state: AppState) -> Router {
         // Workspace files, uploads, git and search (single source of truth in
         // `workspace::router`).
         .merge(workspace::router())
-        // Workspace management
-        .route(
-            "/api/workspaces",
-            get(workspace_mgmt::list_workspaces).post(workspace_mgmt::create_workspace),
-        )
-        .route("/api/workspaces/reorder", put(workspace_mgmt::reorder_workspaces))
-        .route(
-            "/api/workspaces/:id",
-            put(workspace_mgmt::update_workspace).delete(workspace_mgmt::delete_workspace),
-        )
-        .route("/api/workspaces/:id/activate", put(workspace_mgmt::activate_workspace))
-        .route("/api/workspaces/active", delete(workspace_mgmt::deactivate_workspace))
-        .route("/api/list-dirs", get(workspace_mgmt::list_dirs))
+        // Workspace management (single source of truth in
+        // `workspace_mgmt::router`).
+        .merge(workspace_mgmt::router())
         .merge(events::router())
         .route("/api/history", get(history::get_history).delete(history::delete_history))
         .route("/api/info", get(server_info))

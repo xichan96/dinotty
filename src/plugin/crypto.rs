@@ -53,7 +53,7 @@ pub async fn plugin_crypto_hmac(
     Json(body): Json<CryptoHmacRequest>,
 ) -> Response {
     use base64::Engine;
-    use hmac::Mac;
+    use hmac::{KeyInit, Mac};
     let key_bytes = match base64::engine::general_purpose::STANDARD.decode(&body.key) {
         Ok(b) => b,
         Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &format!("invalid base64 key: {e}")),

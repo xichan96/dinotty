@@ -63,7 +63,7 @@ fn save_secrets(secrets: &HashMap<String, String>) -> Result<(), String> {
 /// Compute HMAC-SHA256 signature.
 #[expect(clippy::expect_used, reason = "HMAC accepts keys of any length")]
 fn hmac_sha256(secret: &[u8], message: &[u8]) -> String {
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     use sha2::Sha256;
     type HmacSha256 = Hmac<Sha256>;
     let mut mac = HmacSha256::new_from_slice(secret).expect("HMAC accepts any key length");

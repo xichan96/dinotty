@@ -71,7 +71,6 @@ flate2 = "1"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 libc = "0.2"
 russh = { version = "0.62", default-features = false, features = ["flate2", "ring", "rsa"] }
-russh-keys = "0.50.0-beta.7"
 russh-sftp = "2.3"
 zeroize = { version = "1", features = ["derive"] }
 base64 = "0.22"

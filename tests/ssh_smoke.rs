@@ -15,63 +15,22 @@
 //! The server is given keys generated for the test and accepts only one of
 //! them, so no test reads or writes anything under the real `~/.ssh`.
 
+mod support;
+
 use std::fs;
-use std::io::{self, Write as _};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::io::Write as _;
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use tempfile::TempDir;
-use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-use tokio_tungstenite::tungstenite::http::{header::COOKIE, HeaderValue};
-use tokio_tungstenite::tungstenite::Message;
 
-type TestError = Box<dyn std::error::Error + Send + Sync>;
-type TestResult<T = ()> = Result<T, TestError>;
-
-/// The address both servers listen on.
-const HOST: &str = "127.0.0.1";
-/// The token the server is started with.
-const TOKEN: &str = "ssh-smoke-token";
-
-type WebSocket =
-    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
-
-fn test_error(message: impl Into<String>) -> TestError {
-    io::Error::other(message.into()).into()
-}
-
-/// Where a server writes its output. A failure that quotes it says why.
-#[derive(Clone)]
-struct ServerLog(PathBuf);
-
-impl ServerLog {
-    fn read(&self) -> String {
-        ["server.out.log", "server.err.log"]
-            .iter()
-            .map(|name| fs::read_to_string(self.0.join(name)).unwrap_or_default())
-            .collect::<Vec<_>>()
-            .join("\n")
-    }
-
-    /// The `message`, followed by what the server wrote while the test ran.
-    fn explain(&self, message: impl AsRef<str>) -> TestError {
-        test_error(format!("{}\nserver log:\n{}", message.as_ref(), self.read()))
-    }
-}
-
-fn free_loopback_port() -> TestResult<u16> {
-    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
-    Ok(listener.local_addr()?.port())
-}
-
-fn create_dir(path: &Path) -> TestResult {
-    fs::create_dir_all(path).map_err(|err| test_error(format!("create {}: {err}", path.display())))
-}
+use support::{
+    create_dir, free_loopback_port, test_error, Server, Session, TestResult, HOST, TOKEN,
+};
 
 /// Generates a key pair of `kind` for `ssh-keygen`, without a passphrase.
 fn generate_key(path: &Path, kind: &str) -> TestResult<()> {
@@ -280,98 +239,9 @@ fn find_sshd() -> Option<PathBuf> {
     })
 }
 
-/// A `dinotty-server` whose home and configuration directory are temporary.
-struct Server {
-    child: Child,
-    port: u16,
-    http: reqwest::Client,
-    home: PathBuf,
-    config_dir: PathBuf,
-    log: ServerLog,
-}
-
+/// The SSH side of the server: quick-connect sessions, and the files on their
+/// hosts.
 impl Server {
-    async fn start(tmp: &TempDir) -> TestResult<Self> {
-        let port = free_loopback_port()?;
-        let home = tmp.path().join("home");
-        let xdg_config = tmp.path().join("xdg-config");
-        create_dir(&home)?;
-        create_dir(&xdg_config)?;
-
-        // Where `settings::config_dir` lands under the environment below.
-        #[cfg(target_os = "macos")]
-        let config_dir = home.join("Library/Application Support/dinotty");
-        #[cfg(not(target_os = "macos"))]
-        let config_dir = xdg_config.join("dinotty");
-
-        let child = Command::new(env!("CARGO_BIN_EXE_dinotty-server"))
-            .args(["--port", &port.to_string()])
-            .current_dir(&home)
-            // The server finds its home and its configuration directory
-            // through these, which puts its `known_hosts` inside `tmp`.
-            .env("HOME", &home)
-            .env("USERPROFILE", &home)
-            .env("XDG_CONFIG_HOME", &xdg_config)
-            .env("DINOTTY_TOKEN", TOKEN)
-            .stdin(Stdio::null())
-            .stdout(Stdio::from(fs::File::create(tmp.path().join("server.out.log"))?))
-            .stderr(Stdio::from(fs::File::create(tmp.path().join("server.err.log"))?))
-            .spawn()?;
-        let mut server = Self {
-            child,
-            port,
-            http: reqwest::Client::builder().timeout(Duration::from_secs(30)).build()?,
-            home,
-            config_dir,
-            log: ServerLog(tmp.path().to_path_buf()),
-        };
-        server.wait_until_ready().await?;
-        Ok(server)
-    }
-
-    async fn wait_until_ready(&mut self) -> TestResult {
-        let deadline = Instant::now() + Duration::from_secs(20);
-        let mut last_error = String::new();
-        while Instant::now() < deadline {
-            if let Some(status) = self.child.try_wait()? {
-                return Err(self.log.explain(format!("the server exited with {status}")));
-            }
-            match self
-                .http
-                .get(format!("http://{HOST}:{}/api/info", self.port))
-                .bearer_auth(TOKEN)
-                .send()
-                .await
-            {
-                Ok(response) if response.status().is_success() => return Ok(()),
-                Ok(response) => last_error = response.status().to_string(),
-                Err(err) => last_error = err.to_string(),
-            }
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-        Err(self.log.explain(format!("the server did not start: {last_error}")))
-    }
-
-    fn known_hosts(&self) -> PathBuf {
-        self.config_dir.join("known_hosts")
-    }
-
-    async fn login_cookie(&self) -> TestResult<String> {
-        let response = self
-            .http
-            .post(format!("http://{HOST}:{}/api/auth", self.port))
-            .json(&json!({ "token": TOKEN }))
-            .send()
-            .await?
-            .error_for_status()?;
-        let set_cookie = response
-            .headers()
-            .get(reqwest::header::SET_COOKIE)
-            .ok_or_else(|| test_error("the login response carries no cookie"))?
-            .to_str()?;
-        Ok(set_cookie.split(';').next().unwrap_or(set_cookie).to_string())
-    }
-
     /// Opens an SSH session the way the quick-connect form does, and fails the
     /// test with the logs of both servers when the server refuses it.
     async fn open_session(&self, sshd: &Sshd, request: &Value) -> TestResult<Session> {
@@ -415,72 +285,7 @@ impl Server {
             let reason = body["error"].as_str().unwrap_or("without a reason").to_string();
             return Ok(Err((status, reason)));
         }
-        let field = |name: &str| {
-            body[name]
-                .as_str()
-                .map(str::to_string)
-                .ok_or_else(|| test_error(format!("the response has no {name}")))
-        };
-        Ok(Ok(Session { tab_id: field("tab_id")?, pane_id: field("pane_id")? }))
-    }
-
-    /// The tabs the server lists.
-    async fn tabs(&self) -> TestResult<Vec<Value>> {
-        let tabs: Value = self
-            .http
-            .get(format!("http://{HOST}:{}/api/tabs", self.port))
-            .bearer_auth(TOKEN)
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?;
-        Ok(tabs["tabs"].as_array().cloned().unwrap_or_default())
-    }
-
-    async fn wait_until_tab_removed(&self, tab_id: &str) -> TestResult<()> {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        loop {
-            let listed =
-                self.tabs().await?.iter().any(|tab| tab["tab_id"].as_str() == Some(tab_id));
-            if !listed {
-                return Ok(());
-            }
-            if Instant::now() >= deadline {
-                return Err(test_error(format!(
-                    "tab {tab_id} is still listed after its session ended"
-                )));
-            }
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-    }
-
-    /// Attaches to a pane as the frontend does and claims a terminal of
-    /// `cols` by `rows`.
-    async fn attach(&self, pane_id: &str, cols: u16, rows: u16) -> TestResult<Terminal> {
-        let cookie = self.login_cookie().await?;
-        let mut request =
-            format!("ws://{HOST}:{}/ws?paneId={pane_id}", self.port).into_client_request()?;
-        request.headers_mut().insert(COOKIE, HeaderValue::from_str(&cookie)?);
-        let (ws, _) = tokio_tungstenite::connect_async(request).await?;
-        let mut terminal =
-            Terminal { ws, output: String::new(), ended: false, log: self.log.clone() };
-        // The server sends nothing until the client asks for a snapshot. The
-        // claim makes this the client that decides the size of the terminal.
-        terminal
-            .send(json!({ "type": "snapshot_request", "cols": cols, "rows": rows, "claim": true }))
-            .await?;
-        Ok(terminal)
-    }
-
-    /// Turns a refusal into a failure that quotes the log of the server.
-    async fn checked(&self, response: reqwest::Response) -> TestResult<reqwest::Response> {
-        let status = response.status();
-        if status.is_success() {
-            return Ok(response);
-        }
-        let body = response.text().await.unwrap_or_default();
-        Err(self.log.explain(format!("the server answered {status} to {body}")))
+        Ok(Ok(Session::from_response(&body)?))
     }
 
     /// Writes a file on the host of the SSH session `pane_id`, the way the
@@ -533,123 +338,6 @@ impl Server {
             entries.iter().filter_map(|entry| entry["name"].as_str().map(str::to_string)).collect()
         }))
     }
-
-    /// Ends a session the way a user leaving the shell does.
-    async fn close_session(&self, session: &Session) -> TestResult<()> {
-        let mut terminal = self.attach(&session.pane_id, 80, 24).await?;
-        terminal.type_text("exit\r").await?;
-        terminal.wait_for_exit().await?;
-        self.wait_until_tab_removed(&session.tab_id).await
-    }
-}
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-/// The tab and the pane a session was published under.
-struct Session {
-    tab_id: String,
-    pane_id: String,
-}
-
-/// What a frontend keeps on a pane: the websocket, and what the pane has sent over it.
-struct Terminal {
-    ws: WebSocket,
-    output: String,
-    /// Set once the server reported the end of the session or closed the connection.
-    ended: bool,
-    /// The log of the server behind the pane, for failure messages.
-    log: ServerLog,
-}
-
-impl Terminal {
-    /// Sends one protocol frame.
-    async fn send(&mut self, frame: Value) -> TestResult<()> {
-        Ok(self.ws.send(Message::Text(frame.to_string())).await?)
-    }
-
-    /// Sends what a user types.
-    async fn type_text(&mut self, text: &str) -> TestResult<()> {
-        self.send(json!({ "type": "input", "data": text })).await
-    }
-
-    fn absorb(&mut self, text: &str) {
-        let Ok(message) = serde_json::from_str::<Value>(text) else {
-            return;
-        };
-        match message["type"].as_str() {
-            Some("output") => {
-                if let Some(data) = message["data"].as_str() {
-                    self.output.push_str(data);
-                }
-            }
-            Some("session_exit") => self.ended = true,
-            _ => {}
-        }
-    }
-
-    /// Reads until `stop` shows up in the output or `wait` has passed,
-    /// whichever comes first.
-    async fn read_for(&mut self, wait: Duration, stop: Option<&str>) -> TestResult<()> {
-        let deadline = Instant::now() + wait;
-        while !self.ended && stop.is_none_or(|stop| !self.output.contains(stop)) {
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                break;
-            }
-            match tokio::time::timeout(remaining, self.ws.next()).await {
-                Ok(Some(Ok(Message::Text(text)))) => self.absorb(&text),
-                Ok(Some(Ok(Message::Close(_))) | None) => self.ended = true,
-                Ok(Some(Ok(_))) => {}
-                Ok(Some(Err(err))) => return Err(err.into()),
-                Err(_) => break,
-            }
-        }
-        Ok(())
-    }
-
-    fn expect_output(&self, expected: &str) -> TestResult<()> {
-        if self.output.contains(expected) {
-            return Ok(());
-        }
-        Err(self.log.explain(format!(
-            "the session {} {expected:?}; it sent:\n{}",
-            if self.ended { "ended before it sent" } else { "did not send in time" },
-            self.output
-        )))
-    }
-
-    /// Types `command` until the pane has answered with `expected`, which has
-    /// to differ from the echo of the command itself.
-    async fn type_until(&mut self, command: &str, expected: &str) -> TestResult<()> {
-        let deadline = Instant::now() + Duration::from_secs(20);
-        while !self.ended && Instant::now() < deadline {
-            self.type_text(&format!("{command}\r")).await?;
-            // A shell that is still starting keeps the input waiting, so a
-            // command may be typed a second time before either runs.
-            self.read_for(Duration::from_millis(750), Some(expected)).await?;
-            if self.output.contains(expected) {
-                return Ok(());
-            }
-        }
-        self.expect_output(expected)
-    }
-
-    /// Waits for the server to report the end of the session.
-    async fn wait_for_exit(&mut self) -> TestResult<()> {
-        let deadline = Instant::now() + Duration::from_secs(15);
-        while !self.ended && Instant::now() < deadline {
-            self.read_for(deadline.saturating_duration_since(Instant::now()), None).await?;
-        }
-        if self.ended {
-            return Ok(());
-        }
-        Err(self.log.explain(format!("the session did not end in time; it sent:\n{}", self.output)))
-    }
 }
 
 /// An SSH server and a Dinotty server, private to one test.
@@ -674,7 +362,7 @@ impl Harness {
             return Ok(None);
         };
         let home = tempfile::Builder::new().prefix("dinotty-ssh-smoke-").tempdir()?;
-        let server = Server::start(&home).await?;
+        let server = Server::start(&home, None).await?;
         Ok(Some(Self { server, sshd, _home: home }))
     }
 }

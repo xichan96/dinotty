@@ -3,13 +3,13 @@
 | 项 | 内容 |
 | --- | --- |
 | 状态 | Draft（待评审） |
-| 版本 | v0.9 |
+| 版本 | v0.10 |
 | 更新日期 | 2026-12-05 |
 | 适用版本 | 0.32.x |
 | 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
 | 目标读者 | 维护者、贡献者、后续接手的 agent |
 | 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
-| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。 |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。 |
 
 ---
 
@@ -455,6 +455,31 @@
 
 > 本节记录已落地的变更，基线数字以 `dev` 实测为准；未列出的项目仍按第 3 节计划执行。
 
+### 2026-12-05 · 处理 Dependabot 的 19 个 PR
+
+Dependabot 一次开了 19 个 PR。逐个等 CI 再合并不可行：Windows 只有一台自托管 runner，一轮约 16 分钟，每个 PR 和每次推送 `dev` 各触发一次；`dev` 每变一次，Dependabot 还会把剩下的 PR 全部 rebase，再各排一轮。改成把能合并的在本地合并、只推一次 `dev`：19 个 PR 分两批推完，只用两轮 Windows。
+
+| 处理 | PR | 说明 |
+| --- | --- | --- |
+| 合并 | #387–#395 | 文档依赖组和 8 个 GitHub Actions 大版本。核对了新版本仍接受工作流传入的参数、固定的提交与版本标签对应后，9 个本地合并、一次推送 |
+| 修好后合并 | #396 | 前端 23 个小版本。DOMPurify 3.5 通过原生原型的 getter 读节点，happy-dom 不支持，而且在它之下是“放行”：`<script>`、`onerror`、`javascript:` 链接全部保留。涉及消毒的测试改在 jsdom 里跑 |
+| 重建后合并 | #401 | cargo 小版本组（151 个 crate，含 Tauri 2.11.5 → 2.13.0 及其插件）。与 russh、zip 的升级在 `Cargo.lock` 上冲突，在 `dev` 上重新解析，连同托盘修复和重新生成的 schema 一起合入 |
+| 合并 | #412 | 清掉剩余的前端漏洞，见下 |
+| 合并 | #398、#400 | pinia 4、TypeScript 6 |
+| 合并 | #402、#403、#405 | sha2 一族（sha1、md-5、hmac 随之到 digest 0.11）、sysinfo 0.40、lol_html 3，各一个提交，带代码适配 |
+| 搁置 | #399 | @vitejs/plugin-vue 6.1.1。vitest 2 自带 Vite 5.4，它读其中一个不存在的属性，所有组件在测试里无法转换。先升 vitest |
+| 搁置 | #404 | portable-pty 0.9。它在 macOS 和 Linux 上通过全部测试，但在 Windows 上 shell 退出不再被检测到（该 PR 自己的 Windows 检查在 `terminal_exit_regression` 失败）。它是每个本地终端的地基，要在能验证 Windows 的前提下单独立项 |
+
+**前端生产依赖此前有 62 条已知漏洞，20 条高危，CI 里没有任何 npm 审计。** 来源：officeparser 6.1.1 锁定的 `@xmldom/xmldom` 0.9.10、`fflate` 0.8.2、`pdfjs-dist` 5.6.205（13 条），monaco-editor 锁定的 `dompurify` 3.4.17（2 条），其余由 #396 清掉。officeparser 升到 8.9.0、dompurify 用 override 统一到 3.5.0 之后为零，`pnpm audit` 作为 job 加进 `dependency-audit.yml`，与 cargo-deny 并列。代价是 officeparser 的浏览器构建从 224 KB 涨到 1.9 MB gzip，是一个只在打开 Office 文档时才加载的块。
+
+officeparser 此前唯一的测试把它整个 mock 掉，库换了版本也不会有测试失败。`officeParser.test.ts` 用三个手工做的小样本文件驱动真实的解析器，固定两处读取依赖的节点形状；测试里把该库解析到它的浏览器构建，否则 Node 拿到的是另一个构建，拒绝应用传入的 `ArrayBuffer`。
+
+**流水线与 Dependabot 配置**
+
+- 两个 CI workflow 加了 `concurrency`：被新推送取代的运行自动取消，分支和 `dev` 都一样。纯文档改动和根目录的文档站清单不再触发 CI，没有测试读取它们。
+- Dependabot：GitHub Actions 的全部更新合成一个 PR；cargo 和前端的 PR 上限降到 3；搁置的两个依赖写进 `ignore` 并注明原因。
+- 处理以后的 Dependabot PR：能合并的本地合并、推一次 `dev`，让一轮 Windows 验证整批；合入后关闭对应的 PR 并删分支，否则每次推送 `dev` 都会触发一轮 rebase。
+
 ### 2026-12-05 · 前端的错误进了服务端日志
 
 前端的未处理错误此前只写在浏览器的控制台里，在手机上等于没有。现在三处会被接住：逃出 Vue 组件的（应用的 `errorHandler`）、逃到 `window` 的、没人处理的 Promise。每一处照常写进控制台，并成批发给提供这个页面的那台 server，由它写进自己的日志（`POST /api/log/client`，日志里的 target 是 `dinotty_frontend`），与服务端自己的记录挨在一起。
@@ -620,7 +645,9 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 3. C2 剩余：第 6 步清理（删除 `ensure_leaf_kind`、前端的归一化兜底）和第 5 步后半（消息里的 `layout` 字段强类型、前端改用生成类型）。各步骤状态与切换约束见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
 4. D1 剩余：终端 WS 下行 `ServerMsg<'a>` 含生命周期，需先 spike 再决定导出范围；前端 `protocol.ts` 按上表切换到生成物，并用 `vue-tsc` 验证收窄后的类型。
 5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
-6. 发 PATCH 版本：`dev` 上在 v0.32.4 之后累积了 SSH 冒烟测试、RSA 密钥登录的修复（v0.32.4 里就存在）、`known_hosts` 算法名的修复、清空安全公告的依赖升级，以及“SSH 的三处小缺陷”一节的修复。
+6. 发 PATCH 版本：`dev` 上在 v0.32.4 之后累积了 SSH 冒烟测试、RSA 密钥登录的修复（v0.32.4 里就存在）、`known_hosts` 的三处修复、前端 62 条漏洞的清除、Tauri 2.13 与一批依赖升级，以及“终端 socket 的重复循环”和“前端的错误进了服务端日志”两节的改动。Tauri 升级之后，桌面应用在发版前要手动跑一遍。
+7. vitest 2 → 新的大版本，之后才能升 @vitejs/plugin-vue 6（见“处理 Dependabot 的 19 个 PR”一节）。
+8. portable-pty 0.9：先弄清 Windows 上 shell 退出为什么不再被检测到，再升级。
 
 ### 2026-12-04 · CI 回归修复
 

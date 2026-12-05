@@ -8,7 +8,6 @@ use dinotty_server::{
 
 use crate::auth::session::SessionStore;
 use crate::auth::verification_code::CodeStore;
-use dinotty_server::file_watcher::FileWatcherState;
 use crate::history::HistoryState;
 use crate::monitor::MonitorState;
 use crate::notification::NotificationBroadcast;
@@ -16,6 +15,7 @@ use crate::plugin::PluginManagerState;
 use crate::session::SessionManager;
 use crate::settings::SettingsState;
 use crate::GitInfo;
+use dinotty_server::file_watcher::FileWatcherState;
 
 #[derive(Clone)]
 pub struct AppState {

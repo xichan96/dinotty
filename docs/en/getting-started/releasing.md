@@ -100,6 +100,8 @@ After promotion, confirm that:
 
 To inspect installers before the official release, manually run `Package` in GitHub Actions with `target_branch` set to `dev` or `main`. A manual run builds and uploads Actions artifacts retained for 14 days, but it does not create a GitHub Release and does not require a Git tag.
 
+After changing `.github/workflows/package.yml` (for example when bumping one of the actions it uses), run it manually like this before you rely on it again. A tag push is the only thing that triggers it automatically, and a release is the wrong moment to find out.
+
 ## 4. Create the Official Tag
 
 Synchronize and check out the remote `main`, then validate the version again:

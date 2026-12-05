@@ -462,6 +462,7 @@
 | F5 GitHub Actions 固定到提交 | 完成 | 4 个 workflow 里 29 处按版本名的 `uses` 改为完整提交哈希并注明版本；新增的审计 workflow 同样如此 |
 | F5 依赖安全公告检查 | 完成 | `deny.toml` + `.github/workflows/dependency-audit.yml`：依赖变更时检查，并每日定时检查（公告是针对未变的代码发布的） |
 | F5 Dependabot | 完成 | `.github/dependabot.yml`：cargo、npm、GitHub Actions，小版本与补丁分组合并 |
+| F5 验证 | 完成 | 用固定后的 Action 手动跑了一次 `Package`，macOS 签名公证、Windows、Linux 桌面包、两个 server deb 全部通过 |
 | 依赖升级 | 11 条公告已消除 | 第一次扫描命中 25 条 RustSec 公告、13 个 crate；其中 10 个 crate 在兼容范围内有修复，已 `cargo update`（rustls、tokio、url、cookie、webpki-roots 等） |
 | 剩余 14 条公告 | 已追踪，未修复 | 都需要大版本升级，逐条列在 `deny.toml` 的 `ignore` 里并写明修法。见下方待办 |
 
@@ -542,7 +543,7 @@
 
 ### 2026-12-04 · CI 回归修复
 
-推送 `dev` 后 CI 失败。每修好一层就露出下一层，前后共六个问题，均已修复：
+推送 `dev` 后 CI 失败。每修好一层就露出下一层，前后共七个问题，均已修复：
 
 | 问题 | 成因 | 修复 |
 | --- | --- | --- |
@@ -551,6 +552,7 @@
 | F4 被误报为完成：仍有 3 个生产文件带整文件豁免 | `attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 用多行 `#![allow(...)]`，`expect_used` 混在其他 lint 里；单行 grep 看不到。模块级豁免还掩护了子模块里的 9 处 `expect` | `eac966da`：移除豁免；9 处均为有说明的不变量，保留 panic 并改为条目级 `#[expect]`，行为零变化 |
 | Linux CI：后端 job 在 `glib-sys` / `gobject-sys` 处构建失败 | F3 把检查扩到 `--workspace` 后包含 `dinotty-desktop`，它在 Linux 上需要 GTK/WebKit 开发包，托管 runner 没有。此前一直被 build OOM 挡住，没有机会暴露 | `23ec8a41`：后端 job 先安装依赖，清单是 `package.yml` 对应步骤的编译期子集 |
 | Linux CI：`autostart.rs` 3 处 pedantic 错误 | Linux 专属代码：两处在纯 Linux 模块（`Result` 上用了 `.ok().is_some_and`），一处在 `cfg(any(target_os = "linux", test))` 函数里——macOS 只在测试构建中编译它，而测试构建豁免 `expect`，本机无法发现 | `06308c90`：改用 `is_ok_and`；绑定已校验的 `&str`，不可达分支返回同一错误 |
+| 发布流水线里同一处堆内存溢出（既有，2026-12-05 发现） | 前面只修了 `ci.yml` 的 Build 步骤；`package.yml` 的 server deb job 有自己的前端构建步骤，从未设置堆上限，间歇性溢出。v0.32.4 发布时是碰巧通过的，打 tag 那次若溢出，发布会卡在半途 | `#406`：`NODE_OPTIONS` 提到 workflow 级别，四个 job 都继承。用修复后的 workflow 手动跑了一次 Package，7 个构建 job 全部通过 |
 | 关闭一个 pane 会改写并广播所有其他 tab（`e46bbc6b` 引入） | 写操作转发到类型化实现后，无变化的移除也返回归一化布局；而清理逻辑靠比较输入与输出判断 tab 是否变化。CI 全绿，因为没有测试覆盖这个场景 | 无变化的写操作原样返回输入；三个测试在修复前失败、修复后通过，其中包括一个管理器层面的回归测试 |
 
 **F4 最终数字**（多行感知的统计，范围 `src/`、`src-tauri/src`、`cli/src`）：

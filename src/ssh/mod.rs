@@ -58,7 +58,9 @@ impl client::Handler for SshClientHandler {
             .to_bytes()
             .map_err(|e| russh::Error::from(std::io::Error::other(e.to_string())))?
             .clone();
-        let key_type = format!("{:?}", server_public_key.algorithm());
+        // The name OpenSSH knows the key by, such as `ssh-ed25519`. It is what
+        // `known_hosts` records, so the Rust variant would not do.
+        let key_type = server_public_key.algorithm().to_string();
 
         match self.verifier.verify(&self.host, self.port, &key_bytes, &key_type) {
             Ok(()) => Ok(true),

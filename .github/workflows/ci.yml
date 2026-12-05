@@ -97,6 +97,16 @@ jobs:
             libxdo-dev \
             librsvg2-dev
 
+      # `tests/ssh_smoke.rs` starts its own `sshd`, and skips itself where there
+      # is none. This step fails instead, so that the tests cannot pass untested.
+      # Ubuntu's sshd also refuses to start unless the privilege separation
+      # directory exists, which systemd would normally create.
+      - name: Prepare sshd for the SSH smoke tests
+        run: |
+          sudo apt-get install -y openssh-server
+          sudo mkdir -p /run/sshd
+          ls -l /usr/sbin/sshd
+
       - name: Check formatting
         run: cargo fmt --check
 

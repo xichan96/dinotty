@@ -105,12 +105,12 @@ const emitMonitor = coalesceLatest(
 
 // Subscribe to sync channel for live monitor data
 onSyncMonitorData((data) => {
-  emitMonitor(data as unknown as MonitorData)
+  emitMonitor(data as MonitorData)
 })
 
 // Subscribe to sync channel for monitor history
 onSyncMonitorHistory((data) => {
-  const history = data as unknown as MonitorData[]
+  const history = data as MonitorData[]
   for (const fn of historyListeners) fn(history)
   if (history.length > 0) {
     monitorData.value = history[history.length - 1]

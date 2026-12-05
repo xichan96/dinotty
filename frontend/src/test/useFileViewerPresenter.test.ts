@@ -41,6 +41,8 @@ function request(overrides: Partial<SyncOpenFileViewer> = {}): SyncOpenFileViewe
     request_id: 'req-1',
     pane_id: 'pane-1',
     path: '/tmp/docs/readme.md',
+    // Always on the wire; `null` is how the server says "no title".
+    title: null,
     ...overrides,
   }
 }

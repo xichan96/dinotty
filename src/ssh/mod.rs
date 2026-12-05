@@ -13,7 +13,9 @@ use crate::session::{
 use crate::settings::SshAuthMethod;
 use crate::vt_screen::VirtualScreen;
 use russh::client;
-use russh::keys::{decode_secret_key, load_secret_key, PrivateKeyWithHashAlg, PublicKey};
+use russh::keys::{
+    decode_secret_key, load_secret_key, PrivateKey, PrivateKeyWithHashAlg, PublicKey,
+};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -136,35 +138,20 @@ pub async fn create_ssh_session(
         .map_err(|e| format!("Auth failed: {e}"))?,
         SshAuthMethod::KeyFile { key_path, passphrase } => {
             let key_path = key_path::validate_key_path(key_path)?;
-            let key_pair = load_secret_key(
+            let key = load_secret_key(
                 &key_path,
                 passphrase.as_ref().map(super::settings::SensitiveString::expose),
             )
             .map_err(|e| format!("Failed to load key: {e}"))?;
-            let key_with_alg = PrivateKeyWithHashAlg::new(Arc::new(key_pair), None);
-            tokio::time::timeout(
-                timeouts.auth,
-                session.authenticate_publickey(&params.username, key_with_alg),
-            )
-            .await
-            .map_err(|_| "Authentication timed out".to_string())?
-            .map_err(|e| format!("Auth failed: {e}"))?
+            authenticate_with_key(&mut session, &params.username, key, &timeouts).await?
         }
         SshAuthMethod::KeyInline { private_key, passphrase } => {
-            let key_str = private_key.expose();
-            let key_pair = decode_secret_key(
-                key_str,
+            let key = decode_secret_key(
+                private_key.expose(),
                 passphrase.as_ref().map(super::settings::SensitiveString::expose),
             )
             .map_err(|e| format!("Failed to parse key: {e}"))?;
-            let key_with_alg = PrivateKeyWithHashAlg::new(Arc::new(key_pair), None);
-            tokio::time::timeout(
-                timeouts.auth,
-                session.authenticate_publickey(&params.username, key_with_alg),
-            )
-            .await
-            .map_err(|_| "Authentication timed out".to_string())?
-            .map_err(|e| format!("Auth failed: {e}"))?
+            authenticate_with_key(&mut session, &params.username, key, &timeouts).await?
         }
     };
 
@@ -173,7 +160,7 @@ pub async fn create_ssh_session(
         auth_result
     } else {
         info!(
-            "Password auth failed for {}@{}, trying keyboard-interactive",
+            "Authentication failed for {}@{}, trying keyboard-interactive",
             params.username, params.host
         );
         match try_keyboard_interactive_auth(
@@ -366,6 +353,32 @@ pub async fn create_ssh_session(
 
     info!("SSH session created for {}", pane_id);
     Ok((session_arc, "ssh".to_string()))
+}
+
+/// 用私钥认证
+///
+/// RSA 密钥用服务端声明支持的最强哈希签名。russh 默认用 `ssh-rsa`（SHA-1），
+/// 而 OpenSSH 自 8.8 起默认拒绝它，密钥会像填错了一样认证失败。
+async fn authenticate_with_key(
+    session: &mut client::Handle<SshClientHandler>,
+    username: &str,
+    key: PrivateKey,
+    timeouts: &SshTimeouts,
+) -> Result<client::AuthResult, String> {
+    let hash = if key.algorithm().is_rsa() {
+        tokio::time::timeout(timeouts.auth, session.best_supported_rsa_hash())
+            .await
+            .map_err(|_| "Authentication timed out".to_string())?
+            .map_err(|e| format!("Auth failed: {e}"))?
+            .flatten()
+    } else {
+        None
+    };
+    let key = PrivateKeyWithHashAlg::new(Arc::new(key), hash);
+    tokio::time::timeout(timeouts.auth, session.authenticate_publickey(username, key))
+        .await
+        .map_err(|_| "Authentication timed out".to_string())?
+        .map_err(|e| format!("Auth failed: {e}"))
 }
 
 /// 尝试 keyboard-interactive 认证（2FA 场景）

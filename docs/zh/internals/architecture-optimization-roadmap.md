@@ -504,7 +504,13 @@ ts-rs 10.1 有两个行为要记住，否则生成物会悄悄出错：
 
 `frontend/src/types/pane.ts` 里的 `PaneLayout` 是前端的客户端模型（`kind` 是四个字面量、split 的 `id` 必填、方向已归一化），与线上类型不同，没有替换，仍属于 C2 第 5 步。
 
-**验证**：本机（macOS，前端用 Node 20）workspace 的 fmt、clippy、全部测试通过（Rust 1204 条），`check-generated-types.sh` 通过；前端 `pnpm build` 通过，`vue-tsc` 0 错误，ESLint 0 错误（warning 623 → 616），vitest 300 个文件、2856 条通过。畸形布局的三条测试在切换前的 handler 下全部失败。Linux 与 Windows 以 CI 为准。
+**第二批里已有生成类型的那部分**：`attentionReconcile.ts` 的四个 `…Wire` 接口，`useNotification.ts` 的 `NotificationType`、`MarkReadReason` 与 `bell` / `notify` / `mark_read` 消息，`types/workspace.ts` 的 `Workspace`，都改为从生成类型派生。`GET /api/tabs` 的响应原本由 `json!` 手拼、Rust 侧没有类型，现在是导出的 `TabListResponse`：JSON 值不变，只有键顺序不同（`json!` 在没有 `preserve_order` 时按键名排序，结构体与 sync 的 `tab_list` 一致，`tabs` 在前）。`useTabApi.ts` 的 `ListTabsResult` 随之派生。独立窗口与主窗口的 REST 兜底读 tab 列表时，布局同样经 `parsePaneLayout`。
+
+其余 REST 请求与响应体没有动：多数 handler 用 `json!` 手拼，Rust 侧没有类型可导出，要逐个先定类型。
+
+类型生成的决定补了一份 ADR：`docs/adr/0002-generate-typescript-wire-types.md`，状态 Proposed，按 `docs/adr/README.md` 的流程由维护者接受后再登记进索引。
+
+**验证**：本机（macOS，前端用 Node 20）workspace 的 fmt、clippy、全部测试通过（Rust 1205 条），`check-generated-types.sh` 通过；前端 `pnpm build` 通过，`vue-tsc` 0 错误，ESLint 0 错误（warning 623 → 615），vitest 300 个文件、2857 条通过。畸形布局的几条测试在切换前的 handler 下全部失败。Linux 与 Windows 以 CI 为准。
 
 ### 2026-12-05 · 处理 Dependabot 的 19 个 PR
 
@@ -694,7 +700,7 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 1. F4 已完成（v0.4 复核）：`src/`、`src-tauri/src`、`cli/src` 的生产代码整文件 `unwrap`/`expect` 豁免均为 0，仅剩 4 处限定在 `cfg(test)` 的豁免。复核方法见“CI 回归修复”一节；此前的“26 → 1 → 0”是单行 grep 的少算，曾两次被误报为完成。
 2. B1 已完成（2026-12-06）：ADR 0001 Follow-up 里的相同路径全部进了共享 builder，两个组合根只剩 auth / token / `/api/settings` / `/api/info` 与静态资源，按设计保留 host-local。此后新增路由一律进对应域的 builder，两端各 `merge` 一次；parity 测试会拦住只挂一端或又手挂的写法。
 3. C2 剩余：第 6 步清理（删除 `ensure_leaf_kind`、前端的归一化兜底）和第 5 步后半（消息里的 `layout` 字段强类型、前端改用生成类型）。各步骤状态与切换约束见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
-4. D1 / D4 已完成（2026-12-06）：两个 socket 的上、下行消息都由生成物定义，`ServerMsg<'a>` 的 spike 通过，前端 `protocol.ts` 已切换并通过 `vue-tsc`。不在本批范围、仍待处理的：REST 请求体、设置、模板等第二批契约（见[类型生成设计](./type-generation-design.md) 5.2），以及 `frontend/src/types/pane.ts` 的客户端模型（并入 C2 第 5 步后半）。
+4. D1 / D4 已完成（2026-12-06）：两个 socket 的上、下行消息都由生成物定义，`ServerMsg<'a>` 的 spike 通过；前端 `protocol.ts` 以及第二批里已有生成类型的镜像（attention、notification、workspace、tabs 列表）都已切换并通过 `vue-tsc`。仍待处理的：其余 REST 请求与响应体（多数是 `json!` 手拼的响应，要先在 Rust 侧定类型）、设置、模板（见[类型生成设计](./type-generation-design.md) 5.2），以及 `frontend/src/types/pane.ts` 的客户端模型（并入 C2 第 5 步后半）。
 5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
 6. 发 PATCH 版本：`dev` 上在 v0.32.4 之后累积了 SSH 冒烟测试、RSA 密钥登录的修复（v0.32.4 里就存在）、`known_hosts` 的三处修复、前端 62 条漏洞的清除、Tauri 2.13 与一批依赖升级，以及“终端 socket 的重复循环”和“前端的错误进了服务端日志”两节的改动。Tauri 升级之后，桌面应用在发版前要手动跑一遍。
 7. vitest 2 → 新的大版本，之后才能升 @vitejs/plugin-vue 6（见“处理 Dependabot 的 19 个 PR”一节）。

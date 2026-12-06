@@ -598,14 +598,14 @@ export type { LeafPane, SplitPane, PaneLayout, PaneKind }
 
 ## 10. 验收标准
 
-> 勾选状态为 2026-12-06 的实测；未勾选的三项在条目后写明差在哪。
+> 勾选状态为 2026-12-06 的实测；未勾选的两项在条目后写明差在哪。
 
 - [x] `Cargo.toml` 有 `typegen` feature；默认构建不依赖 ts-rs，`cargo build` 行为不变。
 - [x] `PaneLayout`、`TabInfo`、`SyncMsg`、`SyncClientMsg` 由 Rust 生成 TS；生成物提交在 `frontend/src/types/generated/`。
 - [ ] `frontend/src/types/pane.ts`、`protocol.ts` 不再手写这些类型的结构，只保留别名、运行时函数与 UI 组合类型。`protocol.ts` 已完成；`pane.ts` 里的 `LeafPane` / `SplitPane` / `PaneLayout` 是前端的客户端模型，与线上类型不同，未替换（并入强类型 PaneLayout 设计的第 5 步后半）。
 - [ ] `scripts/gen-types.sh` 与 `scripts/check-generated-types.sh` 可在本地和 CI 运行；Linux、Windows、发布门禁三处都有检查。目前只有 Linux CI（`ci.yml`）运行它。
 - [x] 故意修改 Rust 字段但不重新生成时，CI 在“重新生成无 diff”步骤失败，并打印 stale 文件列表。未提交的新文件与孤儿文件同样会被发现。
-- [ ] 第 7.3 节的 6 项漂移全部处理，并有对应测试或类型断言。前 5 项已处理；`Workspace.tab_badge` 未处理，`frontend/src/types/workspace.ts` 仍是手写镜像。
+- [x] 第 7.3 节的 6 项漂移全部处理，并有对应测试或类型断言。`Workspace` 由生成类型与客户端字段 `tab_badge` 组合而成（`frontend/src/types/workspace.ts`）。
 - [x] `ServerMsg` 若未纳入生成，文档中明确记录原因、性能约束和后续方案。已纳入生成：spike 通过，见 4.4。
 - [x] `vue-tsc --noEmit`、`pnpm build`、`cargo test`、`cargo clippy -- -D warnings` 全绿（本机 macOS；Linux 与 Windows 以 CI 为准）。
 - [x] 生成物不含时间戳、绝对路径；同一输入重复生成字节一致。

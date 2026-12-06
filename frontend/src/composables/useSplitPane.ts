@@ -212,7 +212,9 @@ export function useSplitPane(opts: {
       } else {
         result = await apiCreateWebPane(tab.paneId, payload.url ?? '', target, apiDirection)
       }
-      tab.layout = ensureSplitRoot(result.layout)
+      const createdLayout = parsePaneLayout(result.layout)
+      if (!createdLayout) throw new Error(`create ${kind} pane returned an invalid layout`)
+      tab.layout = ensureSplitRoot(createdLayout)
       tab.paneMru = reconcilePaneMru(
         touchPaneMru(tab.paneMru, result.new_pane_id),
         getAllLeaves(tab.layout).map((leaf) => leaf.paneId),

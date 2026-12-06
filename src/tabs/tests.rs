@@ -1,5 +1,5 @@
 use super::types::{
-    validate_create_tab_request, ClosePaneResponse, CreateSshQuickTabResponse,
+    validate_create_tab_request, ClosePaneResponse, CreatePaneResponse, CreateSshQuickTabResponse,
     CreateSshTabResponse, CreateTabRequest, CreateTabResponse, TabListResponse,
 };
 
@@ -29,6 +29,18 @@ fn create_tab_argv_rejects_nul_bytes() {
 // ---------------------------------------------------------------------------
 // GET /api/tabs
 // ---------------------------------------------------------------------------
+
+#[test]
+fn non_terminal_pane_response_keeps_its_wire_shape() {
+    let created = CreatePaneResponse {
+        new_pane_id: "p".into(),
+        layout: serde_json::json!({ "type": "leaf" }),
+    };
+    assert_eq!(
+        serde_json::to_string(&created).unwrap(),
+        r#"{"new_pane_id":"p","layout":{"type":"leaf"}}"#
+    );
+}
 
 #[test]
 fn ssh_tab_responses_keep_their_wire_shape() {

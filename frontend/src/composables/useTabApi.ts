@@ -3,6 +3,7 @@ import { apiErrorFromResponse } from '../utils/apiError'
 import type {
   ClosePaneResponse,
   CreatePluginTabResponse,
+  CreatePaneResponse,
   CreateSshQuickTabResponse,
   CreateSshTabResponse,
   CreateTabResponse,
@@ -124,10 +125,8 @@ export async function apiUpdateLayout(
 
 // ─── Non-terminal panes (plugin/files/web) ─────────────────────────
 
-export interface CreatePaneResult {
-  new_pane_id: string
-  layout: any
-}
+/** What creating a plugin, files, or web pane returns. */
+export type CreatePaneResult = CreatePaneResponse
 
 export async function apiCreatePluginPane(
   tabId: string,

@@ -59,6 +59,16 @@ pub struct CreatePluginTabResponse {
     pub layout: serde_json::Value,
 }
 
+/// Response of creating a non-terminal pane (`POST /api/tabs/:tab_id/pane/{plugin,files,web}`).
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct CreatePaneResponse {
+    pub new_pane_id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+}
+
 /// Response of `POST /api/tabs/ssh/quick`.
 #[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 #[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]

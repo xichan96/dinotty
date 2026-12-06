@@ -463,6 +463,8 @@
 
 顺带修正一处时序：关闭 pane 成功后，本地立即从布局中移除该叶子，不再等 sync 广播才更新树；广播随后仍会用服务端规范化的布局覆盖。两条 MRU 单测原先 mock 了响应里从不存在的 `layout`，现在走真实路径。SSH 创建接口的响应形状不同（带 `connection_id`，一个还带 `workspace_id`），留在下一片。
 
+**SSH 创建接口（同一天）**：`POST /api/tabs/ssh/quick` 与 `POST /api/tabs/ssh` 的响应改为 `CreateSshQuickTabResponse`（`connection_id` 可空——快速连接没有 profile）与 `CreateSshTabResponse`（另带 `workspace_id`）。前端两个函数改用生成类型，`SshConnectResult` 变成两者的联合；读布局统一经 `parsePaneLayout`。
+
 ### 2026-12-06 · B1 收尾与 D1 / D4 落地
 
 路由与跨端契约两项收尾。只做搬运和类型收紧，wire 形状不变。

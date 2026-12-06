@@ -59,6 +59,34 @@ pub struct CreatePluginTabResponse {
     pub layout: serde_json::Value,
 }
 
+/// Response of `POST /api/tabs/ssh/quick`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct CreateSshQuickTabResponse {
+    pub tab_id: String,
+    pub pane_id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+    /// The profile the tab connected through; `null` for a quick connect
+    /// that named a host directly instead of a saved profile.
+    pub connection_id: Option<String>,
+}
+
+/// Response of `POST /api/tabs/ssh`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct CreateSshTabResponse {
+    pub tab_id: String,
+    pub pane_id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+    pub connection_id: String,
+    /// Always sent; `null` when the tab has no explicit workspace.
+    pub workspace_id: Option<String>,
+}
+
 #[derive(Deserialize)]
 pub struct SplitPaneRequest {
     pub pane_id: String,

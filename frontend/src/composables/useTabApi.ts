@@ -3,6 +3,8 @@ import { apiErrorFromResponse } from '../utils/apiError'
 import type {
   ClosePaneResponse,
   CreatePluginTabResponse,
+  CreateSshQuickTabResponse,
+  CreateSshTabResponse,
   CreateTabResponse,
   SplitPaneResponse,
   TabListResponse,
@@ -11,15 +13,14 @@ import type {
 /** What `POST /api/tabs` returns: generated from the Rust type. */
 export type CreateTabResult = CreateTabResponse
 
-/** SSH tab creation answers with the profile it connected through; its
- *  response type is the next slice. */
-export interface CreateSshTabResult {
-  tab_id: string
-  pane_id: string
-  layout: unknown
-  connection_id?: string
-  workspace_id?: string
-}
+/** What `POST /api/tabs/ssh/quick` returns: the profile may be absent. */
+export type CreateSshQuickTabResult = CreateSshQuickTabResponse
+
+/** What `POST /api/tabs/ssh` returns. */
+export type CreateSshTabResult = CreateSshTabResponse
+
+/** Either SSH creation answer; the caller reads the fields both carry. */
+export type SshTabResult = CreateSshQuickTabResult | CreateSshTabResult
 
 /** What `POST /api/tabs/:tab_id/pane` returns. */
 export type SplitPaneResult = SplitPaneResponse
@@ -286,7 +287,7 @@ export interface SshProfileConnectRequest {
 export async function apiCreateSshQuickTab(
   req: SshConnectRequest,
   signal?: AbortSignal
-): Promise<CreateSshTabResult> {
+): Promise<CreateSshQuickTabResult> {
   const res = await authFetch(apiUrl('/api/tabs/ssh/quick'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

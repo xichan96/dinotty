@@ -209,7 +209,7 @@ import { settings, saveSettings, type SshProfile } from '../../composables/useSe
 import {
   apiCreateSshQuickTab,
   apiCreateSshTab,
-  type CreateSshTabResult,
+  type SshTabResult,
 } from '../../composables/useTabApi'
 import SshHostEditDialog from './SshHostEditDialog.vue'
 import SshPasswordDialog from './SshPasswordDialog.vue'
@@ -219,7 +219,7 @@ const { t } = useI18n()
 const isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches
 
 const emit = defineEmits<{
-  connect: [result: CreateSshTabResult]
+  connect: [result: SshTabResult]
 }>()
 
 const visible = ref(false)

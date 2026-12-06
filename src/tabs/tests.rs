@@ -1,6 +1,6 @@
 use super::types::{
-    validate_create_tab_request, ClosePaneResponse, CreateTabRequest, CreateTabResponse,
-    TabListResponse,
+    validate_create_tab_request, ClosePaneResponse, CreateSshQuickTabResponse,
+    CreateSshTabResponse, CreateTabRequest, CreateTabResponse, TabListResponse,
 };
 
 fn request(argv: Vec<&str>) -> CreateTabRequest {
@@ -29,6 +29,32 @@ fn create_tab_argv_rejects_nul_bytes() {
 // ---------------------------------------------------------------------------
 // GET /api/tabs
 // ---------------------------------------------------------------------------
+
+#[test]
+fn ssh_tab_responses_keep_their_wire_shape() {
+    let quick = CreateSshQuickTabResponse {
+        tab_id: "t".into(),
+        pane_id: "p".into(),
+        layout: serde_json::json!({ "type": "leaf" }),
+        connection_id: None,
+    };
+    assert_eq!(
+        serde_json::to_string(&quick).unwrap(),
+        r#"{"tab_id":"t","pane_id":"p","layout":{"type":"leaf"},"connection_id":null}"#
+    );
+
+    let profile = CreateSshTabResponse {
+        tab_id: "t".into(),
+        pane_id: "p".into(),
+        layout: serde_json::json!({ "type": "leaf" }),
+        connection_id: "ssh-profile-1".into(),
+        workspace_id: None,
+    };
+    assert_eq!(
+        serde_json::to_string(&profile).unwrap(),
+        r#"{"tab_id":"t","pane_id":"p","layout":{"type":"leaf"},"connection_id":"ssh-profile-1","workspace_id":null}"#
+    );
+}
 
 #[test]
 fn tab_action_responses_keep_their_wire_shape() {

@@ -122,6 +122,13 @@ jobs:
           echo "workspace_version=${workspace_version}" >> "${GITHUB_OUTPUT}"
           echo "Packaging Dinotty ${workspace_version}"
 
+      # A release must not ship a frontend whose bindings no longer match the
+      # Rust types it was built from.
+      - name: Check generated TypeScript types
+        if: steps.meta.outputs.should_build == 'true'
+        shell: bash
+        run: bash scripts/check-generated-types.sh
+
       # src-tauri/windows/installer.nsi is a full copy of Tauri's installer template,
       # and the macros it includes ship inside the CLI. A copy taken from another CLI
       # version fails inside makensis minutes into the Windows build, with an error

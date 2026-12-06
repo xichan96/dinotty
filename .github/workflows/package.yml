@@ -122,6 +122,30 @@ jobs:
           echo "workspace_version=${workspace_version}" >> "${GITHUB_OUTPUT}"
           echo "Packaging Dinotty ${workspace_version}"
 
+      # src-tauri/windows/installer.nsi is a full copy of Tauri's installer template,
+      # and the macros it includes ship inside the CLI. A copy taken from another CLI
+      # version fails inside makensis minutes into the Windows build, with an error
+      # that does not say why. Compare the two versions before anything is built.
+      - name: Check the pinned NSIS template against the Tauri CLI
+        if: steps.meta.outputs.should_build == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          template=src-tauri/windows/installer.nsi
+          pinned="$(grep -m1 -E 'tauri-cli [0-9]+(\.[0-9]+)+ is released with' "${template}" || true)"
+          pinned="${pinned#*tauri-cli }"
+          pinned="${pinned%% is released with*}"
+          if [[ -z "${pinned}" ]]; then
+            echo "::error::${template} does not name the tauri-cli version it was pinned from."
+            exit 1
+          fi
+          if [[ "${pinned}" != "${TAURI_CLI_VERSION}" ]]; then
+            echo "::error::${template} is pinned from tauri-cli ${pinned}, but TAURI_CLI_VERSION is ${TAURI_CLI_VERSION}. Re-diff the template against the new bundler before packaging."
+            exit 1
+          fi
+          echo "${template} is pinned from tauri-cli ${pinned}, the version being packaged."
+
   package:
     name: Package ${{ matrix.platform }}
     needs: prepare

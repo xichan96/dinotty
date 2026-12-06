@@ -1,6 +1,18 @@
 use std::path::PathBuf;
 
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
+
+use crate::session::TabInfo;
+
+/// Response of `GET /api/tabs`: the tab list the sync socket sends as
+/// `tab_list`, without the message tag.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct TabListResponse {
+    pub tabs: Vec<TabInfo>,
+    pub active_pane_id: Option<String>,
+}
 
 #[derive(Deserialize)]
 pub struct SplitPaneRequest {

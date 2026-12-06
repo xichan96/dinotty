@@ -13,16 +13,13 @@ use crate::settings::SettingsState;
 use crate::workspace_mgmt::WorkspacesState;
 
 use super::super::service;
-use super::super::types::CreateTabRequest;
+use super::super::types::{CreateTabRequest, TabListResponse};
 use super::shell_error_response;
 
 #[allow(clippy::unused_async)]
 pub async fn list_tabs(State(manager): State<Arc<SessionManager>>) -> impl IntoResponse {
     let (tabs, active_pane_id) = manager.tab_list();
-    Json(serde_json::json!({
-        "tabs": tabs,
-        "active_pane_id": active_pane_id,
-    }))
+    Json(TabListResponse { tabs, active_pane_id })
 }
 
 #[derive(serde::Deserialize)]

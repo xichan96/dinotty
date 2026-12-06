@@ -1536,6 +1536,7 @@ dependencies = [
  "tracing-subscriber",
  "ts-rs",
  "unicode-width",
+ "url",
  "urlencoding",
  "uuid",
  "vte",

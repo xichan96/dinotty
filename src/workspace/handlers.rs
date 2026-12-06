@@ -375,6 +375,7 @@ pub async fn workspace_meta(
     } else {
         "text"
     };
+    let canonical = dunce::canonicalize(&target).unwrap_or(target);
     Json(MetaResponse {
         kind,
         content: Some(text),
@@ -382,6 +383,7 @@ pub async fn workspace_meta(
         truncated,
         mime: None,
         message: truncated.then_some("truncated".into()),
+        uri: crate::lsp::path_to_file_uri(dunce::simplified(&canonical)),
     })
     .into_response()
 }
@@ -762,6 +764,8 @@ pub async fn workspace_cwd(
     let Some(cwd) = session.cwd_for_workspace() else {
         return json_err(StatusCode::CONFLICT, "cwd_unavailable_for_backend");
     };
-    let cwd = dunce::simplified(&cwd).to_string_lossy().into_owned();
-    Json(serde_json::json!({ "cwd": cwd })).into_response()
+    let cwd_path = dunce::simplified(&cwd);
+    let cwd = cwd_path.to_string_lossy().into_owned();
+    let uri = crate::lsp::path_to_file_uri(cwd_path);
+    Json(serde_json::json!({ "cwd": cwd, "uri": uri })).into_response()
 }

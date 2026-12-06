@@ -5,8 +5,9 @@
 use dinotty_server::{
     agent,
     api::{clipboard, shells},
-    audit, auth, events, history, mcp, mission_control, monitor, notification, openapi, plugin,
-    proxy, session, settings, tabs, templates, token, update_check, workspace, workspace_mgmt, ws,
+    audit, auth, events, history, lsp, mcp, mission_control, monitor, notification, openapi,
+    plugin, proxy, session, settings, tabs, templates, token, update_check, workspace,
+    workspace_mgmt, ws,
 };
 
 use axum::{
@@ -539,6 +540,9 @@ async fn main() {
             // Workspace files, uploads, git and search (single source of truth
             // in `workspace::router`).
             .merge(workspace::router())
+            // Language-server socket and resolver (single source of truth in
+            // `lsp::router`).
+            .merge(lsp::router())
             // Workspace management (single source of truth in
             // `workspace_mgmt::router`).
             .merge(workspace_mgmt::router())

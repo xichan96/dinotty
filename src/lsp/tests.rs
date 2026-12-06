@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use super::protocol::{read_frame, write_frame};
 use super::registry;
 use super::uri::{file_uri_to_path, path_to_file_uri};
@@ -58,4 +60,27 @@ fn registry_maps_supported_languages() {
     assert!(registry::candidates("go").is_some());
     assert!(registry::candidates("c").is_none());
     assert_eq!(registry::program_hint("rust"), "rust-analyzer");
+}
+
+/// The `PATH` this server was started with is searched before anything found
+/// on its own (the cached login-shell `PATH`, well-known directories): a server
+/// started from a terminal must use the toolchain its `PATH` names.
+#[test]
+fn the_servers_own_path_is_searched_first() {
+    let own: Vec<PathBuf> = std::env::var_os("PATH").map_or_else(Vec::new, |path| {
+        std::env::split_paths(&path).filter(|dir| dir.is_absolute()).collect()
+    });
+    let mut expected: Vec<PathBuf> = Vec::new();
+    for dir in own {
+        if !expected.contains(&dir) {
+            expected.push(dir);
+        }
+    }
+    let search: Vec<PathBuf> = registry::environment_path()
+        .map_or_else(Vec::new, |path| std::env::split_paths(&path).collect());
+
+    assert!(
+        search.starts_with(&expected),
+        "the server's own PATH is not searched first.\n  own PATH:     {expected:?}\n  search order: {search:?}"
+    );
 }

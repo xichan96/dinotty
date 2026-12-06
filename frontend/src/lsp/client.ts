@@ -121,7 +121,8 @@ function openSocket(url: string): Promise<WebSocket> {
  *   - hover/diagnostics → raw, because the client keys its reverse model map
  *     by the lowercased raw URI
  */
-function installTransportPatches(
+/** Exported so a test can run the patches against the real transport. */
+export function installTransportPatches(
   transport: monaco.lsp.WebSocketTransport,
   paneId: string,
   sessionLanguage: string
@@ -251,7 +252,7 @@ function rewrite(value: unknown, map: Map<string, string>): unknown {
   return value
 }
 
-async function precreatePeekModels(
+export async function precreatePeekModels(
   message: unknown,
   paneId: string,
   methods: Map<string, string>

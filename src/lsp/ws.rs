@@ -254,14 +254,16 @@ async fn handle_socket(
 
 fn spawn_server(resolved: &registry::Resolved, root: &Path) -> std::io::Result<Child> {
     let mut command = Command::new(&resolved.program);
+    // The no-window call sits next to `Command::new` on purpose:
+    // tests/server_smoke.rs looks for it within six lines.
     command
+        .no_window_with_stdio()
         .args(&resolved.args)
         .current_dir(root)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
-        .kill_on_drop(true)
-        .no_window_with_stdio();
+        .kill_on_drop(true);
     for key in crate::pty::claude_session_env_keys_to_strip() {
         command.env_remove(key);
     }

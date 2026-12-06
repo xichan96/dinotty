@@ -175,7 +175,7 @@ describe('useSyncWebSocket server layouts', () => {
     expect(error).not.toHaveBeenCalled()
   })
 
-  it('falls back for one malformed tab_list layout without abandoning the sync', async () => {
+  it('falls back for malformed tab_list layouts without abandoning the sync', async () => {
     const { session, tab, send } = await setup()
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -184,22 +184,31 @@ describe('useSyncWebSocket server layouts', () => {
       active_pane_id: 'a',
       tabs: [
         { tab_id: 'tab-1', pane_id: 'a', workspace_id: null, layout: layout('a', 'b', 'c') },
+        // Two ways to be malformed: a split with nothing in it, and a leaf
+        // whose pane id is not a string.
+        { tab_id: 'tab-2', pane_id: 'p-2', workspace_id: null, layout: { type: 'split' } },
+        { tab_id: 'tab-3', pane_id: 'p-3a', workspace_id: null, layout: layout('p-3a', 'p-3b') },
         {
-          tab_id: 'tab-2',
-          pane_id: 'p-2',
+          tab_id: 'tab-4',
+          pane_id: 'p-4',
           workspace_id: null,
           layout: { type: 'leaf', paneId: 7 },
         },
-        { tab_id: 'tab-3', pane_id: 'p-3a', workspace_id: null, layout: layout('p-3a', 'p-3b') },
       ],
     })
 
     // `tab-stale` is gone from the server: the prune at the end of the
-    // handler ran, so the malformed entry did not cut the sync short.
-    expect(session.tabs.map((candidate) => candidate.paneId)).toEqual(['tab-1', 'tab-2', 'tab-3'])
+    // handler ran, so the malformed entries did not cut the sync short.
+    expect(session.tabs.map((candidate) => candidate.paneId)).toEqual([
+      'tab-1',
+      'tab-2',
+      'tab-3',
+      'tab-4',
+    ])
     expect(leafIds(tab)).toEqual(['a', 'b', 'c'])
     expect(leafIds(terminalTab(session, 'tab-2'))).toEqual(['p-2'])
     expect(leafIds(terminalTab(session, 'tab-3'))).toEqual(['p-3a', 'p-3b'])
+    expect(leafIds(terminalTab(session, 'tab-4'))).toEqual(['p-4'])
     expect(error).not.toHaveBeenCalled()
   })
 })

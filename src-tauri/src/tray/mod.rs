@@ -40,8 +40,6 @@ fn try_build(app: &App) -> Result<(), String> {
     let icon = tauri::image::Image::from_bytes(platform::TRAY_ICON_BYTES)
         .map_err(|error| error.to_string())?;
     let builder = TrayIconBuilder::with_id(MAIN_TRAY_ID)
-        .icon(icon)
-        .icon_as_template(platform::use_template_icon())
         .show_menu_on_left_click(platform::show_menu_on_left_click())
         .tooltip("Dinotty")
         .menu(&tray_menu.menu)
@@ -69,6 +67,13 @@ fn try_build(app: &App) -> Result<(), String> {
                 reveal_main_window(tray.app_handle());
             }
         });
+    // macOS draws the menu-bar icon as a template image so that it follows
+    // the system appearance; the other platforms draw the PNG as it is.
+    let builder = if platform::use_template_icon() {
+        builder.icon_templated(icon)
+    } else {
+        builder.icon(icon)
+    };
     let tray = run_builder(
         || builder.build(app).map_err(|error| error.to_string()),
         cfg!(target_os = "linux"),

@@ -1,0 +1,22 @@
+# cargo-deny checks the dependency graph in `Cargo.lock`.
+# Reference: https://embarkstudios.github.io/cargo-deny/checks/index.html
+#
+# The `advisories` check runs in CI on every pull request that touches a
+# dependency and once a day (`.github/workflows/dependency-audit.yml`). A
+# RustSec advisory that matches a crate in the lockfile fails the check, so a
+# new advisory is caught on the day it is published rather than at the next
+# release.
+#
+# Nothing is ignored. To keep it that way, fix the dependency whenever a
+# compatible version exists (`cargo update -p <crate>`). Only an advisory with
+# no fix inside the current version requirements goes into an `ignore` entry,
+# with the upgrade that removes it:
+#
+# ignore = [{ id = "RUSTSEC-0000-0000", reason = "crate 1 -> 2: what is wrong" }]
+
+[advisories]
+version = 2
+# A yanked crate is reported but does not fail the check: a locked build still
+# downloads it. None is expected. `cargo update -p <crate>` replaces one
+# whenever a compatible release exists.
+yanked = "warn"

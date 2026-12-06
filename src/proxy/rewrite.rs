@@ -226,21 +226,19 @@ pub fn rewrite_html_urls(html: &str, base_url: &str, mode: &RewriteMode) -> Stri
     {
         let base_url_s = base_url.clone();
         let mode_s = mode.clone();
-        let mut rewriter = HtmlRewriter::new(
-            Settings {
-                element_content_handlers: vec![
-                    element!("a, link, area, form, img, script, source, video, audio, embed, object, iframe, input, track", attr_handler),
-                    element!("*[style]", style_handler),
-                    element!("meta[http-equiv]", meta_handler),
-                    element!("base", |el| {
-                        el.remove();
-                        Ok(())
-                    }),
-                ],
-                ..Settings::new()
-            },
-            |c: &[u8]| output.extend_from_slice(c),
-        );
+        // lol_html 3 builds its settings through a chain instead of a literal.
+        let settings = Settings::new()
+            .append_element_content_handler(element!(
+                "a, link, area, form, img, script, source, video, audio, embed, object, iframe, input, track",
+                attr_handler
+            ))
+            .append_element_content_handler(element!("*[style]", style_handler))
+            .append_element_content_handler(element!("meta[http-equiv]", meta_handler))
+            .append_element_content_handler(element!("base", |el| {
+                el.remove();
+                Ok(())
+            }));
+        let mut rewriter = HtmlRewriter::new(settings, |c: &[u8]| output.extend_from_slice(c));
         rewriter.write(html.as_bytes()).unwrap_or(());
         rewriter.end().unwrap_or(());
 

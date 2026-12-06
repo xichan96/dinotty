@@ -3,8 +3,23 @@ name: Windows CI (self-hosted)
 on:
   push:
     branches: [main, dev]
+    paths-ignore: &nothing-to-test
+      - "**.md"
+      - "docs/**"
+      # The manifest of the docs site at the root; the frontend has its own.
+      - "package.json"
+      - "pnpm-lock.yaml"
   pull_request:
     branches: [main, dev]
+    paths-ignore: *nothing-to-test
+
+# One self-hosted runner serves this workflow and a run takes a quarter of an
+# hour, so runs queue up behind each other. A push that supersedes another one
+# cancels the run of the one it replaces, on a branch as on `dev`: only the
+# newest commit is worth the runner's time.
+concurrency:
+  group: windows-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -24,13 +39,13 @@ jobs:
         shell: powershell
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
         with:
           version: 10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 20
           cache: pnpm
@@ -85,7 +100,7 @@ jobs:
           cargo --version
           rustc --version
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
 
       - name: Install frontend dependencies
         working-directory: frontend

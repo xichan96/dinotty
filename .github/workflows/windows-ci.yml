@@ -150,12 +150,19 @@ jobs:
             $committedFiles = Get-ChildItem -LiteralPath $committed -Filter *.ts |
               Where-Object { $_.Name -ne "index.ts" }
 
+            # The checkout on this runner has CRLF line endings and ts-rs
+            # writes LF, so compare text with the line endings normalised
+            # rather than bytes.
+            function Read-Normalized([string]$Path) {
+              (Get-Content -LiteralPath $Path -Raw) -replace "`r`n", "`n"
+            }
+
             $problems = @()
             foreach ($file in $freshFiles) {
               $copy = Join-Path $committed $file.Name
               if (-not (Test-Path -LiteralPath $copy)) {
                 $problems += "missing from the repository (generated, never committed): $($file.Name)"
-              } elseif ((Get-FileHash -LiteralPath $copy).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+              } elseif ((Read-Normalized $copy) -ne (Read-Normalized $file.FullName)) {
                 $problems += "stale: $($file.Name)"
               }
             }

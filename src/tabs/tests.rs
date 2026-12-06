@@ -1,4 +1,7 @@
-use super::types::{validate_create_tab_request, CreateTabRequest, TabListResponse};
+use super::types::{
+    validate_create_tab_request, ClosePaneResponse, CreateTabRequest, CreateTabResponse,
+    TabListResponse,
+};
 
 fn request(argv: Vec<&str>) -> CreateTabRequest {
     CreateTabRequest {
@@ -26,6 +29,24 @@ fn create_tab_argv_rejects_nul_bytes() {
 // ---------------------------------------------------------------------------
 // GET /api/tabs
 // ---------------------------------------------------------------------------
+
+#[test]
+fn tab_action_responses_keep_their_wire_shape() {
+    let close = ClosePaneResponse { ok: true, tab_closed: false };
+    assert_eq!(serde_json::to_string(&close).unwrap(), r#"{"ok":true,"tab_closed":false}"#);
+
+    // `cwd` is always sent; `null` until the shell reports a directory.
+    let created = CreateTabResponse {
+        tab_id: "t".into(),
+        pane_id: "p".into(),
+        layout: serde_json::json!({ "type": "leaf" }),
+        cwd: None,
+    };
+    assert_eq!(
+        serde_json::to_string(&created).unwrap(),
+        r#"{"tab_id":"t","pane_id":"p","layout":{"type":"leaf"},"cwd":null}"#
+    );
+}
 
 #[test]
 fn tab_list_response_keeps_the_shape_the_endpoint_always_sent() {

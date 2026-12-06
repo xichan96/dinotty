@@ -10,7 +10,8 @@ use axum::{
 use crate::session::{self, SessionManager, SyncMsg};
 
 use super::super::types::{
-    CreateFilesPaneRequest, CreatePluginPaneRequest, CreatePluginTabRequest, CreateWebPaneRequest,
+    CreateFilesPaneRequest, CreatePluginPaneRequest, CreatePluginTabRequest,
+    CreatePluginTabResponse, CreateWebPaneRequest,
 };
 
 /// Shared helper: insert a non-terminal leaf (plugin/files/web) into the
@@ -147,12 +148,7 @@ pub async fn create_plugin_tab(
         workspace_id: None,
     });
 
-    Json(serde_json::json!({
-        "tab_id": tab_id,
-        "pane_id": pane_id,
-        "layout": layout,
-    }))
-    .into_response()
+    Json(CreatePluginTabResponse { tab_id, pane_id, layout }).into_response()
 }
 
 #[allow(clippy::unused_async)]

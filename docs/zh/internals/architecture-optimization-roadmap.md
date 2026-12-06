@@ -455,6 +455,14 @@
 
 > 本节记录已落地的变更，基线数字以 `dev` 实测为准；未列出的项目仍按第 3 节计划执行。
 
+### 2026-12-06 · tabs 的四个动作接口改为类型化响应
+
+`POST /api/tabs`、`POST /api/tabs/:tab_id/pane`、`DELETE /api/tabs/:tab_id/pane/:pane_id`、`POST /api/tabs/plugin` 的响应原本由 `json!` 拼装，前端 `useTabApi.ts` 的四个 interface 是手写镜像。现在响应是导出到 TypeScript 的结构体（`CreateTabResponse`、`SplitPaneResponse`、`ClosePaneResponse`、`CreatePluginTabResponse`），前端从生成物派生。
+
+类型化暴露了三处漂移：`ClosePaneResult` 声称有 `layout` / `active_pane_id`，服务端从不发送（那个 `if (result.layout)` 是死分支）；`CreateTabResult` 声称有 `connection_id` / `workspace_id`，`POST /api/tabs` 同样从不发送；`split_pane` 的 `layout` 是未校验 JSON，调用点改为经 `parsePaneLayout`。
+
+顺带修正一处时序：关闭 pane 成功后，本地立即从布局中移除该叶子，不再等 sync 广播才更新树；广播随后仍会用服务端规范化的布局覆盖。两条 MRU 单测原先 mock 了响应里从不存在的 `layout`，现在走真实路径。SSH 创建接口的响应形状不同（带 `connection_id`，一个还带 `workspace_id`），留在下一片。
+
 ### 2026-12-06 · B1 收尾与 D1 / D4 落地
 
 路由与跨端契约两项收尾。只做搬运和类型收紧，wire 形状不变。

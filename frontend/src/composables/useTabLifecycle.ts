@@ -1,6 +1,12 @@
 import { type Ref, type ShallowRef, nextTick } from 'vue'
 import type { Tab, TerminalTab } from '../types/pane'
-import { getAllLeaves, findLeaf, findFirstLeaf, ensureSplitRoot } from '../types/pane'
+import {
+  getAllLeaves,
+  findLeaf,
+  findFirstLeaf,
+  ensureSplitRoot,
+  parsePaneLayout,
+} from '../types/pane'
 import type { Workspace } from '../types/workspace'
 import { nextRevealNavGen, currentRevealNavGen } from '../utils/navGen'
 import { isRenamingTabTitle } from '../utils/renameFocusGuard'
@@ -203,7 +209,15 @@ export function useTabLifecycle(opts: TabLifecycleOptions): TabLifecycleState {
         nextTick(() => focusActive())
         return result.pane_id
       }
-      const layout = ensureSplitRoot(result.layout)
+      const layout = ensureSplitRoot(
+        parsePaneLayout(result.layout) ?? {
+          type: 'leaf',
+          paneId: result.pane_id,
+          title: 'Terminal',
+          ratio: 1,
+          zoomed: false,
+        }
+      )
       tabs.value.push({
         type: 'terminal',
         paneId: result.tab_id,
@@ -213,7 +227,7 @@ export function useTabLifecycle(opts: TabLifecycleOptions): TabLifecycleState {
         broadcastMode: false,
         broadcastActivity: 0,
         customTitle: title,
-        cwd: result.cwd,
+        cwd: result.cwd ?? undefined,
       })
       commitLocalActivePane(result.tab_id)
       persist()

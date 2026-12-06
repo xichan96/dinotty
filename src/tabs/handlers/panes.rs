@@ -13,7 +13,8 @@ use crate::settings::SettingsState;
 
 use super::super::service;
 use super::super::types::{
-    ExtractPaneRequest, MovePaneRequest, SplitPaneRequest, UpdateLayoutRequest,
+    ClosePaneResponse, ExtractPaneRequest, MovePaneRequest, SplitPaneRequest, SplitPaneResponse,
+    UpdateLayoutRequest,
 };
 use super::shell_error_response;
 
@@ -24,11 +25,10 @@ pub async fn split_pane(
     Json(req): Json<SplitPaneRequest>,
 ) -> impl IntoResponse {
     match super::super::service::split_pane(&manager, &settings, &shell_probe, &tab_id, req).await {
-        Ok(outcome) => Json(serde_json::json!({
-            "new_pane_id": outcome.new_pane_id,
-            "layout": outcome.layout,
-        }))
-        .into_response(),
+        Ok(outcome) => {
+            Json(SplitPaneResponse { new_pane_id: outcome.new_pane_id, layout: outcome.layout })
+                .into_response()
+        }
         Err(err) => match err {
             service::SplitPaneError::TabNotFound => {
                 (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" })))
@@ -420,7 +420,7 @@ pub async fn close_pane(
 
     // Unified pane close also handles non-terminal leaves that own no session.
     manager.close_pane(&pane_id);
-    Json(serde_json::json!({ "ok": true, "tab_closed": leaf_ids.len() <= 1 })).into_response()
+    Json(ClosePaneResponse { ok: true, tab_closed: leaf_ids.len() <= 1 }).into_response()
 }
 
 #[allow(clippy::unused_async)]

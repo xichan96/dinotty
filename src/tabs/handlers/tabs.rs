@@ -13,7 +13,7 @@ use crate::settings::SettingsState;
 use crate::workspace_mgmt::WorkspacesState;
 
 use super::super::service;
-use super::super::types::{CreateTabRequest, TabListResponse};
+use super::super::types::{CreateTabRequest, CreateTabResponse, TabListResponse};
 use super::shell_error_response;
 
 #[allow(clippy::unused_async)]
@@ -112,12 +112,12 @@ pub async fn create_tab(
     Json(req): Json<CreateTabRequest>,
 ) -> impl IntoResponse {
     match super::super::service::create_tab(&manager, &settings, &shell_probe, req).await {
-        Ok(outcome) => Json(serde_json::json!({
-            "tab_id": outcome.tab_id,
-            "pane_id": outcome.pane_id,
-            "layout": outcome.layout,
-            "cwd": outcome.cwd,
-        }))
+        Ok(outcome) => Json(CreateTabResponse {
+            tab_id: outcome.tab_id,
+            pane_id: outcome.pane_id,
+            layout: outcome.layout,
+            cwd: outcome.cwd,
+        })
         .into_response(),
         Err(err) => match err {
             service::CreateTabError::Validation(e) => {

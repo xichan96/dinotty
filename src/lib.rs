@@ -20,6 +20,7 @@ pub mod api;
 pub mod attention;
 pub mod audit;
 pub mod auth;
+pub mod error;
 pub mod events;
 pub mod file_watcher;
 pub mod history;

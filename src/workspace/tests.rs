@@ -497,7 +497,8 @@ async fn prepare_upload_base_maps_unavailable_dir_to_400() {
 
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let json = response_json(response).await;
-    assert_eq!(json["error"], "upload dir is invalid or unavailable");
+    assert_eq!(json["error"]["code"], "bad_request");
+    assert_eq!(json["error"]["message"], "upload dir is invalid or unavailable");
 }
 
 #[tokio::test]
@@ -508,7 +509,7 @@ async fn upload_io_err_maps_disk_full_to_507() {
 
         assert_eq!(response.status(), StatusCode::INSUFFICIENT_STORAGE);
         let json = response_json(response).await;
-        assert_eq!(json["error"], INSUFFICIENT_STORAGE);
+        assert_eq!(json["error"]["message"], INSUFFICIENT_STORAGE);
     }
 }
 
@@ -519,7 +520,7 @@ async fn upload_io_err_keeps_non_disk_full_as_500() {
 
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     let json = response_json(response).await;
-    assert!(json["error"].as_str().is_some_and(|message| !message.is_empty()));
+    assert!(json["error"]["message"].as_str().is_some_and(|message| !message.is_empty()), "{json}");
 }
 
 #[cfg(unix)]

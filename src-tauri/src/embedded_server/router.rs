@@ -12,6 +12,7 @@ use dinotty_server::api::{clipboard, shells};
 use dinotty_server::auth;
 use dinotty_server::events;
 use dinotty_server::history;
+use dinotty_server::lsp;
 use dinotty_server::openapi;
 use dinotty_server::plugin;
 use dinotty_server::proxy;
@@ -58,6 +59,9 @@ pub fn build_router(state: AppState) -> Router {
         // Workspace files, uploads, git and search (single source of truth in
         // `workspace::router`).
         .merge(workspace::router())
+        // Language-server socket and resolver (single source of truth in
+        // `lsp::router`).
+        .merge(lsp::router())
         // Workspace management (single source of truth in
         // `workspace_mgmt::router`).
         .merge(workspace_mgmt::router())

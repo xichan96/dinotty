@@ -14,7 +14,7 @@ mod search;
 mod syntax;
 mod types;
 mod upload;
-mod util;
+pub(crate) mod util;
 mod viewer;
 
 pub use router::router;

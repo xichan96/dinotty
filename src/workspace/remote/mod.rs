@@ -188,6 +188,7 @@ pub async fn remote_meta(session: Arc<Session>, q: PanePathQuery) -> Response {
         truncated,
         mime: None,
         message: truncated.then_some("truncated".into()),
+        uri: None,
     })
     .into_response()
 }

@@ -40,6 +40,7 @@ const SHARED_BUILDERS: &[(&str, &str)] = &[
     ("plugin", "src/plugin/router.rs"),
     ("proxy", "src/proxy/router.rs"),
     ("token", "src/token.rs"),
+    ("lsp", "src/lsp/router.rs"),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -126,6 +126,10 @@ pub struct MetaResponse {
     pub mime: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// Canonical `file://` URI of the document, so Monaco can give the model a
+    /// real file identity without the browser having to decode server paths.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uri: Option<String>,
 }
 
 impl MetaResponse {
@@ -137,6 +141,7 @@ impl MetaResponse {
             truncated: false,
             mime: Some(mime.to_string()),
             message: None,
+            uri: None,
         }
     }
 
@@ -148,6 +153,7 @@ impl MetaResponse {
             truncated: false,
             mime: None,
             message: Some("binary file".into()),
+            uri: None,
         }
     }
 }

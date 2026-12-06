@@ -82,6 +82,16 @@ impl Server {
     /// terminals run, for a test that needs to know what the terminal is
     /// talking to; it is the user's shell otherwise.
     pub async fn start(home: &TempDir, shell: Option<&Path>) -> TestResult<Self> {
+        Self::start_with_env(home, shell, &[]).await
+    }
+
+    /// Starts a server as [`Server::start`] does, with `extra_env` added to
+    /// its environment; a variable that is already set is replaced.
+    pub async fn start_with_env(
+        home: &TempDir,
+        shell: Option<&Path>,
+        extra_env: &[(&str, &str)],
+    ) -> TestResult<Self> {
         let port = free_loopback_port()?;
         let user_home = home.path().join("home");
         let xdg_config = home.path().join("xdg-config");
@@ -109,6 +119,9 @@ impl Server {
             .stderr(Stdio::from(fs::File::create(home.path().join("server.err.log"))?));
         if let Some(shell) = shell {
             command.env("DINOTTY_SHELL", shell);
+        }
+        for (key, value) in extra_env {
+            command.env(key, value);
         }
         let child = command.spawn()?;
         let mut server = Self {

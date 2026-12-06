@@ -23,6 +23,7 @@ pub mod auth;
 pub mod events;
 pub mod file_watcher;
 pub mod history;
+pub mod lsp;
 pub mod mcp;
 pub mod mission_control;
 pub mod monitor;

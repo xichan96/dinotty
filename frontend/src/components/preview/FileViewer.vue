@@ -50,6 +50,7 @@
       :office-err="office.officeErr.value"
       :office-html="office.officeHtml.value"
       :read-only="true"
+      :enable-lsp="false"
       @audio-time-update="audio.onAudioTimeUpdate(audioRef)"
       @audio-loaded-metadata="audio.onAudioLoadedMetadata(audioRef)"
       @audio-ended="audio.onAudioEnded()"

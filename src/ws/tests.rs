@@ -139,3 +139,25 @@ fn server_msg_shell_info_serializes() {
     assert!(json.contains(r#""type":"shell_info""#));
     assert!(json.contains(r#""shell_type":"zsh""#));
 }
+
+/// The socket is per pane, so the exit notice is only a type tag. The
+/// frontend's hand-written type used to require a `pane_id` that was never
+/// on the wire.
+#[test]
+fn server_msg_session_exit_is_only_a_type_tag() {
+    let json = serde_json::to_string(&ServerMsg::SessionExit).unwrap();
+    assert_eq!(json, r#"{"type":"session_exit"}"#);
+}
+
+#[test]
+fn server_msg_ssh_auth_prompt_serializes() {
+    let msg = ServerMsg::SshAuthPrompt {
+        pane_id: "p1".into(),
+        prompts: vec![crate::session::SshAuthPrompt { prompt: "Password: ".into(), echo: false }],
+    };
+    let json = serde_json::to_string(&msg).unwrap();
+    assert_eq!(
+        json,
+        r#"{"type":"ssh_auth_prompt","pane_id":"p1","prompts":[{"prompt":"Password: ","echo":false}]}"#
+    );
+}

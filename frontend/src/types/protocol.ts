@@ -8,15 +8,19 @@
  * module keeps the names the frontend imports and derives them from the
  * generated unions, so a contract change surfaces here as a type error instead
  * of drifting silently.
- *
- * The one exception is the terminal socket's server -> client side: the Rust
- * `ServerMsg<'a>` borrows its payload and is not exported, so those messages
- * are still written by hand below.
  */
 
-import type { ClientMsg, McOp, NavDir, SizeClaim, SyncClientMsg, SyncMsg } from './generated'
+import type {
+  ClientMsg,
+  McOp,
+  NavDir,
+  ServerMsg,
+  SizeClaim,
+  SyncClientMsg,
+  SyncMsg,
+} from './generated'
 
-export type { ClientMsg, McOp, NavDir, SizeClaim, SyncClientMsg }
+export type { ClientMsg, McOp, NavDir, ServerMsg, SizeClaim, SyncClientMsg }
 
 /** The member of the tagged union `T` whose `type` discriminator is `K`. */
 type VariantOf<T extends { type: string }, K extends T['type']> = Extract<T, { type: K }>
@@ -46,37 +50,18 @@ export type SnapshotRequestMsg = VariantOf<ClientMsg, 'snapshot_request'>
 
 // ── Terminal socket: server -> client ──
 
-export interface OutputMsg {
-  type: 'output'
-  data: string
-}
+export type OutputMsg = VariantOf<ServerMsg, 'output'>
 
-export interface ShellInfoMsg {
-  type: 'shell_info'
-  shell_type: string
-}
+export type ShellInfoMsg = VariantOf<ServerMsg, 'shell_info'>
 
-export interface SessionErrorMsg {
-  type: 'session_error'
-  code: string
-}
+export type SessionErrorMsg = VariantOf<ServerMsg, 'session_error'>
 
-export interface ReconnectedMsg {
-  type: 'reconnected'
-  cols: number
-  rows: number
-}
+export type ReconnectedMsg = VariantOf<ServerMsg, 'reconnected'>
 
-export interface ResizeServerMsg {
-  type: 'resize'
-  cols: number
-  rows: number
-}
+export type ResizeServerMsg = VariantOf<ServerMsg, 'resize'>
 
-export interface SessionExitMsg {
-  type: 'session_exit'
-  pane_id: string
-}
+/** The socket belongs to one pane, so the exit notice is only a type tag. */
+export type SessionExitMsg = VariantOf<ServerMsg, 'session_exit'>
 
 /** DEC mode 2026 transaction boundary. SyncBegin precedes buffered Output
  * accumulated during synchronized output mode; SyncEnd follows the flushed
@@ -84,13 +69,9 @@ export interface SessionExitMsg {
  * SyncBegin and SyncEnd, then writes the merged buffer to xterm as a single
  * batch — eliminating per-chunk rAF repaints during a synchronized redraw.
  */
-export interface SyncBeginMsg {
-  type: 'sync_begin'
-}
+export type SyncBeginMsg = VariantOf<ServerMsg, 'sync_begin'>
 
-export interface SyncEndMsg {
-  type: 'sync_end'
-}
+export type SyncEndMsg = VariantOf<ServerMsg, 'sync_end'>
 
 /** Server → client: replay transaction boundary (fit-then-snapshot handshake).
  * ReplayBegin precedes scrollback+snapshot chunks generated at the client's
@@ -100,27 +81,12 @@ export interface SyncEndMsg {
  * carry the dimensions the snapshot was encoded at — client compares to its
  * current wrapper size and re-requests on mismatch.
  */
-export interface ReplayBeginMsg {
-  type: 'replay_begin'
-  cols: number
-  rows: number
-}
+export type ReplayBeginMsg = VariantOf<ServerMsg, 'replay_begin'>
 
-export interface ReplayEndMsg {
-  type: 'replay_end'
-}
+export type ReplayEndMsg = VariantOf<ServerMsg, 'replay_end'>
 
-export type ServerMsg =
-  | OutputMsg
-  | ShellInfoMsg
-  | SessionErrorMsg
-  | ReconnectedMsg
-  | ResizeServerMsg
-  | SessionExitMsg
-  | SyncBeginMsg
-  | SyncEndMsg
-  | ReplayBeginMsg
-  | ReplayEndMsg
+/** SSH keyboard-interactive prompt, on the pane's own socket. */
+export type TerminalSshAuthPromptMsg = VariantOf<ServerMsg, 'ssh_auth_prompt'>
 
 // ── Sync socket: server -> client ──
 

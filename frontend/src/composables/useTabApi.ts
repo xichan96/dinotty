@@ -1,27 +1,32 @@
 import { authFetch, apiUrl } from './apiBase'
 import { apiErrorFromResponse } from '../utils/apiError'
-import type { TabListResponse } from '../types/generated'
+import type {
+  ClosePaneResponse,
+  CreatePluginTabResponse,
+  CreateTabResponse,
+  SplitPaneResponse,
+  TabListResponse,
+} from '../types/generated'
 
-export interface CreateTabResult {
+/** What `POST /api/tabs` returns: generated from the Rust type. */
+export type CreateTabResult = CreateTabResponse
+
+/** SSH tab creation answers with the profile it connected through; its
+ *  response type is the next slice. */
+export interface CreateSshTabResult {
   tab_id: string
   pane_id: string
-  layout: any
-  cwd?: string
+  layout: unknown
   connection_id?: string
   workspace_id?: string
 }
 
-export interface SplitPaneResult {
-  new_pane_id: string
-  layout: any
-}
+/** What `POST /api/tabs/:tab_id/pane` returns. */
+export type SplitPaneResult = SplitPaneResponse
 
-export interface ClosePaneResult {
-  ok: boolean
-  tab_closed: boolean
-  layout?: any
-  active_pane_id?: string
-}
+/** What closing a pane returns. It never carried a layout: the server does
+ *  not send one, and the caller keeps computing the layout locally. */
+export type ClosePaneResult = ClosePaneResponse
 
 /** What `GET /api/tabs` returns: the server's tab list, generated from the Rust type. */
 export type ListTabsResult = TabListResponse
@@ -229,11 +234,8 @@ export async function apiExtractPane(
   return res.json()
 }
 
-export interface CreatePluginTabResult {
-  tab_id: string
-  pane_id: string
-  layout: any
-}
+/** What `POST /api/tabs/plugin` returns. */
+export type CreatePluginTabResult = CreatePluginTabResponse
 
 /** Create a new tab whose root layout is a single plugin leaf (no PTY).
  *  Used so plugin tabs gain a backend `tab_layouts` entry, enabling Mode A
@@ -284,7 +286,7 @@ export interface SshProfileConnectRequest {
 export async function apiCreateSshQuickTab(
   req: SshConnectRequest,
   signal?: AbortSignal
-): Promise<CreateTabResult> {
+): Promise<CreateSshTabResult> {
   const res = await authFetch(apiUrl('/api/tabs/ssh/quick'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -303,7 +305,7 @@ export async function apiCreateSshTab(
   initialCwd?: string,
   workspaceId?: string,
   signal?: AbortSignal
-): Promise<CreateTabResult> {
+): Promise<CreateSshTabResult> {
   const res = await authFetch(apiUrl('/api/tabs/ssh'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

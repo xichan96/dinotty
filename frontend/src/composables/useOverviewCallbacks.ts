@@ -1,7 +1,7 @@
 import { computed, nextTick } from 'vue'
 import type { Ref } from 'vue'
 import { apiCreateSshTab } from './useTabApi'
-import { ensureSplitRoot } from '../types/pane'
+import { ensureSplitRoot, parsePaneLayout } from '../types/pane'
 import type { TerminalTab, Tab } from '../types/pane'
 import type { SyncClientMsg } from '../types/protocol'
 import { sendMcOp, useMissionControlState } from './useMissionControlState'
@@ -191,7 +191,15 @@ export function useOverviewCallbacks(opts: OverviewCallbacksOptions): OverviewCa
         nextTick(() => focusActive())
         return
       }
-      const layout = ensureSplitRoot(result.layout)
+      const layout = ensureSplitRoot(
+        parsePaneLayout(result.layout) ?? {
+          type: 'leaf',
+          paneId: result.pane_id,
+          title: 'Terminal',
+          ratio: 1,
+          zoomed: false,
+        }
+      )
       tabs.value.push({
         type: 'terminal',
         paneId: result.tab_id,

@@ -164,12 +164,7 @@ describe('useSplitPane MRU', () => {
 
   it('focuses the next MRU pane when the active pane closes', async () => {
     const { tab, subject } = setup()
-    api.close.mockResolvedValue({
-      ok: true,
-      tab_closed: false,
-      layout: layout('a', 'c'),
-      active_pane_id: 'c',
-    })
+    api.close.mockResolvedValue({ ok: true, tab_closed: false })
     await subject.closePane('b')
     expect(tab.paneMru).toEqual(['a', 'c'])
     expect(tab.activePaneId).toBe('a')
@@ -177,12 +172,7 @@ describe('useSplitPane MRU', () => {
 
   it('preserves focus when a non-active pane closes', async () => {
     const { tab, subject } = setup()
-    api.close.mockResolvedValue({
-      ok: true,
-      tab_closed: false,
-      layout: layout('a', 'b'),
-      active_pane_id: 'a',
-    })
+    api.close.mockResolvedValue({ ok: true, tab_closed: false })
     await subject.closePane('c')
     expect(tab.paneMru).toEqual(['b', 'a'])
     expect(tab.activePaneId).toBe('b')

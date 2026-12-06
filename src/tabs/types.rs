@@ -14,6 +14,51 @@ pub struct TabListResponse {
     pub active_pane_id: Option<String>,
 }
 
+/// Response of `POST /api/tabs`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct CreateTabResponse {
+    pub tab_id: String,
+    pub pane_id: String,
+    /// Unvalidated layout JSON, like every layout on the wire.
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+    /// Always sent; `null` until the shell reports a working directory.
+    pub cwd: Option<String>,
+}
+
+/// Response of `POST /api/tabs/:tab_id/pane`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct SplitPaneResponse {
+    pub new_pane_id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+}
+
+/// Response of `DELETE /api/tabs/:tab_id/pane/:pane_id`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct ClosePaneResponse {
+    pub ok: bool,
+    /// The pane was the tab's last leaf, so the tab is gone too.
+    pub tab_closed: bool,
+}
+
+/// Response of `POST /api/tabs/plugin`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct CreatePluginTabResponse {
+    pub tab_id: String,
+    pub pane_id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+}
+
 #[derive(Deserialize)]
 pub struct SplitPaneRequest {
     pub pane_id: String,

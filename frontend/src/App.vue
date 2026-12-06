@@ -473,6 +473,7 @@ import {
   getAllLeaves,
   findLeaf,
   ensureSplitRoot,
+  parsePaneLayout,
   type TerminalTab,
   type DropPosition,
 } from './types/pane'
@@ -877,15 +878,15 @@ onMounted(async () => {
             const data = await apiListTabs()
             for (const tab of data.tabs) {
               if (tabs.value.some((t) => t.paneId === tab.tab_id)) continue
-              const layout = tab.layout
-                ? ensureSplitRoot(tab.layout)
-                : ensureSplitRoot({
-                    type: 'leaf',
-                    paneId: tab.pane_id,
-                    title: 'Terminal',
-                    ratio: 1,
-                    zoomed: false,
-                  })
+              const layout = ensureSplitRoot(
+                parsePaneLayout(tab.layout) ?? {
+                  type: 'leaf',
+                  paneId: tab.pane_id,
+                  title: 'Terminal',
+                  ratio: 1,
+                  zoomed: false,
+                }
+              )
               tabs.value.push({
                 type: 'terminal',
                 paneId: tab.tab_id,

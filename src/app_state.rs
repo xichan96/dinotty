@@ -8,7 +8,6 @@ use dinotty_server::{
 
 use crate::auth::session::SessionStore;
 use crate::auth::verification_code::CodeStore;
-use crate::file_watcher::FileWatcherState;
 use crate::history::HistoryState;
 use crate::monitor::MonitorState;
 use crate::notification::NotificationBroadcast;
@@ -16,6 +15,7 @@ use crate::plugin::PluginManagerState;
 use crate::session::SessionManager;
 use crate::settings::SettingsState;
 use crate::GitInfo;
+use dinotty_server::file_watcher::FileWatcherState;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -62,6 +62,15 @@ impl FromRef<AppState> for auth::handlers::AuthHandlerState {
     }
 }
 
+impl FromRef<AppState> for token::SessionsAuthState {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            global_token: state.auth_token.clone(),
+            tokens: state.tokens.clone(),
+            sessions: state.sessions.clone(),
+        }
+    }
+}
 impl FromRef<AppState> for Arc<SessionManager> {
     fn from_ref(state: &AppState) -> Self {
         state.manager.clone()

@@ -3,9 +3,10 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 use dinotty_server::{
-    agent, api::clipboard, audit, auth, events, file_watcher, history, mcp, mission_control,
-    monitor, notification, openapi, plugin, proxy, session, settings, tabs, templates, token,
-    update_check, workspace, workspace_mgmt, ws,
+    agent,
+    api::{clipboard, shells},
+    audit, auth, events, history, mcp, mission_control, monitor, notification, openapi, plugin,
+    proxy, session, settings, tabs, templates, token, update_check, workspace, workspace_mgmt, ws,
 };
 
 use axum::{
@@ -14,7 +15,7 @@ use axum::{
     http::{header, HeaderValue, Response, StatusCode},
     middleware,
     response::{Html, IntoResponse},
-    routing::{delete, get, post, put},
+    routing::{delete, get, post},
     Json, Router,
 };
 use rust_embed::Embed;
@@ -25,11 +26,11 @@ use std::sync::Arc;
 
 use crate::auth::session::SessionStore;
 use crate::auth::verification_code::CodeStore;
-use crate::file_watcher::FileWatcherState;
 use crate::history::HistoryState;
 use crate::monitor::MonitorState;
 use crate::notification::NotificationBroadcast;
 use crate::session::SessionManager;
+use dinotty_server::file_watcher::FileWatcherState;
 
 mod app_state;
 use app_state::AppState;
@@ -53,7 +54,7 @@ async fn dynamic_cors_middleware(
 ) -> Response<Body> {
     let origin =
         req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()).map(str::to_string);
-    let is_clipboard = req.uri().path() == "/api/clipboard";
+    let is_clipboard = req.uri().path() == clipboard::ROUTE_PATH;
 
     let allowed_origins = {
         let s = state.settings.read().await;
@@ -510,13 +511,9 @@ async fn main() {
     let notify_manager = state.manager.clone();
 
     let app =
-        Router::new()
-            .route("/ws", get(ws::ws_handler))
-            .route("/ws/sync", get(ws::sync_handler))
-            .route("/ws/watch", get(file_watcher::watch_handler))
-            .route("/ws/plugins/:id/workspace/watch", get(plugin::plugin_workspace_watch))
-            .route("/api/notify", post(notification::post_notify))
-            .route("/api/events/emit", post(events::emit_event))
+        Router::<AppState>::new()
+            .merge(ws::router())
+            .merge(events::router())
             // Open API - public endpoints (session cookie / global Bearer via
             // outer auth_middleware). Single source of truth in `openapi::router`.
             .merge(openapi::router())
@@ -531,72 +528,34 @@ async fn main() {
             .route("/api/token-configured", get(token_configured))
             .route("/api/auto-token", get(auto_token))
             .route("/api/settings", get(settings::get_settings).put(put_settings_with_session_ttl))
-            .route("/api/shells", get(dinotty_server::api::shells::get_shells))
-            .route("/api/clipboard", get(clipboard::get_clipboard))
             // Locales, themes, log and background (single source of truth in
             // `settings::router`); `/api/settings` itself stays host-local
             // because its PUT handler differs per host.
             .merge(settings::router())
+            .merge(shells::router())
+            .merge(clipboard::router())
             // Layout templates (single source of truth in `templates::router`).
             .merge(templates::router())
             // Workspace files, uploads, git and search (single source of truth
             // in `workspace::router`).
             .merge(workspace::router())
-            // Workspace management
-            .route(
-                "/api/workspaces",
-                get(workspace_mgmt::list_workspaces).post(workspace_mgmt::create_workspace),
-            )
-            .route("/api/workspaces/reorder", put(workspace_mgmt::reorder_workspaces))
-            .route(
-                "/api/workspaces/:id",
-                put(workspace_mgmt::update_workspace).delete(workspace_mgmt::delete_workspace),
-            )
-            .route("/api/workspaces/:id/activate", put(workspace_mgmt::activate_workspace))
-            .route("/api/workspaces/active", delete(workspace_mgmt::deactivate_workspace))
-            .route("/api/list-dirs", get(workspace_mgmt::list_dirs))
-            .route("/api/history", get(history::get_history).delete(history::delete_history))
+            // Workspace management (single source of truth in
+            // `workspace_mgmt::router`).
+            .merge(workspace_mgmt::router())
+            .merge(history::router())
             .route("/api/info", get(server_info))
-            .route("/api/update-check", get(update_check::get_update_status))
+            .merge(update_check::router())
             .route("/api/token", get(get_token).put(update_token))
             // Plugin management (single source of truth in `plugin::router`).
             .merge(plugin::router())
-            // Sessions extended API (run/send/read/events) + Token management + MCP
-            // - dual-track auth via sessions_token_middleware
+            // Sessions extended API (run/send/read/events) + Token management
+            // + MCP (single source of truth in `token::router`): dual-track
+            // auth via sessions_token_middleware
             //   (session cookie / global Bearer -> TokenInfo::global(); agent Bearer -> capability check)
-            .merge(
-                Router::new()
-                    .route("/api/sessions/:pane_id/run", post(agent::sessions_run))
-                    .route("/api/sessions/:pane_id/send", post(agent::sessions_send))
-                    .route("/api/sessions/:pane_id/read", get(agent::sessions_read))
-                    .route("/api/sessions/:pane_id/viewer", post(workspace::open_viewer_handler))
-                    .route("/ws/events", get(agent::events_ws_handler))
-                    .route("/api/tokens", post(token::create_token).get(token::list_tokens))
-                    .route(
-                        "/api/tokens/:id",
-                        get(token::get_token_detail)
-                            .put(token::update_token)
-                            .delete(token::revoke_token),
-                    )
-                    .route("/mcp/sse", get(mcp::transport::mcp_sse_handler))
-                    .route("/mcp/message", post(mcp::transport::mcp_message_handler))
-                    .layer(middleware::from_fn_with_state(
-                        token::SessionsAuthState {
-                            global_token: auth_token.clone(),
-                            tokens: state.tokens.clone(),
-                            sessions: state.sessions.clone(),
-                        },
-                        token::sessions_token_middleware,
-                    )),
-            )
+            .merge(token::router(state.clone()))
             // External proxy, preview and hub-relay routes (single source of
             // truth in `proxy::router`).
             .merge(proxy::router())
-            .route(
-                "/api/remote-servers",
-                get(settings::get_remote_servers).put(settings::put_remote_servers),
-            )
-            .route("/api/remote-servers/probe", post(settings::probe_remote_server))
             .route("/assets/*path", get(static_handler))
             .route("/icons/*path", get(icon_handler))
             .route("/manifest.json", get(manifest_handler))

@@ -1,7 +1,7 @@
 # Rust → TypeScript 类型生成设计
 
-> 状态：设计稿，未开工  
-> 更新时间：2026-12-04  
+> 状态：已落地（第 1–5 步）。实测数字与落地过程中偏离本设计的地方见[架构优化路线图](./architecture-optimization-roadmap.md)第 8 节  
+> 更新时间：2026-12-06  
 > 范围：`src/`（Rust DTO）、`frontend/src/types/`、`.github/workflows/`  
 > 对应路线图：`docs/zh/internals/architecture-optimization-roadmap.md` 的 D1（类型生成）与 D4（WS 消息共享）  
 > 前置设计：[强类型 PaneLayout 设计](./typed-pane-layout-design.md)  
@@ -242,6 +242,8 @@ pub enum ServerMsg<'a> {
 1. **spike 先验证** ts-rs 是否接受带生命周期参数的导出类型。若接受（预期映射为 `string`），直接使用。
 2. 若 ts-rs 拒绝，则**不把 `ServerMsg` 放进第一个切片**；先在 D4 范围内生成 `ClientMsg`、`SyncMsg`、`SyncClientMsg`（都是 owned 类型）。`ServerMsg` 继续使用手写 TS，直到确认无性能损失的方案（例如仅 `feature = "typegen"` 时编译一个 owned 镜像，并用穷尽性测试保证两个枚举变体一致）。
 3. 不采用“全量改 owned”作为默认方案；如果确实需要，必须附一次终端输出基准（`bench/` 已有基础设施）。
+
+**Spike 结果（2026-12-06，ts-rs 10.1.0）**：接受。ts-rs 接受带生命周期参数的 `ServerMsg<'a>`，`&'a str` 字段直接生成 `string`，不需要 `#[ts(as = "…")]`。已按第 1 条导出：只加了 `cfg_attr` 标注，Rust 类型与输出路径都没有改，所以第 3 条的基准不适用。
 
 ### 4.5 生成物示例
 
@@ -596,15 +598,17 @@ export type { LeafPane, SplitPane, PaneLayout, PaneKind }
 
 ## 10. 验收标准
 
-- [ ] `Cargo.toml` 有 `typegen` feature；默认构建不依赖 ts-rs，`cargo build` 行为不变。
-- [ ] `PaneLayout`、`TabInfo`、`SyncMsg`、`SyncClientMsg` 由 Rust 生成 TS；生成物提交在 `frontend/src/types/generated/`。
-- [ ] `frontend/src/types/pane.ts`、`protocol.ts` 不再手写这些类型的结构，只保留别名、运行时函数与 UI 组合类型。
-- [ ] `scripts/gen-types.sh` 与 `scripts/check-generated-types.sh` 可在本地和 CI 运行；Linux、Windows、发布门禁三处都有检查。
-- [ ] 故意修改 Rust 字段但不重新生成时，CI 在“重新生成无 diff”步骤失败，并打印 stale 文件列表。
-- [ ] 第 7.3 节的 6 项漂移全部处理，并有对应测试或类型断言。
-- [ ] `ServerMsg` 若未纳入生成，文档中明确记录原因、性能约束和后续方案。
-- [ ] `vue-tsc --noEmit`、`pnpm build`、`cargo test`、`cargo clippy -- -D warnings` 全绿。
-- [ ] 生成物不含时间戳、绝对路径；同一输入重复生成字节一致。
+> 勾选状态为 2026-12-06 的实测；未勾选的两项在条目后写明差在哪。
+
+- [x] `Cargo.toml` 有 `typegen` feature；默认构建不依赖 ts-rs，`cargo build` 行为不变。
+- [x] `PaneLayout`、`TabInfo`、`SyncMsg`、`SyncClientMsg` 由 Rust 生成 TS；生成物提交在 `frontend/src/types/generated/`。
+- [ ] `frontend/src/types/pane.ts`、`protocol.ts` 不再手写这些类型的结构，只保留别名、运行时函数与 UI 组合类型。`protocol.ts` 已完成；`pane.ts` 里的 `LeafPane` / `SplitPane` / `PaneLayout` 是前端的客户端模型，与线上类型不同，未替换（并入强类型 PaneLayout 设计的第 5 步后半）。
+- [ ] `scripts/gen-types.sh` 与 `scripts/check-generated-types.sh` 可在本地和 CI 运行；Linux、Windows、发布门禁三处都有检查。目前只有 Linux CI（`ci.yml`）运行它。
+- [x] 故意修改 Rust 字段但不重新生成时，CI 在“重新生成无 diff”步骤失败，并打印 stale 文件列表。未提交的新文件与孤儿文件同样会被发现。
+- [x] 第 7.3 节的 6 项漂移全部处理，并有对应测试或类型断言。`Workspace` 由生成类型与客户端字段 `tab_badge` 组合而成（`frontend/src/types/workspace.ts`）。
+- [x] `ServerMsg` 若未纳入生成，文档中明确记录原因、性能约束和后续方案。已纳入生成：spike 通过，见 4.4。
+- [x] `vue-tsc --noEmit`、`pnpm build`、`cargo test`、`cargo clippy -- -D warnings` 全绿（本机 macOS；Linux 与 Windows 以 CI 为准）。
+- [x] 生成物不含时间戳、绝对路径；同一输入重复生成字节一致。
 
 ---
 

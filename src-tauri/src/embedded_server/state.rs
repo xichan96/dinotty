@@ -224,6 +224,16 @@ impl axum::extract::FromRef<AppState> for token::TokenState {
     }
 }
 
+impl axum::extract::FromRef<AppState> for token::SessionsAuthState {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            global_token: state.auth_token.clone(),
+            tokens: state.tokens.clone(),
+            sessions: state.sessions.clone(),
+        }
+    }
+}
+
 impl axum::extract::FromRef<AppState> for agent::AgentState {
     fn from_ref(state: &AppState) -> Self {
         state.agent.clone()

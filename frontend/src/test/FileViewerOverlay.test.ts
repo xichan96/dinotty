@@ -42,6 +42,8 @@ function request(overrides: Partial<SyncOpenFileViewer> = {}): SyncOpenFileViewe
     request_id: 'req-1',
     pane_id: 'pane-1',
     path: '/tmp/docs/readme.md',
+    // Always on the wire; `null` is how the server says "no title".
+    title: null,
     ...overrides,
   }
 }
@@ -80,9 +82,7 @@ describe('FileViewerOverlay', () => {
 
     expect(overlayEl()).not.toBeNull()
     expect(overlayEl()!.parentElement).toBe(document.body)
-    expect(document.querySelector('.file-viewer-overlay__title')?.textContent).toBe(
-      'Release notes'
-    )
+    expect(document.querySelector('.file-viewer-overlay__title')?.textContent).toBe('Release notes')
     const stub = document.querySelector<HTMLElement>('.file-viewer-stub')!
     expect(stub.dataset).toMatchObject({
       pane: 'pane-1',
@@ -92,7 +92,7 @@ describe('FileViewerOverlay', () => {
   })
 
   it('falls back to the file name when the request has no title', async () => {
-    useFileViewerStore().show(request({ title: undefined }))
+    useFileViewerStore().show(request({ title: null }))
     wrapper = mount(FileViewerOverlay, { attachTo: document.body })
     await nextTick()
 
@@ -163,8 +163,6 @@ describe('FileViewerOverlay', () => {
     store.show(request({ request_id: 'req-2', path: '/tmp/b.md' }))
     await nextTick()
 
-    expect(document.querySelector<HTMLElement>('.file-viewer-stub')!.dataset.path).toBe(
-      '/tmp/b.md'
-    )
+    expect(document.querySelector<HTMLElement>('.file-viewer-stub')!.dataset.path).toBe('/tmp/b.md')
   })
 })

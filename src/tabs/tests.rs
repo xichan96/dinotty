@@ -1,4 +1,4 @@
-use super::types::{validate_create_tab_request, CreateTabRequest};
+use super::types::{validate_create_tab_request, CreateTabRequest, TabListResponse};
 
 fn request(argv: Vec<&str>) -> CreateTabRequest {
     CreateTabRequest {
@@ -21,6 +21,16 @@ fn create_tab_argv_requires_non_empty_program() {
 fn create_tab_argv_rejects_nul_bytes() {
     assert!(validate_create_tab_request(&request(vec!["claude\0", "--resume"])).is_err());
     assert!(validate_create_tab_request(&request(vec!["claude", "--resume\0"])).is_err());
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/tabs
+// ---------------------------------------------------------------------------
+
+#[test]
+fn tab_list_response_keeps_the_shape_the_endpoint_always_sent() {
+    let response = TabListResponse { tabs: Vec::new(), active_pane_id: None };
+    assert_eq!(serde_json::to_string(&response).unwrap(), r#"{"tabs":[],"active_pane_id":null}"#);
 }
 
 // ---------------------------------------------------------------------------

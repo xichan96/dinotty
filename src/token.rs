@@ -8,10 +8,12 @@
     clippy::format_push_string
 )]
 use axum::{
-    extract::{Path, State},
+    extract::{FromRef, Path, State},
     http::StatusCode,
+    middleware,
     response::IntoResponse,
-    Json,
+    routing::{get, post},
+    Json, Router,
 };
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
@@ -22,7 +24,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::RwLock;
 use tracing::{error, info};
 
-use crate::settings::config_dir;
+use crate::agent::{self, AgentState};
+use crate::mcp::transport::{self, McpState, SseState};
+use crate::session::SessionManager;
+use crate::settings::{config_dir, SettingsState};
+use crate::workspace;
 
 /// An agent token with capabilities and scopes.
 #[derive(Clone, Serialize, Deserialize, Debug)]
@@ -602,6 +608,47 @@ pub async fn revoke_token(
         )
             .into_response(),
     }
+}
+
+/// Routes gated by [`sessions_token_middleware`], shared by every host.
+///
+/// The sessions run/send/read/viewer endpoints, the events socket, token
+/// management, and the MCP transport accept agent tokens, so they sit behind
+/// this middleware instead of the host's outer `auth_middleware`. The layer
+/// wraps only the routes registered before it, which is why the group is built
+/// in one place: a host that mounted one of these routes on its own would
+/// publish it without the auth check.
+///
+/// Unlike the other shared builders this one takes the host state by value:
+/// axum 0.7's `middleware::from_fn` fixes the middleware state to `()`, so the
+/// layer needs the concrete [`SessionsAuthState`]. It is derived from the host
+/// state through `FromRef`, the same adapter the other builders rely on, and
+/// the hosts no longer assemble it by hand.
+pub fn router<S>(state: S) -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+    SessionsAuthState: FromRef<S>,
+    AgentState: FromRef<S>,
+    SettingsState: FromRef<S>,
+    Arc<SessionManager>: FromRef<S>,
+    TokenState: FromRef<S>,
+    McpState: FromRef<S>,
+    Arc<SseState>: FromRef<S>,
+{
+    Router::new()
+        .route("/api/sessions/:pane_id/run", post(agent::sessions_run))
+        .route("/api/sessions/:pane_id/send", post(agent::sessions_send))
+        .route("/api/sessions/:pane_id/read", get(agent::sessions_read))
+        .route("/api/sessions/:pane_id/viewer", post(workspace::open_viewer_handler))
+        .route("/ws/events", get(agent::events_ws_handler))
+        .route("/api/tokens", post(create_token).get(list_tokens))
+        .route("/api/tokens/:id", get(get_token_detail).put(update_token).delete(revoke_token))
+        .route("/mcp/sse", get(transport::mcp_sse_handler))
+        .route("/mcp/message", post(transport::mcp_message_handler))
+        .layer(middleware::from_fn_with_state(
+            SessionsAuthState::from_ref(&state),
+            sessions_token_middleware,
+        ))
 }
 
 #[cfg(test)]

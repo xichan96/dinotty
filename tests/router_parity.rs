@@ -25,6 +25,13 @@ use std::path::{Path, PathBuf};
 
 /// `(module path as used by the hosts, source file defining the builder)`.
 const SHARED_BUILDERS: &[(&str, &str)] = &[
+    ("ws", "src/ws/router.rs"),
+    ("events", "src/events/router.rs"),
+    ("workspace_mgmt", "src/workspace_mgmt/router.rs"),
+    ("history", "src/history.rs"),
+    ("update_check", "src/update_check.rs"),
+    ("clipboard", "src/api/clipboard.rs"),
+    ("shells", "src/api/shells.rs"),
     ("tabs", "src/tabs/router.rs"),
     ("workspace", "src/workspace/router.rs"),
     ("settings", "src/settings/router.rs"),
@@ -32,6 +39,7 @@ const SHARED_BUILDERS: &[(&str, &str)] = &[
     ("openapi", "src/openapi.rs"),
     ("plugin", "src/plugin/router.rs"),
     ("proxy", "src/proxy/router.rs"),
+    ("token", "src/token.rs"),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -47,15 +55,37 @@ const HOST_ONLY: &[(Host, &str)] = &[];
 ///
 /// The markers are the handler expressions each host mounts. Update a row when
 /// the override is removed or the two hosts are unified; do not delete the test.
+///
+/// Some rows carry the same marker on both hosts: the handler *names* coincide
+/// but resolve to different modules. [`SAME_NAMED_HANDLERS`] pins where each
+/// host imports those from, so the expression alone is not taken as proof.
 const HANDLER_OVERRIDES: &[(&str, &str, &str)] = &[
     ("/api/auth", "post(login)", "post(check_auth)"),
+    ("/api/auth/request-code", "post(request_code)", "post(request_code)"),
     ("/api/auth/check", "get(check_auth)", "get(check_auth_session)"),
+    ("/api/auth/logout", "post(logout)", "post(logout)"),
     ("/api/auth/sessions", "get(list_sessions)", "get(list_sessions_handler)"),
     ("/api/auth/sessions/:id", "delete(revoke_session)", "delete(revoke_session_handler)"),
+    ("/api/token-configured", "get(token_configured)", "get(token_configured)"),
+    ("/api/auto-token", "get(auto_token)", "get(auto_token)"),
+    ("/api/token", "get(get_token).put(update_token)", "get(get_token).put(update_token)"),
     ("/api/settings", "put_settings_with_session_ttl", "settings::put_settings"),
     // Static asset responses are built against each host's own embedded
     // `StaticFiles`, so `/logo.png` is intentionally host-local.
     ("/logo.png", "StaticFiles::get", "StaticFiles::get"),
+];
+
+/// Handlers mounted under the same name by both hosts, but imported from
+/// different modules: the server's come from the library's `auth::handlers`,
+/// the desktop app's from its own `handlers.rs`. `(name, server use, desktop
+/// use)` names the `use` block each host has to list the handler in.
+const SAME_NAMED_HANDLERS: &[(&str, &str, &str)] = &[
+    ("request_code", "use auth::handlers::{", "use super::handlers::{"),
+    ("logout", "use auth::handlers::{", "use super::handlers::{"),
+    ("token_configured", "use auth::handlers::{", "use super::handlers::{"),
+    ("auto_token", "use auth::handlers::{", "use super::handlers::{"),
+    ("get_token", "use auth::handlers::{", "use super::handlers::{"),
+    ("update_token", "use auth::handlers::{", "use super::handlers::{"),
 ];
 
 fn repo_root() -> PathBuf {
@@ -67,7 +97,8 @@ fn read(path: &Path) -> String {
         .unwrap_or_else(|e| panic!("could not read {}: {e}", path.display()))
 }
 
-/// Every `"/api/..."` string literal in a router source file.
+/// Every `"/api/..."`, `"/ws..."`, or `"/mcp/..."` string literal in a router
+/// source file.
 ///
 /// A textual scan rather than a parse: the point is to catch a route that is
 /// absent or duplicated, and both are visible in the text. Scanning keeps this
@@ -75,12 +106,14 @@ fn read(path: &Path) -> String {
 fn routes_in(path: &Path) -> HashSet<String> {
     let source = read(path);
     let mut found = HashSet::new();
-    let mut rest = source.as_str();
-    while let Some(start) = rest.find("\"/api/") {
-        rest = &rest[start + 1..];
-        let Some(end) = rest[1..].find('"') else { break };
-        found.insert(rest[..=end].to_string());
-        rest = &rest[end + 1..];
+    for prefix in ["\"/api/", "\"/ws", "\"/mcp/"] {
+        let mut rest = source.as_str();
+        while let Some(start) = rest.find(prefix) {
+            rest = &rest[start + 1..];
+            let Some(end) = rest[1..].find('"') else { break };
+            found.insert(rest[..=end].to_string());
+            rest = &rest[end + 1..];
+        }
     }
     found
 }
@@ -101,7 +134,9 @@ fn shared_builders_are_merged_by_both_hosts() {
     let server = read(&server_path);
     let desktop = read(&desktop_path);
     for (module, source) in SHARED_BUILDERS {
-        let call = format!(".merge({module}::router())");
+        // Matched up to the argument list: `token::router` takes the host
+        // state, the other builders take nothing.
+        let call = format!(".merge({module}::router(");
         assert!(
             server.contains(&call),
             "src/main.rs does not mount the shared `{source}` builder; expected `{call}`"
@@ -176,6 +211,38 @@ fn handler_overrides_keep_their_host_specific_wiring() {
         assert!(
             desktop.contains(desktop_marker),
             "the embedded router no longer mounts `{desktop_marker}` for overridden route `{path}`"
+        );
+    }
+}
+
+/// Whether `source` lists `name` among the items of the `use` block that opens
+/// with `prefix`.
+fn use_block_lists(source: &str, prefix: &str, name: &str) -> bool {
+    let Some((_, after_prefix)) = source.split_once(prefix) else {
+        return false;
+    };
+    after_prefix
+        .split_once("};")
+        .map_or(after_prefix, |(items, _)| items)
+        .split([',', ' ', '\n', '\t'])
+        .any(|item| item == name)
+}
+
+#[test]
+fn same_named_handlers_are_still_imported_from_different_modules() {
+    let (server_path, desktop_path) = host_sources();
+    let server = read(&server_path);
+    let desktop = read(&desktop_path);
+    for (name, server_use, desktop_use) in SAME_NAMED_HANDLERS {
+        assert!(
+            use_block_lists(&server, server_use, name),
+            "src/main.rs no longer imports `{name}` via `{server_use} …`; if both hosts now \
+             share one handler, drop its row from HANDLER_OVERRIDES"
+        );
+        assert!(
+            use_block_lists(&desktop, desktop_use, name),
+            "the embedded router no longer imports `{name}` via `{desktop_use} …`; if both \
+             hosts now share one handler, drop its row from HANDLER_OVERRIDES"
         );
     }
 }

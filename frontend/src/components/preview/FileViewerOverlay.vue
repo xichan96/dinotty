@@ -25,7 +25,7 @@
           :key="store.request.request_id"
           :source-pane-id="store.request.pane_id"
           :path="store.request.path"
-          :title="store.request.title"
+          :title="store.request.title ?? undefined"
         />
       </div>
     </div>
@@ -74,8 +74,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 function activate(): void {
-  previouslyFocused =
-    document.activeElement instanceof HTMLElement ? document.activeElement : null
+  previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
   document.addEventListener('keydown', onKeydown, true)
   void nextTick(() => closeRef.value?.focus())
 }

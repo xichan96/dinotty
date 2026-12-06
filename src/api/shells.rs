@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::State,
+    extract::{FromRef, State},
     http::{header, HeaderValue},
-    Json,
+    routing::get,
+    Json, Router,
 };
 use serde::Serialize;
 
@@ -104,6 +105,16 @@ async fn selection_status(
     };
 
     CurrentSelection { kind: kind.to_string(), distro, status, reason }
+}
+
+/// Shell discovery route, shared by every host.
+pub fn router<S>() -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+    SettingsState: FromRef<S>,
+    Arc<ShellProbeService>: FromRef<S>,
+{
+    Router::new().route("/api/shells", get(get_shells))
 }
 
 #[cfg(test)]

@@ -19,6 +19,10 @@ use crate::settings::{self, SettingsState};
 pub(crate) const WORKSPACE_PALETTE: [&str; 7] =
     ["#E06C75", "#D19A66", "#E5C07B", "#98C379", "#56B6C2", "#61AFEF", "#C678DD"];
 
+mod router;
+
+pub use router::router;
+
 #[cfg(test)]
 mod tests;
 

@@ -1,10 +1,11 @@
 use std::{sync::Arc, time::Duration as StdDuration};
 
 use axum::{
-    extract::{Query, State},
+    extract::{FromRef, Query, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
-    Json,
+    routing::get,
+    Json, Router,
 };
 use reqwest::header::{ACCEPT, ETAG, IF_NONE_MATCH, RETRY_AFTER, USER_AGENT};
 use semver::Version;
@@ -584,6 +585,15 @@ pub async fn get_update_status(
         )
             .into_response(),
     }
+}
+
+/// Update-check route, shared by every host.
+pub fn router<S>() -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+    UpdateCheckState: FromRef<S>,
+{
+    Router::new().route("/api/update-check", get(get_update_status))
 }
 
 #[cfg(test)]

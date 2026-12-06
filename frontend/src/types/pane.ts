@@ -371,3 +371,34 @@ export function ensureSplitRoot(layout: PaneLayout): SplitPane {
     ratios: [1.0],
   }
 }
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Adopt a layout received from the server as a `PaneLayout`.
+ *
+ * On the wire a layout is `unknown`: the server stores the JSON its clients
+ * last sent and keeps older snapshots as they were, so the type guarantees
+ * nothing about the shape. The tree helpers above read `type`, `children` and
+ * `paneId` without checking them, which is fine for layouts built here but
+ * throws on a malformed payload. This is the one place those are checked
+ * before a server layout is handed to them.
+ *
+ * It checks exactly what the helpers read and nothing more: a leaf needs a
+ * string `paneId`, a split needs a `children` array of layouts. Anything they
+ * could already walk is accepted as is (the same object comes back, not a
+ * copy); anything else yields `null`, so a caller can fall back the same way
+ * it does for an absent layout.
+ */
+export function parsePaneLayout(value: unknown): PaneLayout | null {
+  if (!isPlainObject(value)) return null
+  if (value.type === 'leaf') {
+    return typeof value.paneId === 'string' ? (value as unknown as PaneLayout) : null
+  }
+  if (value.type === 'split' && Array.isArray(value.children)) {
+    return value.children.every(parsePaneLayout) ? (value as unknown as PaneLayout) : null
+  }
+  return null
+}

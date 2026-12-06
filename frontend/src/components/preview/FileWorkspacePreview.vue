@@ -68,13 +68,7 @@
           <X :size="12" />
         </button>
       </div>
-      <input
-        :ref="setUploadInput"
-        type="file"
-        multiple
-        class="sr-only"
-        @change="ops.onFilePick"
-      />
+      <input :ref="setUploadInput" type="file" multiple class="sr-only" @change="ops.onFilePick" />
       <div
         ref="fileWorkspaceBodyRef"
         class="file-workspace-body"
@@ -299,6 +293,10 @@ import {
 import { useFileWorkspaceTree } from '../../composables/useFileWorkspaceTree'
 import { useFileWorkspaceTabs } from '../../composables/useFileWorkspaceTabs'
 import { useFileWorkspaceSearch } from '../../composables/useFileWorkspaceSearch'
+import {
+  registerWorkspaceNavigator,
+  unregisterWorkspaceNavigator,
+} from '../../lsp/workspaceNavigator'
 import { useChangesView } from '../../composables/useChangesView'
 import { bumpDiffEpoch } from '../../composables/useDiffView'
 import { takePendingFileReveal } from '../../composables/pendingFileReveal'
@@ -969,7 +967,24 @@ function onWindowResize() {
   layout.clampTreePaneWidth(fileWorkspaceBodyRef.value)
 }
 
+function registerNavigator() {
+  if (!apiPaneId.value) return
+  registerWorkspaceNavigator({
+    paneId: apiPaneId.value,
+    openFile: async (rel, line, column) => {
+      await onSearchOpenFile(rel, line)
+      revealFileAt(rel, line, column)
+    },
+  })
+}
+
+watch(apiPaneId, (paneId, previous) => {
+  if (previous) unregisterWorkspaceNavigator(previous)
+  if (paneId) registerNavigator()
+})
+
 onMounted(() => {
+  registerNavigator()
   window.addEventListener('resize', onWindowResize)
   window.addEventListener('keydown', onWorkspaceSearchKeydown)
   void nextTick(() => layout.clampTreePaneWidth(fileWorkspaceBodyRef.value))
@@ -983,6 +998,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (apiPaneId.value) unregisterWorkspaceNavigator(apiPaneId.value)
   if (props.paneId) saveStateFor(props.paneId)
   window.removeEventListener('resize', onWindowResize)
   window.removeEventListener('keydown', onWorkspaceSearchKeydown)

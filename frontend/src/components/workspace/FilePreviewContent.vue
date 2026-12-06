@@ -127,6 +127,8 @@
             :language="language"
             :readonly="readOnly || !!meta?.truncated"
             :file-path="filePath"
+            :file-uri="enableLsp && !meta?.truncated ? meta?.uri : undefined"
+            :prefer-model-content="!editorDirty"
             :pane-id="paneId"
             :leaf-id="leafId"
             @update:model-value="$emit('update:editorText', $event)"
@@ -289,6 +291,8 @@
             :language="language"
             :readonly="readOnly || !!meta?.truncated"
             :file-path="filePath"
+            :file-uri="enableLsp && !meta?.truncated ? meta?.uri : undefined"
+            :prefer-model-content="!editorDirty"
             :pane-id="paneId"
             :leaf-id="leafId"
             @update:model-value="$emit('update:editorText', $event)"
@@ -350,45 +354,59 @@ const audioRef = ref<HTMLAudioElement | null>(null)
 const rootEl = ref<HTMLElement | null>(null)
 const csvShowTable = ref(true)
 
-const props = defineProps<{
-  previewLoading: boolean
-  previewErr: string | null
-  selectedRel: string | null
-  selectedIsDir: boolean
-  meta: {
-    kind: string
-    content?: string
-    language?: string
-    message?: string
-    truncated?: boolean
-  } | null
-  rawUrl: string
-  showSave: boolean
-  audioTitle: string
-  audioSub: string
-  audioTimeNow: string
-  audioTimeTotal: string
-  audioSeekValue: number
-  audioVolValue: number
-  audioPlaying: boolean
-  editorDirty: boolean
-  editorText: string
-  canSaveEditor: boolean
-  mdShowPreview: boolean
-  htmlShowPreview: boolean
-  markdownEditorHtml: string
-  officeLoading: boolean
-  officeErr: string | null
-  officeHtml: string
-  paneId?: string
-  filePath?: string
-  leafId?: string
-  /** Standalone viewer mode: no editing, and workspace HTML loses same-origin. */
-  readOnly?: boolean
-  outlineOpen?: boolean
-  outlineAvailable?: boolean
-  outlinePanelId?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    previewLoading: boolean
+    previewErr: string | null
+    selectedRel: string | null
+    selectedIsDir: boolean
+    meta: {
+      kind: string
+      content?: string
+      language?: string
+      message?: string
+      truncated?: boolean
+      uri?: string
+    } | null
+    rawUrl: string
+    showSave: boolean
+    audioTitle: string
+    audioSub: string
+    audioTimeNow: string
+    audioTimeTotal: string
+    audioSeekValue: number
+    audioVolValue: number
+    audioPlaying: boolean
+    editorDirty: boolean
+    editorText: string
+    canSaveEditor: boolean
+    mdShowPreview: boolean
+    htmlShowPreview: boolean
+    markdownEditorHtml: string
+    officeLoading: boolean
+    officeErr: string | null
+    officeHtml: string
+    paneId?: string
+    filePath?: string
+    leafId?: string
+    /** Standalone viewer mode: no editing, and workspace HTML loses same-origin. */
+    readOnly?: boolean
+    /** Start language-server sessions for this file. Off in detached viewers,
+     *  which would otherwise steal the (root, language) session from the main
+     *  editor window. */
+    enableLsp?: boolean
+    outlineOpen?: boolean
+    outlineAvailable?: boolean
+    outlinePanelId?: string
+  }>(),
+  {
+    enableLsp: true,
+    paneId: undefined,
+    filePath: undefined,
+    leafId: undefined,
+    outlinePanelId: undefined,
+  }
+)
 
 const language = computed(() => props.meta?.language || 'plaintext')
 const csvFilePath = computed(function computeCsvFilePath() {

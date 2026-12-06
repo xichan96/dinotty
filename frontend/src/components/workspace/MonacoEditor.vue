@@ -20,7 +20,15 @@ import {
   type GitChange,
   type GitDiffData,
 } from './gitDecorations'
-import { registerEditor, unregisterEditor } from '../../composables/useEditorRegistry'
+import {
+  registerEditor,
+  unregisterEditor,
+  registerEditorContext,
+  unregisterEditorContext,
+} from '../../composables/useEditorRegistry'
+import { acquireModel, releaseModel } from '../../lsp/modelRegistry'
+import { ensureLsp } from '../../lsp/client'
+import { ensureEditorOpener } from '../../lsp/editorOpener'
 
 const props = withDefaults(
   defineProps<{
@@ -28,10 +36,14 @@ const props = withDefaults(
     language?: string
     readonly?: boolean
     filePath?: string
+    /** Canonical `file://` URI supplied by `/api/workspace/meta`. */
+    fileUri?: string
     paneId?: string
     leafId?: string
+    /** Clean tab: trust the shared model instead of its own (possibly stale) buffer prop. */
+    preferModelContent?: boolean
   }>(),
-  { language: 'plaintext', readonly: false }
+  { language: 'plaintext', readonly: false, fileUri: undefined, preferModelContent: false }
 )
 
 const emit = defineEmits<{
@@ -53,6 +65,18 @@ let scheduleCheck: (
 ) => void = () => {}
 let disposeSyntaxCheck: () => void = () => {}
 let lastSelectionText = ''
+let currentUri: monaco.Uri | null = null
+let anonymousModel: monaco.editor.ITextModel | null = null
+let editorContextRegistered = false
+
+function parseUri(value: string | undefined): monaco.Uri | null {
+  if (!value) return null
+  try {
+    return monaco.Uri.parse(value)
+  } catch {
+    return null
+  }
+}
 
 function getTheme(): string {
   const root = document.documentElement
@@ -66,9 +90,19 @@ function getTheme(): string {
 
 onMounted(() => {
   if (!containerRef.value) return
-  editor = monaco.editor.create(containerRef.value, {
-    value: props.modelValue,
-    language: props.language,
+
+  const initialUri = parseUri(props.fileUri)
+  const model = initialUri ? acquireModel(initialUri, props.language, props.modelValue) : null
+  currentUri = model?.uri ?? null
+  if (model && model.getValue() !== props.modelValue) {
+    if (props.preferModelContent) {
+      emit('update:modelValue', model.getValue())
+    } else {
+      model.setValue(props.modelValue)
+    }
+  }
+
+  const options: monaco.editor.IStandaloneEditorConstructionOptions = {
     theme: getTheme(),
     readOnly: props.readonly,
     minimap: { enabled: true },
@@ -85,7 +119,15 @@ onMounted(() => {
     overviewRulerLanes: 3,
     hideCursorInOverviewRuler: true,
     scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 },
-  })
+  }
+  if (model) {
+    options.model = model
+  } else {
+    options.value = props.modelValue
+    options.language = props.language
+  }
+  editor = monaco.editor.create(containerRef.value, options)
+  if (!model) anonymousModel = editor.getModel()
 
   editor.onDidChangeModelContent(() => {
     if (ignoreChange) return
@@ -97,6 +139,14 @@ onMounted(() => {
   if (props.leafId) {
     registerEditor(props.leafId, editor)
   }
+  if (props.leafId && props.paneId) {
+    registerEditorContext(editor, { paneId: props.paneId, leafId: props.leafId })
+    editorContextRegistered = true
+  }
+  ensureEditorOpener()
+  // Only file-backed models get LSP: anonymous preview models have no URI
+  // the bridge can validate, and would otherwise spawn a server for nothing.
+  if (model) void ensureLsp(props.paneId, props.language)
 
   registerLanguageCompletions(props.language)
 
@@ -242,30 +292,89 @@ onBeforeUnmount(() => {
   if (props.leafId) {
     unregisterEditor(props.leafId)
   }
-  editor?.dispose()
+  if (editor) {
+    if (editorContextRegistered) unregisterEditorContext(editor)
+    editor.setModel(null)
+    editor.dispose()
+  }
   editor = null
+  editorContextRegistered = false
+  if (currentUri) {
+    releaseModel(currentUri)
+    currentUri = null
+  }
+  anonymousModel?.dispose()
+  anonymousModel = null
 })
 
-watch(
-  () => props.modelValue,
-  (val) => {
-    if (!editor) return
-    if (editor.getValue() === val) return
-    ignoreChange = true
-    editor.setValue(val)
-    ignoreChange = false
-    scheduleCheck(props.paneId, props.filePath, props.language)
+function switchModel(uri: monaco.Uri | null, language: string, value: string): void {
+  if (!editor) return
+  const previousUri = currentUri
+  const previousAnonymous = anonymousModel
+  anonymousModel = null
+
+  let next: monaco.editor.ITextModel
+  if (uri) {
+    next = acquireModel(uri, language, value)
+    currentUri = uri
+  } else {
+    currentUri = null
+    next = monaco.editor.createModel(value, language)
+    anonymousModel = next
   }
-)
+
+  editor.setModel(next)
+  if (uri) {
+    monaco.editor.setModelLanguage(next, language)
+    if (props.preferModelContent) {
+      if (next.getValue() !== value) emit('update:modelValue', next.getValue())
+    } else if (next.getValue() !== value) {
+      ignoreChange = true
+      next.setValue(value)
+      ignoreChange = false
+    }
+  }
+
+  if (previousUri) releaseModel(previousUri)
+  previousAnonymous?.dispose()
+}
 
 watch(
-  () => props.language,
-  (lang) => {
+  () => [props.fileUri, props.filePath, props.modelValue, props.language] as const,
+  (
+    [fileUri, filePath, value, language],
+    [previousUri, previousPath, previousValue, previousLanguage]
+  ) => {
     if (!editor) return
-    registerLanguageCompletions(lang)
-    const model = editor.getModel()
-    if (model) monaco.editor.setModelLanguage(model, lang)
-    scheduleCheck(props.paneId, props.filePath, lang)
+    const uri = parseUri(fileUri)
+    const previous = parseUri(previousUri)
+    const languageChanged = language !== previousLanguage
+    // Registered once per language, whichever way the language is reached. A
+    // new file brings its language with it, and these are the only completions
+    // when no language server answers.
+    if (languageChanged) registerLanguageCompletions(language)
+    if ((uri?.toString() ?? '') !== (previous?.toString() ?? '')) {
+      switchModel(uri, language, value)
+    } else {
+      if (languageChanged) {
+        const model = editor.getModel()
+        if (model) monaco.editor.setModelLanguage(model, language)
+      }
+      if (value !== previousValue) {
+        const model = editor.getModel()
+        if (model && model.getValue() !== value) {
+          ignoreChange = true
+          model.setValue(value)
+          ignoreChange = false
+        }
+      }
+    }
+    if (filePath !== previousPath) {
+      closeDiffWidget()
+      loadGitDecorations()
+    }
+    if (fileUri) void ensureLsp(props.paneId, language)
+    scheduleCheck(props.paneId, props.filePath, props.language)
   }
 )
 
@@ -273,15 +382,6 @@ watch(
   () => props.readonly,
   (ro) => {
     editor?.updateOptions({ readOnly: ro })
-  }
-)
-
-watch(
-  () => props.filePath,
-  () => {
-    closeDiffWidget()
-    loadGitDecorations()
-    scheduleCheck(props.paneId, props.filePath, props.language)
   }
 )
 

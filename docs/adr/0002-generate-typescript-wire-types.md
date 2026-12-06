@@ -1,6 +1,6 @@
 # 0002 - Generate the TypeScript wire types from Rust with ts-rs
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 - **Deciders:** Dinotty maintainers
 - **Related:** D1/D4 in [`docs/zh/internals/architecture-optimization-roadmap.md`](../zh/internals/architecture-optimization-roadmap.md); the design study [`docs/zh/internals/type-generation-design.md`](../zh/internals/type-generation-design.md); `scripts/gen-types.sh`; `scripts/check-generated-types.sh`; `frontend/src/types/protocol.ts`; ADR 0001 (the same "define once" rule applied to routes)

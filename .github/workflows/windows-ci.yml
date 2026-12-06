@@ -128,5 +128,11 @@ jobs:
       - name: Lint Rust
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      # The Linux job applies the same rule; reusing the script keeps it one
+      # rule, including the untracked and orphaned files `git diff` misses.
+      - name: Check generated TypeScript types
+        shell: bash
+        run: bash scripts/check-generated-types.sh
+
       - name: Test Rust workspace
         run: cargo test --workspace --all-targets

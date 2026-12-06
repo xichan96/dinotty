@@ -162,7 +162,7 @@ jobs:
               $copy = Join-Path $committed $file.Name
               if (-not (Test-Path -LiteralPath $copy)) {
                 $problems += "missing from the repository (generated, never committed): $($file.Name)"
-              } elseif ((Read-Normalized $copy) -ne (Read-Normalized $file.FullName)) {
+              } elseif ((Read-Normalized $copy) -cne (Read-Normalized $file.FullName)) {
                 $problems += "stale: $($file.Name)"
               }
             }

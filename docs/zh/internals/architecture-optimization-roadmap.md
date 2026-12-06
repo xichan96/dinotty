@@ -512,6 +512,8 @@ ts-rs 10.1 有两个行为要记住，否则生成物会悄悄出错：
 
 **验证**：本机（macOS，前端用 Node 20）workspace 的 fmt、clippy、全部测试通过（Rust 1205 条），`check-generated-types.sh` 通过；前端 `pnpm build` 通过，`vue-tsc` 0 错误，ESLint 0 错误（warning 623 → 615），vitest 300 个文件、2857 条通过。畸形布局的几条测试在切换前的 handler 下全部失败。Linux 与 Windows 以 CI 为准。
 
+**错误模型（D2）第一批**。`src/error.rs` 定义唯一的错误信封 `{"error":{"code","message","details"?}}`，`AppError` 实现 `IntoResponse`；`workspace::util::json_err` 与 `ViewerError` 改用这个信封（JSON 值从 `{"error":"text"}` 变为带 code 的对象，前端 `apiError.ts` 两种都接受）。`tests/error_contract.rs` 记录仍在手拼错误体的数量（`"error":` 字面量 149、`json_err(` 调用 192），只许下降；新增一处即失败。其余模块按域迁移，完成后删除 `json_err` 与本测试。
+
 ### 2026-12-05 · 处理 Dependabot 的 19 个 PR
 
 Dependabot 一次开了 19 个 PR。逐个等 CI 再合并不可行：Windows 只有一台自托管 runner，一轮约 16 分钟，每个 PR 和每次推送 `dev` 各触发一次；`dev` 每变一次，Dependabot 还会把剩下的 PR 全部 rebase，再各排一轮。改成把能合并的在本地合并、只推一次 `dev`：19 个 PR 分两批推完，只用两轮 Windows。

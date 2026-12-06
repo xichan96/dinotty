@@ -112,13 +112,7 @@ impl std::fmt::Display for ViewerError {
 impl std::error::Error for ViewerError {}
 
 fn viewer_error_response(error: ViewerError) -> Response {
-    (
-        error.status(),
-        Json(serde_json::json!({
-            "error": { "code": error.code(), "message": error.message() }
-        })),
-    )
-        .into_response()
+    crate::error::AppError::from(error).into_response()
 }
 
 fn workspace_root(manager: &SessionManager, pane_id: &str) -> Result<PathBuf, ViewerError> {

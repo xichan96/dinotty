@@ -1,7 +1,6 @@
 use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
-    Json,
 };
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
@@ -24,8 +23,10 @@ macro_rules! try_res {
 }
 pub(crate) use try_res;
 
+/// One message, one status: the code comes from the status. Prefer
+/// [`crate::error::AppError::new`] with a specific code at new call sites.
 pub(crate) fn json_err(status: StatusCode, msg: &str) -> Response {
-    (status, Json(serde_json::json!({ "error": msg }))).into_response()
+    crate::error::AppError::from_status(status, msg).into_response()
 }
 
 pub(crate) fn get_session(

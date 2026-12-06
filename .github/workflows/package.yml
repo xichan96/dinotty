@@ -418,7 +418,7 @@ jobs:
   #
   # 注意两件事：
   #   1. container 模式下 shell 默认是 sh 且 set -e 已开，这里显式用 bash -e {0}；
-  #   2. 20.04 的 apt 只有 nodejs 10，前端必须靠 setup-node 的 cache
+  #   2. 20.04 的 apt 只有 nodejs 10，Node 只能靠 setup-node 来装
   #      （它会自动导出 ACTIONS_CACHE_URL/ACTIONS_RUNTIME_TOKEN），不能走 apt。
   # ---------------------------------------------------------------
   package-server-deb:
@@ -454,17 +454,18 @@ jobs:
             pkg-config \
             tzdata
 
-      # pnpm 必须先装：setup-node 的 `cache: pnpm` 要执行 `pnpm --version`
-      # 才能算出 lockfile 的 cache key，顺序反了会直接报 "Unable to locate
-      # executable file: pnpm"。与上面 package job 的顺序保持一致。
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
-        with:
-          version: 10
-
+      # 这里的顺序与上面 package job 相反。pnpm/action-setup 6 靠 `npm ci` 引导安装
+      # （`standalone` 也一样），而裸的 focal 容器里没有 npm：先由 setup-node 装上
+      # Node 20，再装 pnpm。setup-node 的 `cache: pnpm` 要求 pnpm 已在 PATH 上，这里
+      # 用不了，pnpm 缓存交给 action-setup 的 `cache: true`。
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 20
-          cache: pnpm
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 10
+          cache: true
           cache-dependency-path: frontend/pnpm-lock.yaml
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # stable

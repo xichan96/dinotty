@@ -122,6 +122,30 @@ jobs:
           echo "workspace_version=${workspace_version}" >> "${GITHUB_OUTPUT}"
           echo "Packaging Dinotty ${workspace_version}"
 
+      # src-tauri/windows/installer.nsi is a full copy of Tauri's installer template,
+      # and the macros it includes ship inside the CLI. A copy taken from another CLI
+      # version fails inside makensis minutes into the Windows build, with an error
+      # that does not say why. Compare the two versions before anything is built.
+      - name: Check the pinned NSIS template against the Tauri CLI
+        if: steps.meta.outputs.should_build == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          template=src-tauri/windows/installer.nsi
+          pinned="$(grep -m1 -E 'tauri-cli [0-9]+(\.[0-9]+)+ is released with' "${template}" || true)"
+          pinned="${pinned#*tauri-cli }"
+          pinned="${pinned%% is released with*}"
+          if [[ -z "${pinned}" ]]; then
+            echo "::error::${template} does not name the tauri-cli version it was pinned from."
+            exit 1
+          fi
+          if [[ "${pinned}" != "${TAURI_CLI_VERSION}" ]]; then
+            echo "::error::${template} is pinned from tauri-cli ${pinned}, but TAURI_CLI_VERSION is ${TAURI_CLI_VERSION}. Re-diff the template against the new bundler before packaging."
+            exit 1
+          fi
+          echo "${template} is pinned from tauri-cli ${pinned}, the version being packaged."
+
   package:
     name: Package ${{ matrix.platform }}
     needs: prepare
@@ -394,7 +418,7 @@ jobs:
   #
   # 注意两件事：
   #   1. container 模式下 shell 默认是 sh 且 set -e 已开，这里显式用 bash -e {0}；
-  #   2. 20.04 的 apt 只有 nodejs 10，前端必须靠 setup-node 的 cache
+  #   2. 20.04 的 apt 只有 nodejs 10，Node 只能靠 setup-node 来装
   #      （它会自动导出 ACTIONS_CACHE_URL/ACTIONS_RUNTIME_TOKEN），不能走 apt。
   # ---------------------------------------------------------------
   package-server-deb:
@@ -430,18 +454,20 @@ jobs:
             pkg-config \
             tzdata
 
-      # pnpm 必须先装：setup-node 的 `cache: pnpm` 要执行 `pnpm --version`
-      # 才能算出 lockfile 的 cache key，顺序反了会直接报 "Unable to locate
-      # executable file: pnpm"。与上面 package job 的顺序保持一致。
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
-        with:
-          version: 10
-
+      # 这里的顺序与上面 package job 相反。pnpm/action-setup 6 靠 `npm ci` 引导安装
+      # （`standalone` 也一样），而裸的 focal 容器里没有 npm：先由 setup-node 装上
+      # Node 20，再装 pnpm。setup-node 的 `cache: pnpm` 要求 pnpm 已在 PATH 上，这里
+      # 用不了，pnpm 缓存交给 action-setup 的 `cache: true`（它的 lockfile 输入是下划线
+      # 写法 `cache_dependency_path`，与 setup-node 的不同）。
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 20
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 10
+          cache: true
+          cache_dependency_path: frontend/pnpm-lock.yaml
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # stable
 

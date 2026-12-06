@@ -1,36 +1,19 @@
-export interface PaneDeltaWire {
-  paneId: string
-  latestEventSeq: string | null
-  readThroughSeq: string | null
-  firstUnreadAt: number | null
-  severity: string | null
-  removed?: true
-}
+import type { MarkReadResult, NotifDelta, PaneDelta, StateDelta } from '../types/generated'
 
-export interface NotifDeltaWire {
-  notifId: string
-  read: boolean | null
-  removed?: true
-}
+// The wire shapes below are the server's, generated from the Rust types. They
+// keep the names this module has always used.
 
-export interface AttentionStateEnvelope {
-  epoch: string
-  revision: string
-  panes: PaneDeltaWire[]
-  notifs: NotifDeltaWire[]
-}
+/** One pane's read state as carried in a `state_delta` or a `snapshot`. */
+export type PaneDeltaWire = PaneDelta
+
+export type NotifDeltaWire = NotifDelta
+
+/** The envelope of `state_delta` and `snapshot`; the two differ only in the tag. */
+export type AttentionStateEnvelope = StateDelta
+
+export type MarkReadResultWire = MarkReadResult
 
 export type OverlayTarget = { paneId: string; throughEventSeq: bigint } | { notifId: string }
-
-export interface MarkReadResultWire {
-  requestId: string
-  epoch: string
-  appliedAtRevision: string | null
-  results: Array<{
-    target: { paneId: string } | { notifId: string }
-    status: 'applied' | 'stale_epoch' | 'invalid' | 'not_found' | 'conflict'
-  }>
-}
 
 export interface PaneAttentionState {
   latestEventSeq: bigint

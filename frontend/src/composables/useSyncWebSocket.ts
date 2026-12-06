@@ -7,6 +7,7 @@ import type {
   SyncMarkRead,
   SyncOpenFileViewer,
 } from '../types/protocol'
+import type { SshAuthPrompt, SuggestionItem } from '../types/generated'
 import type { Tab, TerminalTab } from '../types/pane'
 import {
   getAllLeaves,
@@ -42,7 +43,7 @@ type SyncEventHandler = (e: SyncEvent) => void
 const eventHandlers = new Set<SyncEventHandler>()
 type NotificationHandler = (msg: SyncServerMsg) => void
 const notifyHandlers = new Set<NotificationHandler>()
-type SuggestionsHandler = (items: Array<{ command: string; frequency: number }>) => void
+type SuggestionsHandler = (items: SuggestionItem[]) => void
 const suggestionsHandlers = new Set<SuggestionsHandler>()
 // The server sends monitor samples as untyped JSON. `useMonitor` owns the
 // shape and is where the payload is read as `MonitorData`.
@@ -244,12 +245,9 @@ export function useSyncWebSocket(opts: {
   }
 
   // SSH keyboard-interactive auth callback
-  let onSshAuthPrompt:
-    ((paneId: string, prompts: Array<{ prompt: string; echo: boolean }>) => void) | null = null
+  let onSshAuthPrompt: ((paneId: string, prompts: SshAuthPrompt[]) => void) | null = null
 
-  function setSshAuthPromptHandler(
-    handler: (paneId: string, prompts: Array<{ prompt: string; echo: boolean }>) => void
-  ) {
+  function setSshAuthPromptHandler(handler: (paneId: string, prompts: SshAuthPrompt[]) => void) {
     onSshAuthPrompt = handler
   }
 

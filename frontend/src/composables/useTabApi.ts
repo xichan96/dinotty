@@ -1,5 +1,6 @@
 import { authFetch, apiUrl } from './apiBase'
 import { apiErrorFromResponse } from '../utils/apiError'
+import type { TabListResponse } from '../types/generated'
 
 export interface CreateTabResult {
   tab_id: string
@@ -22,18 +23,8 @@ export interface ClosePaneResult {
   active_pane_id?: string
 }
 
-export interface ListTabsResult {
-  tabs: Array<{
-    tab_id: string
-    pane_id: string
-    layout?: any
-    active_pane_id?: string
-    cwd?: string
-    connection_id?: string
-    workspace_id?: string | null
-  }>
-  active_pane_id: string | null
-}
+/** What `GET /api/tabs` returns: the server's tab list, generated from the Rust type. */
+export type ListTabsResult = TabListResponse
 
 export async function apiListTabs(): Promise<ListTabsResult> {
   const res = await authFetch(apiUrl('/api/tabs'))
@@ -69,10 +60,7 @@ export async function apiGetPaneCwd(paneId: string): Promise<string | undefined>
  * Set (`workspaceId`) or clear (`null`) a tab's explicit workspace assignment.
  * The server broadcasts `tab_workspace_updated` to every sync client.
  */
-export async function apiSetTabWorkspace(
-  tabId: string,
-  workspaceId: string | null
-): Promise<void> {
+export async function apiSetTabWorkspace(tabId: string, workspaceId: string | null): Promise<void> {
   const res = await authFetch(apiUrl(`/api/tabs/${tabId}/workspace`), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

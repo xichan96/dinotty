@@ -138,7 +138,7 @@ vi.stubGlobal('WebSocket', MockWebSocket)
 import DetachedApp from '../DetachedApp.vue'
 import { t } from '../composables/useI18n'
 import { useSessionStore } from '../stores/sessionStore'
-import type { TerminalTab } from '../types/pane'
+import { getAllLeaves, type TerminalTab } from '../types/pane'
 
 const TAB_ID = 'tab-1'
 
@@ -209,6 +209,19 @@ describe('DetachedApp', () => {
     expect(wrapper.find('.detached-shell__titlebar').exists()).toBe(false)
     expect(document.title).toBe('Alpha')
     expect(wrapper.text()).not.toContain(TAB_ID)
+
+    wrapper.unmount()
+  })
+
+  it('falls back to one pane when the server layout of its tab is malformed', async () => {
+    mocks.apiListTabs.mockResolvedValue({
+      tabs: [{ tab_id: TAB_ID, pane_id: 'pane-a', layout: { type: 'split' } }],
+      active_pane_id: 'pane-a',
+    })
+    const { wrapper } = await mountDetached()
+
+    const split = wrapper.findComponent({ name: 'SplitContainer' })
+    expect(getAllLeaves(split.props('layout')).map((pane) => pane.paneId)).toEqual(['pane-a'])
 
     wrapper.unmount()
   })
@@ -349,23 +362,26 @@ describe('DetachedApp', () => {
   it('restores a split layout changed by another client while offline', async () => {
     const { wrapper, session } = await mountDetached()
 
-    emit({ type: 'tab_list', tabs: [
-      {
-        tab_id: TAB_ID,
-        pane_id: 'pane-c',
-        layout: {
-          type: 'split',
-          id: 'root-3',
-          direction: 'vertical',
-          ratios: [0.5, 0.5],
-          children: [
-            { type: 'leaf', paneId: 'pane-c', title: 'Gamma', ratio: 0.5, zoomed: false },
-            { type: 'leaf', paneId: 'pane-d', title: 'Delta', ratio: 0.5, zoomed: false },
-          ],
+    emit({
+      type: 'tab_list',
+      tabs: [
+        {
+          tab_id: TAB_ID,
+          pane_id: 'pane-c',
+          layout: {
+            type: 'split',
+            id: 'root-3',
+            direction: 'vertical',
+            ratios: [0.5, 0.5],
+            children: [
+              { type: 'leaf', paneId: 'pane-c', title: 'Gamma', ratio: 0.5, zoomed: false },
+              { type: 'leaf', paneId: 'pane-d', title: 'Delta', ratio: 0.5, zoomed: false },
+            ],
+          },
+          active_pane_id: 'pane-d',
         },
-        active_pane_id: 'pane-d',
-      },
-    ] })
+      ],
+    })
 
     await vi.waitFor(() => {
       expect(wrapper.findComponent({ name: 'SplitContainer' }).props('layout')).toMatchObject({

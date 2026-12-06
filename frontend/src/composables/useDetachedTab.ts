@@ -1,7 +1,13 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import type { DropPosition, TerminalTab } from '../types/pane'
-import { ensureSplitRoot, findFirstLeaf, findLeaf, getAllLeaves } from '../types/pane'
+import {
+  ensureSplitRoot,
+  findFirstLeaf,
+  findLeaf,
+  getAllLeaves,
+  parsePaneLayout,
+} from '../types/pane'
 import { initializePaneMru } from '../types/paneMru'
 import type TerminalPane from '../components/terminal/TerminalPane.vue'
 import { apiListTabs, type ListTabsResult } from './useTabApi'
@@ -141,7 +147,7 @@ export function useDetachedTab(tabId: string, opts: DetachedTabOptions = {}) {
 
   function buildTab(info: ListTabsResult['tabs'][number]): TerminalTab {
     const layout = ensureSplitRoot(
-      info.layout ?? {
+      parsePaneLayout(info.layout) ?? {
         type: 'leaf',
         paneId: info.pane_id,
         title: 'Terminal',

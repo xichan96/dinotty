@@ -7,6 +7,8 @@ import type {
   CreateSshQuickTabResponse,
   CreateSshTabResponse,
   CreateTabResponse,
+  ExtractPaneResponse,
+  MovePaneResponse,
   SplitPaneResponse,
   TabListResponse,
 } from '../types/generated'
@@ -187,12 +189,8 @@ export async function apiCreateWebPane(
 
 // ─── Cross-tab move/extract ────────────────────────────────────────
 
-export interface MovePaneResult {
-  source_layout?: any
-  layout: any
-  active_pane_id: string
-  mode: 'a' | 'b'
-}
+/** What `POST /api/tabs/:dst_tab_id/pane/move` returns. */
+export type MovePaneResult = MovePaneResponse
 
 export async function apiMovePane(
   dstTabId: string,
@@ -212,14 +210,8 @@ export async function apiMovePane(
   return res.json()
 }
 
-export interface ExtractPaneResult {
-  new_tab_id: string
-  pane_id: string
-  source_layout: any
-  cwd?: string
-  connection_id?: string
-  workspace_id?: string
-}
+/** What `POST /api/tabs/extract` returns. */
+export type ExtractPaneResult = ExtractPaneResponse
 
 export async function apiExtractPane(
   sourceTabId: string,

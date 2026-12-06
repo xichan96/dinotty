@@ -69,6 +69,47 @@ pub struct CreatePaneResponse {
     pub layout: serde_json::Value,
 }
 
+/// Which cross-tab move ran: a whole tab into a pane (`a`), or a single
+/// pane into another tab (`b`).
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum MoveMode {
+    A,
+    B,
+}
+
+/// Response of `POST /api/tabs/:dst_tab_id/pane/move`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct MovePaneResponse {
+    /// Only mode B changes the source tab; mode A removes it entirely.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional, type = "unknown"))]
+    pub source_layout: Option<serde_json::Value>,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+    pub active_pane_id: String,
+    pub mode: MoveMode,
+}
+
+/// Response of `POST /api/tabs/extract`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct ExtractPaneResponse {
+    pub new_tab_id: String,
+    pub pane_id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub source_layout: serde_json::Value,
+    /// Always sent; `null` when the pane has no live cwd.
+    pub cwd: Option<String>,
+    pub connection_id: Option<String>,
+    pub workspace_id: Option<String>,
+}
+
 /// Response of `POST /api/tabs/ssh/quick`.
 #[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 #[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]

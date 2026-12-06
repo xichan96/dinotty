@@ -457,7 +457,8 @@ jobs:
       # 这里的顺序与上面 package job 相反。pnpm/action-setup 6 靠 `npm ci` 引导安装
       # （`standalone` 也一样），而裸的 focal 容器里没有 npm：先由 setup-node 装上
       # Node 20，再装 pnpm。setup-node 的 `cache: pnpm` 要求 pnpm 已在 PATH 上，这里
-      # 用不了，pnpm 缓存交给 action-setup 的 `cache: true`。
+      # 用不了，pnpm 缓存交给 action-setup 的 `cache: true`（它的 lockfile 输入是下划线
+      # 写法 `cache_dependency_path`，与 setup-node 的不同）。
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 20
@@ -466,7 +467,7 @@ jobs:
         with:
           version: 10
           cache: true
-          cache-dependency-path: frontend/pnpm-lock.yaml
+          cache_dependency_path: frontend/pnpm-lock.yaml
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # stable
 

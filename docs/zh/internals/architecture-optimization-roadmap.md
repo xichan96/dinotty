@@ -3,13 +3,13 @@
 | 项 | 内容 |
 | --- | --- |
 | 状态 | Draft（待评审） |
-| 版本 | v0.10 |
-| 更新日期 | 2026-12-05 |
+| 版本 | v0.11 |
+| 更新日期 | 2026-12-06 |
 | 适用版本 | 0.32.x |
 | 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
 | 目标读者 | 维护者、贡献者、后续接手的 agent |
 | 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
-| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。 |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。<br>v0.11（2026-12-06）：记录 B1 收尾（共享 builder 全部就位）与 D1 / D4 落地（前端改用生成类型），并更新待办 2、4。 |
 
 ---
 
@@ -455,6 +455,57 @@
 
 > 本节记录已落地的变更，基线数字以 `dev` 实测为准；未列出的项目仍按第 3 节计划执行。
 
+### 2026-12-06 · B1 收尾与 D1 / D4 落地
+
+路由与跨端契约两项收尾。只做搬运和类型收紧，wire 形状不变。
+
+**路由（B1）**：`docs/adr/0001-unified-router.md` 的 Follow-up 里剩下的相同路径全部进了共享 builder，共 27 条。两个组合根的手挂路由从各 44 条降到各 17 条，剩下的按设计留在宿主本地：auth 与 token（两端 handler 不同）、`/api/settings`（PUT 不同）、`/api/info` 与静态资源（各用各的内嵌文件）。
+
+| Builder | 路由 |
+| --- | --- |
+| `ws::router()` | `/ws`、`/ws/sync`、`/ws/watch`、插件工作区 watch |
+| `events::router()` | `/api/notify`、`/api/events/emit` |
+| `workspace_mgmt::router()` | 工作区增删改排序与 `/api/list-dirs` |
+| `history::router()`、`update_check::router()`、`clipboard::router()`、`shells::router()` | 各 1 条 |
+| `settings::router()` | 追加 `/api/remote-servers` 与其 `/probe` |
+| `token::router()` | sessions run/send/read/viewer、`/ws/events`、tokens、MCP，连同 `sessions_token_middleware` |
+
+三个实现上的坑：
+
+- **组合根的状态类型要在起点钉住**：`Router::<AppState>::new()`。`ws::router()` 排在链首时，后面第一个只取 `State<Arc<SessionManager>>` 的 handler 会让 axum 的自反 `FromRef` 把整条链的状态推断成 `Arc<SessionManager>`，报出几十个互不相关的错误。
+- **`token::router()` 接收宿主 state**：`token::router(state.clone())`。axum 0.7 的 `middleware::from_fn` 等价于 `from_fn_with_state((), f)`，中间件状态被钉成 `()`，泛型 builder 里取不到 `SessionsAuthState`。改为经 `FromRef` 派生，两端各加一个 impl，不再手工拼这个结构体；中间件拿到的仍是同样的三个句柄。这是第一个自带分层中间件的 builder，装的是这一组自己的鉴权，不是宿主中间件。
+- **parity 测试**现在也扫描 `/ws` 与 `/mcp/` 路径。另有 5 条 auth / token 路由两端 handler 同名、但分别来自库里的 `auth::handlers` 和桌面端自己的 `handlers.rs`，已补进 `HANDLER_OVERRIDES`，并断言各自的导入来源（只看路由里的表达式，两端读起来一样）。
+
+**跨端契约（D1 / D4）**
+
+| 项 | 结果 |
+| --- | --- |
+| `SyncClientMsg` 及依赖（mark-read 请求、`McOp`、`NavDir`） | 已导出 |
+| `ServerMsg<'a>` | spike 通过：ts-rs 10.1 接受生命周期，借用的 `&str` 映射为 `string`。只加 `cfg_attr` 标注，Rust 类型与输出路径不变 |
+| 前端 `protocol.ts` | 540 行手写降到 182 行，不再有任何手写的消息结构，全部由生成类型派生；导出名不变，调用方不用改导入 |
+| 生成物校验 | 见下 |
+
+ts-rs 10.1 有两个行为要记住，否则生成物会悄悄出错：
+
+- `#[serde(default)]` 只被解析用来消警告，对生成结果没有影响。可省略的字段要显式写 `#[ts(optional = nullable)]`。
+- `u64` 默认生成 `bigint`。线上是 JSON number 的字段要写 `#[ts(type = "number")]`（`MarkReadRequest.v`）。
+
+**生成物校验的两个漏洞**：旧脚本用 `git diff --quiet`，看不到未跟踪的文件，新导出的类型没提交也能过 CI；类型从 Rust 侧删掉后，旧文件不会被重写，成为无人报告的孤儿。现在 `check-generated-types.sh` 把一次全新的生成写到临时目录，再与已提交的目录做 `diff -r`，不改动工作区。`gen-types.sh` 同样先生成到临时目录，成功后才覆盖，编译失败不会清空已提交的文件。
+
+**切换暴露的问题**。生成的类型比手写的严，`vue-tsc` 共报出 17 处：`protocol.ts` 自身 2 处写法问题，消费方 15 处。后者的处理如下：
+
+| 差异 | 处理 |
+| --- | --- |
+| `layout` 由 `any` 变为 `unknown` | 新增 `parsePaneLayout`（`frontend/src/types/pane.ts`），在 sync handler 的入口检查树遍历函数会读的 `type`、`children`、`paneId`。能遍过的原样放行，其余按“布局缺失”的既有路径回退。之前畸形布局会在树遍历里抛错，被 socket 的 catch-all 接住后，这条消息剩余的处理全部丢失：`tab_list` 末尾的清理因此不执行，别的客户端关掉的 tab 留在界面上 |
+| `session_exit` 是单元变体，不带 `pane_id`；终端 socket 上的 `ssh_auth_prompt` 手写联合里没有 | 生成后自动补齐。前端本就不读 `pane_id`（socket 按 pane 建立），无需改动；两个变体各有一条测试固定 wire 形状 |
+| `tab_created.cwd`、`open_file_viewer.title` 总是发送，可为 `null` | 在消费点归一为 `undefined`（tab 模型与 prop 没有 `null`）；测试夹具补上服务端一定会发的字段 |
+| 监控数据 | sync handler 的签名如实改为 `unknown`，断言只留在 `useMonitor`，紧挨着它自己的 `MonitorData` 形状 |
+| `snapshot_request.claim` | 生成物要求必填，终端本来就每次都发 |
+
+`frontend/src/types/pane.ts` 里的 `PaneLayout` 是前端的客户端模型（`kind` 是四个字面量、split 的 `id` 必填、方向已归一化），与线上类型不同，没有替换，仍属于 C2 第 5 步。
+
+**验证**：本机（macOS，前端用 Node 20）workspace 的 fmt、clippy、全部测试通过（Rust 1204 条），`check-generated-types.sh` 通过；前端 `pnpm build` 通过，`vue-tsc` 0 错误，ESLint 0 错误（warning 623 → 616），vitest 300 个文件、2856 条通过。畸形布局的三条测试在切换前的 handler 下全部失败。Linux 与 Windows 以 CI 为准。
+
 ### 2026-12-05 · 处理 Dependabot 的 19 个 PR
 
 Dependabot 一次开了 19 个 PR。逐个等 CI 再合并不可行：Windows 只有一台自托管 runner，一轮约 16 分钟，每个 PR 和每次推送 `dev` 各触发一次；`dev` 每变一次，Dependabot 还会把剩下的 PR 全部 rebase，再各排一轮。改成把能合并的在本地合并、只推一次 `dev`：19 个 PR 分两批推完，只用两轮 Windows。
@@ -627,7 +678,7 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 
 #### D1 对比出的前端镜像漂移（`frontend/src/types/protocol.ts`）
 
-生成物与手写镜像逐项对比的结果，是前端切换到生成物时的工作清单：
+生成物与手写镜像逐项对比的结果，是前端切换到生成物时的工作清单。下表各项已随 2026-12-06 的切换处理，见“B1 收尾与 D1 / D4 落地”一节；表中的“手写镜像”一列保留作对照。
 
 | 漂移 | 手写镜像 | wire 事实（生成物） | 性质 |
 | --- | --- | --- | --- |
@@ -641,9 +692,9 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 ### 待办
 
 1. F4 已完成（v0.4 复核）：`src/`、`src-tauri/src`、`cli/src` 的生产代码整文件 `unwrap`/`expect` 豁免均为 0，仅剩 4 处限定在 `cfg(test)` 的豁免。复核方法见“CI 回归修复”一节；此前的“26 → 1 → 0”是单行 grep 的少算，曾两次被误报为完成。
-2. B1 迁移顺序已走完（tabs / workspace / settings / templates / sessions / plugins / proxy）。仍有约 24 条相同路径未纳入 builder（workspace_mgmt、history / notify / events、sessions extended、ws 等）；auth / token / info / static 按设计保留 host-local。
+2. B1 已完成（2026-12-06）：ADR 0001 Follow-up 里的相同路径全部进了共享 builder，两个组合根只剩 auth / token / `/api/settings` / `/api/info` 与静态资源，按设计保留 host-local。此后新增路由一律进对应域的 builder，两端各 `merge` 一次；parity 测试会拦住只挂一端或又手挂的写法。
 3. C2 剩余：第 6 步清理（删除 `ensure_leaf_kind`、前端的归一化兜底）和第 5 步后半（消息里的 `layout` 字段强类型、前端改用生成类型）。各步骤状态与切换约束见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
-4. D1 剩余：终端 WS 下行 `ServerMsg<'a>` 含生命周期，需先 spike 再决定导出范围；前端 `protocol.ts` 按上表切换到生成物，并用 `vue-tsc` 验证收窄后的类型。
+4. D1 / D4 已完成（2026-12-06）：两个 socket 的上、下行消息都由生成物定义，`ServerMsg<'a>` 的 spike 通过，前端 `protocol.ts` 已切换并通过 `vue-tsc`。不在本批范围、仍待处理的：REST 请求体、设置、模板等第二批契约（见[类型生成设计](./type-generation-design.md) 5.2），以及 `frontend/src/types/pane.ts` 的客户端模型（并入 C2 第 5 步后半）。
 5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
 6. 发 PATCH 版本：`dev` 上在 v0.32.4 之后累积了 SSH 冒烟测试、RSA 密钥登录的修复（v0.32.4 里就存在）、`known_hosts` 的三处修复、前端 62 条漏洞的清除、Tauri 2.13 与一批依赖升级，以及“终端 socket 的重复循环”和“前端的错误进了服务端日志”两节的改动。Tauri 升级之后，桌面应用在发版前要手动跑一遍。
 7. vitest 2 → 新的大版本，之后才能升 @vitejs/plugin-vue 6（见“处理 Dependabot 的 19 个 PR”一节）。

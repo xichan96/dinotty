@@ -89,6 +89,27 @@ cargo deny check advisories
 
 It fails for any crate in `Cargo.lock` that has a RustSec advisory. Fix the dependency when a compatible version exists (`cargo update -p <crate>`). An advisory with no fix inside the current version requirements goes into the `ignore` list in `deny.toml`, with the upgrade that removes it.
 
+### Wire types
+
+The messages that cross the terminal and sync sockets are typed once, in Rust,
+and generated into `frontend/src/types/generated/` with ts-rs. After changing a
+type that carries a `typegen` attribute, regenerate and commit the result:
+
+```bash
+scripts/gen-types.sh
+```
+
+CI regenerates and fails on any difference, including a new file that was
+never committed. A new type also needs a line in the hand-written barrel,
+`frontend/src/types/generated/index.ts`; a test keeps the two lists equal.
+`frontend/src/types/protocol.ts` derives its exports from the generated
+unions, so a contract change surfaces there as a type error.
+
+Two ts-rs defaults are wrong for this code base. `#[serde(default)]` does not
+make a field optional in the output; write `#[ts(optional = nullable)]` for a
+field clients may omit. `u64` becomes `bigint`; a field that is a JSON number
+on the wire needs `#[ts(type = "number")]`.
+
 ### Docs
 
 If you change documentation, make sure the site still builds:

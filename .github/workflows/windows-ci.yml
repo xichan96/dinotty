@@ -128,11 +128,49 @@ jobs:
       - name: Lint Rust
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      # The Linux job applies the same rule; reusing the script keeps it one
-      # rule, including the untracked and orphaned files `git diff` misses.
+      # Same rule as scripts/check-generated-types.sh, which the Linux job
+      # runs: regenerate into a scratch directory and compare. This runner has
+      # no bash, so the rule is spelled out here in PowerShell; it must catch
+      # the same three things (a changed shape, a binding generated but never
+      # committed, a binding whose type is gone).
       - name: Check generated TypeScript types
-        shell: bash
-        run: bash scripts/check-generated-types.sh
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $scratch = Join-Path $env:RUNNER_TEMP ("gen-types-" + [guid]::NewGuid().ToString("N"))
+          try {
+            $env:TS_RS_EXPORT_DIR = Join-Path $scratch "bindings"
+            cargo test --quiet --features typegen export_bindings
+            if ($LASTEXITCODE -ne 0) { throw "export_bindings failed" }
+
+            $fresh = Join-Path $scratch "frontend\src\types\generated"
+            $committed = "frontend\src\types\generated"
+            $freshFiles = Get-ChildItem -LiteralPath $fresh -Filter *.ts |
+              Where-Object { $_.Name -ne "index.ts" }
+            $committedFiles = Get-ChildItem -LiteralPath $committed -Filter *.ts |
+              Where-Object { $_.Name -ne "index.ts" }
+
+            $problems = @()
+            foreach ($file in $freshFiles) {
+              $copy = Join-Path $committed $file.Name
+              if (-not (Test-Path -LiteralPath $copy)) {
+                $problems += "missing from the repository (generated, never committed): $($file.Name)"
+              } elseif ((Get-FileHash -LiteralPath $copy).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+                $problems += "stale: $($file.Name)"
+              }
+            }
+            foreach ($file in $committedFiles) {
+              if (-not (Test-Path -LiteralPath (Join-Path $fresh $file.Name))) {
+                $problems += "orphaned (the type is no longer exported): $($file.Name)"
+              }
+            }
+            if ($problems.Count -gt 0) {
+              foreach ($problem in $problems) { Write-Host "::error::$problem" }
+              throw "generated TypeScript bindings are stale; run scripts/gen-types.sh and commit the result"
+            }
+          } finally {
+            Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
+          }
 
       - name: Test Rust workspace
         run: cargo test --workspace --all-targets

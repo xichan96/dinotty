@@ -16,7 +16,7 @@ use std::fs;
 use std::path::Path;
 
 /// `"error":` literals outside `src/error.rs`.
-const MAX_ERROR_LITERALS: usize = 149;
+const MAX_ERROR_LITERALS: usize = 100;
 /// Calls to `json_err(`, which still only carries a status and a message.
 const MAX_JSON_ERR_CALLSITES: usize = 192;
 

@@ -455,6 +455,14 @@
 
 > 本节记录已落地的变更，基线数字以 `dev` 实测为准；未列出的项目仍按第 3 节计划执行。
 
+### 2026-12-07 · tabs 的错误响应改用 AppError
+
+tabs 域的 49 处手拼错误体全部改为 `AppError`：`handlers/tabs.rs`、`panes.rs`、`non_terminal.rs`、`ssh.rs` 里的 `(StatusCode, Json({"error": "..."}))` 换成带稳定错误码的 `AppError::bad_request / not_found / internal / ...`，HTTP 状态不变。`shell_error_response` 也改用 `AppError`，并把 `ShellResolveError` 的 `detail` 作为 `message` 发出（之前只发 code）。`insert_non_terminal_pane` 的错误类型从 `(StatusCode, Json<Value>)` 改为 `AppError`。
+
+错误体从 `{"error":"text"}` 变为 `{"error":{"code","message"}}`；前端 `apiError.ts` 两种都接受。`tests/ssh_smoke.rs` 里读错误原因的辅助函数改为两种形状都读。
+
+`tests/error_contract.rs` 的 `"error":` 基线随之从 149 降到 100（`json_err(` 仍是 192）。
+
 ### 2026-12-06 · tabs 的四个动作接口改为类型化响应
 
 `POST /api/tabs`、`POST /api/tabs/:tab_id/pane`、`DELETE /api/tabs/:tab_id/pane/:pane_id`、`POST /api/tabs/plugin` 的响应原本由 `json!` 拼装，前端 `useTabApi.ts` 的四个 interface 是手写镜像。现在响应是导出到 TypeScript 的结构体（`CreateTabResponse`、`SplitPaneResponse`、`ClosePaneResponse`、`CreatePluginTabResponse`），前端从生成物派生。

@@ -337,7 +337,8 @@ mod tab_workspace_route {
         let manager = Arc::new(SessionManager::new());
         let (status, body) = put_workspace(manager, "missing", r#"{"workspace_id":"ws-a"}"#).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
-        assert_eq!(body["error"], "tab not found");
+        assert_eq!(body["error"]["code"], "tab_not_found");
+        assert_eq!(body["error"]["message"], "tab not found");
     }
 
     #[tokio::test]

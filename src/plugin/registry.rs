@@ -41,15 +41,27 @@ async fn fetch_cached_registry() -> Result<String, Box<Response>> {
 
     let client = &crate::proxy::HTTP_CLIENT_FOLLOW_REDIRECTS;
     let resp = client.get(&registry_url).send().await.map_err(|e| {
-        Box::new(plugin_err(StatusCode::BAD_GATEWAY, &format!("failed to fetch registry: {e}")))
+        Box::new(plugin_err(
+            StatusCode::BAD_GATEWAY,
+            "registry_unreachable",
+            &format!("failed to fetch registry: {e}"),
+        ))
     })?;
 
     let body = resp.text().await.map_err(|e| {
-        Box::new(plugin_err(StatusCode::BAD_GATEWAY, &format!("failed to read registry: {e}")))
+        Box::new(plugin_err(
+            StatusCode::BAD_GATEWAY,
+            "registry_read_failed",
+            &format!("failed to read registry: {e}"),
+        ))
     })?;
 
     let _: RegistryIndex = serde_json::from_str(&body).map_err(|e| {
-        Box::new(plugin_err(StatusCode::BAD_GATEWAY, &format!("invalid registry JSON: {e}")))
+        Box::new(plugin_err(
+            StatusCode::BAD_GATEWAY,
+            "registry_invalid",
+            &format!("invalid registry JSON: {e}"),
+        ))
     })?;
 
     {
@@ -69,7 +81,11 @@ pub async fn get_market_registry(State(pm): State<PluginManagerState>) -> Respon
     let registry: RegistryIndex = match serde_json::from_str(&body) {
         Ok(r) => r,
         Err(e) => {
-            return plugin_err(StatusCode::BAD_GATEWAY, &format!("invalid registry JSON: {e}"))
+            return plugin_err(
+                StatusCode::BAD_GATEWAY,
+                "registry_invalid",
+                &format!("invalid registry JSON: {e}"),
+            )
         }
     };
 
@@ -125,14 +141,22 @@ pub async fn get_market_readme(Path(id): Path<String>) -> Response {
     let registry: RegistryIndex = match serde_json::from_str(&body) {
         Ok(r) => r,
         Err(e) => {
-            return plugin_err(StatusCode::BAD_GATEWAY, &format!("invalid registry JSON: {e}"))
+            return plugin_err(
+                StatusCode::BAD_GATEWAY,
+                "registry_invalid",
+                &format!("invalid registry JSON: {e}"),
+            )
         }
     };
 
     let client = &crate::proxy::HTTP_CLIENT_FOLLOW_REDIRECTS;
 
     let Some(entry) = registry.plugins.iter().find(|p| p.id == id) else {
-        return plugin_err(StatusCode::NOT_FOUND, "plugin not found in registry");
+        return plugin_err(
+            StatusCode::NOT_FOUND,
+            "plugin_not_in_registry",
+            "plugin not found in registry",
+        );
     };
 
     let readme_url = match &entry.subdir {
@@ -148,17 +172,22 @@ pub async fn get_market_readme(Path(id): Path<String>) -> Response {
     let readme_resp = match client.get(&readme_url).send().await {
         Ok(r) => r,
         Err(e) => {
-            return plugin_err(StatusCode::BAD_GATEWAY, &format!("failed to fetch README: {e}"))
+            return plugin_err(
+                StatusCode::BAD_GATEWAY,
+                "readme_fetch_failed",
+                &format!("failed to fetch README: {e}"),
+            )
         }
     };
 
     if readme_resp.status().as_u16() == 404 {
-        return plugin_err(StatusCode::NOT_FOUND, "README not found");
+        return plugin_err(StatusCode::NOT_FOUND, "readme_not_found", "README not found");
     }
 
     if !readme_resp.status().is_success() {
         return plugin_err(
             StatusCode::BAD_GATEWAY,
+            "github_request_failed",
             &format!("GitHub returned {}", readme_resp.status()),
         );
     }
@@ -166,7 +195,11 @@ pub async fn get_market_readme(Path(id): Path<String>) -> Response {
     let readme_text = match readme_resp.text().await {
         Ok(t) => t,
         Err(e) => {
-            return plugin_err(StatusCode::BAD_GATEWAY, &format!("failed to read README: {e}"))
+            return plugin_err(
+                StatusCode::BAD_GATEWAY,
+                "readme_read_failed",
+                &format!("failed to read README: {e}"),
+            )
         }
     };
 

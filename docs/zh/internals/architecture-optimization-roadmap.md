@@ -526,6 +526,20 @@ D1 的尾巴：模板与 workspace 的 REST 响应改为 Rust 导出结构体，
 前端 `useSettings.ts` 的 `SettingsData` 改为 `Omit<Settings, …> & { … }`：只覆盖客户端真正更窄或只属于 UI 的部分——`ActionKey` 家族（带 `icon`）、`KeyBinding`（修饰键可选）、`preview_open_modes`、`preview.toolbar_items` 的 id 联合、`theme.custom`、`text.cursor_style`、`auth.login_method`、`plugin_prefs.open_modes`、`notification` 的声音来源联合，以及只在内存里的 `auth_token`。其余（bookmarks、monitor、log、openapi、mcp、ssh、custom_themes）直接来自生成物。
 
 类型的收紧暴露了两处连带修正：默认 settings 字面量补上生成物要求为 `T | null` 的字段（原先靠本地可选字段省略）；`pluginMonitor.isVisible` 的 `userConfig` 接受 `boolean | undefined`（服务端把未设置的键序列化为 `null`/缺省）。
+### 2026-12-07 · 插件接口的错误码
+
+`plugin_err` 原来只按状态码派生 code（`bad_request`、`bad_gateway`…）。现在它要求显式错误码，92 个调用点按“哪一步失败”分类：
+
+- 安装：`install_failed`、`invalid_manifest`、`manifest_missing`、`no_file`、`invalid_repo`、`download_failed`、`github_request_failed`、`invalid_path`、`not_a_directory`、`directory_conflict`
+- 开发链接：`dev_link_failed`
+- 更新/删除：`update_failed`、`delete_failed`
+- 市场注册表：`registry_unreachable`、`registry_read_failed`、`registry_invalid`、`plugin_not_in_registry`、`readme_*`
+- 执行：`no_cli_bin`、`invalid_args`、`invalid_options`、`exec_failed`、`spawn_failed`、`origin_not_allowed`
+- 托管进程：`process_start_failed`、`process_stop_failed`、`process_stop_timeout`、`process_not_found`、`no_processes`、`process_already_exited`、`process_stop_pending`、`process_stop_dropped`、`process_id_unavailable`
+- 加密与存储：`invalid_base64`、`unsupported_algorithm`、`crypto_failed`、`invalid_plugin_id`、`invalid_storage_key`、`key_not_found`、`storage_corrupt`、`storage_encode_failed`
+- 资产与权限：`file_not_found`、`access_denied`
+
+消息与 HTTP 状态不变。`process_start` 因每个调用多出 error code 参数越过 100 行，加了函数级 `allow(clippy::too_many_lines)`。
 
 ### 2026-12-07 · A1：tuple extractor 换成具名上下文
 

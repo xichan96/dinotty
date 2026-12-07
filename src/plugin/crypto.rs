@@ -24,7 +24,13 @@ pub async fn plugin_crypto_hash(
     use sha1::Digest;
     let data = match base64::engine::general_purpose::STANDARD.decode(&body.data) {
         Ok(b) => b,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &format!("invalid base64 data: {e}")),
+        Err(e) => {
+            return plugin_err(
+                StatusCode::BAD_REQUEST,
+                "invalid_base64",
+                &format!("invalid base64 data: {e}"),
+            )
+        }
     };
     let bytes: Vec<u8> = match body.algorithm.to_ascii_lowercase().as_str() {
         "sha1" => sha1::Sha1::digest(&data).to_vec(),
@@ -35,6 +41,7 @@ pub async fn plugin_crypto_hash(
         other => {
             return plugin_err(
                 StatusCode::BAD_REQUEST,
+                "unsupported_algorithm",
                 &format!("unsupported hash algorithm: {other}"),
             )
         }
@@ -56,11 +63,23 @@ pub async fn plugin_crypto_hmac(
     use hmac::{KeyInit, Mac};
     let key_bytes = match base64::engine::general_purpose::STANDARD.decode(&body.key) {
         Ok(b) => b,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &format!("invalid base64 key: {e}")),
+        Err(e) => {
+            return plugin_err(
+                StatusCode::BAD_REQUEST,
+                "invalid_base64",
+                &format!("invalid base64 key: {e}"),
+            )
+        }
     };
     let data = match base64::engine::general_purpose::STANDARD.decode(&body.data) {
         Ok(b) => b,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &format!("invalid base64 data: {e}")),
+        Err(e) => {
+            return plugin_err(
+                StatusCode::BAD_REQUEST,
+                "invalid_base64",
+                &format!("invalid base64 data: {e}"),
+            )
+        }
     };
 
     macro_rules! hmac_compute {
@@ -71,7 +90,9 @@ pub async fn plugin_crypto_hmac(
                     mac.update(&data);
                     mac.finalize().into_bytes().to_vec()
                 }
-                Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &e.to_string()),
+                Err(e) => {
+                    return plugin_err(StatusCode::BAD_REQUEST, "crypto_failed", &e.to_string())
+                }
             }
         }};
     }
@@ -85,6 +106,7 @@ pub async fn plugin_crypto_hmac(
         other => {
             return plugin_err(
                 StatusCode::BAD_REQUEST,
+                "unsupported_algorithm",
                 &format!("unsupported hmac algorithm: {other}"),
             )
         }

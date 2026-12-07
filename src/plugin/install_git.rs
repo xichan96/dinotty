@@ -16,7 +16,11 @@ pub async fn install_from_git(
     Json(body): Json<InstallGitRequest>,
 ) -> Response {
     if !body.repo.contains('/') || body.repo.starts_with('/') || body.repo.ends_with('/') {
-        return plugin_err(StatusCode::BAD_REQUEST, "invalid repo format, expected owner/repo");
+        return plugin_err(
+            StatusCode::BAD_REQUEST,
+            "invalid_repo",
+            "invalid repo format, expected owner/repo",
+        );
     }
 
     let zip_url =
@@ -25,37 +29,61 @@ pub async fn install_from_git(
     let client = &crate::proxy::HTTP_CLIENT_FOLLOW_REDIRECTS;
     let resp = match client.get(&zip_url).send().await {
         Ok(r) => r,
-        Err(e) => return plugin_err(StatusCode::BAD_GATEWAY, &format!("download failed: {e}")),
+        Err(e) => {
+            return plugin_err(
+                StatusCode::BAD_GATEWAY,
+                "download_failed",
+                &format!("download failed: {e}"),
+            )
+        }
     };
 
     if !resp.status().is_success() {
-        return plugin_err(StatusCode::BAD_GATEWAY, &format!("GitHub returned {}", resp.status()));
+        return plugin_err(
+            StatusCode::BAD_GATEWAY,
+            "github_request_failed",
+            &format!("GitHub returned {}", resp.status()),
+        );
     }
 
     let bytes = match resp.bytes().await {
         Ok(b) => b,
-        Err(e) => return plugin_err(StatusCode::BAD_GATEWAY, &format!("download failed: {e}")),
+        Err(e) => {
+            return plugin_err(
+                StatusCode::BAD_GATEWAY,
+                "download_failed",
+                &format!("download failed: {e}"),
+            )
+        }
     };
 
     let tmp = match tempfile::tempdir() {
         Ok(t) => t,
-        Err(e) => return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Err(e) => {
+            return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, "install_failed", &e.to_string())
+        }
     };
     if let Err(e) = extract_zip(&bytes, tmp.path()) {
-        return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, &e);
+        return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, "install_failed", &e);
     }
     let plugin_root = match find_plugin_root(tmp.path(), body.subdir.as_deref()) {
         Ok(r) => r,
-        Err(e) => return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, &e),
+        Err(e) => return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, "install_failed", &e),
     };
 
     let manifest_path = plugin_root.join("plugin.json");
     let Ok(content) = std::fs::read_to_string(&manifest_path) else {
-        return plugin_err(StatusCode::BAD_REQUEST, "plugin.json not found");
+        return plugin_err(StatusCode::BAD_REQUEST, "manifest_missing", "plugin.json not found");
     };
     let manifest: PluginManifest = match serde_json::from_str(&content) {
         Ok(m) => m,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &format!("invalid plugin.json: {e}")),
+        Err(e) => {
+            return plugin_err(
+                StatusCode::BAD_REQUEST,
+                "invalid_manifest",
+                &format!("invalid plugin.json: {e}"),
+            )
+        }
     };
     match pm.upsert_from_dir(&plugin_root, manifest, body.approve_native).await {
         Ok(manifest) => Json(manifest).into_response(),
@@ -70,7 +98,7 @@ pub async fn install_from_git(
             } else {
                 StatusCode::INTERNAL_SERVER_ERROR
             };
-            plugin_err(status, &e)
+            plugin_err(status, "install_failed", &e)
         }
     }
 }

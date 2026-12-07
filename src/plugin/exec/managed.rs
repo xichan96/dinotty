@@ -121,33 +121,35 @@ async fn supervise_managed_process(
 }
 
 #[allow(clippy::unused_async)]
+#[allow(clippy::too_many_lines)]
 pub async fn plugin_process_start(
     Path(id): Path<String>,
     State(PluginSessionCtx { plugins: pm, manager }): State<PluginSessionCtx>,
     Json(body): Json<ProcessStartRequest>,
 ) -> Response {
     if !pm.registry.contains_key(&id) {
-        return plugin_err(StatusCode::NOT_FOUND, "plugin not found");
+        return plugin_err(StatusCode::NOT_FOUND, "plugin_not_found", "plugin not found");
     }
     let operation_lock = pm.operation_lock(&id);
     let _operation = operation_lock.read_owned().await;
     let Some(info) = pm.registry.get(&id) else {
-        return plugin_err(StatusCode::NOT_FOUND, "plugin not found");
+        return plugin_err(StatusCode::NOT_FOUND, "plugin_not_found", "plugin not found");
     };
     if info.state != PluginStateValue::Active {
         return plugin_err(
             StatusCode::CONFLICT,
+            "process_start_failed",
             info.error.as_deref().unwrap_or("plugin is not active"),
         );
     }
     let bin = match &info.manifest.bin {
         Some(b) if b.mode == "cli" => b.clone(),
-        _ => return plugin_err(StatusCode::BAD_REQUEST, "plugin has no CLI bin"),
+        _ => return plugin_err(StatusCode::BAD_REQUEST, "no_cli_bin", "plugin has no CLI bin"),
     };
 
     let bin_path = match pm.resolve_plugin_binary(&id, &info.manifest) {
         Ok(path) => path,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &e),
+        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, "process_start_failed", &e),
     };
     let mut cmd = Command::new(&bin_path);
     cmd.no_window();
@@ -162,7 +164,7 @@ pub async fn plugin_process_start(
     }
     cmd.kill_on_drop(true);
     if let Err(e) = configure_plugin_command(&mut cmd, &pm, &id, body.env.as_ref()) {
-        return plugin_err(StatusCode::BAD_REQUEST, &e);
+        return plugin_err(StatusCode::BAD_REQUEST, "process_start_failed", &e);
     }
     if let Some(ref cwd) = body.cwd {
         cmd.current_dir(cwd);
@@ -170,11 +172,21 @@ pub async fn plugin_process_start(
 
     let mut child = match cmd.spawn() {
         Ok(c) => c,
-        Err(e) => return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Err(e) => {
+            return plugin_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "process_start_failed",
+                &e.to_string(),
+            )
+        }
     };
 
     let Some(pid) = child.id() else {
-        return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, "failed to get process id");
+        return plugin_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "process_id_unavailable",
+            "failed to get process id",
+        );
     };
     let proc_id = pid.to_string();
     let stdout = Arc::new(tokio::sync::Mutex::new(std::collections::VecDeque::new()));
@@ -249,10 +261,10 @@ pub async fn plugin_process_stop(
     State(pm): State<PluginManagerState>,
 ) -> Response {
     let Some(proc_map) = pm.processes.get(&id) else {
-        return plugin_err(StatusCode::NOT_FOUND, "no processes for plugin");
+        return plugin_err(StatusCode::NOT_FOUND, "no_processes", "no processes for plugin");
     };
     let Some(entry) = proc_map.get(&pid_str) else {
-        return plugin_err(StatusCode::NOT_FOUND, "process not found");
+        return plugin_err(StatusCode::NOT_FOUND, "process_not_found", "process not found");
     };
     let control = entry.control.clone();
     let stop_timeout = entry.stop_timeout;
@@ -262,10 +274,18 @@ pub async fn plugin_process_stop(
         Ok(()) => {}
         Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
             proc_map.remove(&pid_str);
-            return plugin_err(StatusCode::CONFLICT, "process already exited");
+            return plugin_err(
+                StatusCode::CONFLICT,
+                "process_already_exited",
+                "process already exited",
+            );
         }
         Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {
-            return plugin_err(StatusCode::CONFLICT, "process stop already requested");
+            return plugin_err(
+                StatusCode::CONFLICT,
+                "process_stop_pending",
+                "process stop already requested",
+            );
         }
     }
     drop(proc_map);
@@ -288,10 +308,18 @@ pub async fn plugin_process_stop(
                 }
                 StatusCode::NO_CONTENT.into_response()
             } else {
-                plugin_err(StatusCode::CONFLICT, "process stop acknowledgement was dropped")
+                plugin_err(
+                    StatusCode::CONFLICT,
+                    "process_stop_dropped",
+                    "process stop acknowledgement was dropped",
+                )
             }
         }
-        Err(_) => plugin_err(StatusCode::GATEWAY_TIMEOUT, "timed out while stopping process"),
+        Err(_) => plugin_err(
+            StatusCode::GATEWAY_TIMEOUT,
+            "process_stop_timeout",
+            "timed out while stopping process",
+        ),
     }
 }
 
@@ -302,7 +330,7 @@ pub async fn plugin_process_stop_all(
 ) -> Response {
     match pm.kill_plugin_processes_with_scope(&id, query.scope).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
-        Err(e) => plugin_err(StatusCode::GATEWAY_TIMEOUT, &e),
+        Err(e) => plugin_err(StatusCode::GATEWAY_TIMEOUT, "process_stop_failed", &e),
     }
 }
 

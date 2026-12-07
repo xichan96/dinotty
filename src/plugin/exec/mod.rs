@@ -105,27 +105,28 @@ pub async fn plugin_exec(
     Json(body): Json<ExecRequest>,
 ) -> Response {
     if !pm.registry.contains_key(&id) {
-        return plugin_err(StatusCode::NOT_FOUND, "plugin not found");
+        return plugin_err(StatusCode::NOT_FOUND, "plugin_not_found", "plugin not found");
     }
     let operation_lock = pm.operation_lock(&id);
     let _operation_guard = operation_lock.read_owned().await;
     let Some(info) = pm.registry.get(&id) else {
-        return plugin_err(StatusCode::NOT_FOUND, "plugin not found");
+        return plugin_err(StatusCode::NOT_FOUND, "plugin_not_found", "plugin not found");
     };
     if info.state != PluginStateValue::Active {
         return plugin_err(
             StatusCode::CONFLICT,
+            "exec_failed",
             info.error.as_deref().unwrap_or("plugin is not active"),
         );
     }
     match &info.manifest.bin {
         Some(b) if b.mode == "cli" => {}
-        _ => return plugin_err(StatusCode::BAD_REQUEST, "plugin has no CLI bin"),
+        _ => return plugin_err(StatusCode::BAD_REQUEST, "no_cli_bin", "plugin has no CLI bin"),
     }
 
     let bin_path = match pm.resolve_plugin_binary(&id, &info.manifest) {
         Ok(path) => path,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &e),
+        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, "exec_failed", &e),
     };
     let mut cmd = Command::new(&bin_path);
     cmd.no_window();
@@ -134,7 +135,7 @@ pub async fn plugin_exec(
     cmd.stderr(Stdio::piped());
     cmd.kill_on_drop(true);
     if let Err(e) = configure_plugin_command(&mut cmd, &pm, &id, body.env.as_ref()) {
-        return plugin_err(StatusCode::BAD_REQUEST, &e);
+        return plugin_err(StatusCode::BAD_REQUEST, "exec_failed", &e);
     }
     if let Some(ref cwd) = body.cwd {
         cmd.current_dir(cwd);
@@ -150,7 +151,7 @@ pub async fn plugin_exec(
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         })
         .into_response(),
-        Ok(Err(e)) => plugin_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Ok(Err(e)) => plugin_err(StatusCode::INTERNAL_SERVER_ERROR, "exec_failed", &e.to_string()),
         Err(_) => Json(ExecResult {
             code: -1,
             stdout: String::new(),
@@ -182,41 +183,52 @@ pub async fn plugin_spawn_ws(
     drop(s);
     let real_ip = crate::auth::real_client_ip(&headers, addr.ip(), &trusted_proxies);
     if !crate::auth::check_ws_origin(&headers, &allowed_origins, real_ip, &trusted_proxies) {
-        return plugin_err(StatusCode::FORBIDDEN, "origin not allowed");
+        return plugin_err(StatusCode::FORBIDDEN, "origin_not_allowed", "origin not allowed");
     }
     if !pm.registry.contains_key(&id) {
-        return plugin_err(StatusCode::NOT_FOUND, "plugin not found");
+        return plugin_err(StatusCode::NOT_FOUND, "plugin_not_found", "plugin not found");
     }
     let operation_lock = pm.operation_lock(&id);
     let operation_guard = operation_lock.read_owned().await;
     let Some(info) = pm.registry.get(&id) else {
-        return plugin_err(StatusCode::NOT_FOUND, "plugin not found");
+        return plugin_err(StatusCode::NOT_FOUND, "plugin_not_found", "plugin not found");
     };
     if info.state != PluginStateValue::Active {
         return plugin_err(
             StatusCode::CONFLICT,
+            "spawn_failed",
             info.error.as_deref().unwrap_or("plugin is not active"),
         );
     }
     let lifecycle = match &info.manifest.bin {
         Some(b) if b.mode == "cli" => b.lifecycle.clone().unwrap_or_default(),
-        _ => return plugin_err(StatusCode::BAD_REQUEST, "plugin has no CLI bin"),
+        _ => return plugin_err(StatusCode::BAD_REQUEST, "no_cli_bin", "plugin has no CLI bin"),
     };
     let bin_path = match pm.resolve_plugin_binary(&id, &info.manifest) {
         Ok(path) => path,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &e),
+        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, "spawn_failed", &e),
     };
     drop(info);
 
     let args: Vec<String> = match serde_json::from_str(&params.args) {
         Ok(a) => a,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &format!("invalid args: {e}")),
+        Err(e) => {
+            return plugin_err(
+                StatusCode::BAD_REQUEST,
+                "invalid_args",
+                &format!("invalid args: {e}"),
+            )
+        }
     };
     let options: SpawnOptions = match params.options.as_deref() {
         Some(options) => match serde_json::from_str(options) {
             Ok(options) => options,
             Err(e) => {
-                return plugin_err(StatusCode::BAD_REQUEST, &format!("invalid options: {e}"));
+                return plugin_err(
+                    StatusCode::BAD_REQUEST,
+                    "invalid_options",
+                    &format!("invalid options: {e}"),
+                );
             }
         },
         None => SpawnOptions::default(),

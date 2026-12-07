@@ -11,14 +11,12 @@ function hasType(dt: DataTransfer | undefined | null, type: string): boolean {
   return t.includes ? t.includes(type) : (t as any).contains(type)
 }
 
-export interface DirEntry {
-  name: string
-  is_dir: boolean
-  size: number
-  /** The entry itself is a symlink (is_dir/size describe the target). */
+/**
+ * The wire shape, generated from `src/workspace/types.rs`, with the two symlink
+ * flags optional: an older server may not send them.
+ */
+export type DirEntry = Omit<import('../../types/generated').DirEntry, 'is_symlink' | 'is_cycle'> & {
   is_symlink?: boolean
-  /** A symlink pointing back at the listed directory or one of its
-   *  ancestors: expanding it would recurse forever. */
   is_cycle?: boolean
 }
 
@@ -470,8 +468,7 @@ export const TreeRows = defineComponent({
         rows.push(stateRow('empty'))
       }
       const ir = p.inlineRename as
-        | { rel: string; isDir: boolean; value?: string; error?: string }
-        | undefined
+        { rel: string; isDir: boolean; value?: string; error?: string } | undefined
       for (const e of entries ?? []) {
         const rel = p.relPath ? `${p.relPath}/${e.name}` : e.name
         const expandable = canExpandEntry(e)

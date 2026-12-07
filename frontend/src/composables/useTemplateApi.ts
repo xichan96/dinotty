@@ -2,7 +2,7 @@ import { authFetch, apiUrl } from './apiBase'
 import { apiErrorFromResponse } from '../utils/apiError'
 import type {
   LayoutTemplate,
-  TemplateIndex,
+  TemplateListResponse,
   CreateTemplateBody,
   UpdateTemplateBody,
   ListTemplatesQuery,
@@ -18,7 +18,7 @@ function qs(params: Record<string, string | undefined>): string {
   return `?${sp.toString()}`
 }
 
-export async function apiListTemplates(query: ListTemplatesQuery): Promise<TemplateIndex> {
+export async function apiListTemplates(query: ListTemplatesQuery): Promise<TemplateListResponse> {
   const res = await authFetch(
     apiUrl(`/api/templates${qs({ scope: query.scope, workspace_id: query.workspace_id })}`)
   )

@@ -14,7 +14,7 @@ use axum::{
     response::IntoResponse,
     Json,
 };
-use serde_json::{json, Value};
+use serde_json::Value;
 use uuid::Uuid;
 
 use crate::error::AppError;
@@ -22,8 +22,8 @@ use crate::session::SessionManager;
 
 use super::store::{StoreError, TemplateStore};
 use super::types::{
-    CreateTemplateBody, ListTemplatesQuery, PaneOverride, Template, TemplateScope,
-    UpdateTemplateBody,
+    CreateTemplateBody, CreateTemplateResponse, ListTemplatesQuery, PaneOverride, Template,
+    TemplateActionResponse, TemplateListResponse, TemplateScope, UpdateTemplateBody,
 };
 
 // ─── helpers ───────────────────────────────────────────────────────
@@ -155,7 +155,7 @@ pub async fn list_templates(Query(q): Query<ListTemplatesQuery>) -> impl IntoRes
     }
     let store = TemplateStore::new();
     match store.list(q.scope, q.workspace_id.as_deref()) {
-        Ok(list) => Json(json!({ "templates": list })).into_response(),
+        Ok(list) => Json(TemplateListResponse { templates: list }).into_response(),
         Err(e) => map_store_error(e),
     }
 }
@@ -198,7 +198,8 @@ pub async fn create_template(
         None => return err_response(StatusCode::NOT_FOUND, "source tab not found"),
     };
 
-    let layout = extract_layout_for_template(&source_layout, &req.pane_overrides);
+    let overrides = req.pane_overrides.unwrap_or_default();
+    let layout = extract_layout_for_template(&source_layout, &overrides);
     let now = crate::util::chrono_now();
     let template = Template {
         id: Uuid::new_v4().to_string(),
@@ -212,7 +213,7 @@ pub async fn create_template(
 
     let store = TemplateStore::new();
     match store.save(&template) {
-        Ok(()) => Json(json!({ "template_id": template.id })).into_response(),
+        Ok(()) => Json(CreateTemplateResponse { template_id: template.id }).into_response(),
         Err(e) => map_store_error(e),
     }
 }
@@ -271,7 +272,7 @@ pub async fn update_template(
     };
 
     match store.save(&updated) {
-        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Ok(()) => Json(TemplateActionResponse { ok: true }).into_response(),
         Err(e) => map_store_error(e),
     }
 }
@@ -287,7 +288,7 @@ pub async fn delete_template(
     }
     let store = TemplateStore::new();
     match store.delete(q.scope, q.workspace_id.as_deref(), &id) {
-        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Ok(()) => Json(TemplateActionResponse { ok: true }).into_response(),
         Err(e) => map_store_error(e),
     }
 }

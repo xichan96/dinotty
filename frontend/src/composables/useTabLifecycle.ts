@@ -257,12 +257,12 @@ export function useTabLifecycle(opts: TabLifecycleOptions): TabLifecycleState {
       // cwd / connection_id returned by the backend.
       const targetWorkspace = workspaceId
         ? (workspaces.value.find((w) => w.id === workspaceId) ?? null)
-        : matchWorkspace(result.cwd ?? '', result.connection_id, undefined)
+        : matchWorkspace(result.cwd ?? '', result.connection_id ?? undefined, undefined)
       const targetWorkspaceId = toActiveWorkspaceId(targetWorkspace?.id)
 
       const tabFields = {
-        cwd: result.cwd,
-        connectionId: result.connection_id,
+        cwd: result.cwd ?? undefined,
+        connectionId: result.connection_id ?? undefined,
         workspaceId: targetWorkspaceId ?? undefined,
       }
 

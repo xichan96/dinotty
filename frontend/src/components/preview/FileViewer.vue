@@ -76,13 +76,7 @@ import { useOfficePreview } from '../../composables/useOfficePreview'
 import { useAudioPlayer } from '../../composables/useAudioPlayer'
 import FilePreviewContent from '../workspace/FilePreviewContent.vue'
 
-interface ViewerMeta {
-  kind: string
-  content?: string
-  language?: string
-  truncated?: boolean
-  message?: string
-}
+import type { MetaResponse as ViewerMeta } from '../../types/generated'
 
 const props = defineProps<{
   /** Real terminal pane id; every follow-up preview request is scoped by it. */

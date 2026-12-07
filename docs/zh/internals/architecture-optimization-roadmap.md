@@ -505,6 +505,16 @@ workspace_mgmt 的 13 处手拼错误体改为 `AppError`：路径为空、非�
 
 `workspace/upload.rs` 的 44 处改为 `ws_err`：上传目录校验（`upload_dir_unavailable`、`upload_dir_empty`、`upload_dir_invalid`、`upload_dir_not_managed`）、文件名（`invalid_filename`、`upload_name_exhausted`）、大小（`file_too_large`、`insufficient_storage`）、IO（`io_failed`）以及请求参数（`unsupported_parameter`、`invalid_path`）。消息与状态不变。`json_err(` 基线 113 → 69。
 
+### 2026-12-07 · REST 响应类型：templates 与 workspace
+
+D1 的尾巴：模板与 workspace 的 REST 响应改为 Rust 导出结构体，前端从生成物派生。
+
+**templates**：`TemplateScope`、`Template`、`TemplateIndexEntry`、`TemplateIndex`、`PaneOverride`、四个请求体，以及新增的 `TemplateListResponse`、`CreateTemplateResponse`、`TemplateActionResponse`、`ApplyTemplateResult` 都带 `ts(export)`；handler 不再用 `json!` 拼响应。前端 `template.ts` 只保留 `LayoutTemplate` / `ApplyTemplateResult` 对 `layout` 的收窄（生成物里是 `unknown`，与所有 wire 布局一致）和 `TemplateIndexEntry` 的 `Pick`。
+
+**workspace**：`DirEntry`、`ListResponse`、`MetaResponse`、`ResolveResponse`、`ResolveAbsResponse`、`PreviewTokenResponse`、`SearchMatch`、`SearchResponse`、上传的三个响应都导出；`u64` 的 `size` 标成 `number`。前端 `TreeRows` 的 `DirEntry`、`FileViewer` 的 `ViewerMeta`、`uploads.ts` 改为派生。
+
+类型化暴露并修掉一处真实漂移：`useCursorPicker` 把服务器的 snake_case 搜索结果（`file_path`、`line_text`）直接当 camelCase 用，翻页选择器实际拿不到字段；现在显式映射，并顺带把它的裸读 `j.error` 改成 `errorDetail()`。
+
 ### 2026-12-07 · A1：tuple extractor 换成具名上下文
 
 `State<(A, B)>` 全部改为具名上下文，两个宿主只为上下文实现 `FromRef<AppState>`：

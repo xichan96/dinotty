@@ -43,24 +43,24 @@ pub async fn plugin_asset(
     State(pm): State<PluginManagerState>,
 ) -> Response {
     if subpath.contains("..") {
-        return plugin_err(StatusCode::BAD_REQUEST, "invalid path");
+        return plugin_err(StatusCode::BAD_REQUEST, "invalid_path", "invalid path");
     }
 
     let plugin_path = pm.plugin_dir.join(&id);
     let file_path = plugin_path.join(&subpath);
 
     let Ok(canonical) = std::fs::canonicalize(&file_path) else {
-        return plugin_err(StatusCode::NOT_FOUND, "file not found");
+        return plugin_err(StatusCode::NOT_FOUND, "file_not_found", "file not found");
     };
     let Ok(canonical_plugin) = std::fs::canonicalize(&plugin_path) else {
-        return plugin_err(StatusCode::NOT_FOUND, "plugin not found");
+        return plugin_err(StatusCode::NOT_FOUND, "plugin_not_found", "plugin not found");
     };
     if !canonical.starts_with(&canonical_plugin) {
-        return plugin_err(StatusCode::FORBIDDEN, "access denied");
+        return plugin_err(StatusCode::FORBIDDEN, "access_denied", "access denied");
     }
 
     let Ok(content) = tokio::fs::read(&file_path).await else {
-        return plugin_err(StatusCode::NOT_FOUND, "file not found");
+        return plugin_err(StatusCode::NOT_FOUND, "file_not_found", "file not found");
     };
     let mime = mime_guess::from_path(&file_path).first_or_octet_stream();
 
@@ -82,18 +82,18 @@ pub async fn install_plugin(
 ) -> Response {
     let field = match multipart.next_field().await {
         Ok(Some(f)) => f,
-        Ok(None) => return plugin_err(StatusCode::BAD_REQUEST, "no file"),
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &e.to_string()),
+        Ok(None) => return plugin_err(StatusCode::BAD_REQUEST, "no_file", "no file"),
+        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, "install_failed", &e.to_string()),
     };
     let data = match field.bytes().await {
         Ok(d) => d,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &e.to_string()),
+        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, "install_failed", &e.to_string()),
     };
 
     match pm.install_with_approval(&data, query.approve_native).await {
         Ok(manifest) => Json(manifest).into_response(),
         Err(e) => native_approval_response(&e)
-            .unwrap_or_else(|| plugin_err(StatusCode::INTERNAL_SERVER_ERROR, &e)),
+            .unwrap_or_else(|| plugin_err(StatusCode::INTERNAL_SERVER_ERROR, "install_failed", &e)),
     }
 }
 
@@ -105,18 +105,18 @@ pub async fn update_plugin(
 ) -> Response {
     let field = match multipart.next_field().await {
         Ok(Some(f)) => f,
-        Ok(None) => return plugin_err(StatusCode::BAD_REQUEST, "no file"),
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &e.to_string()),
+        Ok(None) => return plugin_err(StatusCode::BAD_REQUEST, "no_file", "no file"),
+        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, "update_failed", &e.to_string()),
     };
     let data = match field.bytes().await {
         Ok(d) => d,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &e.to_string()),
+        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, "update_failed", &e.to_string()),
     };
 
     match pm.update_with_approval(&id, &data, query.approve_native).await {
         Ok(manifest) => Json(manifest).into_response(),
         Err(e) => native_approval_response(&e)
-            .unwrap_or_else(|| plugin_err(StatusCode::INTERNAL_SERVER_ERROR, &e)),
+            .unwrap_or_else(|| plugin_err(StatusCode::INTERNAL_SERVER_ERROR, "update_failed", &e)),
     }
 }
 
@@ -137,6 +137,7 @@ pub async fn delete_plugin(
     {
         return plugin_err(
             StatusCode::CONFLICT,
+            "update_failed",
             "当前登录方式为验证码，卸载此插件将导致远程无法登录。请先在设置中切回令牌登录",
         );
     }
@@ -147,7 +148,7 @@ pub async fn delete_plugin(
             subscriptions.unsubscribe_all(&id);
             StatusCode::NO_CONTENT.into_response()
         }
-        Err(e) => plugin_err(StatusCode::INTERNAL_SERVER_ERROR, &e),
+        Err(e) => plugin_err(StatusCode::INTERNAL_SERVER_ERROR, "delete_failed", &e),
     }
 }
 
@@ -158,27 +159,39 @@ pub async fn dev_link_plugin(
 ) -> Response {
     let src = match std::fs::canonicalize(&body.path) {
         Ok(p) => p,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &format!("invalid path: {e}")),
+        Err(e) => {
+            return plugin_err(
+                StatusCode::BAD_REQUEST,
+                "invalid_path",
+                &format!("invalid path: {e}"),
+            )
+        }
     };
 
     let manifest_path = src.join("plugin.json");
     let Ok(content) = std::fs::read_to_string(&manifest_path) else {
-        return plugin_err(StatusCode::BAD_REQUEST, "plugin.json not found");
+        return plugin_err(StatusCode::BAD_REQUEST, "manifest_missing", "plugin.json not found");
     };
     let manifest: PluginManifest = match serde_json::from_str(&content) {
         Ok(m) => m,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &format!("invalid plugin.json: {e}")),
+        Err(e) => {
+            return plugin_err(
+                StatusCode::BAD_REQUEST,
+                "invalid_manifest",
+                &format!("invalid plugin.json: {e}"),
+            )
+        }
     };
 
     if let Err(e) = pm.validate_for_host(&manifest) {
-        return plugin_err(StatusCode::BAD_REQUEST, &e);
+        return plugin_err(StatusCode::BAD_REQUEST, "dev_link_failed", &e);
     }
     if let Err(e) = require_native_approval(&manifest, body.approve_native) {
         return native_approval_response(&e)
-            .unwrap_or_else(|| plugin_err(StatusCode::BAD_REQUEST, &e));
+            .unwrap_or_else(|| plugin_err(StatusCode::BAD_REQUEST, "dev_link_failed", &e));
     }
     if let Err(e) = pm.prepare_binary(&src, &manifest) {
-        return plugin_err(StatusCode::BAD_REQUEST, &e);
+        return plugin_err(StatusCode::BAD_REQUEST, "dev_link_failed", &e);
     }
 
     let link = pm.plugin_dir.join(&manifest.id);
@@ -186,21 +199,25 @@ pub async fn dev_link_plugin(
     let _operation = operation_lock.write_owned().await;
     if platform_fs::path_exists_or_symlink(&link) {
         if std::fs::symlink_metadata(&link).is_ok_and(|metadata| metadata.file_type().is_dir()) {
-            return plugin_err(StatusCode::CONFLICT, "a real plugin directory already exists");
+            return plugin_err(
+                StatusCode::CONFLICT,
+                "directory_conflict",
+                "a real plugin directory already exists",
+            );
         }
         if let Err(e) = pm.kill_plugin_processes(&manifest.id).await {
-            return plugin_err(StatusCode::CONFLICT, &e);
+            return plugin_err(StatusCode::CONFLICT, "dev_link_failed", &e);
         }
         if let Err(e) = platform_fs::remove_symlink_or_file(&link) {
-            return plugin_err(StatusCode::CONFLICT, &e);
+            return plugin_err(StatusCode::CONFLICT, "dev_link_failed", &e);
         }
     }
 
     if let Err(e) = std::fs::create_dir_all(&pm.plugin_dir) {
-        return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+        return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, "dev_link_failed", &e.to_string());
     }
     if let Err(e) = platform_fs::create_dir_symlink(&src, &link) {
-        return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, &e);
+        return plugin_err(StatusCode::INTERNAL_SERVER_ERROR, "dev_link_failed", &e);
     }
 
     pm.registry.insert(
@@ -223,10 +240,16 @@ pub async fn install_from_dir(
 ) -> Response {
     let src = match std::fs::canonicalize(&body.path) {
         Ok(p) => p,
-        Err(e) => return plugin_err(StatusCode::BAD_REQUEST, &format!("invalid path: {e}")),
+        Err(e) => {
+            return plugin_err(
+                StatusCode::BAD_REQUEST,
+                "invalid_path",
+                &format!("invalid path: {e}"),
+            )
+        }
     };
     if !src.is_dir() {
-        return plugin_err(StatusCode::BAD_REQUEST, "path is not a directory");
+        return plugin_err(StatusCode::BAD_REQUEST, "not_a_directory", "path is not a directory");
     }
 
     match pm.install_from_dir_with_approval(&src, body.dev_link, body.approve_native).await {
@@ -246,7 +269,7 @@ pub async fn install_from_dir(
             } else {
                 StatusCode::BAD_REQUEST
             };
-            plugin_err(status, &format!("folder install failed: {e}"))
+            plugin_err(status, "install_failed", &format!("folder install failed: {e}"))
         }
     }
 }

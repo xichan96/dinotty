@@ -56,10 +56,11 @@ fn is_development_cache(path: &std::path::Path, name: &std::ffi::OsStr) -> bool 
         && (path.join("CACHEDIR.TAG").is_file() || path.join(".rustc_info.json").is_file())
 }
 
-pub fn plugin_err(status: StatusCode, msg: &str) -> Response {
-    // A code derived from the status: the call sites carry only a message and
-    // the routes are not one domain with a shared vocabulary.
-    AppError::from_status(status, msg).into_response()
+/// A plugin refusal with a stable code. The codes say which step failed
+/// (install, registry, exec, managed process, crypto, storage), not just the
+/// HTTP status.
+pub fn plugin_err(status: StatusCode, code: &'static str, msg: &str) -> Response {
+    AppError::new(status, code, msg).into_response()
 }
 
 pub fn native_approval_response(error: &str) -> Option<Response> {
@@ -130,10 +131,11 @@ mod tests {
 
     #[tokio::test]
     async fn a_plugin_refusal_uses_the_shared_envelope() {
-        let response = plugin_err(axum::http::StatusCode::BAD_GATEWAY, "download failed");
+        let response =
+            plugin_err(axum::http::StatusCode::BAD_GATEWAY, "download_failed", "download failed");
         let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.expect("body");
         let body: serde_json::Value = serde_json::from_slice(&body).expect("json body");
-        assert_eq!(body["error"]["code"], "bad_gateway");
+        assert_eq!(body["error"]["code"], "download_failed");
         assert_eq!(body["error"]["message"], "download failed");
     }
 

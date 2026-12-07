@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use crate::error::AppError;
+
 use super::PluginManagerState;
 
 /// In-memory registry of plugin-to-event subscriptions. The frontend calls
@@ -97,13 +99,10 @@ pub async fn subscribe(
     Json(body): Json<SubscribeBody>,
 ) -> impl IntoResponse {
     if body.event_name.trim().is_empty() {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({"error": "event_name required"})),
-        );
+        return AppError::bad_request("event_name_required", "event_name required").into_response();
     }
     registry.subscribe(&plugin_id, &body.event_name);
-    (StatusCode::OK, Json(serde_json::json!({"ok": true})))
+    (StatusCode::OK, Json(serde_json::json!({"ok": true}))).into_response()
 }
 
 pub async fn unsubscribe(

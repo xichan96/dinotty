@@ -17,6 +17,7 @@ use axum::{
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::error::AppError;
 use crate::session::SessionManager;
 
 use super::store::{StoreError, TemplateStore};
@@ -28,7 +29,7 @@ use super::types::{
 // ─── helpers ───────────────────────────────────────────────────────
 
 fn err_response(status: StatusCode, msg: &str) -> axum::response::Response {
-    (status, Json(json!({ "error": msg }))).into_response()
+    AppError::from_status(status, msg).into_response()
 }
 
 fn map_store_error(e: StoreError) -> axum::response::Response {

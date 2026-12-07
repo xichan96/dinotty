@@ -22,6 +22,7 @@ use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::error::AppError;
 use crate::platform::{
     shell::{self, ShellPreference, ShellResolveError, ShellSpec},
     shell_probe::ShellProbeService,
@@ -36,7 +37,7 @@ use super::store::{StoreError, TemplateStore};
 use super::types::{ApplyTemplateBody, Template, TemplateScope};
 
 fn err_response(status: StatusCode, msg: &str) -> axum::response::Response {
-    (status, Json(json!({ "error": msg }))).into_response()
+    AppError::from_status(status, msg).into_response()
 }
 
 fn shell_err_response(error: &ShellResolveError) -> axum::response::Response {
@@ -44,7 +45,7 @@ fn shell_err_response(error: &ShellResolveError) -> axum::response::Response {
         "wsl_timeout" | "wsl_list_failed" => StatusCode::SERVICE_UNAVAILABLE,
         _ => StatusCode::CONFLICT,
     };
-    (status, Json(json!({ "error": { "code": error.code } }))).into_response()
+    AppError::new(status, error.code, error.detail.clone()).into_response()
 }
 
 fn layout_contains_terminal(layout: &Value) -> bool {

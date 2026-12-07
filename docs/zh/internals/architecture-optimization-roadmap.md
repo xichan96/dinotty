@@ -469,6 +469,21 @@ workspace_mgmt 的 13 处手拼错误体改为 `AppError`：路径为空、非�
 
 > 更正：本条目最初写的是 87 → 77，那是变基时未实测的数字，导致 ratchet 上界偏松 13。实测 auth 移除 23 处，dev 为 64；settings 合并时一并降到 51。
 
+### 2026-12-07 · plugin / templates / notification 的错误响应改用 AppError
+
+三个域的 8 处手拼错误体改为 `AppError`，HTTP 状态不变：
+
+- `plugin/helpers.rs::plugin_err`（93 个调用点共用）改为 `AppError::from_status`，调用点不必改动；`native_approval_response` 的 428 改为 `error.details.permissions`，原来的顶层 `permissions` 不再由新服务器发送（前端两种都读，见下）。
+- `templates/handlers.rs` 与 `templates/apply.rs` 的 `err_response` 同样改用 `from_status`；`shell_err_response` 用 `AppError::new(status, error.code, error.detail)`，保留了前端依赖的稳定错误码（`wsl_timeout` 等）并补上人类可读的 message。
+- `notification/handler.rs` 的 malformed 响应用 `malformed_notification` 错误码。
+- `plugin/subscriptions.rs` 的 `event_name required` 用 `event_name_required`。
+
+`AppError::from_status` 的状态码映射补上 `502 bad_gateway`、`428 precondition_required`、`504 gateway_timeout`——它们此前都落到泛化的 `error`。
+
+前端：`apiError.ts` 新增 `errorPermissions()`，从 `error.details.permissions` 读 428 的权限清单，并兼容老服务器的顶层 `permissions`（远程实例可能仍是旧版本）；`useMarketplace` 与 `PluginsTab` 改用它。这一轮之前，`httpError.ts` 在 #425 里已经能读两种错误形状，所以 `plugin_err` 改信封不会让前端的 `describeHttpError` 丢消息。
+
+`tests/error_contract.rs` 的 `"error":` 基线 51 → 43。
+
 ### 2026-12-07 · settings 的错误响应改用 AppError
 
 settings 的三组路由（`remote_servers.rs`、`themes.rs`、`locales.rs`）里的 13 处手拼错误体改为 `AppError`：主题/语言包的安装、删除、校验，注册表不可达、过大、非法、schema 不支持，包的校验和与大小，远程服务器地址非法与保存失败等，HTTP 状态不变。错误码按情况区分（`invalid_theme_id`、`theme_checksum_mismatch`、`registry_unreachable`、`pack_url_private_address`、`invalid_remote_server_url` 等）。

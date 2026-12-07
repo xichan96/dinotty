@@ -404,6 +404,7 @@ import { usePluginLoader } from '../../composables/usePluginLoader'
 import { usePluginOverlaysStore } from '../../stores/pluginOverlays'
 import { useMarketplace, type MarketPlugin } from '../../composables/useMarketplace'
 import { hasHostPluginView } from '../../utils/hostPluginViews'
+import { errorPermissions } from '../../utils/apiError'
 import { describeHttpError, describeRequestError } from '../../utils/httpError'
 import { uiConfirm } from '../../composables/useConfirm'
 import { settings, saveSettings } from '../../composables/useSettings'
@@ -737,8 +738,7 @@ async function browseInstallDirectory() {
 
 async function requestedNativePermissions(res: Response): Promise<string[] | null> {
   if (res.status !== 428) return null
-  const body = await res.json().catch(() => null)
-  return Array.isArray(body?.permissions) ? body.permissions : []
+  return errorPermissions(await res.json().catch(() => null)) ?? []
 }
 
 function confirmNativePermissions(permissions: string[]): Promise<boolean> {

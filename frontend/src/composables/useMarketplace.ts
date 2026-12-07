@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { authFetch, apiUrl, getApiBase } from './apiBase'
 import { describeHttpError, describeRequestError } from '../utils/httpError'
+import { errorPermissions } from '../utils/apiError'
 
 export interface MarketPlugin {
   id: string
@@ -97,9 +98,9 @@ export function useMarketplace() {
       })
       if (res.ok) return { ok: true }
       if (res.status === 428) {
-        const body = await res.json().catch(() => null)
-        if (Array.isArray(body?.permissions)) {
-          return { ok: false, permissions: body.permissions }
+        const permissions = errorPermissions(await res.json().catch(() => null))
+        if (permissions) {
+          return { ok: false, permissions }
         }
       }
       return { ok: false, error: await describeHttpError(res, 'Install failed') }

@@ -499,7 +499,7 @@ async fn prepare_upload_base_maps_unavailable_dir_to_400() {
 
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let json = response_json(response).await;
-    assert_eq!(json["error"]["code"], "bad_request");
+    assert_eq!(json["error"]["code"], "upload_dir_unavailable");
     assert_eq!(json["error"]["message"], "upload dir is invalid or unavailable");
 }
 

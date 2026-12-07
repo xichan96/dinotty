@@ -1,5 +1,5 @@
 import { authFetch, apiUrl } from './apiBase'
-import { apiErrorFromResponse } from '../utils/apiError'
+import { apiErrorFromResponse, errorDetail } from '../utils/apiError'
 import type {
   ClosePaneResponse,
   CreatePluginTabResponse,
@@ -287,7 +287,7 @@ export async function apiCreateSshQuickTab(
   })
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    throw new Error(body?.error || `SSH connect failed: ${res.status}`)
+    throw new Error(errorDetail(body) || `SSH connect failed: ${res.status}`)
   }
   return res.json()
 }
@@ -310,7 +310,7 @@ export async function apiCreateSshTab(
   })
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    throw new Error(body?.error || `SSH connect failed: ${res.status}`)
+    throw new Error(errorDetail(body) || `SSH connect failed: ${res.status}`)
   }
   return res.json()
 }

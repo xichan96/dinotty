@@ -18,13 +18,13 @@ use axum::{
     Json,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use std::time::Duration;
 use tracing::error;
 
 use super::handlers::inherit_remote_server_tokens;
 use super::io::save_settings;
 use super::types::CURRENT_SETTINGS_VERSION;
+use crate::error::AppError;
 use crate::settings::{types::RemoteServer, SettingsState};
 
 /// Budget for a single probe request.
@@ -221,11 +221,11 @@ pub async fn put_remote_servers(
         match normalize_origin(&server.url) {
             Ok(origin) => server.url = origin,
             Err(reason) => {
-                return (
-                    StatusCode::BAD_REQUEST,
-                    Json(json!({ "error": format!("remote server `{}`: {reason}", server.id) })),
+                return AppError::bad_request(
+                    "invalid_remote_server_url",
+                    format!("remote server `{}`: {reason}", server.id),
                 )
-                    .into_response();
+                .into_response();
             }
         }
     }
@@ -242,10 +242,7 @@ pub async fn put_remote_servers(
         }
         Err(e) => {
             error!("save remote servers: {e}");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({ "error": format!("could not save settings: {e}") })),
-            )
+            AppError::internal("settings_save_failed", format!("could not save settings: {e}"))
                 .into_response()
         }
     }

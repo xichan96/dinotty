@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+use crate::error::AppError;
 use crate::proxy::{pinned_client, resolve_target};
 use crate::settings::config_dir;
 
@@ -106,13 +107,13 @@ fn is_http_url(url: &str) -> bool {
 }
 
 /// What the frontend is told when an upload is rejected, so it can show why.
-fn bad_request(message: impl Into<String>) -> Response {
-    refused(StatusCode::BAD_REQUEST, message)
+fn bad_request(code: &'static str, message: impl Into<String>) -> Response {
+    refused(StatusCode::BAD_REQUEST, code, message)
 }
 
-/// A refusal in the `{"error": ...}` shape every route in this module uses.
-fn refused(status: StatusCode, message: impl Into<String>) -> Response {
-    (status, axum::Json(json!({ "error": message.into() }))).into_response()
+/// A refusal in the shared `AppError` envelope every route in this module uses.
+fn refused(status: StatusCode, code: &'static str, message: impl Into<String>) -> Response {
+    AppError::new(status, code, message).into_response()
 }
 
 /// A tag is used as a filename, so it must not be able to escape the directory.
@@ -362,7 +363,7 @@ fn sanitize_pack(text: &str, fallback_tag: &str) -> Result<SanitizedPack, String
 /// when it has one, so a pack may be renamed freely.
 pub async fn post_locale(Query(params): Query<InstallQuery>, body: Bytes) -> Response {
     let Ok(text) = std::str::from_utf8(&body) else {
-        return bad_request("pack must be UTF-8");
+        return bad_request("pack_not_utf8", "pack must be UTF-8");
     };
     // Strip any directory component a client may have sent. `is_valid_tag`
     // rejects separators anyway, but taking the basename first gives a clearer
@@ -387,25 +388,22 @@ pub async fn post_locale(Query(params): Query<InstallQuery>, body: Bytes) -> Res
 fn install_pack(text: &str, fallback_tag: &str) -> Response {
     let pack = match sanitize_pack(text, fallback_tag) {
         Ok(pack) => pack,
-        Err(e) => return bad_request(e),
+        Err(e) => return bad_request("invalid_locale_pack", e),
     };
 
     let dir = locales_dir();
     if let Err(e) = std::fs::create_dir_all(&dir) {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            axum::Json(json!({ "error": format!("could not create {}: {e}", dir.display()) })),
+        return AppError::internal(
+            "locale_dir_create_failed",
+            format!("could not create {}: {e}", dir.display()),
         )
-            .into_response();
+        .into_response();
     }
 
     let encoded = match serde_json::to_vec_pretty(&pack) {
         Ok(encoded) => encoded,
         Err(e) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                axum::Json(json!({ "error": format!("could not encode pack: {e}") })),
-            )
+            return AppError::internal("pack_encode_failed", format!("could not encode pack: {e}"))
                 .into_response()
         }
     };
@@ -416,18 +414,12 @@ fn install_pack(text: &str, fallback_tag: &str) -> Response {
     let final_path = dir.join(format!("{}.json", pack.tag));
     let tmp_path = dir.join(format!(".{}.json.tmp", pack.tag));
     if let Err(e) = std::fs::write(&tmp_path, &encoded) {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            axum::Json(json!({ "error": format!("could not write pack: {e}") })),
-        )
+        return AppError::internal("pack_write_failed", format!("could not write pack: {e}"))
             .into_response();
     }
     if let Err(e) = std::fs::rename(&tmp_path, &final_path) {
         let _ = std::fs::remove_file(&tmp_path);
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            axum::Json(json!({ "error": format!("could not install pack: {e}") })),
-        )
+        return AppError::internal("pack_install_failed", format!("could not install pack: {e}"))
             .into_response();
     }
 
@@ -449,7 +441,7 @@ pub async fn delete_locale(Path(tag): Path<String>) -> Response {
     // The tag arrives from the path, so it is the one place a traversal could
     // be attempted. Reject before touching the filesystem.
     if !is_valid_tag(&tag) {
-        return bad_request("invalid locale tag");
+        return bad_request("invalid_locale_tag", "invalid locale tag");
     }
     let path = locales_dir().join(format!("{tag}.json"));
     match std::fs::remove_file(&path) {
@@ -460,10 +452,7 @@ pub async fn delete_locale(Path(tag): Path<String>) -> Response {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             axum::Json(json!({ "tag": tag })).into_response()
         }
-        Err(e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            axum::Json(json!({ "error": format!("could not remove pack: {e}") })),
-        )
+        Err(e) => AppError::internal("pack_remove_failed", format!("could not remove pack: {e}"))
             .into_response(),
     }
 }
@@ -553,6 +542,7 @@ pub async fn get_locale_registry() -> Response {
     let Some(url) = registry_url() else {
         return refused(
             StatusCode::SERVICE_UNAVAILABLE,
+            "registry_not_configured",
             format!("no language pack registry is configured; set {REGISTRY_URL_ENV}"),
         );
     };
@@ -562,11 +552,16 @@ pub async fn get_locale_registry() -> Response {
         Err(FetchError::TooLarge) => {
             return refused(
                 StatusCode::BAD_GATEWAY,
+                "registry_too_large",
                 format!("registry index is larger than {}KB", MAX_REGISTRY_BYTES / 1024),
             )
         }
         Err(FetchError::Network(e)) => {
-            return refused(StatusCode::BAD_GATEWAY, format!("could not read the registry: {e}"))
+            return refused(
+                StatusCode::BAD_GATEWAY,
+                "registry_unreachable",
+                format!("could not read the registry: {e}"),
+            )
         }
     };
 
@@ -575,11 +570,12 @@ pub async fn get_locale_registry() -> Response {
     // without this one bad row would take down every good one with it — the
     // same rule `get_locales` applies to a malformed file on disk.
     let Ok(document) = serde_json::from_slice::<RegistryDocument>(&body) else {
-        return refused(StatusCode::BAD_GATEWAY, "invalid registry JSON");
+        return refused(StatusCode::BAD_GATEWAY, "registry_invalid", "invalid registry JSON");
     };
     if document.schema != REGISTRY_SCHEMA {
         return refused(
             StatusCode::BAD_GATEWAY,
+            "registry_schema_unsupported",
             format!(
                 "registry schema {} is not supported (this build reads {REGISTRY_SCHEMA})",
                 document.schema
@@ -625,13 +621,13 @@ pub async fn get_locale_registry() -> Response {
 /// standing between a hostile pack and the disk.
 pub async fn fetch_locale(axum::Json(entry): axum::Json<RegistryPack>) -> Response {
     if !is_valid_tag(&entry.tag) {
-        return bad_request("invalid locale tag");
+        return bad_request("invalid_locale_tag", "invalid locale tag");
     }
     let Ok(parsed) = reqwest::Url::parse(&entry.url) else {
-        return bad_request("invalid pack url");
+        return bad_request("invalid_pack_url", "invalid pack url");
     };
     if !matches!(parsed.scheme(), "http" | "https") {
-        return bad_request("pack url must be http or https");
+        return bad_request("invalid_pack_url", "pack url must be http or https");
     }
 
     // Resolve and validate before connecting, then pin the client to the
@@ -648,21 +644,33 @@ pub async fn fetch_locale(axum::Json(entry): axum::Json<RegistryPack>) -> Respon
         Err(resp) if resp.status() == StatusCode::FORBIDDEN => {
             return refused(
                 StatusCode::FORBIDDEN,
+                "pack_url_private_address",
                 "the pack url points at a private or internal address",
             )
         }
-        Err(_) => return refused(StatusCode::BAD_GATEWAY, "could not resolve the pack url host"),
+        Err(_) => {
+            return refused(
+                StatusCode::BAD_GATEWAY,
+                "pack_url_unresolvable",
+                "could not resolve the pack url host",
+            )
+        }
     };
 
     let resp = match pinned_client(&target).get(parsed).send().await {
         Ok(resp) => resp,
         Err(e) => {
-            return refused(StatusCode::BAD_GATEWAY, format!("could not download the pack: {e}"))
+            return refused(
+                StatusCode::BAD_GATEWAY,
+                "pack_download_failed",
+                format!("could not download the pack: {e}"),
+            )
         }
     };
     if !resp.status().is_success() {
         return refused(
             StatusCode::BAD_GATEWAY,
+            "pack_download_rejected",
             format!("the pack url returned {}", resp.status()),
         );
     }
@@ -672,11 +680,16 @@ pub async fn fetch_locale(axum::Json(entry): axum::Json<RegistryPack>) -> Respon
         Err(FetchError::TooLarge) => {
             return refused(
                 StatusCode::PAYLOAD_TOO_LARGE,
+                "pack_too_large",
                 format!("pack is larger than {}KB", MAX_PACK_BYTES / 1024),
             )
         }
         Err(FetchError::Network(e)) => {
-            return refused(StatusCode::BAD_GATEWAY, format!("could not download the pack: {e}"))
+            return refused(
+                StatusCode::BAD_GATEWAY,
+                "pack_download_failed",
+                format!("could not download the pack: {e}"),
+            )
         }
     };
 
@@ -695,20 +708,24 @@ fn finish_fetch(bytes: &[u8], entry: &RegistryPack) -> Response {
     if let Some(expected) = entry.sha256.as_deref() {
         let expected = expected.trim().to_ascii_lowercase();
         if expected.len() != 64 || !expected.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return bad_request("invalid sha256 (expected 64 hex characters)");
+            return bad_request(
+                "pack_checksum_invalid",
+                "invalid sha256 (expected 64 hex characters)",
+            );
         }
         let actual = sha256_hex(bytes);
         if actual != expected {
             // The client asked correctly; the registry and the file disagree.
             return refused(
                 StatusCode::BAD_GATEWAY,
+                "pack_checksum_mismatch",
                 format!("sha256 mismatch: registry says {expected}, the file is {actual}"),
             );
         }
     }
 
     let Ok(text) = std::str::from_utf8(bytes) else {
-        return bad_request("pack must be UTF-8");
+        return bad_request("pack_not_utf8", "pack must be UTF-8");
     };
     install_pack(text, &entry.tag)
 }
@@ -857,7 +874,7 @@ mod tests {
             let (status, body) =
                 body_of(finish_fetch(&bytes, &entry("https://x/ja.json", Some(&wrong)))).await;
             assert_eq!(status, StatusCode::BAD_GATEWAY);
-            let error = body["error"].as_str().unwrap();
+            let error = body["error"]["message"].as_str().unwrap();
             assert!(error.contains("sha256 mismatch"), "unclear refusal: {error}");
             assert!(!locales_dir().join("ja.json").exists(), "a rejected pack was written");
 
@@ -874,7 +891,7 @@ mod tests {
                 let (status, body) =
                     body_of(finish_fetch(b"{}", &entry("https://x/ja.json", Some(bad)))).await;
                 assert_eq!(status, StatusCode::BAD_REQUEST, "sha256 {bad:?} should be refused");
-                assert!(body["error"].as_str().unwrap().contains("invalid sha256"));
+                assert!(body["error"]["message"].as_str().unwrap().contains("invalid sha256"));
             }
 
             drop(env);
@@ -925,7 +942,7 @@ mod tests {
             let (status, body) =
                 body_of(finish_fetch(&[0xff, 0xfe, 0xfd], &entry("https://x/ja.json", None))).await;
             assert_eq!(status, StatusCode::BAD_REQUEST);
-            assert!(body["error"].as_str().unwrap().contains("UTF-8"));
+            assert!(body["error"]["message"].as_str().unwrap().contains("UTF-8"));
         }
 
         /// The guard is the reason a client cannot aim this server at its own
@@ -936,7 +953,7 @@ mod tests {
                 let (status, body) =
                     body_of(fetch_locale(axum::Json(entry(url, None))).await).await;
                 assert_eq!(status, StatusCode::FORBIDDEN, "{url} should not be dialled");
-                assert!(body["error"].as_str().unwrap().contains("private"));
+                assert!(body["error"]["message"].as_str().unwrap().contains("private"));
             }
         }
 
@@ -951,7 +968,7 @@ mod tests {
             .await;
 
             assert_eq!(status, StatusCode::BAD_GATEWAY);
-            let error = body["error"].as_str().unwrap();
+            let error = body["error"]["message"].as_str().unwrap();
             assert!(error.contains("resolve"), "unclear refusal: {error}");
             assert!(!error.contains("private"), "a DNS failure was reported as SSRF: {error}");
         }
@@ -966,7 +983,10 @@ mod tests {
                 let (status, body) =
                     body_of(fetch_locale(axum::Json(entry(url, None))).await).await;
                 assert_eq!(status, StatusCode::BAD_REQUEST, "{url} should be refused");
-                assert!(body["error"].as_str().unwrap().contains(expected), "{url} gave: {body}");
+                assert!(
+                    body["error"]["message"].as_str().unwrap().contains(expected),
+                    "{url} gave: {body}"
+                );
             }
         }
 

@@ -69,6 +69,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RotateCw } from 'lucide-vue-next'
 import { useI18n } from '../../composables/useI18n'
 import { apiUrl, authFetch, getApiBase, getAuthToken } from '../../composables/apiBase'
+import { errorDetail } from '../../utils/apiError'
 import { isTauri } from '../../composables/useTransport'
 import { renderMarkdownPreview } from '../../composables/useFileEditor'
 import { useOfficePreview } from '../../composables/useOfficePreview'
@@ -148,7 +149,7 @@ async function load(): Promise<void> {
       const body = await res.json().catch(() => ({}))
       if (token !== loadToken) return
       meta.value = null
-      error.value = errorText(body?.error)
+      error.value = errorText(errorDetail(body))
       return
     }
     const next = (await res.json()) as ViewerMeta

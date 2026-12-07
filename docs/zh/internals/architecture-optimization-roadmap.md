@@ -491,6 +491,10 @@ workspace_mgmt 的 13 处手拼错误体改为 `AppError`：路径为空、非�
 `lsp/ws.rs` 的 `json_error` 改用 `AppError::from_status`；语言服务器缺失的 422 从 `{"error":"lsp_server_missing","language":…,"program":…}` 改为 `error.code = lsp_server_missing`、两个字段进 `error.details`（前端不读这个响应）。文件里另外两处 `"error":` 是 LSP 的 JSON-RPC 错误对象，属于协议，不属于 HTTP 错误体，保持原样。
 
 `tests/error_contract.rs` 的 `"error":` 基线 43 → 28。
+### 2026-12-07 · workspace 上传的 `json_err` 改为带错误码
+
+`workspace/upload.rs` 的 44 处改为 `ws_err`：上传目录校验（`upload_dir_unavailable`、`upload_dir_empty`、`upload_dir_invalid`、`upload_dir_not_managed`）、文件名（`invalid_filename`、`upload_name_exhausted`）、大小（`file_too_large`、`insufficient_storage`）、IO（`io_failed`）以及请求参数（`unsupported_parameter`、`invalid_path`）。消息与状态不变。`json_err(` 基线 113 → 69。
+
 ### 2026-12-07 · workspace 核心的 `json_err` 改为带错误码
 
 `json_err` 已经返回统一信封，但 code 只是按状态码派生（`bad_request`、`not_found`……），客户端无法区分“路径越界”“不是目录”“已存在”。这一片处理 workspace 域的核心两文件：

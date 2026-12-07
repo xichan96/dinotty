@@ -23,10 +23,10 @@ use super::types::{
     WorkspaceSearchBody,
 };
 use super::util::{
-    detect_language, get_root, is_user_path, json_err, media_kind, normalize_join, office_kind,
+    detect_language, get_root, is_user_path, media_kind, normalize_join, office_kind,
     parent_dir_must_be_in_workspace, parse_rg_json, path_must_be_under, rel_from_root,
     resolve_byte_range, resolve_user_path, skip_text_preview, sort_dir_entries, ssh_session,
-    truncate_utf8_prefix, try_res, ByteRangeResult, MAX_DOWNLOAD, MAX_TEXT_PREVIEW,
+    truncate_utf8_prefix, try_res, ws_err, ByteRangeResult, MAX_DOWNLOAD, MAX_TEXT_PREVIEW,
 };
 
 #[allow(clippy::unused_async)]
@@ -43,12 +43,13 @@ pub async fn workspace_resolve(
     } else {
         try_res!(normalize_join(&root, &q.path))
     };
-    let canon =
-        joined.canonicalize().map_err(|_| json_err(StatusCode::NOT_FOUND, "path not found"));
+    let canon = joined
+        .canonicalize()
+        .map_err(|_| ws_err(StatusCode::NOT_FOUND, "path_not_found", "path not found"));
     let canon = try_res!(canon);
     try_res!(path_must_be_under(&root, &canon));
     let Some(rel) = rel_from_root(&root, &canon) else {
-        return json_err(StatusCode::BAD_REQUEST, "bad path");
+        return ws_err(StatusCode::BAD_REQUEST, "invalid_path", "bad path");
     };
     Json(ResolveResponse { rel }).into_response()
 }
@@ -66,7 +67,11 @@ pub async fn workspace_resolve_abs(
     Query(q): Query<ResolveQuery>,
 ) -> Response {
     if ssh_session(&manager, &q.pane_id).is_some() {
-        return json_err(StatusCode::BAD_REQUEST, "not supported for SSH sessions");
+        return ws_err(
+            StatusCode::BAD_REQUEST,
+            "unsupported_for_ssh",
+            "not supported for SSH sessions",
+        );
     }
     let root = try_res!(get_root(&manager, &q.pane_id));
     let joined = if is_user_path(&q.path) {
@@ -74,8 +79,9 @@ pub async fn workspace_resolve_abs(
     } else {
         try_res!(normalize_join(&root, &q.path))
     };
-    let canon =
-        joined.canonicalize().map_err(|_| json_err(StatusCode::NOT_FOUND, "path not found"));
+    let canon = joined
+        .canonicalize()
+        .map_err(|_| ws_err(StatusCode::NOT_FOUND, "path_not_found", "path not found"));
     let canon = try_res!(canon);
     let abs = dunce::simplified(&canon);
     Json(ResolveAbsResponse { abs: abs.to_string_lossy().into_owned() }).into_response()
@@ -91,9 +97,9 @@ pub async fn workspace_list(
     // The directory scan (read_dir + per-entry canonicalize/metadata) is
     // blocking syscall I/O; run it on the blocking pool so a slow filesystem
     // (e.g. a mounted NAS volume) cannot stall a tokio worker thread.
-    tokio::task::spawn_blocking(move || list_dirs_blocking(&manager, &q))
-        .await
-        .unwrap_or_else(|_| json_err(StatusCode::INTERNAL_SERVER_ERROR, "listing task panicked"))
+    tokio::task::spawn_blocking(move || list_dirs_blocking(&manager, &q)).await.unwrap_or_else(
+        |_| ws_err(StatusCode::INTERNAL_SERVER_ERROR, "listing_failed", "listing task panicked"),
+    )
 }
 
 fn list_dirs_blocking(manager: &SessionManager, q: &WorkspaceListQuery) -> Response {
@@ -106,11 +112,11 @@ fn list_dirs_blocking(manager: &SessionManager, q: &WorkspaceListQuery) -> Respo
             PathBuf::from(trimmed)
         };
         if !requested.is_absolute() {
-            return json_err(StatusCode::BAD_REQUEST, "path must be absolute");
+            return ws_err(StatusCode::BAD_REQUEST, "path_not_absolute", "path must be absolute");
         }
         let raw = requested.clone();
         let Ok(target) = requested.canonicalize() else {
-            return json_err(StatusCode::NOT_FOUND, "not found");
+            return ws_err(StatusCode::NOT_FOUND, "path_not_found", "not found");
         };
         let cwd = dunce::simplified(&target).to_string_lossy().into_owned();
         (raw, target, cwd)
@@ -122,13 +128,13 @@ fn list_dirs_blocking(manager: &SessionManager, q: &WorkspaceListQuery) -> Respo
         };
         let raw_target = try_res!(normalize_join(&root, &q.path));
         if !raw_target.exists() {
-            return json_err(StatusCode::NOT_FOUND, "not found");
+            return ws_err(StatusCode::NOT_FOUND, "path_not_found", "not found");
         }
         try_res!(path_must_be_under(&root, &raw_target));
         let target = if outside_pane_jail {
             match raw_target.canonicalize() {
                 Ok(p) => p,
-                Err(_) => return json_err(StatusCode::NOT_FOUND, "not found"),
+                Err(_) => return ws_err(StatusCode::NOT_FOUND, "path_not_found", "not found"),
             }
         } else {
             raw_target.clone()
@@ -142,14 +148,16 @@ fn list_dirs_blocking(manager: &SessionManager, q: &WorkspaceListQuery) -> Respo
     // catches a symlink resolving into a sensitive dir (mirrors
     // validate_workspace_path dual check).
     if outside_pane_jail && (is_sensitive(&raw_target) || is_sensitive(&target)) {
-        return json_err(StatusCode::FORBIDDEN, "sensitive system directory");
+        return ws_err(StatusCode::FORBIDDEN, "sensitive_path", "sensitive system directory");
     }
     if !target.is_dir() {
-        return json_err(StatusCode::BAD_REQUEST, "not a directory");
+        return ws_err(StatusCode::BAD_REQUEST, "not_a_directory", "not a directory");
     }
     let entries = match std::fs::read_dir(&target) {
         Ok(rd) => rd.filter_map(std::result::Result::ok).collect::<Vec<_>>(),
-        Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Err(e) => {
+            return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "listing_failed", e.to_string())
+        }
     };
     let listed_dir = target.canonicalize().unwrap_or_else(|_| target.clone());
     let mut list = entries
@@ -224,19 +232,27 @@ pub async fn workspace_search(
     Json(body): Json<WorkspaceSearchBody>,
 ) -> Response {
     if ssh_session(&manager, &body.pane_id).is_some() {
-        return json_err(StatusCode::BAD_REQUEST, "search not supported for SSH sessions");
+        return ws_err(
+            StatusCode::BAD_REQUEST,
+            "unsupported_for_ssh",
+            "search not supported for SSH sessions",
+        );
     }
     if Path::new(&body.path).is_absolute() {
-        return json_err(StatusCode::BAD_REQUEST, "path must be relative to workspace");
+        return ws_err(
+            StatusCode::BAD_REQUEST,
+            "path_not_relative",
+            "path must be relative to workspace",
+        );
     }
     let root = try_res!(get_root(&manager, &body.pane_id));
     let target = try_res!(normalize_join(&root, &body.path));
     try_res!(path_must_be_under(&root, &target));
     if !target.exists() {
-        return json_err(StatusCode::NOT_FOUND, "path not found");
+        return ws_err(StatusCode::NOT_FOUND, "path_not_found", "path not found");
     }
     if !target.is_dir() {
-        return json_err(StatusCode::BAD_REQUEST, "not a directory");
+        return ws_err(StatusCode::BAD_REQUEST, "not_a_directory", "not a directory");
     }
     let query = body.query.trim();
     if query.is_empty() {
@@ -292,9 +308,9 @@ pub async fn workspace_search(
                 })
                 .await;
             }
-            return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+            return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "search_failed", e.to_string());
         }
-        Err(_) => return json_err(StatusCode::GATEWAY_TIMEOUT, "search timeout"),
+        Err(_) => return ws_err(StatusCode::GATEWAY_TIMEOUT, "search_timeout", "search timeout"),
     };
 
     // rg exits 1 when there are no matches and 2 on an error. Exit 2 can still
@@ -302,7 +318,7 @@ pub async fn workspace_search(
     // only fail when stdout is empty too.
     if output.status.code() == Some(2) && output.stdout.is_empty() {
         let detail = String::from_utf8_lossy(&output.stderr);
-        return json_err(StatusCode::BAD_REQUEST, detail.trim());
+        return ws_err(StatusCode::BAD_REQUEST, "search_failed", detail.trim());
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
     // Ask for one extra row so "exactly max" and "truncated" are distinguishable.
@@ -322,8 +338,8 @@ async fn native_search_response(request: NativeSearchRequest) -> Response {
             Json(SearchResponse { matches: result.matches, truncated: result.truncated })
                 .into_response()
         }
-        Ok(Err(detail)) => json_err(StatusCode::BAD_REQUEST, &detail),
-        Err(e) => json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Ok(Err(detail)) => ws_err(StatusCode::BAD_REQUEST, "search_failed", &detail),
+        Err(e) => ws_err(StatusCode::INTERNAL_SERVER_ERROR, "search_failed", e.to_string()),
     }
 }
 
@@ -338,15 +354,15 @@ pub async fn workspace_meta(
     let root = try_res!(get_root(&manager, &q.pane_id));
     let target = try_res!(normalize_join(&root, &q.path));
     if !target.is_file() {
-        return json_err(StatusCode::BAD_REQUEST, "not a file");
+        return ws_err(StatusCode::BAD_REQUEST, "not_a_file", "not a file");
     }
     try_res!(path_must_be_under(&root, &target));
     let meta = match std::fs::metadata(&target) {
         Ok(m) => m,
-        Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Err(e) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "read_failed", e.to_string()),
     };
     if meta.len() > MAX_DOWNLOAD {
-        return json_err(StatusCode::BAD_REQUEST, "file too large");
+        return ws_err(StatusCode::BAD_REQUEST, "file_too_large", "file too large");
     }
     if let Some((kind, mime)) = media_kind(&target) {
         return Json(MetaResponse::media(kind, mime)).into_response();
@@ -359,7 +375,7 @@ pub async fn workspace_meta(
     }
     let bytes = match std::fs::read(&target) {
         Ok(b) => b,
-        Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Err(e) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "read_failed", e.to_string()),
     };
     let truncated = bytes.len() > MAX_TEXT_PREVIEW;
     let slice = truncate_utf8_prefix(&bytes, MAX_TEXT_PREVIEW);
@@ -400,7 +416,11 @@ pub async fn workspace_preview_token(
     Json(body): Json<PreviewTokenBody>,
 ) -> Response {
     if ssh_session(&manager, &body.pane_id).is_some() {
-        return json_err(StatusCode::BAD_REQUEST, "not supported for SSH sessions");
+        return ws_err(
+            StatusCode::BAD_REQUEST,
+            "unsupported_for_ssh",
+            "not supported for SSH sessions",
+        );
     }
     let root = try_res!(get_root(&manager, &body.pane_id));
     let joined = try_res!(normalize_join(&root, &body.path));
@@ -412,11 +432,11 @@ pub async fn workspace_preview_token(
         joined.parent().map_or_else(|| joined.clone(), Path::to_path_buf)
     };
     let Ok(dir) = dir.canonicalize() else {
-        return json_err(StatusCode::NOT_FOUND, "path not found");
+        return ws_err(StatusCode::NOT_FOUND, "path_not_found", "path not found");
     };
     try_res!(path_must_be_under(&root, &dir));
     if !dir.is_dir() {
-        return json_err(StatusCode::BAD_REQUEST, "not a directory");
+        return ws_err(StatusCode::BAD_REQUEST, "not_a_directory", "not a directory");
     }
     Json(PreviewTokenResponse { token: super::preview_ws::mint(&dir) }).into_response()
 }
@@ -432,15 +452,15 @@ pub async fn workspace_raw(
     let root = try_res!(get_root(&manager, &q.pane_id));
     let target = try_res!(normalize_join(&root, &q.path));
     if !target.is_file() {
-        return json_err(StatusCode::BAD_REQUEST, "not a file");
+        return ws_err(StatusCode::BAD_REQUEST, "not_a_file", "not a file");
     }
     try_res!(path_must_be_under(&root, &target));
     let meta = match tokio::fs::metadata(&target).await {
         Ok(m) => m,
-        Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Err(e) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "read_failed", e.to_string()),
     };
     if meta.len() > MAX_DOWNLOAD {
-        return json_err(StatusCode::BAD_REQUEST, "file too large");
+        return ws_err(StatusCode::BAD_REQUEST, "file_too_large", "file too large");
     }
     let len = meta.len();
     let mime = media_kind(&target).map_or_else(
@@ -470,16 +490,18 @@ pub async fn workspace_raw(
             use tokio::io::{AsyncReadExt, AsyncSeekExt};
             let mut file = match tokio::fs::File::open(&target).await {
                 Ok(f) => f,
-                Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+                Err(e) => {
+                    return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "read_failed", e.to_string())
+                }
             };
             #[allow(clippy::cast_possible_truncation)]
             let chunk_len = (end - start + 1) as usize;
             let mut chunk = vec![0u8; chunk_len];
             if let Err(e) = file.seek(std::io::SeekFrom::Start(start)).await {
-                return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+                return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "read_failed", e.to_string());
             }
             if let Err(e) = file.read_exact(&mut chunk).await {
-                return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+                return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "read_failed", e.to_string());
             }
             let cr = format!("bytes {start}-{end}/{len}");
             if let Ok(hv) = HeaderValue::from_str(&cr) {
@@ -502,7 +524,9 @@ pub async fn workspace_raw(
         ByteRangeResult::Full => {
             let file = match tokio::fs::File::open(&target).await {
                 Ok(f) => f,
-                Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+                Err(e) => {
+                    return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "read_failed", e.to_string())
+                }
             };
             let stream = tokio_util::io::ReaderStream::new(file);
             headers.insert(
@@ -534,27 +558,27 @@ pub async fn workspace_create_entry(
     let name = try_res!(super::util::validate_entry_name(&body.name));
     let kind = body.kind.to_lowercase();
     if kind != "file" && kind != "dir" {
-        return json_err(StatusCode::BAD_REQUEST, "invalid kind");
+        return ws_err(StatusCode::BAD_REQUEST, "invalid_kind", "invalid kind");
     }
     let root = try_res!(get_root(&manager, &q.pane_id));
     let parent_dir = try_res!(normalize_join(&root, &q.parent));
     if !parent_dir.is_dir() {
-        return json_err(StatusCode::BAD_REQUEST, "parent not a directory");
+        return ws_err(StatusCode::BAD_REQUEST, "not_a_directory", "parent not a directory");
     }
     try_res!(path_must_be_under(&root, &parent_dir));
     let dest = parent_dir.join(name);
     if dest.exists() {
-        return json_err(StatusCode::CONFLICT, "already exists");
+        return ws_err(StatusCode::CONFLICT, "already_exists", "already exists");
     }
     if kind == "dir" {
         if let Err(e) = std::fs::create_dir(&dest) {
-            return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+            return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "create_failed", e.to_string());
         }
     } else if let Err(e) = std::fs::OpenOptions::new().create_new(true).write(true).open(&dest) {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+        return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "create_failed", e.to_string());
     }
     let Some(rel) = rel_from_root(&root, &dest) else {
-        return json_err(StatusCode::BAD_REQUEST, "bad path");
+        return ws_err(StatusCode::BAD_REQUEST, "invalid_path", "bad path");
     };
     Json(serde_json::json!({ "rel": rel })).into_response()
 }
@@ -569,16 +593,16 @@ pub async fn workspace_put_file(
         return remote::remote_put_file(session, q.clone(), body.content.clone()).await;
     }
     if body.content.len() as u64 > MAX_DOWNLOAD {
-        return json_err(StatusCode::BAD_REQUEST, "content too large");
+        return ws_err(StatusCode::BAD_REQUEST, "content_too_large", "content too large");
     }
     let root = try_res!(get_root(&manager, &q.pane_id));
     let target = try_res!(normalize_join(&root, &q.path));
     if target.exists() && target.is_dir() {
-        return json_err(StatusCode::BAD_REQUEST, "is directory");
+        return ws_err(StatusCode::BAD_REQUEST, "is_directory", "is directory");
     }
     try_res!(parent_dir_must_be_in_workspace(&root, &target));
     if let Err(e) = std::fs::write(&target, body.content.as_bytes()) {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+        return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "write_failed", e.to_string());
     }
     Json(serde_json::json!({ "ok": true })).into_response()
 }
@@ -589,17 +613,21 @@ pub async fn workspace_reveal(
     Query(q): Query<PanePathQuery>,
 ) -> Response {
     if ssh_session(&manager, &q.pane_id).is_some() {
-        return json_err(StatusCode::BAD_REQUEST, "reveal not supported for SSH sessions");
+        return ws_err(
+            StatusCode::BAD_REQUEST,
+            "unsupported_for_ssh",
+            "reveal not supported for SSH sessions",
+        );
     }
     let root = try_res!(get_root(&manager, &q.pane_id));
     let target = try_res!(normalize_join(&root, &q.path));
     if !target.exists() {
-        return json_err(StatusCode::NOT_FOUND, "not found");
+        return ws_err(StatusCode::NOT_FOUND, "path_not_found", "not found");
     }
     try_res!(path_must_be_under(&root, &target));
     let target = dunce::simplified(&target);
     if let Err(e) = reveal_in_file_manager(target) {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+        return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "reveal_failed", e.to_string());
     }
     Json(serde_json::json!({ "ok": true })).into_response()
 }
@@ -651,28 +679,36 @@ pub async fn workspace_delete(
     let root = try_res!(get_root(&manager, &q.pane_id));
     let target = try_res!(normalize_join(&root, &q.path));
     if !target.exists() {
-        return json_err(StatusCode::NOT_FOUND, "not found");
+        return ws_err(StatusCode::NOT_FOUND, "path_not_found", "not found");
     }
     try_res!(path_must_be_under(&root, &target));
     let Ok(root_canon) = root.canonicalize() else {
-        return json_err(StatusCode::NOT_FOUND, "cwd");
+        return ws_err(StatusCode::NOT_FOUND, "cwd_unavailable", "cwd");
     };
     let Ok(cand_canon) = target.canonicalize() else {
-        return json_err(StatusCode::NOT_FOUND, "not found");
+        return ws_err(StatusCode::NOT_FOUND, "path_not_found", "not found");
     };
     if cand_canon == root_canon {
-        return json_err(StatusCode::BAD_REQUEST, "cannot delete workspace root");
+        return ws_err(
+            StatusCode::BAD_REQUEST,
+            "cannot_delete_root",
+            "cannot delete workspace root",
+        );
     }
     if target.is_file() {
         if let Err(e) = std::fs::remove_file(&target) {
-            return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+            return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "delete_failed", e.to_string());
         }
     } else if target.is_dir() {
         if let Err(e) = std::fs::remove_dir_all(&target) {
-            return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+            return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "delete_failed", e.to_string());
         }
     } else {
-        return json_err(StatusCode::BAD_REQUEST, "not a file or directory");
+        return ws_err(
+            StatusCode::BAD_REQUEST,
+            "not_a_file_or_directory",
+            "not a file or directory",
+        );
     }
     Json(serde_json::json!({ "ok": true })).into_response()
 }
@@ -689,7 +725,7 @@ pub async fn workspace_rename(
     let root = try_res!(get_root(&manager, &q.pane_id));
     let target = try_res!(normalize_join(&root, &q.path));
     if !target.exists() {
-        return json_err(StatusCode::NOT_FOUND, "not found");
+        return ws_err(StatusCode::NOT_FOUND, "path_not_found", "not found");
     }
     try_res!(path_must_be_under(&root, &target));
     let new_name = match super::util::validate_entry_name(&body.new_name) {
@@ -698,14 +734,14 @@ pub async fn workspace_rename(
     };
     let parent = match target.parent() {
         Some(p) => p.to_path_buf(),
-        None => return json_err(StatusCode::BAD_REQUEST, "invalid path"),
+        None => return ws_err(StatusCode::BAD_REQUEST, "invalid_path", "invalid path"),
     };
     let dest = parent.join(&new_name);
     if dest.exists() {
-        return json_err(StatusCode::CONFLICT, "already exists");
+        return ws_err(StatusCode::CONFLICT, "already_exists", "already exists");
     }
     if let Err(e) = std::fs::rename(&target, &dest) {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+        return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "rename_failed", e.to_string());
     }
     let rel = rel_from_root(&root, &dest).unwrap_or_default();
     Json(serde_json::json!({ "ok": true, "rel": rel })).into_response()
@@ -723,31 +759,35 @@ pub async fn workspace_move(
     let root = try_res!(get_root(&manager, &q.pane_id));
     let source = try_res!(normalize_join(&root, &q.path));
     if !source.exists() {
-        return json_err(StatusCode::NOT_FOUND, "source not found");
+        return ws_err(StatusCode::NOT_FOUND, "path_not_found", "source not found");
     }
     try_res!(path_must_be_under(&root, &source));
     let dest_dir = try_res!(normalize_join(&root, &body.dest));
     if !dest_dir.is_dir() {
-        return json_err(StatusCode::BAD_REQUEST, "dest is not a directory");
+        return ws_err(StatusCode::BAD_REQUEST, "not_a_directory", "dest is not a directory");
     }
     try_res!(path_must_be_under(&root, &dest_dir));
     let file_name = match source.file_name() {
         Some(n) => n.to_owned(),
-        None => return json_err(StatusCode::BAD_REQUEST, "invalid source path"),
+        None => return ws_err(StatusCode::BAD_REQUEST, "invalid_path", "invalid source path"),
     };
     let dest = dest_dir.join(&file_name);
     if dest.exists() {
-        return json_err(StatusCode::CONFLICT, "already exists in destination");
+        return ws_err(StatusCode::CONFLICT, "already_exists", "already exists in destination");
     }
     if source.is_dir() {
         let dest_canon = dest_dir.canonicalize().unwrap_or_else(|_| dest_dir.clone());
         let source_canon = source.canonicalize().unwrap_or_else(|_| source.clone());
         if dest_canon.starts_with(&source_canon) {
-            return json_err(StatusCode::BAD_REQUEST, "cannot move into itself");
+            return ws_err(
+                StatusCode::BAD_REQUEST,
+                "cannot_move_into_itself",
+                "cannot move into itself",
+            );
         }
     }
     if let Err(e) = std::fs::rename(&source, &dest) {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+        return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "move_failed", e.to_string());
     }
     let rel = rel_from_root(&root, &dest).unwrap_or_default();
     Json(serde_json::json!({ "ok": true, "rel": rel })).into_response()
@@ -759,10 +799,10 @@ pub async fn workspace_cwd(
     Query(q): Query<PaneQuery>,
 ) -> Response {
     let Some(session) = manager.sessions.get(&q.pane_id) else {
-        return json_err(StatusCode::NOT_FOUND, "unknown pane");
+        return ws_err(StatusCode::NOT_FOUND, "pane_not_found", "unknown pane");
     };
     let Some(cwd) = session.cwd_for_workspace() else {
-        return json_err(StatusCode::CONFLICT, "cwd_unavailable_for_backend");
+        return ws_err(StatusCode::CONFLICT, "cwd_unavailable", "cwd_unavailable_for_backend");
     };
     let cwd_path = dunce::simplified(&cwd);
     let cwd = cwd_path.to_string_lossy().into_owned();

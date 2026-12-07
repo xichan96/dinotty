@@ -167,6 +167,8 @@ async fn workspace_resolve_rejects_parent_dir() {
 
     let response = resolve_request(manager, "p1", "../outside.txt").await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let json = response_json(response).await;
+    assert_eq!(json["error"]["code"], "invalid_path");
 }
 
 #[test]
@@ -534,6 +536,8 @@ async fn free_browse_rejects_sensitive_dir() {
         WorkspaceListQuery { pane_id: String::new(), path: "/etc".into(), root: None, free: true };
     let resp = workspace_list(State(manager), axum::extract::Query(q)).await;
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let json = response_json(resp).await;
+    assert_eq!(json["error"]["code"], "sensitive_path");
 }
 
 #[cfg(unix)]
@@ -778,6 +782,8 @@ async fn workspace_resolve_abs_rejects_missing_path() {
     let response = resolve_abs_request(manager, "p1", "/definitely/not/here").await;
 
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let json = response_json(response).await;
+    assert_eq!(json["error"]["code"], "path_not_found");
 }
 
 #[test]

@@ -491,6 +491,16 @@ workspace_mgmt 的 13 处手拼错误体改为 `AppError`：路径为空、非�
 `lsp/ws.rs` 的 `json_error` 改用 `AppError::from_status`；语言服务器缺失的 422 从 `{"error":"lsp_server_missing","language":…,"program":…}` 改为 `error.code = lsp_server_missing`、两个字段进 `error.details`（前端不读这个响应）。文件里另外两处 `"error":` 是 LSP 的 JSON-RPC 错误对象，属于协议，不属于 HTTP 错误体，保持原样。
 
 `tests/error_contract.rs` 的 `"error":` 基线 43 → 28。
+### 2026-12-07 · workspace 核心的 `json_err` 改为带错误码
+
+`json_err` 已经返回统一信封，但 code 只是按状态码派生（`bad_request`、`not_found`……），客户端无法区分“路径越界”“不是目录”“已存在”。这一片处理 workspace 域的核心两文件：
+
+- `workspace/handlers.rs` 的 66 处与 `workspace/util.rs` 辅助函数里的 13 处改为新的 `ws_err(status, code, message)`。消息逐字不变，HTTP 状态不变，只增加稳定错误码：`invalid_path`、`path_not_found`、`path_not_absolute`、`path_not_relative`、`outside_workspace`、`sensitive_path`、`not_a_file`、`not_a_directory`、`not_a_file_or_directory`、`is_directory`、`file_too_large`、`content_too_large`、`already_exists`、`pane_not_found`、`cwd_unavailable`、`unsupported_for_ssh`、`search_timeout`、`invalid_kind`、`invalid_name`，以及按操作命名的 IO 失败码（`listing_failed`、`search_failed`、`read_failed`、`write_failed`、`create_failed`、`delete_failed`、`rename_failed`、`move_failed`、`reveal_failed`）。
+- `tests/error_contract.rs` 的 `json_err(` 基线 192 → 113。
+- 三条既有测试补上错误码断言（`invalid_path`、`path_not_found`、`sensitive_path`），并做了反向验证。
+
+剩下 113 处集中在 `workspace/upload.rs`（44）、`plugin/workspace.rs`（32）、`workspace/remote/`（22）、`git` 两文件（15）。
+
 ### 2026-12-07 · agent / clipboard / update_check / proxy / openapi 的错误响应改用 AppError
 
 五处剩余 HTTP 错误体改为 `AppError`，HTTP 状态不变：

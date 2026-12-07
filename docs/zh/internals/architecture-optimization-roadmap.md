@@ -459,6 +459,14 @@
 
 workspace_mgmt 的 13 处手拼错误体改为 `AppError`：路径为空、非法路径、重复路径、工作区不存在、目录浏览失败等，HTTP 状态不变。错误体从 `{"error":"text"}` 变为 `{"error":{"code","message"}}`；前端 `apiError.ts` 两种都接受。`tests/error_contract.rs` 的 `"error":` 基线 100 → 87（`json_err(` 仍是 192）。
 
+### 2026-12-07 · auth 的错误响应改用 AppError
+
+`auth/handlers.rs` 的 17 处登录/验证码/token 错误与 `auth/mod.rs` 中间件的 6 处拒绝响应全部改为 `AppError`，新增稳定错误码（`no_token_configured`、`too_many_attempts`、`login_method_mismatch`、`verification_code_*`、`auto_token_local_only` 等），HTTP 状态不变。
+
+`AppError` 增加了 `with_header` / `no_store`，用来保留这些响应原有的 `Cache-Control: no-store` 与 `Retry-After`。`auth_middleware` 不再需要 `expect(clippy::expect_used)` 豁免，因为拒绝路径不再手工构建 `Response`。
+
+`tests/verification_code_login.rs` 的 5 处断言改为读 `error.message`；`src/api/clipboard.rs` 里一条中间件断言同步更新。`tests/error_contract.rs` 的 `"error":` 基线 87 → 77（`json_err(` 仍 192）。
+
 ### 2026-12-07 · tabs 的错误响应改用 AppError
 
 tabs 域的 49 处手拼错误体全部改为 `AppError`：`handlers/tabs.rs`、`panes.rs`、`non_terminal.rs`、`ssh.rs` 里的 `(StatusCode, Json({"error": "..."}))` 换成带稳定错误码的 `AppError::bad_request / not_found / internal / ...`，HTTP 状态不变。`shell_error_response` 也改用 `AppError`，并把 `ShellResolveError` 的 `detail` 作为 `message` 发出（之前只发 code）。`insert_non_terminal_pane` 的错误类型从 `(StatusCode, Json<Value>)` 改为 `AppError`。

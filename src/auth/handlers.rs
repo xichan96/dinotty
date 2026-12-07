@@ -9,6 +9,7 @@ use axum::{
 use serde::Deserialize;
 
 use crate::audit::AuditState;
+use crate::error::AppError;
 use crate::events::BusEvent;
 use crate::session::SessionManager;
 use crate::settings::{self, SettingsState};
@@ -73,11 +74,8 @@ pub async fn login(
 ) -> impl IntoResponse {
     let stored = state.auth_token.read().await.clone();
     if stored.is_empty() {
-        return (
-            StatusCode::BAD_REQUEST,
-            [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-            Json(serde_json::json!({"error": "no token configured"})),
-        )
+        return AppError::bad_request("no_token_configured", "no token configured")
+            .no_store()
             .into_response();
     }
 
@@ -134,37 +132,33 @@ pub async fn login(
                 "attempt_count": attempt_count,
             }),
         );
-        return (
+        return AppError::new(
             StatusCode::TOO_MANY_REQUESTS,
-            [
-                (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
-                (header::RETRY_AFTER, HeaderValue::from(retry_after)),
-            ],
-            Json(serde_json::json!({"error": "too many failed attempts, please try again later"})),
+            "too_many_attempts",
+            "too many failed attempts, please try again later",
         )
-            .into_response();
+        .no_store()
+        .with_header(header::RETRY_AFTER, HeaderValue::from(retry_after))
+        .into_response();
     }
 
     // Reject empty payloads early so we return 400 (bad request) rather than
     // 401 (login method mismatch) for malformed submissions.
     match &body {
         LoginBody::Token { token } if token.trim().is_empty() => {
-            return (
-                StatusCode::BAD_REQUEST,
-                [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-                Json(serde_json::json!({"error": "token cannot be empty"})),
-            )
+            return AppError::bad_request("token_empty", "token cannot be empty")
+                .no_store()
                 .into_response();
         }
         LoginBody::Code { request_id, code }
             if request_id.trim().is_empty() || code.trim().is_empty() =>
         {
-            return (
-                StatusCode::BAD_REQUEST,
-                [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-                Json(serde_json::json!({"error": "request_id and code are required"})),
+            return AppError::bad_request(
+                "verification_code_required",
+                "request_id and code are required",
             )
-                .into_response();
+            .no_store()
+            .into_response();
         }
         _ => {}
     }
@@ -197,11 +191,8 @@ pub async fn login(
                     "attempt_count": attempt_count,
                 }),
             );
-            (
-                StatusCode::UNAUTHORIZED,
-                [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-                Json(serde_json::json!({"error": "login method mismatch"})),
-            )
+            AppError::unauthorized("login_method_mismatch", "login method mismatch")
+                .no_store()
                 .into_response()
         }
     }
@@ -273,12 +264,7 @@ async fn handle_token_login(
                 "attempt_count": attempt_count,
             }),
         );
-        return (
-            StatusCode::UNAUTHORIZED,
-            [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-            Json(serde_json::json!({"error": "unauthorized"})),
-        )
-            .into_response();
+        return AppError::unauthorized("unauthorized", "unauthorized").no_store().into_response();
     }
     create_session_response(state, real_ip, headers).await
 }
@@ -324,36 +310,31 @@ async fn handle_code_login(
             );
             create_session_response(state, real_ip, headers).await
         }
-        VerifyOutcome::NotFound => (
-            StatusCode::UNAUTHORIZED,
-            [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-            Json(serde_json::json!({"error": "code not found"})),
-        )
-            .into_response(),
-        VerifyOutcome::Expired => (
-            StatusCode::UNAUTHORIZED,
-            [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-            Json(serde_json::json!({"error": "code expired"})),
-        )
-            .into_response(),
-        VerifyOutcome::Consumed => (
-            StatusCode::UNAUTHORIZED,
-            [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-            Json(serde_json::json!({"error": "code already used"})),
-        )
-            .into_response(),
-        VerifyOutcome::TooManyAttempts => (
-            StatusCode::UNAUTHORIZED,
-            [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-            Json(serde_json::json!({"error": "too many attempts"})),
-        )
-            .into_response(),
-        VerifyOutcome::Mismatch => (
-            StatusCode::UNAUTHORIZED,
-            [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-            Json(serde_json::json!({"error": "code mismatch"})),
-        )
-            .into_response(),
+        VerifyOutcome::NotFound => {
+            AppError::unauthorized("verification_code_not_found", "code not found")
+                .no_store()
+                .into_response()
+        }
+        VerifyOutcome::Expired => {
+            AppError::unauthorized("verification_code_expired", "code expired")
+                .no_store()
+                .into_response()
+        }
+        VerifyOutcome::Consumed => {
+            AppError::unauthorized("verification_code_used", "code already used")
+                .no_store()
+                .into_response()
+        }
+        VerifyOutcome::TooManyAttempts => {
+            AppError::unauthorized("verification_code_attempts", "too many attempts")
+                .no_store()
+                .into_response()
+        }
+        VerifyOutcome::Mismatch => {
+            AppError::unauthorized("verification_code_mismatch", "code mismatch")
+                .no_store()
+                .into_response()
+        }
     }
 }
 
@@ -372,12 +353,13 @@ pub async fn request_code(
     };
 
     let Ok((request_id, code)) = state.code_store.create(real_ip) else {
-        return (
+        return AppError::new(
             StatusCode::TOO_MANY_REQUESTS,
-            [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-            Json(serde_json::json!({"error": "rate limited, try again later"})),
+            "verification_code_rate_limited",
+            "rate limited, try again later",
         )
-            .into_response();
+        .no_store()
+        .into_response();
     };
 
     let occurred_at: u64 = std::time::SystemTime::now()
@@ -543,8 +525,7 @@ pub async fn auto_token(
     headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
     if cfg!(feature = "server") {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({"error": "not available"})))
-            .into_response();
+        return AppError::not_found("not_available", "not available").into_response();
     }
     // `addr.ip()` is the peer, which is 127.0.0.1 for *any* same-host tunnel -
     // exactly the request this endpoint must not answer. `is_local_request`
@@ -552,16 +533,15 @@ pub async fn auto_token(
     // tunnel (which rewrites Host and adds X-Forwarded-*) is refused here even
     // though the auth middleware already gates this path.
     if !is_local_request(&headers, addr.ip()) {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(serde_json::json!({"error": "auto-token is only available from localhost"})),
+        return AppError::forbidden(
+            "auto_token_local_only",
+            "auto-token is only available from localhost",
         )
-            .into_response();
+        .into_response();
     }
     let token = state.auth_token.read().await;
     if token.is_empty() {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({"error": "no token"})))
-            .into_response();
+        return AppError::not_found("no_token", "no token").into_response();
     }
     Json(serde_json::json!({ "token": *token })).into_response()
 }
@@ -572,22 +552,14 @@ pub async fn update_token(
 ) -> impl IntoResponse {
     let new_token = body.token.trim().to_string();
     if new_token.is_empty() {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({"error": "token cannot be empty"})),
-        )
-            .into_response();
+        return AppError::bad_request("token_empty", "token cannot be empty").into_response();
     }
     // Update in-memory token
     *state.auth_token.write().await = new_token.clone();
     // Persist to dedicated token file
     if let Err(e) = settings::save_token(&new_token) {
         tracing::error!("Failed to persist token: {}", e);
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({"error": "failed to save"})),
-        )
-            .into_response();
+        return AppError::internal("token_save_failed", "failed to save").into_response();
     }
     // Revoke all existing sessions: they were authenticated against the old
     // token; if it was compromised, all sessions must be invalidated.

@@ -15,7 +15,7 @@
 //! of older sites from growing while that happens.
 
 use axum::{
-    http::StatusCode,
+    http::{header, HeaderName, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     Json,
 };
@@ -40,12 +40,13 @@ pub struct AppError {
     code: &'static str,
     message: String,
     details: Option<serde_json::Value>,
+    headers: Vec<(HeaderName, HeaderValue)>,
 }
 
 impl AppError {
     #[must_use]
     pub fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
-        Self { status, code, message: message.into(), details: None }
+        Self { status, code, message: message.into(), details: None, headers: Vec::new() }
     }
 
     /// A code derived from the status, for call sites that only carry a
@@ -58,6 +59,11 @@ impl AppError {
     #[must_use]
     pub fn bad_request(code: &'static str, message: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, code, message)
+    }
+
+    #[must_use]
+    pub fn unauthorized(code: &'static str, message: impl Into<String>) -> Self {
+        Self::new(StatusCode::UNAUTHORIZED, code, message)
     }
 
     #[must_use]
@@ -86,6 +92,21 @@ impl AppError {
         self
     }
 
+    /// Add a response header, for handlers whose errors carry one
+    /// (`Retry-After` on rate limits, for instance).
+    #[must_use]
+    pub fn with_header(mut self, name: HeaderName, value: HeaderValue) -> Self {
+        self.headers.push((name, value));
+        self
+    }
+
+    /// `Cache-Control: no-store`; authentication answers set it so a proxy
+    /// never keeps a rejected request.
+    #[must_use]
+    pub fn no_store(self) -> Self {
+        self.with_header(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))
+    }
+
     #[must_use]
     pub fn status(&self) -> StatusCode {
         self.status
@@ -102,7 +123,11 @@ impl IntoResponse for AppError {
         let body = ErrorBody {
             error: ErrorPayload { code: self.code, message: self.message, details: self.details },
         };
-        (self.status, Json(body)).into_response()
+        let mut response = (self.status, Json(body)).into_response();
+        for (name, value) in self.headers {
+            response.headers_mut().insert(name, value);
+        }
+        response
     }
 }
 

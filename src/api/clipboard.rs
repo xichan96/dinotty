@@ -274,7 +274,10 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         assert_no_store(&response);
-        assert_eq!(response_body(response).await, r#"{"error":"unauthorized"}"#);
+        assert_eq!(
+            response_body(response).await,
+            r#"{"error":{"code":"unauthorized","message":"unauthorized"}}"#
+        );
     }
 
     #[tokio::test]

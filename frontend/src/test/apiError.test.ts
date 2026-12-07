@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiErrorFromResponse, errorDetail } from '../utils/apiError'
+import { apiErrorFromResponse, errorDetail, errorPermissions } from '../utils/apiError'
 
 describe('errorDetail', () => {
   it('reads the older bare-string error body', () => {
@@ -19,6 +19,32 @@ describe('errorDetail', () => {
     expect(errorDetail('<html>bad gateway</html>')).toBeUndefined()
     expect(errorDetail({ ok: false })).toBeUndefined()
     expect(errorDetail({ error: { code: 'x' } })).toBeUndefined()
+  })
+})
+
+describe('errorPermissions', () => {
+  it('reads the permission list from the envelope details', () => {
+    expect(
+      errorPermissions({
+        error: {
+          code: 'native_permissions_required',
+          message: 'native permissions require approval',
+          details: { permissions: ['exec', 'spawn'] },
+        },
+      })
+    ).toEqual(['exec', 'spawn'])
+  })
+
+  it('still reads the top-level list an older server sends', () => {
+    expect(
+      errorPermissions({ error: 'native permissions require approval', permissions: ['exec'] })
+    ).toEqual(['exec'])
+  })
+
+  it('returns null when there is no list', () => {
+    expect(errorPermissions(null)).toBeNull()
+    expect(errorPermissions({ error: { code: 'x' } })).toBeNull()
+    expect(errorPermissions({ permissions: 'exec' })).toBeNull()
   })
 })
 

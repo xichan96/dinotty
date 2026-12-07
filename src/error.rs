@@ -148,7 +148,10 @@ fn code_for_status(status: StatusCode) -> &'static str {
         StatusCode::PAYLOAD_TOO_LARGE => "payload_too_large",
         StatusCode::UNPROCESSABLE_ENTITY => "unprocessable_entity",
         StatusCode::TOO_MANY_REQUESTS => "too_many_requests",
+        StatusCode::PRECONDITION_REQUIRED => "precondition_required",
         StatusCode::SERVICE_UNAVAILABLE => "service_unavailable",
+        StatusCode::BAD_GATEWAY => "bad_gateway",
+        StatusCode::GATEWAY_TIMEOUT => "gateway_timeout",
         StatusCode::INTERNAL_SERVER_ERROR => "internal",
         _ => "error",
     }

@@ -8,6 +8,7 @@ use axum::{
 };
 
 use crate::attention::ProducerOutcome;
+use crate::error::AppError;
 use crate::session::SessionManager;
 
 use super::broadcast::NotificationBroadcast;
@@ -18,8 +19,7 @@ pub async fn post_notify(
     payload: Result<Json<NotifyRequest>, JsonRejection>,
 ) -> Response {
     let Ok(Json(req)) = payload else {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": "malformed" })))
-            .into_response();
+        return AppError::bad_request("malformed_notification", "malformed").into_response();
     };
     match notifier.process_notify(req, |pane_id| {
         manager.is_pane_in_any_tab(pane_id) && manager.sessions.contains_key(pane_id)
@@ -34,7 +34,7 @@ pub async fn post_notify(
                 .into_response()
         }
         ProducerProcessResult::Malformed(error) => {
-            (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": error }))).into_response()
+            AppError::bad_request("malformed_notification", error).into_response()
         }
     }
 }

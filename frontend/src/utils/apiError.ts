@@ -31,6 +31,18 @@ export function errorDetail(body: unknown): string | undefined {
   return typeof message === 'string' ? message : undefined
 }
 
+/**
+ * The permissions a 428 answer asks the user to approve.
+ *
+ * The current server nests them under `error.details`; older servers (and the
+ * ones a remote client may still be pointed at) send them at the top level.
+ */
+export function errorPermissions(body: unknown): string[] | null {
+  const top = record(body)
+  const permissions = record(record(top?.error)?.details)?.permissions ?? top?.permissions
+  return Array.isArray(permissions) ? (permissions as string[]) : null
+}
+
 export async function apiErrorFromResponse(
   response: Response,
   fallback: string

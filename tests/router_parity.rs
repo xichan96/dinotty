@@ -71,6 +71,7 @@ const HANDLER_OVERRIDES: &[(&str, &str, &str)] = &[
     ("/api/auto-token", "get(auto_token)", "get(auto_token)"),
     ("/api/token", "get(get_token).put(update_token)", "get(get_token).put(update_token)"),
     ("/api/settings", "put_settings_with_session_ttl", "settings::put_settings"),
+    ("/api/info", "get(server_info)", "get(server_info)"),
     // Static asset responses are built against each host's own embedded
     // `StaticFiles`, so `/logo.png` is intentionally host-local.
     ("/logo.png", "StaticFiles::get", "StaticFiles::get"),
@@ -194,6 +195,58 @@ fn host_route_sets_match_outside_documented_differences() {
     assert_eq!(
         only_desktop, expected_desktop,
         "API routes mounted only by the desktop app must be listed in HOST_ONLY"
+    );
+}
+
+/// The reverse of [`host_route_sets_match_outside_documented_differences`]:
+/// every route a host still lists in its own source must be a documented
+/// override or host-only route. A new hand-mounted route in both hosts used
+/// to pass silently, because the two hosts agreed with each other.
+#[test]
+fn host_local_routes_are_exactly_the_documented_ones() {
+    let (server, desktop) = host_routes();
+    let scanned = |path: &str| {
+        path.starts_with("/api/") || path.starts_with("/ws") || path.starts_with("/mcp/")
+    };
+    let overrides: HashSet<&str> =
+        HANDLER_OVERRIDES.iter().map(|(path, _, _)| *path).filter(|path| scanned(path)).collect();
+    let expected = |host: Host| {
+        let mut set = overrides.clone();
+        set.extend(HOST_ONLY.iter().filter(|(h, _)| *h == host).map(|(_, path)| *path));
+        set
+    };
+
+    let server_local: HashSet<&str> = server.iter().map(String::as_str).collect();
+    let desktop_local: HashSet<&str> = desktop.iter().map(String::as_str).collect();
+    assert_eq!(
+        server_local,
+        expected(Host::Server),
+        "src/main.rs lists a route that is neither in a shared builder nor in \
+         HANDLER_OVERRIDES/HOST_ONLY; give it a builder or document the override"
+    );
+    assert_eq!(
+        desktop_local,
+        expected(Host::Desktop),
+        "the embedded router lists a route that is neither in a shared builder nor in \
+         HANDLER_OVERRIDES/HOST_ONLY; give it a builder or document the override"
+    );
+}
+
+/// `/api/info` is a same-named override whose two `server_info` handlers live
+/// in different modules: the server's is local to `main.rs`, the desktop's is
+/// imported from the static handlers.
+#[test]
+fn info_is_served_by_each_hosts_own_handler() {
+    let (server_path, desktop_path) = host_sources();
+    let server = read(&server_path);
+    let desktop = read(&desktop_path);
+    assert!(
+        server.contains("async fn server_info("),
+        "src/main.rs no longer defines its own `server_info`"
+    );
+    assert!(
+        use_block_lists(&desktop, "use super::static_handlers::{", "server_info"),
+        "the embedded router no longer imports `server_info` from the static handlers"
     );
 }
 

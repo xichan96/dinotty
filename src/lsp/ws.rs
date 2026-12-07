@@ -27,6 +27,7 @@ use tokio::process::{Child, Command};
 use tokio::sync::mpsc;
 use tracing::{debug, warn};
 
+use crate::error::AppError;
 use crate::platform::process::CommandNoWindowExt;
 use crate::session::SessionManager;
 use crate::settings::SettingsState;
@@ -84,15 +85,16 @@ pub async fn lsp_handler(
         return json_error(StatusCode::BAD_REQUEST, "unsupported language");
     }
     let Some(resolved) = registry::resolve(&query.language, &root) else {
-        return (
+        return AppError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({
-                "error": "lsp_server_missing",
-                "language": query.language,
-                "program": registry::program_hint(&query.language),
-            })),
+            "lsp_server_missing",
+            "no language server is installed for this language",
         )
-            .into_response();
+        .with_details(json!({
+            "language": query.language,
+            "program": registry::program_hint(&query.language),
+        }))
+        .into_response();
     };
     let Some(root_uri) = path_to_file_uri(dunce::simplified(&root)) else {
         return json_error(StatusCode::INTERNAL_SERVER_ERROR, "cannot encode workspace uri");
@@ -529,7 +531,7 @@ fn error_response(id: &Value, code: i64, message: &str) -> Value {
 }
 
 fn json_error(status: StatusCode, message: &str) -> Response {
-    (status, Json(json!({ "error": message }))).into_response()
+    AppError::from_status(status, message).into_response()
 }
 
 fn truncate_log(line: &str) -> &str {

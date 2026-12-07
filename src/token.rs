@@ -25,6 +25,7 @@ use tokio::sync::RwLock;
 use tracing::{error, info};
 
 use crate::agent::{self, AgentState};
+use crate::error::AppError;
 use crate::mcp::transport::{self, McpState, SseState};
 use crate::session::SessionManager;
 use crate::settings::{config_dir, SettingsState};
@@ -422,11 +423,12 @@ pub async fn sessions_token_middleware(
         if is_ws_upgrade {
             // WS routes are in the outer auth_middleware exempt list, so we can't
             // assume a session cookie was validated. Require explicit token.
-            return (
+            return AppError::new(
                 StatusCode::UNAUTHORIZED,
-                Json(serde_json::json!({"error": {"code": "UNAUTHORIZED", "message": "WS requires Bearer or ?token= query param"}})),
+                "UNAUTHORIZED",
+                "WS requires Bearer or ?token= query param",
             )
-                .into_response();
+            .into_response();
         }
         // HTTP request without token: validate the session cookie directly.
         // These routes are exempt from the outer `auth_middleware`, so the
@@ -435,11 +437,12 @@ pub async fn sessions_token_middleware(
             request.extensions_mut().insert(TokenInfo::global());
             return next.run(request).await;
         }
-        return (
+        return AppError::new(
             StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({"error": {"code": "UNAUTHORIZED", "message": "Missing or invalid credentials"}})),
+            "UNAUTHORIZED",
+            "Missing or invalid credentials",
         )
-            .into_response();
+        .into_response();
     };
 
     // Check global token first
@@ -458,10 +461,7 @@ pub async fn sessions_token_middleware(
             request.extensions_mut().insert(info);
             next.run(request).await
         }
-        None => (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({"error": {"code": "UNAUTHORIZED", "message": "Invalid or expired token"}})),
-        )
+        None => AppError::new(StatusCode::UNAUTHORIZED, "UNAUTHORIZED", "Invalid or expired token")
             .into_response(),
     }
 }
@@ -497,35 +497,35 @@ pub async fn create_token(
 ) -> impl IntoResponse {
     // Check capability
     if !token_info.has_capability("settings:write") {
-        return (
+        return AppError::new(
             StatusCode::FORBIDDEN,
-            Json(
-                serde_json::json!({"error": {"code": "CAPABILITY_DENIED", "message": "Token lacks settings:write capability"}}),
-            ),
-        );
+            "CAPABILITY_DENIED",
+            "Token lacks settings:write capability",
+        )
+        .into_response();
     }
 
     // Validate capabilities
     let valid_caps: HashSet<&str> = ALL_CAPABILITIES.iter().copied().collect();
     for cap in &req.capabilities {
         if !valid_caps.contains(cap.as_str()) {
-            return (
+            return AppError::new(
                 StatusCode::BAD_REQUEST,
-                Json(
-                    serde_json::json!({"error": {"code": "INVALID_REQUEST", "message": format!("unknown capability: {cap}")}}),
-                ),
-            );
+                "INVALID_REQUEST",
+                format!("unknown capability: {cap}"),
+            )
+            .into_response();
         }
     }
 
     match state.create(req.name, req.description, req.capabilities, req.scopes, req.expires_in) {
         Ok((raw, token)) => {
             (StatusCode::CREATED, Json(serde_json::json!({"token": raw, "token_info": token})))
+                .into_response()
         }
-        Err(e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({"error": {"code": "INTERNAL_ERROR", "message": e}})),
-        ),
+        Err(e) => {
+            AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", e).into_response()
+        }
     }
 }
 
@@ -534,11 +534,12 @@ pub async fn list_tokens(
     axum::Extension(token_info): axum::Extension<TokenInfo>,
 ) -> impl IntoResponse {
     if !token_info.has_capability("settings:read") {
-        return (
+        return AppError::new(
             StatusCode::FORBIDDEN,
-            Json(serde_json::json!({"error": {"code": "CAPABILITY_DENIED", "message": "Token lacks settings:read capability"}})),
+            "CAPABILITY_DENIED",
+            "Token lacks settings:read capability",
         )
-            .into_response();
+        .into_response();
     }
     Json(serde_json::json!({"tokens": state.list()})).into_response()
 }
@@ -549,19 +550,16 @@ pub async fn get_token_detail(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     if !token_info.has_capability("settings:read") {
-        return (
+        return AppError::new(
             StatusCode::FORBIDDEN,
-            Json(serde_json::json!({"error": {"code": "CAPABILITY_DENIED", "message": "Token lacks settings:read capability"}})),
+            "CAPABILITY_DENIED",
+            "Token lacks settings:read capability",
         )
-            .into_response();
+        .into_response();
     }
     match state.get(&id) {
         Some(t) => Json(serde_json::json!(t)).into_response(),
-        None => (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({"error": {"code": "NOT_FOUND", "message": "token not found"}})),
-        )
-            .into_response(),
+        None => AppError::not_found("NOT_FOUND", "token not found").into_response(),
     }
 }
 
@@ -572,19 +570,16 @@ pub async fn update_token(
     Json(req): Json<UpdateTokenRequest>,
 ) -> impl IntoResponse {
     if !token_info.has_capability("settings:write") {
-        return (
+        return AppError::new(
             StatusCode::FORBIDDEN,
-            Json(serde_json::json!({"error": {"code": "CAPABILITY_DENIED", "message": "Token lacks settings:write capability"}})),
+            "CAPABILITY_DENIED",
+            "Token lacks settings:write capability",
         )
-            .into_response();
+        .into_response();
     }
     match state.update(&id, req.name, req.capabilities, req.scopes) {
         Ok(t) => Json(serde_json::json!(t)).into_response(),
-        Err(e) => (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({"error": {"code": "NOT_FOUND", "message": e}})),
-        )
-            .into_response(),
+        Err(e) => AppError::not_found("NOT_FOUND", e).into_response(),
     }
 }
 
@@ -594,19 +589,16 @@ pub async fn revoke_token(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     if !token_info.has_capability("settings:write") {
-        return (
+        return AppError::new(
             StatusCode::FORBIDDEN,
-            Json(serde_json::json!({"error": {"code": "CAPABILITY_DENIED", "message": "Token lacks settings:write capability"}})),
+            "CAPABILITY_DENIED",
+            "Token lacks settings:write capability",
         )
-            .into_response();
+        .into_response();
     }
     match state.revoke(&id) {
         Ok(()) => StatusCode::OK.into_response(),
-        Err(e) => (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({"error": {"code": "NOT_FOUND", "message": e}})),
-        )
-            .into_response(),
+        Err(e) => AppError::not_found("NOT_FOUND", e).into_response(),
     }
 }
 

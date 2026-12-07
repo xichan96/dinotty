@@ -1,5 +1,6 @@
 import { ref, computed, type ComputedRef } from 'vue'
 import { apiUrl, authFetch, getApiBase } from './apiBase'
+import { errorDetail } from '../utils/apiError'
 import { unescapeData } from './useKeySequenceUtils'
 
 // Reserved as an options bag for future inputs.
@@ -93,7 +94,7 @@ export function useOpenApiTest(_opts?: OpenApiTestOptions): OpenApiTest {
         openApiResultOk.value = true
         openApiResult.value = 'OK'
       } else {
-        openApiResult.value = json.error || `HTTP ${res.status}`
+        openApiResult.value = errorDetail(json) || `HTTP ${res.status}`
       }
     } catch (e: any) {
       openApiResult.value = e.message || 'error'

@@ -8,6 +8,7 @@
     clippy::manual_let_else
 )]
 use crate::audit::AuditState;
+use crate::error::AppError;
 use crate::session::SessionManager;
 use crate::settings::SettingsState;
 use crate::token::{TokenInfo, TokenState};
@@ -16,7 +17,7 @@ use axum::{
         ws::{Message, WebSocket},
         ConnectInfo, Query, State, WebSocketUpgrade,
     },
-    http::StatusCode,
+    http::{HeaderName, HeaderValue, StatusCode},
     response::IntoResponse,
     Json,
 };
@@ -736,35 +737,55 @@ async fn handle_agent_ws(socket: WebSocket, state: AgentState) {
 // ── Error helpers ──
 
 fn error_response(status: StatusCode, code: &str, message: &str) -> axum::response::Response {
-    (status, Json(serde_json::json!({"error": {"code": code, "message": message}}))).into_response()
+    AppError::new(status, code, message).into_response()
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "serializing the error payload is infallible, and the response headers are static"
-)]
 fn error_response_with_headers(
     status: StatusCode,
     code: &str,
     message: &str,
     headers: Vec<(&str, &str)>,
 ) -> axum::response::Response {
-    let mut builder = axum::response::Response::builder().status(status);
-    for (k, v) in headers {
-        builder = builder.header(k, v);
+    let mut error = AppError::new(status, code, message);
+    for (name, value) in headers {
+        if let (Ok(name), Ok(value)) =
+            (HeaderName::from_bytes(name.as_bytes()), HeaderValue::from_str(value))
+        {
+            error = error.with_header(name, value);
+        }
     }
-    let body = Json(serde_json::json!({"error": {"code": code, "message": message}}));
-    builder
-        .header("content-type", "application/json")
-        .body(axum::body::Body::from(
-            serde_json::to_string(&body.0).expect("serialization is infallible"),
-        ))
-        .expect("a static status and body cannot fail to build")
+    error.into_response()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::strip_ansi;
+    use super::{error_response, error_response_with_headers, strip_ansi};
+
+    #[tokio::test]
+    async fn a_rate_limit_keeps_its_retry_after_under_the_envelope() {
+        let response = error_response_with_headers(
+            axum::http::StatusCode::TOO_MANY_REQUESTS,
+            "RATE_LIMITED",
+            "Maximum 4 concurrent runs",
+            vec![("Retry-After", "5")],
+        );
+        assert_eq!(response.status(), axum::http::StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(response.headers().get("retry-after").unwrap(), "5");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["error"]["code"], "RATE_LIMITED");
+        assert_eq!(body["error"]["message"], "Maximum 4 concurrent runs");
+    }
+
+    #[tokio::test]
+    async fn an_agent_refusal_uses_the_envelope() {
+        let response =
+            error_response(axum::http::StatusCode::FORBIDDEN, "CAPABILITY_DENIED", "denied");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["error"]["code"], "CAPABILITY_DENIED");
+        assert_eq!(body["error"]["message"], "denied");
+    }
 
     #[test]
     fn strip_ansi_removes_apc_payload_terminated_by_st() {

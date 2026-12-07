@@ -264,11 +264,7 @@ fn check_preview_auth(
     }
     if !crate::auth::has_valid_auth(req, sessions, token) {
         return Some(
-            Response::builder()
-                .status(StatusCode::UNAUTHORIZED)
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(r#"{"error":"unauthorized"}"#))
-                .expect("a static status and body cannot fail to build"),
+            crate::error::AppError::unauthorized("unauthorized", "unauthorized").into_response(),
         );
     }
     None

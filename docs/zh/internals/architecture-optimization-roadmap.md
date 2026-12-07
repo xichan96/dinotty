@@ -514,6 +514,22 @@ D1 的尾巴：模板与 workspace 的 REST 响应改为 Rust 导出结构体，
 **workspace**：`DirEntry`、`ListResponse`、`MetaResponse`、`ResolveResponse`、`ResolveAbsResponse`、`PreviewTokenResponse`、`SearchMatch`、`SearchResponse`、上传的三个响应都导出；`u64` 的 `size` 标成 `number`。前端 `TreeRows` 的 `DirEntry`、`FileViewer` 的 `ViewerMeta`、`uploads.ts` 改为派生。
 
 类型化暴露并修掉一处真实漂移：`useCursorPicker` 把服务器的 snake_case 搜索结果（`file_path`、`line_text`）直接当 camelCase 用，翻页选择器实际拿不到字段；现在显式映射，并顺带把它的裸读 `j.error` 改成 `errorDetail()`。
+### 2026-12-08 · B2 结案：由 B1 的域 builder 满足
+
+B2 原本设想把各域 builder 的绝对路径改成相对路径、在组合根按域 `nest`。B1 落地后这个目标已经没有收益：16 个域 builder 是唯一路由真相源，两个组合根只做 `merge`，各剩 17 条宿主本地路由；body limit 与 token 鉴权中间件已经放在对应 builder 内；宿主本地路由由 B3 的 `host_local_routes_are_exactly_the_documented_ones` 守着。把绝对路径改相对路径只会带来路由行为变化的风险。
+
+**结论：B2 按已由 B1 满足结案。** 只有将来确实需要按域施加不同中间件时再重开，届时再评估 `nest`。
+
+### 2026-12-08 · REST 响应类型：auth / token / notification
+
+D 类收尾第一片：
+
+- auth：新增 `AuthOkResponse`、`RequestCodeResponse`、`SessionsResponse`、`TokenValueResponse`、`TokenConfiguredResponse`；`SessionInfo` 导出（`IpAddr` 标成 `string`，时间戳标成 `number`）。登录、登出、会话列表/吊销、`/api/token`、`/api/token-configured` 不再手拼 `json!`。
+- token：`AgentToken` 导出；新增 `CreateTokenResponse`、`TokenListResponse`；create/list/get/update 直接返回类型化结构。
+- notification：新增 `NotifyAcceptedPaneResponse`（camelCase 的 `paneId`/`eventSeq`/`revision`）、`NotifyAcceptedNotifResponse`，以及带 `status` 判别字段的 `NotifyStatusResponse` 联合（conflict/retry/not_found/suppressed+reason）。
+
+wire 形状逐字不变；前端 `apiBase.ts` 的 token-configured/request-code 解析保持不变（它转成客户端的 camelCase 视图）。
+
 ### 2026-12-07 · REST 响应类型：settings
 
 `Settings` 及其 35 个嵌套类型改为导出到 TypeScript。处理了几个特殊形状：

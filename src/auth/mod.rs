@@ -15,6 +15,7 @@ use crate::settings::SettingsState;
 
 pub mod handlers;
 pub mod session;
+pub mod types;
 pub mod verification_code;
 
 static SESSION_COOKIE_PORT: OnceLock<u16> = OnceLock::new();

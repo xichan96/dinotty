@@ -90,3 +90,38 @@ pub(crate) enum ProducerProcessResult {
     Retry,
     Malformed(String),
 }
+
+/// Accepted answer for a notification addressed to one pane.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotifyAcceptedPaneResponse {
+    pub pane_id: String,
+    pub event_seq: String,
+    pub revision: String,
+}
+
+/// Accepted answer for a notification with its own id.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotifyAcceptedNotifResponse {
+    pub notif_id: String,
+    pub event_seq: String,
+    pub revision: String,
+}
+
+/// The non-accepted answers: a busy ledger, an unrelated conflict, or a
+/// notification that was suppressed by policy.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum NotifyStatusResponse {
+    Conflict,
+    Retry,
+    NotFound,
+    Suppressed { reason: String },
+}

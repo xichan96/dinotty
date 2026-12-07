@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { apiUrl, authFetch } from './apiBase'
+import { errorDetail } from '../utils/apiError'
 import { parseThemeFile } from '../utils/themeImport'
 import {
   buildInstallPayload,
@@ -200,7 +201,7 @@ export async function installThemePack(text: string, filename: string): Promise<
       const body = await res.json().catch(() => null)
       return {
         ok: false,
-        error: body?.error ?? `server refused the theme (HTTP ${res.status})`,
+        error: errorDetail(body) ?? `server refused the theme (HTTP ${res.status})`,
       }
     }
     const body = await res.json()
@@ -233,7 +234,7 @@ export async function removeThemePack(id: string): Promise<ThemeActionResult> {
       const body = await res.json().catch(() => null)
       return {
         ok: false,
-        error: body?.error ?? `could not remove the theme (HTTP ${res.status})`,
+        error: errorDetail(body) ?? `could not remove the theme (HTTP ${res.status})`,
       }
     }
     await loadThemePacks()
@@ -275,7 +276,7 @@ export async function loadThemeRegistry(): Promise<void> {
       const body = await res.json().catch(() => null)
       themePacks.registry = null
       themePacks.registryError =
-        body?.error ?? `could not reach the theme registry (HTTP ${res.status})`
+        errorDetail(body) ?? `could not reach the theme registry (HTTP ${res.status})`
       return
     }
 
@@ -311,7 +312,7 @@ export async function installFromRegistry(id: string): Promise<ThemeActionResult
       const body = await res.json().catch(() => null)
       return {
         ok: false,
-        error: body?.error ?? `could not install "${id}" (HTTP ${res.status})`,
+        error: errorDetail(body) ?? `could not install "${id}" (HTTP ${res.status})`,
       }
     }
     const body = await res.json()

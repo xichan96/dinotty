@@ -209,7 +209,7 @@ async fn put_rejects_a_url_that_is_not_a_plain_http_origin() {
 
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{url}");
         let body: serde_json::Value = read_json(response).await;
-        let message = body["error"].as_str().unwrap().to_string();
+        let message = body["error"]["message"].as_str().unwrap().to_string();
         assert!(message.contains(expected), "{url} produced {message}");
         assert!(state.read().await.remote_servers.is_empty(), "{url} was stored anyway");
     }

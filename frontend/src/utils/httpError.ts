@@ -6,6 +6,7 @@ function responseDetail(text: string): string {
     const body = JSON.parse(trimmed)
     if (typeof body === 'string') return body
     if (body && typeof body.error === 'string') return body.error
+    if (body && typeof body.error?.message === 'string') return body.error.message
     if (body && typeof body.message === 'string') return body.message
     if (Array.isArray(body) || (body && typeof body === 'object')) return ''
   } catch {

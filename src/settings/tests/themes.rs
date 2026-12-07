@@ -494,7 +494,7 @@ async fn malformed_requests_are_refused_with_a_reason() {
     ] {
         let (status, json) = install(&body, Some("sample.json")).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "body {body} should be refused");
-        let error = json["error"].as_str().unwrap_or_default();
+        let error = json["error"]["message"].as_str().unwrap_or_default();
         assert!(error.contains(expected), "body {body}: expected {expected:?}, got {error:?}");
     }
 
@@ -523,7 +523,7 @@ async fn an_id_that_could_escape_the_directory_is_refused() {
         let (status, json) = install(&body, None).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "id {id:?} should be refused");
         assert!(
-            json["error"].as_str().unwrap_or_default().contains("invalid theme id"),
+            json["error"]["message"].as_str().unwrap_or_default().contains("invalid theme id"),
             "id {id:?} gave an unclear error: {json}"
         );
     }
@@ -566,7 +566,7 @@ async fn an_oversized_body_is_refused() {
     let body = theme_body(&"x".repeat(80 * 1024));
     let (status, json) = install(&body, None).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert!(json["error"].as_str().unwrap().contains("larger than"));
+    assert!(json["error"]["message"].as_str().unwrap().contains("larger than"));
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -798,7 +798,7 @@ async fn a_registry_announcing_another_schema_is_refused_not_guessed_at() {
 
     let (status, body) = read_registry().await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(body["error"].as_str().unwrap().contains("schema 2"), "got {body}");
+    assert!(body["error"]["message"].as_str().unwrap().contains("schema 2"), "got {body}");
 }
 
 #[tokio::test]
@@ -809,7 +809,8 @@ async fn an_unreachable_registry_is_reported() {
 
     let (status, body) = read_registry().await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(body["error"].is_string());
+    assert!(body["error"]["message"].is_string());
+    assert_eq!(body["error"]["code"], "theme_registry_unavailable");
 }
 
 #[tokio::test]

@@ -465,7 +465,17 @@ workspace_mgmt 的 13 处手拼错误体改为 `AppError`：路径为空、非�
 
 `AppError` 增加了 `with_header` / `no_store`，用来保留这些响应原有的 `Cache-Control: no-store` 与 `Retry-After`。`auth_middleware` 不再需要 `expect(clippy::expect_used)` 豁免，因为拒绝路径不再手工构建 `Response`。
 
-`tests/verification_code_login.rs` 的 5 处断言改为读 `error.message`；`src/api/clipboard.rs` 里一条中间件断言同步更新。`tests/error_contract.rs` 的 `"error":` 基线 87 → 77（`json_err(` 仍 192）。
+`tests/verification_code_login.rs` 的 5 处断言改为读 `error.message`；`src/api/clipboard.rs` 里一条中间件断言同步更新。`tests/error_contract.rs` 的 `"error":` 基线 87 → 64（`json_err(` 仍 192）。
+
+> 更正：本条目最初写的是 87 → 77，那是变基时未实测的数字，导致 ratchet 上界偏松 13。实测 auth 移除 23 处，dev 为 64；settings 合并时一并降到 51。
+
+### 2026-12-07 · settings 的错误响应改用 AppError
+
+settings 的三组路由（`remote_servers.rs`、`themes.rs`、`locales.rs`）里的 13 处手拼错误体改为 `AppError`：主题/语言包的安装、删除、校验，注册表不可达、过大、非法、schema 不支持，包的校验和与大小，远程服务器地址非法与保存失败等，HTTP 状态不变。错误码按情况区分（`invalid_theme_id`、`theme_checksum_mismatch`、`registry_unreachable`、`pack_url_private_address`、`invalid_remote_server_url` 等）。
+
+`themes.rs` / `locales.rs` 里的 `bad_request` / `bad_gateway` / `server_error` / `refused` 辅助函数改为接收错误码并返回 `AppError` 的响应，调用点保持简洁；`remote_servers.rs` 的两处直接改写。`"error":` 基线 64 → 51。
+
+前端顺带补上遗留的裸读：`apiError.ts` 新增 `errorDetail()`（同时接受 `{"error":"text"}` 与 `{"error":{code,message}}`），`useTabApi` 的 SSH 失败、`useLocalePacks` / `useThemePacks`、`useFileWorkspaceBoot`、`httpError.ts`、`FileViewer.vue` 全部改用它——之前这些位置在服务端迁移后会把错误体读成 `[object Object]` 或丢掉细节。新增测试覆盖两种形状，并做过反向验证。
 
 ### 2026-12-07 · tabs 的错误响应改用 AppError
 

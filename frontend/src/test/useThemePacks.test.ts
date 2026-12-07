@@ -238,6 +238,17 @@ describe('removeThemePack', () => {
     expect(result.ok).toBe(false)
     expect(result.ok === false && result.error).toBe('invalid theme id')
   })
+
+  it('reads the reason from the shared error envelope', async () => {
+    mockFetch.mockImplementation(async () =>
+      jsonResponse({ error: { code: 'invalid_theme_id', message: 'invalid theme id' } }, 400)
+    )
+
+    const result = await removeThemePack('..')
+
+    expect(result.ok).toBe(false)
+    expect(result.ok === false && result.error).toBe('invalid theme id')
+  })
 })
 
 describe('the registry', () => {

@@ -41,6 +41,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::error::AppError;
 use crate::settings::config_dir;
 
 /// Query for [`post_theme`]. See there for why the id is not required.
@@ -102,19 +103,18 @@ const REGISTRY_SCHEMA: u32 = 1;
 const DEFAULT_REGISTRY_URL: &str = "";
 
 /// What the frontend is told when an upload is rejected, so it can show why.
-fn bad_request(message: impl Into<String>) -> Response {
-    (StatusCode::BAD_REQUEST, axum::Json(json!({ "error": message.into() }))).into_response()
+fn bad_request(code: &'static str, message: impl Into<String>) -> Response {
+    AppError::bad_request(code, message).into_response()
 }
 
 /// A failure reaching or reading a remote document.
-fn bad_gateway(message: impl Into<String>) -> Response {
-    (StatusCode::BAD_GATEWAY, axum::Json(json!({ "error": message.into() }))).into_response()
+fn bad_gateway(code: &'static str, message: impl Into<String>) -> Response {
+    AppError::new(StatusCode::BAD_GATEWAY, code, message).into_response()
 }
 
 /// A failure that is ours, not the caller's.
-fn server_error(message: impl Into<String>) -> Response {
-    (StatusCode::INTERNAL_SERVER_ERROR, axum::Json(json!({ "error": message.into() })))
-        .into_response()
+fn server_error(code: &'static str, message: impl Into<String>) -> Response {
+    AppError::internal(code, message).into_response()
 }
 
 /// A theme id is used as a filename, so it must not be able to escape the
@@ -452,7 +452,7 @@ pub async fn get_themes() -> Response {
 /// wins when it has one, so a file may be renamed freely.
 pub async fn post_theme(Query(params): Query<InstallQuery>, body: Bytes) -> Response {
     let Ok(text) = std::str::from_utf8(&body) else {
-        return bad_request("theme file must be UTF-8");
+        return bad_request("theme_not_utf8", "theme file must be UTF-8");
     };
     // Strip any directory component a client may have sent, and the extension
     // the user's picker reported. `is_valid_theme_id` rejects separators
@@ -462,12 +462,12 @@ pub async fn post_theme(Query(params): Query<InstallQuery>, body: Bytes) -> Resp
 
     let theme = match sanitize_theme(text, &fallback) {
         Ok(theme) => theme,
-        Err(e) => return bad_request(e),
+        Err(e) => return bad_request("invalid_theme", e),
     };
 
     match store_theme(&theme) {
         Ok(_) => axum::Json(json!({ "id": theme.id, "name": theme.name })).into_response(),
-        Err(e) => server_error(e),
+        Err(e) => server_error("theme_save_failed", e),
     }
 }
 
@@ -480,7 +480,7 @@ pub async fn delete_theme(AxumPath(id): AxumPath<String>) -> Response {
     // The id arrives from the path, so it is the one place a traversal could be
     // attempted. Reject before touching the filesystem.
     if !is_valid_theme_id(&id) {
-        return bad_request("invalid theme id");
+        return bad_request("invalid_theme_id", "invalid theme id");
     }
 
     let dir = themes_dir();
@@ -491,7 +491,9 @@ pub async fn delete_theme(AxumPath(id): AxumPath<String>) -> Response {
         match std::fs::remove_file(dir.join(format!("{id}.{extension}"))) {
             Ok(()) => removed = true,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return server_error(format!("could not remove theme: {e}")),
+            Err(e) => {
+                return server_error("theme_remove_failed", format!("could not remove theme: {e}"))
+            }
         }
     }
 
@@ -625,7 +627,7 @@ pub async fn get_theme_registry() -> Response {
             }))
             .into_response()
         }
-        Err(e) => bad_gateway(e),
+        Err(e) => bad_gateway("theme_registry_unavailable", e),
     }
 }
 
@@ -641,46 +643,51 @@ pub async fn get_theme_registry() -> Response {
 /// rather than warning: half a theme is worse than none.
 pub async fn install_registry_theme(AxumPath(id): AxumPath<String>) -> Response {
     let Some(registry) = registry_url() else {
-        return bad_request("no theme registry is configured");
+        return bad_request("theme_registry_not_configured", "no theme registry is configured");
     };
     if !is_valid_theme_id(&id) {
-        return bad_request("invalid theme id");
+        return bad_request("invalid_theme_id", "invalid theme id");
     }
 
     let themes = match fetch_registry(&registry).await {
         Ok(themes) => themes,
-        Err(e) => return bad_gateway(e),
+        Err(e) => return bad_gateway("theme_registry_unavailable", e),
     };
     let Some(entry) = themes.into_iter().find(|entry| entry.id == id) else {
-        return (
-            StatusCode::NOT_FOUND,
-            axum::Json(json!({ "error": format!("`{id}` is not in the registry") })),
+        return (AppError::not_found(
+            "theme_not_in_registry",
+            format!("`{id}` is not in the registry"),
         )
+        .into_response(),)
             .into_response();
     };
     if !is_offered(&entry) {
-        return bad_request(format!("`{id}` is not installable from this registry"));
+        return bad_request(
+            "theme_not_installable",
+            format!("`{id}` is not installable from this registry"),
+        );
     }
 
     let bytes = match fetch_bytes(&entry.url, MAX_THEME_BYTES).await {
         Ok(bytes) => bytes,
-        Err(e) => return bad_gateway(e),
+        Err(e) => return bad_gateway("theme_download_failed", e),
     };
     if let Some(expected) = entry.sha256.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         let actual = sha256_hex(&bytes);
         if !actual.eq_ignore_ascii_case(expected) {
-            return bad_request(format!(
-                "sha256 mismatch for `{id}`: expected {expected}, got {actual}"
-            ));
+            return bad_request(
+                "theme_checksum_mismatch",
+                format!("sha256 mismatch for `{id}`: expected {expected}, got {actual}"),
+            );
         }
     }
 
     let Ok(text) = std::str::from_utf8(&bytes) else {
-        return bad_request("theme file must be UTF-8");
+        return bad_request("theme_not_utf8", "theme file must be UTF-8");
     };
     let mut theme = match sanitize_theme(text, &entry.id) {
         Ok(theme) => theme,
-        Err(e) => return bad_request(e),
+        Err(e) => return bad_request("invalid_theme", e),
     };
     // The registry's id is what the client asked for and what the delete route
     // will be given, so it is authoritative over whatever the file calls itself.
@@ -694,7 +701,7 @@ pub async fn install_registry_theme(AxumPath(id): AxumPath<String>) -> Response 
 
     match store_theme(&theme) {
         Ok(_) => axum::Json(json!({ "id": theme.id, "name": theme.name })).into_response(),
-        Err(e) => server_error(e),
+        Err(e) => server_error("theme_save_failed", e),
     }
 }
 

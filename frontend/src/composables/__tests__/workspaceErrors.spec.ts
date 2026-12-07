@@ -19,6 +19,19 @@ describe('workspace error helpers', () => {
     expect(workspaceErrorKind(err)).toBe('notFound')
   })
 
+  it('keeps the message from the shared error envelope', async () => {
+    const res = new Response(
+      JSON.stringify({
+        error: { code: 'outside_workspace', message: 'path is outside the workspace' },
+      }),
+      { status: 403, headers: { 'Content-Type': 'application/json' } }
+    )
+    const err = await workspaceErrorFromResponse(res)
+    expect(err.status).toBe(403)
+    expect(err.detail).toBe('path is outside the workspace')
+    expect(workspaceErrorKind(err)).toBe('forbidden')
+  })
+
   it('tolerates non-JSON error bodies', async () => {
     const res = new Response('<html>bad gateway</html>', { status: 502 })
     const err = await workspaceErrorFromResponse(res)

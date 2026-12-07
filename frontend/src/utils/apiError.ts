@@ -16,6 +16,21 @@ function record(value: unknown): Record<string, unknown> | null {
     : null
 }
 
+/**
+ * The human-readable detail of an error body, in either shape the server has
+ * sent: `{"error": "text"}` or `{"error": {"code", "message"}}`.
+ *
+ * Callers that read the body themselves (rather than going through
+ * `apiErrorFromResponse`) use this so a migrated handler does not turn the
+ * message into `[object Object]`.
+ */
+export function errorDetail(body: unknown): string | undefined {
+  const error = record(body)?.error
+  if (typeof error === 'string') return error
+  const message = record(error)?.message
+  return typeof message === 'string' ? message : undefined
+}
+
 export async function apiErrorFromResponse(
   response: Response,
   fallback: string

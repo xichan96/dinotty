@@ -25,12 +25,8 @@ pub(crate) use try_res;
 
 /// One message, one status: the code comes from the status. Prefer
 /// [`crate::error::AppError::new`] with a specific code at new call sites.
-pub(crate) fn json_err(status: StatusCode, msg: &str) -> Response {
-    crate::error::AppError::from_status(status, msg).into_response()
-}
-
-/// A workspace refusal with a stable code. Same envelope as [`json_err`]; the
-/// code is what lets a client act on the reason instead of the message.
+/// A workspace refusal with a stable code. The code is what lets a client act
+/// on the reason instead of the message.
 pub(crate) fn ws_err(status: StatusCode, code: &'static str, msg: impl AsRef<str>) -> Response {
     crate::error::AppError::new(status, code, msg.as_ref()).into_response()
 }

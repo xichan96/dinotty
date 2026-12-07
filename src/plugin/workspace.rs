@@ -17,8 +17,7 @@ use tokio::sync::broadcast;
 
 use crate::settings::SettingsState;
 use crate::workspace::{
-    detect_language, json_err, resolve_user_path, truncate_utf8_prefix, try_res,
-    validate_entry_name,
+    detect_language, resolve_user_path, truncate_utf8_prefix, try_res, validate_entry_name, ws_err,
 };
 use crate::workspace_mgmt::is_sensitive;
 
@@ -70,12 +69,13 @@ pub struct PluginWatchQuery {
 fn resolve_plugin_path(raw: &str) -> Result<PathBuf, Response> {
     let raw_path = resolve_user_path(dirs::home_dir(), raw);
     if is_sensitive(&raw_path) {
-        return Err(json_err(StatusCode::FORBIDDEN, "sensitive system directory"));
+        return Err(ws_err(StatusCode::FORBIDDEN, "sensitive_path", "sensitive system directory"));
     }
-    let canonical =
-        raw_path.canonicalize().map_err(|_| json_err(StatusCode::NOT_FOUND, "path not found"))?;
+    let canonical = raw_path
+        .canonicalize()
+        .map_err(|_| ws_err(StatusCode::NOT_FOUND, "path_not_found", "path not found"))?;
     if is_sensitive(&canonical) {
-        return Err(json_err(StatusCode::FORBIDDEN, "sensitive system directory"));
+        return Err(ws_err(StatusCode::FORBIDDEN, "sensitive_path", "sensitive system directory"));
     }
     Ok(canonical)
 }
@@ -85,17 +85,25 @@ fn resolve_plugin_path(raw: &str) -> Result<PathBuf, Response> {
 fn resolve_plugin_write_path(raw: &str) -> Result<PathBuf, Response> {
     let raw_path = resolve_user_path(dirs::home_dir(), raw);
     if is_sensitive(&raw_path) {
-        return Err(json_err(StatusCode::FORBIDDEN, "sensitive system path"));
+        return Err(ws_err(StatusCode::FORBIDDEN, "sensitive_path", "sensitive system path"));
     }
     if let Some(parent) = raw_path.parent() {
         if is_sensitive(parent) {
-            return Err(json_err(StatusCode::FORBIDDEN, "sensitive system directory"));
+            return Err(ws_err(
+                StatusCode::FORBIDDEN,
+                "sensitive_path",
+                "sensitive system directory",
+            ));
         }
         let parent_canon = parent
             .canonicalize()
-            .map_err(|_| json_err(StatusCode::NOT_FOUND, "parent not found"))?;
+            .map_err(|_| ws_err(StatusCode::NOT_FOUND, "path_not_found", "parent not found"))?;
         if is_sensitive(&parent_canon) {
-            return Err(json_err(StatusCode::FORBIDDEN, "sensitive system directory"));
+            return Err(ws_err(
+                StatusCode::FORBIDDEN,
+                "sensitive_path",
+                "sensitive system directory",
+            ));
         }
     }
     Ok(raw_path)
@@ -105,11 +113,13 @@ fn resolve_plugin_write_path(raw: &str) -> Result<PathBuf, Response> {
 pub async fn plugin_workspace_read_dir(Query(q): Query<PluginPathQuery>) -> Response {
     let target = try_res!(resolve_plugin_path(&q.path));
     if !target.is_dir() {
-        return json_err(StatusCode::BAD_REQUEST, "not a directory");
+        return ws_err(StatusCode::BAD_REQUEST, "not_a_directory", "not a directory");
     }
     let entries = match std::fs::read_dir(&target) {
         Ok(rd) => rd.filter_map(Result::ok).collect::<Vec<_>>(),
-        Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Err(e) => {
+            return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "listing_failed", e.to_string())
+        }
     };
     let mut list = entries
         .into_iter()
@@ -142,18 +152,18 @@ pub async fn plugin_workspace_read_dir(Query(q): Query<PluginPathQuery>) -> Resp
 pub async fn plugin_workspace_read_file(Query(q): Query<PluginPathQuery>) -> Response {
     let target = try_res!(resolve_plugin_path(&q.path));
     if !target.is_file() {
-        return json_err(StatusCode::BAD_REQUEST, "not a file");
+        return ws_err(StatusCode::BAD_REQUEST, "not_a_file", "not a file");
     }
     let meta = match std::fs::metadata(&target) {
         Ok(m) => m,
-        Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Err(e) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "read_failed", e.to_string()),
     };
     if meta.len() > crate::workspace::MAX_DOWNLOAD {
-        return json_err(StatusCode::BAD_REQUEST, "file too large");
+        return ws_err(StatusCode::BAD_REQUEST, "file_too_large", "file too large");
     }
     let bytes = match std::fs::read(&target) {
         Ok(b) => b,
-        Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Err(e) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "read_failed", e.to_string()),
     };
     let max_preview = crate::workspace::MAX_TEXT_PREVIEW;
     let truncated = bytes.len() > max_preview;
@@ -183,14 +193,14 @@ pub async fn plugin_workspace_read_file(Query(q): Query<PluginPathQuery>) -> Res
 #[allow(clippy::unused_async)]
 pub async fn plugin_workspace_put_file(Json(body): Json<PluginPutFileBody>) -> Response {
     if body.content.len() as u64 > crate::workspace::MAX_DOWNLOAD {
-        return json_err(StatusCode::BAD_REQUEST, "content too large");
+        return ws_err(StatusCode::BAD_REQUEST, "content_too_large", "content too large");
     }
     let target = try_res!(resolve_plugin_write_path(&body.path));
     if target.exists() && target.is_dir() {
-        return json_err(StatusCode::BAD_REQUEST, "is directory");
+        return ws_err(StatusCode::BAD_REQUEST, "is_directory", "is directory");
     }
     if let Err(e) = std::fs::write(&target, body.content.as_bytes()) {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+        return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "write_failed", e.to_string());
     }
     Json(serde_json::json!({ "ok": true })).into_response()
 }
@@ -200,7 +210,7 @@ pub async fn plugin_workspace_stat(Query(q): Query<PluginPathQuery>) -> Response
     let target = try_res!(resolve_plugin_path(&q.path));
     let meta = match std::fs::metadata(&target) {
         Ok(m) => m,
-        Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Err(e) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "read_failed", e.to_string()),
     };
     let modified = meta
         .modified()
@@ -214,10 +224,10 @@ pub async fn plugin_workspace_stat(Query(q): Query<PluginPathQuery>) -> Response
 pub async fn plugin_workspace_mkdir(Json(body): Json<PluginMkdirBody>) -> Response {
     let target = try_res!(resolve_plugin_write_path(&body.path));
     if target.exists() {
-        return json_err(StatusCode::CONFLICT, "already exists");
+        return ws_err(StatusCode::CONFLICT, "already_exists", "already exists");
     }
     if let Err(e) = std::fs::create_dir_all(&target) {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+        return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "create_failed", e.to_string());
     }
     Json(serde_json::json!({ "ok": true })).into_response()
 }
@@ -227,14 +237,18 @@ pub async fn plugin_workspace_delete(Query(q): Query<PluginPathQuery>) -> Respon
     let target = try_res!(resolve_plugin_path(&q.path));
     if target.is_file() {
         if let Err(e) = std::fs::remove_file(&target) {
-            return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+            return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "delete_failed", e.to_string());
         }
     } else if target.is_dir() {
         if let Err(e) = std::fs::remove_dir_all(&target) {
-            return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+            return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "delete_failed", e.to_string());
         }
     } else {
-        return json_err(StatusCode::BAD_REQUEST, "not a file or directory");
+        return ws_err(
+            StatusCode::BAD_REQUEST,
+            "not_a_file_or_directory",
+            "not a file or directory",
+        );
     }
     Json(serde_json::json!({ "ok": true })).into_response()
 }
@@ -248,17 +262,17 @@ pub async fn plugin_workspace_rename(Json(body): Json<PluginRenameBody>) -> Resp
     };
     let parent = match target.parent() {
         Some(p) => p.to_path_buf(),
-        None => return json_err(StatusCode::BAD_REQUEST, "invalid path"),
+        None => return ws_err(StatusCode::BAD_REQUEST, "invalid_path", "invalid path"),
     };
     let dest = parent.join(&new_name);
     if is_sensitive(&dest) {
-        return json_err(StatusCode::FORBIDDEN, "sensitive system path");
+        return ws_err(StatusCode::FORBIDDEN, "sensitive_path", "sensitive system path");
     }
     if dest.exists() {
-        return json_err(StatusCode::CONFLICT, "already exists");
+        return ws_err(StatusCode::CONFLICT, "already_exists", "already exists");
     }
     if let Err(e) = std::fs::rename(&target, &dest) {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+        return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "rename_failed", e.to_string());
     }
     Json(serde_json::json!({ "ok": true })).into_response()
 }
@@ -268,28 +282,32 @@ pub async fn plugin_workspace_move(Json(body): Json<PluginMoveBody>) -> Response
     let source = try_res!(resolve_plugin_path(&body.src));
     let dest_dir = try_res!(resolve_plugin_path(&body.dest));
     if !dest_dir.is_dir() {
-        return json_err(StatusCode::BAD_REQUEST, "dest is not a directory");
+        return ws_err(StatusCode::BAD_REQUEST, "not_a_directory", "dest is not a directory");
     }
     let file_name = match source.file_name() {
         Some(n) => n.to_owned(),
-        None => return json_err(StatusCode::BAD_REQUEST, "invalid source path"),
+        None => return ws_err(StatusCode::BAD_REQUEST, "invalid_path", "invalid source path"),
     };
     let dest = dest_dir.join(&file_name);
     if is_sensitive(&dest) {
-        return json_err(StatusCode::FORBIDDEN, "sensitive system path");
+        return ws_err(StatusCode::FORBIDDEN, "sensitive_path", "sensitive system path");
     }
     if dest.exists() {
-        return json_err(StatusCode::CONFLICT, "already exists in destination");
+        return ws_err(StatusCode::CONFLICT, "already_exists", "already exists in destination");
     }
     if source.is_dir() {
         let dest_canon = dest_dir.canonicalize().unwrap_or_else(|_| dest_dir.clone());
         let source_canon = source.canonicalize().unwrap_or_else(|_| source.clone());
         if dest_canon.starts_with(&source_canon) {
-            return json_err(StatusCode::BAD_REQUEST, "cannot move into itself");
+            return ws_err(
+                StatusCode::BAD_REQUEST,
+                "cannot_move_into_itself",
+                "cannot move into itself",
+            );
         }
     }
     if let Err(e) = std::fs::rename(&source, &dest) {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+        return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "move_failed", e.to_string());
     }
     Json(serde_json::json!({ "ok": true })).into_response()
 }

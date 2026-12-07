@@ -218,8 +218,11 @@ fn suffixed_upload_name_dotfile_compound_falls_back_without_empty_stem() {
     assert!(!suffixed.starts_with(" (1)"));
 }
 
-fn upload_state(settings: Settings) -> (Arc<SessionManager>, SettingsState) {
-    (Arc::new(SessionManager::new()), Arc::new(RwLock::new(settings)))
+fn upload_state(settings: Settings) -> crate::context::SessionCtx {
+    crate::context::SessionCtx {
+        manager: Arc::new(SessionManager::new()),
+        settings: Arc::new(RwLock::new(settings)),
+    }
 }
 
 fn upload_router(settings: Settings) -> Router {
@@ -264,7 +267,7 @@ async fn response_json(response: axum::response::Response) -> serde_json::Value 
 }
 
 async fn upload_request(
-    state: (Arc<SessionManager>, SettingsState),
+    state: crate::context::SessionCtx,
     request: Request<Body>,
 ) -> axum::response::Response {
     let multipart = Multipart::from_request(request, &()).await.unwrap();
@@ -390,7 +393,7 @@ async fn workspace_upload_request(
 ) -> axum::response::Response {
     let multipart = Multipart::from_request(workspace_multipart(parts), &()).await.unwrap();
     workspace_upload(
-        State((manager, settings_state)),
+        State(crate::context::SessionCtx { manager, settings: settings_state }),
         axum::extract::Query(UploadQuery { pane_id: "p1".into(), dir: "".into(), cwd: None }),
         multipart,
     )

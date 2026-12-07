@@ -23,6 +23,7 @@ use crate::settings::SettingsState;
 use crate::workspace_mgmt::{tab_workspace_id, Workspace, WorkspacesState};
 
 use super::types::SyncClientMsg;
+use crate::context::SyncCtx;
 
 /// `?role=detached` marks a single-tab terminal window: it may receive
 /// broadcasts but must not count as a UI that can present something.
@@ -41,11 +42,7 @@ fn role_from_query(role: Option<&str>) -> SyncClientRole {
 #[allow(clippy::unused_async, clippy::too_many_arguments)]
 pub async fn sync_handler(
     ws: WebSocketUpgrade,
-    State((manager, workspaces, settings)): State<(
-        Arc<SessionManager>,
-        WorkspacesState,
-        SettingsState,
-    )>,
+    State(SyncCtx { manager, workspaces, settings }): State<SyncCtx>,
     State(notifier): State<Arc<NotificationBroadcast>>,
     State(history): State<HistoryState>,
     State(monitor): State<MonitorState>,

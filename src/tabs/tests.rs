@@ -277,7 +277,7 @@ mod tab_workspace_route {
             Arc::new(tokio::sync::RwLock::new(vec![workspace("ws-a")]));
         Router::new()
             .route("/api/tabs/:tab_id/workspace", put(crate::tabs::set_tab_workspace))
-            .with_state((workspaces, manager))
+            .with_state(crate::context::WorkspacesCtx { workspaces, manager })
     }
 
     async fn put_workspace(

@@ -12,11 +12,10 @@ use axum::{
     Router,
 };
 
+use crate::context::TemplateApplyCtx;
 use crate::platform::shell_probe::ShellProbeService;
-use crate::plugin::PluginManagerState;
 use crate::session::SessionManager;
 use crate::settings::SettingsState;
-use crate::workspace_mgmt::WorkspacesState;
 
 use super::{
     apply_template, create_template, delete_template, get_template, list_templates, update_template,
@@ -29,7 +28,7 @@ where
     Arc<SessionManager>: FromRef<S>,
     SettingsState: FromRef<S>,
     Arc<ShellProbeService>: FromRef<S>,
-    (PluginManagerState, Arc<SessionManager>, WorkspacesState): FromRef<S>,
+    TemplateApplyCtx: FromRef<S>,
 {
     Router::new()
         .route("/api/templates", get(list_templates).post(create_template))

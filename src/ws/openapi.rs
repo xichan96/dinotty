@@ -1,17 +1,14 @@
-use std::sync::Arc;
-
 use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 
 use crate::error::AppError;
-use crate::session::SessionManager;
-use crate::settings::SettingsState;
 
 use super::types::InputRequest;
+use crate::context::SessionCtx;
 
 /// # Panics
 /// Panics if the internal mutex is poisoned.
 pub async fn post_input(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Json(req): Json<InputRequest>,
 ) -> impl IntoResponse {
     let s = settings.read().await;

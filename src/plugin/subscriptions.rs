@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use crate::error::AppError;
 
-use super::PluginManagerState;
+use crate::context::PluginCtx;
 
 /// In-memory registry of plugin-to-event subscriptions. The frontend calls
 /// `POST /api/plugins/:id/events/subscribe` whenever a plugin's `ctx.events.subscribe`
@@ -115,7 +115,7 @@ pub async fn unsubscribe(
 }
 
 pub async fn has_subscriber(
-    State((plugins, registry)): State<(PluginManagerState, SubscriptionRegistry)>,
+    State(PluginCtx { plugins, subscriptions: registry }): State<PluginCtx>,
     Query(query): Query<HasSubscriberQuery>,
 ) -> impl IntoResponse {
     // Runtime subscriptions (plugin activated and called ctx.events.subscribe)

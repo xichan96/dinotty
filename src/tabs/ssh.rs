@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 
+use crate::context::SessionCtx;
 use crate::error::AppError;
 use crate::session::{SessionManager, SshSessionParams, SyncMsg};
-use crate::settings::SettingsState;
 use crate::ssh;
 
 // ─── POST /api/tabs/ssh/quick ────────────────────────────────────
@@ -80,7 +80,7 @@ pub async fn create_ssh_quick_tab(
 // ─── POST /api/tabs/ssh ──────────────────────────────────────────
 
 pub async fn create_ssh_tab(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Json(req): Json<ssh::SshProfileConnectRequest>,
 ) -> impl IntoResponse {
     let tab_id = uuid::Uuid::new_v4().to_string();

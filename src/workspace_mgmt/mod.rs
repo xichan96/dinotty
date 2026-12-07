@@ -12,9 +12,10 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use tracing::error;
 
+use crate::context::{SessionCtx, WorkspacesCtx, WorkspacesSettingsCtx};
 use crate::error::AppError;
-use crate::session::{SessionManager, SyncMsg};
-use crate::settings::{self, SettingsState};
+use crate::session::SyncMsg;
+use crate::settings::{self};
 
 /// One Dark Pro muted palette - low saturation colors.
 pub(crate) const WORKSPACE_PALETTE: [&str; 7] =
@@ -304,7 +305,7 @@ pub async fn list_workspaces(State(state): State<WorkspacesState>) -> impl IntoR
 }
 
 pub async fn create_workspace(
-    State((state, manager)): State<(WorkspacesState, Arc<SessionManager>)>,
+    State(WorkspacesCtx { workspaces: state, manager }): State<WorkspacesCtx>,
     Json(req): Json<CreateWorkspaceReq>,
 ) -> impl IntoResponse {
     let (path_str, name) = if req.connection_id.is_some() {
@@ -367,7 +368,7 @@ pub async fn create_workspace(
 }
 
 pub async fn update_workspace(
-    State((state, manager)): State<(WorkspacesState, Arc<SessionManager>)>,
+    State(WorkspacesCtx { workspaces: state, manager }): State<WorkspacesCtx>,
     Path(id): Path<String>,
     Json(req): Json<UpdateWorkspaceReq>,
 ) -> impl IntoResponse {
@@ -454,7 +455,9 @@ pub async fn update_workspace(
 }
 
 pub async fn delete_workspace(
-    State((state, settings, manager)): State<(WorkspacesState, SettingsState, Arc<SessionManager>)>,
+    State(WorkspacesSettingsCtx { workspaces: state, settings, manager }): State<
+        WorkspacesSettingsCtx,
+    >,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     let mut ws = state.write().await;
@@ -501,7 +504,7 @@ pub async fn delete_workspace(
 }
 
 pub async fn activate_workspace(
-    State((settings, manager)): State<(SettingsState, Arc<SessionManager>)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     let mut s = settings.write().await;
@@ -517,7 +520,7 @@ pub async fn activate_workspace(
 }
 
 pub async fn deactivate_workspace(
-    State((settings, manager)): State<(SettingsState, Arc<SessionManager>)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
 ) -> impl IntoResponse {
     let mut s = settings.write().await;
     s.active_workspace_id = None;
@@ -532,7 +535,7 @@ pub async fn deactivate_workspace(
 }
 
 pub async fn reorder_workspaces(
-    State((state, manager)): State<(WorkspacesState, Arc<SessionManager>)>,
+    State(WorkspacesCtx { workspaces: state, manager }): State<WorkspacesCtx>,
     Json(req): Json<ReorderWorkspacesReq>,
 ) -> impl IntoResponse {
     let mut ws = state.write().await;

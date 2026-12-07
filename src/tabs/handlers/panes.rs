@@ -8,7 +8,6 @@ use axum::{
 
 use crate::platform::shell_probe::ShellProbeService;
 use crate::session::{self, SessionManager, SyncMsg};
-use crate::settings::SettingsState;
 
 use super::super::service;
 use super::super::types::{
@@ -16,10 +15,11 @@ use super::super::types::{
     MovePaneResponse, SplitPaneRequest, SplitPaneResponse, UpdateLayoutRequest,
 };
 use super::shell_error_response;
+use crate::context::SessionCtx;
 use crate::error::AppError;
 
 pub async fn split_pane(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     State(shell_probe): State<Arc<ShellProbeService>>,
     Path(tab_id): Path<String>,
     Json(req): Json<SplitPaneRequest>,

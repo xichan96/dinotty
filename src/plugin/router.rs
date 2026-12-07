@@ -7,15 +7,13 @@
 //! The install/update routes carry a 64 MiB body limit and are grouped in a
 //! nested router so the limit stays attached to exactly those routes.
 
-use std::sync::Arc;
-
 use axum::{
     extract::{DefaultBodyLimit, FromRef},
     routing::{delete, get, post, put},
     Router,
 };
 
-use crate::session::SessionManager;
+use crate::context::{PluginCtx, PluginSessionCtx, PluginSettingsCtx};
 use crate::settings::SettingsState;
 
 use super::{
@@ -37,9 +35,9 @@ where
     PluginManagerState: FromRef<S>,
     SubscriptionRegistry: FromRef<S>,
     SettingsState: FromRef<S>,
-    (PluginManagerState, SubscriptionRegistry): FromRef<S>,
-    (PluginManagerState, SettingsState, SubscriptionRegistry): FromRef<S>,
-    (PluginManagerState, Arc<SessionManager>): FromRef<S>,
+    PluginCtx: FromRef<S>,
+    PluginSettingsCtx: FromRef<S>,
+    PluginSessionCtx: FromRef<S>,
 {
     Router::new()
         .route("/api/plugins", get(list_plugins))

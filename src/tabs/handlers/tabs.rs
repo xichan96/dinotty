@@ -8,12 +8,11 @@ use axum::{
 
 use crate::platform::shell_probe::ShellProbeService;
 use crate::session::{SessionManager, SyncMsg};
-use crate::settings::SettingsState;
-use crate::workspace_mgmt::WorkspacesState;
 
 use super::super::service;
 use super::super::types::{CreateTabRequest, CreateTabResponse, TabListResponse};
 use super::shell_error_response;
+use crate::context::{SessionCtx, WorkspacesCtx};
 use crate::error::AppError;
 
 #[allow(clippy::unused_async)]
@@ -54,7 +53,7 @@ pub struct SetTabWorkspaceRequest {
 }
 
 pub async fn set_tab_workspace(
-    State((workspaces, manager)): State<(WorkspacesState, Arc<SessionManager>)>,
+    State(WorkspacesCtx { workspaces, manager }): State<WorkspacesCtx>,
     Path(tab_id): Path<String>,
     Json(req): Json<SetTabWorkspaceRequest>,
 ) -> impl IntoResponse {
@@ -97,7 +96,7 @@ pub async fn set_tab_workspace(
 }
 
 pub async fn create_tab(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     State(shell_probe): State<Arc<ShellProbeService>>,
     Json(req): Json<CreateTabRequest>,
 ) -> impl IntoResponse {

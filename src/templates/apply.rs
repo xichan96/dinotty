@@ -35,6 +35,7 @@ use crate::workspace_mgmt;
 
 use super::store::{StoreError, TemplateStore};
 use super::types::{ApplyTemplateBody, Template, TemplateScope};
+use crate::context::TemplateApplyCtx;
 
 fn err_response(status: StatusCode, msg: &str) -> axum::response::Response {
     AppError::from_status(status, msg).into_response()
@@ -275,11 +276,7 @@ fn load_template_any_scope(req: &ApplyTemplateBody) -> Result<Template, (StatusC
 
 /// `POST /api/templates/apply`
 pub async fn apply_template(
-    State((plugins, manager, workspaces)): State<(
-        PluginManagerState,
-        Arc<SessionManager>,
-        workspace_mgmt::WorkspacesState,
-    )>,
+    State(TemplateApplyCtx { plugins, manager, workspaces }): State<TemplateApplyCtx>,
     State(settings): State<SettingsState>,
     State(shell_probe): State<Arc<ShellProbeService>>,
     Json(req): Json<ApplyTemplateBody>,

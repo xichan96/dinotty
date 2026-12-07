@@ -431,8 +431,14 @@ pub async fn put_settings_with_session_ttl(
     body: axum::extract::Json<settings::Settings>,
 ) -> impl IntoResponse {
     let new_ttl = body.auth.session_ttl_days;
-    let status =
-        settings::put_settings(State((state.manager.clone(), state.settings.clone())), body).await;
+    let status = settings::put_settings(
+        State(crate::context::SessionCtx {
+            manager: state.manager.clone(),
+            settings: state.settings.clone(),
+        }),
+        body,
+    )
+    .await;
     state.sessions.update_ttl_days(new_ttl);
     status
 }

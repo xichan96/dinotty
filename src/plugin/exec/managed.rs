@@ -14,6 +14,7 @@ use tokio::process::Command;
 use crate::{platform::process::CommandNoWindowExt, session::SessionManager};
 
 use super::{configure_plugin_command, drain_process_output, managed_process_stop_timeout};
+use crate::context::PluginSessionCtx;
 use crate::plugin::helpers::plugin_err;
 use crate::plugin::manager::PluginManagerState;
 use crate::plugin::types::{
@@ -122,7 +123,7 @@ async fn supervise_managed_process(
 #[allow(clippy::unused_async)]
 pub async fn plugin_process_start(
     Path(id): Path<String>,
-    State((pm, manager)): State<(PluginManagerState, Arc<SessionManager>)>,
+    State(PluginSessionCtx { plugins: pm, manager }): State<PluginSessionCtx>,
     Json(body): Json<ProcessStartRequest>,
 ) -> Response {
     if !pm.registry.contains_key(&id) {

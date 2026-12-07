@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use axum::{extract::FromRef, routing::get, Router};
 
+use crate::context::{FileWatchCtx, SyncCtx};
 use crate::file_watcher::FileWatcherState;
 use crate::history::HistoryState;
 use crate::mission_control::MissionControlState;
@@ -21,7 +22,6 @@ use crate::platform::shell_probe::ShellProbeService;
 use crate::plugin;
 use crate::session::SessionManager;
 use crate::settings::SettingsState;
-use crate::workspace_mgmt::WorkspacesState;
 
 use super::{sync_handler, ws_handler};
 
@@ -33,11 +33,11 @@ where
     HistoryState: FromRef<S>,
     SettingsState: FromRef<S>,
     Arc<ShellProbeService>: FromRef<S>,
-    (Arc<SessionManager>, WorkspacesState, SettingsState): FromRef<S>,
+    SyncCtx: FromRef<S>,
+    FileWatchCtx: FromRef<S>,
     Arc<NotificationBroadcast>: FromRef<S>,
     MonitorState: FromRef<S>,
     MissionControlState: FromRef<S>,
-    (Arc<SessionManager>, Arc<FileWatcherState>): FromRef<S>,
     Arc<FileWatcherState>: FromRef<S>,
 {
     Router::new()

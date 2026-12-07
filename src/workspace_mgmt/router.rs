@@ -4,16 +4,13 @@
 //! `.merge(workspace_mgmt::router())`. The builder is generic over the host
 //! state type; each host satisfies the `FromRef` bounds with its own `AppState`.
 
-use std::sync::Arc;
-
 use axum::{
     extract::FromRef,
     routing::{delete, get, put},
     Router,
 };
 
-use crate::session::SessionManager;
-use crate::settings::SettingsState;
+use crate::context::{SessionCtx, WorkspacesCtx, WorkspacesSettingsCtx};
 
 use super::{
     activate_workspace, create_workspace, deactivate_workspace, delete_workspace, list_dirs,
@@ -25,9 +22,9 @@ pub fn router<S>() -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
     WorkspacesState: FromRef<S>,
-    (WorkspacesState, Arc<SessionManager>): FromRef<S>,
-    (WorkspacesState, SettingsState, Arc<SessionManager>): FromRef<S>,
-    (SettingsState, Arc<SessionManager>): FromRef<S>,
+    WorkspacesCtx: FromRef<S>,
+    WorkspacesSettingsCtx: FromRef<S>,
+    SessionCtx: FromRef<S>,
 {
     Router::new()
         .route("/api/workspaces", get(list_workspaces).post(create_workspace))

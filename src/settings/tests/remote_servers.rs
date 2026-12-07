@@ -782,7 +782,11 @@ async fn get_settings_response_never_contains_the_token() {
 
     // `get_settings` extracts the manager alongside the settings state.
     let manager = Arc::new(SessionManager::new());
-    let response = get_settings(State((manager, state_with_persisted_token()))).await;
+    let response = get_settings(State(crate::context::SessionCtx {
+        manager,
+        settings: state_with_persisted_token(),
+    }))
+    .await;
 
     let raw = read_raw(response.into_response()).await;
     assert!(!raw.contains(PERSISTED), "the token leaked into {raw}");

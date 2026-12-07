@@ -15,6 +15,7 @@ use super::types::{
     DeleteQuery, DevLinkRequest, InstallDirRequest, NativeApprovalQuery, PluginInfo,
     PluginManifest, PluginStateValue,
 };
+use crate::context::PluginSettingsCtx;
 
 #[allow(clippy::unused_async)]
 pub async fn list_plugins(State(pm): State<PluginManagerState>) -> Json<Vec<PluginInfo>> {
@@ -122,11 +123,7 @@ pub async fn update_plugin(
 pub async fn delete_plugin(
     Path(id): Path<String>,
     Query(query): Query<DeleteQuery>,
-    State((pm, settings, subscriptions)): State<(
-        PluginManagerState,
-        crate::settings::SettingsState,
-        super::subscriptions::SubscriptionRegistry,
-    )>,
+    State(PluginSettingsCtx { plugins: pm, settings, subscriptions }): State<PluginSettingsCtx>,
 ) -> Response {
     // Guard: refuse to uninstall a plugin that currently subscribes to
     // `auth.verification_code` while `login_method=verification_code`. Removing

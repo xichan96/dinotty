@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use axum::{extract::FromRef, routing::post, Router};
 
-use crate::notification::NotificationBroadcast;
+use crate::context::NotificationCtx;
 use crate::session::SessionManager;
 
 use super::emit_event;
@@ -18,7 +18,7 @@ pub fn router<S>() -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
     Arc<SessionManager>: FromRef<S>,
-    (Arc<NotificationBroadcast>, Arc<SessionManager>): FromRef<S>,
+    NotificationCtx: FromRef<S>,
 {
     Router::new()
         .route("/api/notify", post(crate::notification::post_notify))

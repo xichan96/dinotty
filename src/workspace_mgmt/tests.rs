@@ -438,7 +438,11 @@ mod delete_workspace_route {
 
         let app = Router::new()
             .route("/api/workspaces/:id", delete(super::delete_workspace))
-            .with_state((workspaces, settings, Arc::clone(&manager)));
+            .with_state(crate::context::WorkspacesSettingsCtx {
+                workspaces,
+                settings,
+                manager: Arc::clone(&manager),
+            });
         let response = app
             .oneshot(
                 Request::builder()

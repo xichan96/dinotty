@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::{
@@ -11,10 +11,9 @@ use axum::{
 };
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
-use crate::session::SessionManager;
-
+use super::config_dir;
 use super::io::load_settings;
-use super::{config_dir, SettingsState};
+use crate::context::SessionCtx;
 
 #[must_use]
 pub fn log_dir() -> PathBuf {
@@ -125,10 +124,8 @@ pub fn init_stderr_logging() -> Option<tracing_appender::non_blocking::WorkerGua
     clippy::expect_used,
     reason = "status, headers and body are all statically known to be valid"
 )]
-pub async fn get_log(
-    State(state): State<(Arc<SessionManager>, SettingsState)>,
-) -> impl IntoResponse {
-    let settings = state.1.read().await;
+pub async fn get_log(State(state): State<SessionCtx>) -> impl IntoResponse {
+    let settings = state.settings.read().await;
     if !settings.log.enabled {
         return Response::builder()
             .status(StatusCode::OK)

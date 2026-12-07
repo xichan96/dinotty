@@ -5,8 +5,8 @@
 use dinotty_server::{
     agent,
     api::{clipboard, shells},
-    audit, auth, events, history, lsp, mcp, mission_control, monitor, notification, openapi,
-    plugin, proxy, session, settings, tabs, templates, token, update_check, workspace,
+    audit, auth, context, events, history, lsp, mcp, mission_control, monitor, notification,
+    openapi, plugin, proxy, session, settings, tabs, templates, token, update_check, workspace,
     workspace_mgmt, ws,
 };
 

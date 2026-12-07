@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
 use axum::{
@@ -12,8 +11,7 @@ use axum::{
 };
 use axum_extra::extract::Multipart;
 
-use crate::session::SessionManager;
-use crate::settings::{default_upload_dir, Settings, SettingsState};
+use crate::settings::{default_upload_dir, Settings};
 
 use super::remote;
 use super::types::{
@@ -21,6 +19,7 @@ use super::types::{
     UploadQuery,
 };
 use super::util::{normalize_join, path_contains_parent_dir, path_must_be_under, try_res, ws_err};
+use crate::context::SessionCtx;
 
 const UPLOAD_MARKER: &str = ".dinotty-uploads";
 pub(crate) const INSUFFICIENT_STORAGE: &str = "Not enough disk space to store the upload.";
@@ -330,7 +329,7 @@ pub(crate) fn unique_path(dir: &Path, base: &str) -> PathBuf {
 
 #[allow(clippy::too_many_lines)]
 pub async fn workspace_upload(
-    State((manager, settings_state)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings: settings_state }): State<SessionCtx>,
     Query(q): Query<UploadQuery>,
     mut multipart: Multipart,
 ) -> Response {
@@ -479,7 +478,7 @@ pub async fn workspace_upload(
 
 #[allow(clippy::too_many_lines)]
 pub async fn workspace_uploads(
-    State((_manager, settings_state)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager: _manager, settings: settings_state }): State<SessionCtx>,
     mut multipart: Multipart,
 ) -> Response {
     let settings = settings_state.read().await.clone();
@@ -605,7 +604,7 @@ pub async fn workspace_uploads(
 }
 
 pub async fn uploads_status(
-    State((_manager, settings_state)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager: _manager, settings: settings_state }): State<SessionCtx>,
 ) -> Response {
     let settings = settings_state.read().await.clone();
     let base = match tokio::task::spawn_blocking(move || prepare_upload_base(&settings)).await {
@@ -636,7 +635,7 @@ pub async fn uploads_default_dir() -> Response {
 }
 
 pub async fn uploads_clear(
-    State((_manager, settings_state)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager: _manager, settings: settings_state }): State<SessionCtx>,
 ) -> Response {
     let settings = settings_state.read().await.clone();
     let base = match tokio::task::spawn_blocking(move || prepare_upload_base(&settings)).await {
@@ -668,7 +667,7 @@ pub async fn uploads_clear(
 }
 
 pub async fn uploads_adopt(
-    State((_manager, settings_state)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager: _manager, settings: settings_state }): State<SessionCtx>,
 ) -> Response {
     let settings = settings_state.read().await.clone();
     let base = match tokio::task::spawn_blocking(move || prepare_upload_base(&settings)).await {

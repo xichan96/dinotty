@@ -505,6 +505,27 @@ workspace_mgmt 的 13 处手拼错误体改为 `AppError`：路径为空、非�
 
 `workspace/upload.rs` 的 44 处改为 `ws_err`：上传目录校验（`upload_dir_unavailable`、`upload_dir_empty`、`upload_dir_invalid`、`upload_dir_not_managed`）、文件名（`invalid_filename`、`upload_name_exhausted`）、大小（`file_too_large`、`insufficient_storage`）、IO（`io_failed`）以及请求参数（`unsupported_parameter`、`invalid_path`）。消息与状态不变。`json_err(` 基线 113 → 69。
 
+### 2026-12-07 · A1：tuple extractor 换成具名上下文
+
+`State<(A, B)>` 全部改为具名上下文，两个宿主只为上下文实现 `FromRef<AppState>`：
+
+| 上下文 | 字段 | 使用处 |
+| --- | --- | --- |
+| `SessionCtx` | manager, settings | workspace 上传/OpenAPI/settings/tabs/ssh 等 18 处 |
+| `WorkspacesCtx` | workspaces, manager | workspace_mgmt、tab 工作区分配 |
+| `WorkspacesSettingsCtx` | workspaces, settings, manager | workspace 删除/更新 |
+| `PluginCtx` | plugins, subscriptions | 事件订阅 |
+| `PluginSettingsCtx` | plugins, settings, subscriptions | 卸载插件的登录方式守卫 |
+| `PluginSessionCtx` | plugins, manager | 托管插件进程 |
+| `TemplateApplyCtx` | plugins, manager, workspaces | 应用模板 |
+| `SyncCtx` | manager, workspaces, settings | `/ws/sync` |
+| `NotificationCtx` | notifier, manager | `/api/notify` |
+| `FileWatchCtx` | manager, watcher | `/ws/watch` |
+
+handler 用模式解构（`State(SessionCtx { manager, settings })`），函数体基本不动。域 builder 的 `FromRef` 约束同步改为上下文；测试里原先的 tuple state 改为上下文构造。`SessionCtx` 另外实现了单字段 `FromRef`，这样以它为 state 的测试 router 仍能提取 `SettingsState`。
+
+验收：`impl FromRef<AppState> for (` 为 0，`State<(` 为 0，clippy 干净；Rust 1235 通过。
+
 ### 2026-12-07 · workspace 核心的 `json_err` 改为带错误码
 
 `json_err` 已经返回统一信封，但 code 只是按状态码派生（`bad_request`、`not_found`……），客户端无法区分“路径越界”“不是目录”“已存在”。这一片处理 workspace 域的核心两文件：

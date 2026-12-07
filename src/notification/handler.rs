@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use axum::{
     extract::{rejection::JsonRejection, State},
     http::StatusCode,
@@ -9,13 +7,12 @@ use axum::{
 
 use crate::attention::ProducerOutcome;
 use crate::error::AppError;
-use crate::session::SessionManager;
 
-use super::broadcast::NotificationBroadcast;
 use super::types::{NotifyRequest, ProducerProcessResult};
+use crate::context::NotificationCtx;
 
 pub async fn post_notify(
-    State((notifier, manager)): State<(Arc<NotificationBroadcast>, Arc<SessionManager>)>,
+    State(NotificationCtx { notifier, manager }): State<NotificationCtx>,
     payload: Result<Json<NotifyRequest>, JsonRejection>,
 ) -> Response {
     let Ok(Json(req)) = payload else {

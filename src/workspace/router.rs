@@ -12,8 +12,8 @@ use axum::{
     Router,
 };
 
+use crate::context::SessionCtx;
 use crate::session::SessionManager;
-use crate::settings::SettingsState;
 
 use super::{
     uploads_adopt, uploads_clear, uploads_default_dir, uploads_status, workspace_create_entry,
@@ -30,7 +30,7 @@ pub fn router<S>() -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
     Arc<SessionManager>: FromRef<S>,
-    (Arc<SessionManager>, SettingsState): FromRef<S>,
+    SessionCtx: FromRef<S>,
 {
     Router::new()
         .route("/api/workspace/resolve", get(workspace_resolve))

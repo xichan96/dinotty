@@ -9,8 +9,8 @@ use axum::{
 use serde::Deserialize;
 use tokio::sync::RwLock;
 
+use crate::context::SessionCtx;
 use crate::error::AppError;
-use crate::session::SessionManager;
 use crate::settings::Settings;
 
 type SettingsState = Arc<RwLock<Settings>>;
@@ -20,7 +20,7 @@ type SettingsState = Arc<RwLock<Settings>>;
 pub fn router<S>() -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
-    (Arc<SessionManager>, SettingsState): FromRef<S>,
+    SessionCtx: FromRef<S>,
 {
     Router::new()
         .route("/api/input", post(crate::ws::post_input))
@@ -43,7 +43,7 @@ async fn check_open_api(settings: &SettingsState) -> Result<(), AppError> {
 // ─── GET /api/sessions ───
 
 pub async fn list_sessions(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
 ) -> impl IntoResponse {
     if let Err(e) = check_open_api(&settings).await {
         return e.into_response();
@@ -97,7 +97,7 @@ fn default_format() -> String {
 }
 
 pub async fn get_screen(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Path(pane_id): Path<String>,
     Query(q): Query<FormatQuery>,
 ) -> impl IntoResponse {
@@ -132,7 +132,7 @@ pub struct ScrollbackQuery {
 }
 
 pub async fn get_scrollback(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Path(pane_id): Path<String>,
     Query(q): Query<ScrollbackQuery>,
 ) -> impl IntoResponse {
@@ -175,7 +175,7 @@ pub struct InputRequest {
 }
 
 pub async fn session_input(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Path(pane_id): Path<String>,
     Json(req): Json<InputRequest>,
 ) -> impl IntoResponse {
@@ -203,7 +203,7 @@ pub struct ResizeRequest {
 }
 
 pub async fn session_resize(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Path(pane_id): Path<String>,
     Json(req): Json<ResizeRequest>,
 ) -> impl IntoResponse {
@@ -230,6 +230,7 @@ pub async fn session_resize(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::session::SessionManager;
 
     fn tab_of(body: &serde_json::Value, pane_id: &str) -> serde_json::Value {
         body["sessions"]
@@ -244,7 +245,8 @@ mod tests {
     async fn list(manager: Arc<SessionManager>) -> serde_json::Value {
         let mut config = Settings::default();
         config.open_api.enabled = true;
-        let response = list_sessions(State((manager, Arc::new(tokio::sync::RwLock::new(config)))))
+        let settings = Arc::new(tokio::sync::RwLock::new(config));
+        let response = list_sessions(State(crate::context::SessionCtx { manager, settings }))
             .await
             .into_response();
         let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.expect("a body");

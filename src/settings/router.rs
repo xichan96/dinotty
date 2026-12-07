@@ -8,15 +8,13 @@
 //! The builder is generic over the host state type; each host satisfies the
 //! `FromRef` bound with its own `AppState`.
 
-use std::sync::Arc;
-
 use axum::{
     extract::FromRef,
     routing::{delete, get, post},
     Router,
 };
 
-use crate::session::SessionManager;
+use crate::context::SessionCtx;
 
 use super::{
     delete_locale, delete_theme, fetch_locale, get_background, get_locale_registry, get_locales,
@@ -29,7 +27,7 @@ use super::{
 pub fn router<S>() -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
-    (Arc<SessionManager>, SettingsState): FromRef<S>,
+    SessionCtx: FromRef<S>,
     SettingsState: FromRef<S>,
 {
     Router::new()

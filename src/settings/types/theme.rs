@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct ThemeConfig {
     #[serde(default = "default_preset")]
@@ -18,6 +20,8 @@ impl Default for ThemeConfig {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct CustomColors {
     pub foreground: Option<String>,
@@ -26,14 +30,19 @@ pub struct CustomColors {
     pub ansi: Option<Vec<Option<String>>>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct ThemeColors {
     pub foreground: String,
     pub background: String,
     pub cursor: String,
+    #[cfg_attr(feature = "typegen", ts(as = "Vec<String>"))]
     pub ansi: [String; 16],
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct SavedTheme {
     pub uuid: String,
@@ -41,6 +50,8 @@ pub struct SavedTheme {
     pub colors: ThemeColors,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct BackgroundConfig {
     #[serde(default = "default_mode")]

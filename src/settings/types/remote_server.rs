@@ -8,6 +8,8 @@ use super::ssh::SensitiveString;
 /// relay prefix (`/__srv/<id>/…`) addresses. `url` is normalized to an origin
 /// (no `user:pass@`, no `ws://`, no path) - see the relay gate in
 /// `crate::proxy::relay`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct RemoteServer {
     pub id: String,
@@ -53,6 +55,7 @@ pub struct RemoteServer {
     /// credential instead of destroying it - and it is pinned by
     /// `explicit_null_means_keep_not_clear` below.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub token: Option<SensitiveString>,
     #[serde(default)]
     pub group: Option<String>,

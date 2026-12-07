@@ -514,6 +514,18 @@ D1 的尾巴：模板与 workspace 的 REST 响应改为 Rust 导出结构体，
 **workspace**：`DirEntry`、`ListResponse`、`MetaResponse`、`ResolveResponse`、`ResolveAbsResponse`、`PreviewTokenResponse`、`SearchMatch`、`SearchResponse`、上传的三个响应都导出；`u64` 的 `size` 标成 `number`。前端 `TreeRows` 的 `DirEntry`、`FileViewer` 的 `ViewerMeta`、`uploads.ts` 改为派生。
 
 类型化暴露并修掉一处真实漂移：`useCursorPicker` 把服务器的 snake_case 搜索结果（`file_path`、`line_text`）直接当 camelCase 用，翻页选择器实际拿不到字段；现在显式映射，并顺带把它的裸读 `j.error` 改成 `errorDetail()`。
+### 2026-12-07 · REST 响应类型：settings
+
+`Settings` 及其 35 个嵌套类型改为导出到 TypeScript。处理了几个特殊形状：
+
+- `SensitiveString` 与 `MobileInputMode` 的 serde 都是自定义字符串，用 `ts(as = "String")` 让生成物与 wire 一致；`ThemeColors.ansi`（`[String; 16]`）用 `ts(as = "Vec<String>")`。
+- `#[serde(skip)]` 的 `auth_token`、三个只读的旧版迁移字段用 `ts(skip)`；`client_settings_version` 是 PUT-only，标成可选。
+- 所有 `u64` 字段（上传上限、会话 TTL、锁定秒数、`visited_at` 等）标 `ts(type = "number")`，避免 `bigint`。
+- `skip_serializing_if` 的 `RemoteServer.token`、`ActionKey.auto_enter` 标 `ts(optional)`。
+
+前端 `useSettings.ts` 的 `SettingsData` 改为 `Omit<Settings, …> & { … }`：只覆盖客户端真正更窄或只属于 UI 的部分——`ActionKey` 家族（带 `icon`）、`KeyBinding`（修饰键可选）、`preview_open_modes`、`preview.toolbar_items` 的 id 联合、`theme.custom`、`text.cursor_style`、`auth.login_method`、`plugin_prefs.open_modes`、`notification` 的声音来源联合，以及只在内存里的 `auth_token`。其余（bookmarks、monitor、log、openapi、mcp、ssh、custom_themes）直接来自生成物。
+
+类型的收紧暴露了两处连带修正：默认 settings 字面量补上生成物要求为 `T | null` 的字段（原先靠本地可选字段省略）；`pluginMonitor.isVisible` 的 `userConfig` 接受 `boolean | undefined`（服务端把未设置的键序列化为 `null`/缺省）。
 
 ### 2026-12-07 · A1：tuple extractor 换成具名上下文
 

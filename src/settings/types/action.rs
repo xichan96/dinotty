@@ -1,5 +1,7 @@
 use serde::{ser::SerializeMap, Deserialize, Serialize};
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct ActionKey {
     #[serde(default)]
@@ -21,6 +23,7 @@ pub struct ActionKey {
     #[serde(default)]
     pub special: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub auto_enter: Option<bool>,
     #[serde(default)]
     pub grow: Option<f64>,
@@ -68,6 +71,8 @@ impl Serialize for ActionKey {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct ActionBottomCluster {
     #[serde(default)]
@@ -78,6 +83,8 @@ pub struct ActionBottomCluster {
     pub enter_width: Option<f64>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct ActionKeyboardConfig {
     pub rows: Vec<Vec<ActionKey>>,
@@ -85,6 +92,8 @@ pub struct ActionKeyboardConfig {
     pub bottom: Option<ActionBottomCluster>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct SystemKeyboardConfig {
     #[serde(default)]

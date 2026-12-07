@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use super::default_true;
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct NotificationConfig {
     #[serde(default = "default_true")]
@@ -43,6 +45,8 @@ impl Default for NotificationConfig {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct BellNotificationConfig {
     #[serde(default = "default_true")]
@@ -65,6 +69,8 @@ impl Default for BellNotificationConfig {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct CommandCompleteConfig {
     #[serde(default)]
@@ -83,6 +89,8 @@ impl Default for CommandCompleteConfig {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct KeywordRule {
     pub pattern: String,
@@ -91,6 +99,8 @@ pub struct KeywordRule {
     pub case_sensitive: bool,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct NotificationChannels {
@@ -110,6 +120,8 @@ impl Default for NotificationChannels {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct NotificationSounds {
     #[serde(default = "default_info_sound")]
@@ -152,6 +164,8 @@ pub(crate) fn default_urgent_sound() -> SoundConfig {
     SoundConfig { source: "builtin".into(), value: "alarm".into(), volume: 1.0 }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct SoundConfig {
     #[serde(default = "default_source")]
@@ -169,6 +183,8 @@ pub(crate) fn default_volume() -> f32 {
     0.7
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "snake_case")]
 pub enum NotificationType {
@@ -179,6 +195,8 @@ pub enum NotificationType {
     Urgent,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct NotificationHook {
     #[serde(default = "default_true")]

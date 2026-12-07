@@ -12,6 +12,7 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use tracing::error;
 
+use crate::error::AppError;
 use crate::session::{SessionManager, SyncMsg};
 use crate::settings::{self, SettingsState};
 
@@ -310,11 +311,7 @@ pub async fn create_workspace(
         // Remote workspace: accept path as-is (remote path), skip local validation
         let path = req.path.trim().to_string();
         if path.is_empty() {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "error": "path cannot be empty" })),
-            )
-                .into_response();
+            return AppError::bad_request("path_empty", "path cannot be empty").into_response();
         }
         let name = req.name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| derive_name(&path));
         (path, name)
@@ -323,8 +320,7 @@ pub async fn create_workspace(
         let canonical = match validate_workspace_path(&req.path) {
             Ok(p) => p,
             Err(e) => {
-                return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e })))
-                    .into_response();
+                return AppError::bad_request("invalid_workspace_path", e).into_response();
             }
         };
         let path_str = canonical.to_string_lossy().to_string();
@@ -337,11 +333,11 @@ pub async fn create_workspace(
 
     // Duplicate check: same path AND same connection_id
     if ws.iter().any(|w| w.path == path_str && w.connection_id == req.connection_id) {
-        return (
-            StatusCode::CONFLICT,
-            Json(serde_json::json!({ "error": "workspace with this path already exists" })),
+        return AppError::conflict(
+            "workspace_path_exists",
+            "workspace with this path already exists",
         )
-            .into_response();
+        .into_response();
     }
 
     #[allow(clippy::cast_possible_truncation)]
@@ -378,11 +374,7 @@ pub async fn update_workspace(
     let mut ws = state.write().await;
     let idx = ws.iter().position(|w| w.id == id);
     let Some(idx) = idx else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "workspace not found" })),
-        )
-            .into_response();
+        return AppError::not_found("workspace_not_found", "workspace not found").into_response();
     };
 
     // Update connection_id if provided
@@ -396,11 +388,7 @@ pub async fn update_workspace(
             // Remote workspace: accept path as-is
             let path = new_path.trim().to_string();
             if path.is_empty() {
-                return (
-                    StatusCode::BAD_REQUEST,
-                    Json(serde_json::json!({ "error": "path cannot be empty" })),
-                )
-                    .into_response();
+                return AppError::bad_request("path_empty", "path cannot be empty").into_response();
             }
             // Duplicate check (excluding self)
             let conn_id = ws[idx].connection_id.clone();
@@ -409,11 +397,11 @@ pub async fn update_workspace(
                 .enumerate()
                 .any(|(i, w)| i != idx && w.path == path && w.connection_id == conn_id)
             {
-                return (
-                    StatusCode::CONFLICT,
-                    Json(serde_json::json!({ "error": "workspace with this path already exists" })),
+                return AppError::conflict(
+                    "workspace_path_exists",
+                    "workspace with this path already exists",
                 )
-                    .into_response();
+                .into_response();
             }
             ws[idx].path = path;
         } else {
@@ -421,18 +409,17 @@ pub async fn update_workspace(
             let canonical = match validate_workspace_path(new_path) {
                 Ok(p) => p,
                 Err(e) => {
-                    return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e })))
-                        .into_response();
+                    return AppError::bad_request("invalid_workspace_path", e).into_response();
                 }
             };
             let path_str = canonical.to_string_lossy().to_string();
             // Duplicate check (excluding self)
             if ws.iter().enumerate().any(|(i, w)| i != idx && w.path == path_str) {
-                return (
-                    StatusCode::CONFLICT,
-                    Json(serde_json::json!({ "error": "workspace with this path already exists" })),
+                return AppError::conflict(
+                    "workspace_path_exists",
+                    "workspace with this path already exists",
                 )
-                    .into_response();
+                .into_response();
             }
             ws[idx].path = path_str;
         }
@@ -473,11 +460,7 @@ pub async fn delete_workspace(
     let mut ws = state.write().await;
     let idx = ws.iter().position(|w| w.id == id);
     let Some(idx) = idx else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "workspace not found" })),
-        )
-            .into_response();
+        return AppError::not_found("workspace_not_found", "workspace not found").into_response();
     };
 
     ws.remove(idx);
@@ -557,11 +540,11 @@ pub async fn reorder_workspaces(
     // Validate all ids exist
     for id in &req.ids {
         if !ws.iter().any(|w| &w.id == id) {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "error": format!("workspace not found: {id}") })),
+            return AppError::bad_request(
+                "workspace_not_found",
+                format!("workspace not found: {id}"),
             )
-                .into_response();
+            .into_response();
         }
     }
 
@@ -602,8 +585,7 @@ pub async fn list_dirs(
     };
 
     if !path.is_dir() {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": "not a directory" })))
-            .into_response();
+        return AppError::bad_request("not_a_directory", "not a directory").into_response();
     }
 
     let result = tokio::task::spawn_blocking(move || {
@@ -630,12 +612,8 @@ pub async fn list_dirs(
             "dirs": entries
         }))
         .into_response(),
-        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e })))
-            .into_response(),
-        Err(e) => {
-            (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() })))
-                .into_response()
-        }
+        Ok(Err(e)) => AppError::internal("list_dirs_failed", e).into_response(),
+        Err(e) => AppError::internal("list_dirs_failed", e.to_string()).into_response(),
     }
 }
 

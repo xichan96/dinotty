@@ -245,15 +245,31 @@ pub async fn open_viewer_handler(
         return viewer_error_response(error);
     }
     match present_file_viewer(&manager, &target) {
-        Ok(delivery) => Json(serde_json::json!({
-            "ok": true,
-            "request_id": delivery.request_id,
-            "pane_id": target.pane_id,
-            "path": target.rel_path,
-            "title": target.title,
-            "delivered_clients": delivery.delivered_clients,
-        }))
+        Ok(delivery) => Json(FileViewerDeliveryResponse {
+            ok: true,
+            request_id: delivery.request_id,
+            pane_id: target.pane_id,
+            path: target.rel_path,
+            title: Some(target.title),
+            delivered_clients: delivery.delivered_clients,
+        })
         .into_response(),
         Err(error) => viewer_error_response(error),
     }
+}
+
+/// Response of `POST /api/workspace/file-viewer`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct FileViewerDeliveryResponse {
+    pub ok: bool,
+    pub request_id: String,
+    pub pane_id: String,
+    pub path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub title: Option<String>,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
+    pub delivered_clients: usize,
 }

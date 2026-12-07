@@ -548,7 +548,7 @@ pub async fn deactivate_workspace(
 
     manager.broadcast_sync(&SyncMsg::WorkspaceActivated { id: None });
 
-    Json(serde_json::json!({ "ok": true }))
+    Json(crate::api::types::OkResponse { ok: true })
 }
 
 pub async fn reorder_workspaces(

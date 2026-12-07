@@ -17,8 +17,8 @@ use crate::session::Session;
 use crate::workspace::upload::upload_cap_label_bytes;
 use crate::workspace::{
     detect_language, media_kind, office_kind, skip_text_preview, truncate_utf8_prefix, ws_err,
-    DirEntry, ListResponse, MetaResponse, PanePathQuery, ResolveResponse, WorkspaceListQuery,
-    MAX_DOWNLOAD, MAX_TEXT_PREVIEW,
+    DirEntry, ListResponse, MetaResponse, OkRelResponse, PanePathQuery, RelResponse,
+    ResolveResponse, WorkspaceListQuery, MAX_DOWNLOAD, MAX_TEXT_PREVIEW,
 };
 use exec::{list_via_ssh_exec, read_via_ssh_exec};
 use path::{normalize_remote_join, resolve_remote_rel, resolve_remote_terminal_path};
@@ -310,7 +310,7 @@ pub async fn remote_put_file(session: Arc<Session>, q: PanePathQuery, content: S
         }
         Err(e) => return sftp_err(e),
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 // ── create entry ──────────────────────────────────────────────────────────
@@ -355,7 +355,7 @@ pub async fn remote_create_entry(
         }
     }
     let rel = dest.trim_start_matches('/');
-    Json(serde_json::json!({ "rel": rel })).into_response()
+    Json(RelResponse { rel: rel.to_string() }).into_response()
 }
 
 // ── delete ────────────────────────────────────────────────────────────────
@@ -393,7 +393,7 @@ pub async fn remote_delete(session: Arc<Session>, q: PanePathQuery) -> Response 
             "not a file or directory",
         );
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 // ── rename ────────────────────────────────────────────────────────────────
@@ -422,7 +422,7 @@ pub async fn remote_rename(session: Arc<Session>, q: PanePathQuery, new_name: St
         return sftp_err(e);
     }
     let rel = dest.trim_start_matches('/');
-    Json(serde_json::json!({ "ok": true, "rel": rel })).into_response()
+    Json(OkRelResponse { ok: true, rel: rel.to_string() }).into_response()
 }
 
 // ── move ──────────────────────────────────────────────────────────────────
@@ -457,7 +457,7 @@ pub async fn remote_move(session: Arc<Session>, q: PanePathQuery, dest_dir: Stri
         return sftp_err(e);
     }
     let rel = dest.trim_start_matches('/');
-    Json(serde_json::json!({ "ok": true, "rel": rel })).into_response()
+    Json(OkRelResponse { ok: true, rel: rel.to_string() }).into_response()
 }
 
 // ── resolve ───────────────────────────────────────────────────────────────

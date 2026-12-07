@@ -549,6 +549,15 @@ D 类收尾第三片：
 
 wire 形状不变。
 
+### 2026-12-08 · REST 响应类型：插件工作区 / 存储 / 进程与远程镜像
+
+D 类收尾第四片：
+
+- 插件：`PluginDirEntry`/`PluginReadDirResponse`、`PluginReadFileResponse`、`StorageKeysResponse`/`StorageValueResponse`、`ProcessStartResponse`；`ProcessInfo`/`ProcessState` 导出；订阅接口用共享 `OkResponse`。
+- workspace：新增 `RelResponse`、`OkRelResponse`、`WorkspaceCwdResponse` 与 `FileViewerDeliveryResponse`；本地与 SSH 远程镜像共用这几个类型；git 的三个 `{"ok":true}` 用 `OkResponse`。
+
+wire 形状不变。
+
 ### 2026-12-07 · REST 响应类型：settings
 
 `Settings` 及其 35 个嵌套类型改为导出到 TypeScript。处理了几个特殊形状：

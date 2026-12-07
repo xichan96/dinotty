@@ -235,12 +235,12 @@ pub async fn plugin_process_start(
         },
     ));
 
-    Json(serde_json::json!({
-        "pid": pid,
-        "command": bin_path.to_string_lossy(),
-        "args": body.args,
-        "state": "running"
-    }))
+    Json(ProcessStartResponse {
+        pid,
+        command: bin_path.to_string_lossy().into_owned(),
+        args: body.args,
+        state: "running",
+    })
     .into_response()
 }
 
@@ -250,7 +250,7 @@ pub async fn plugin_process_list(
     State(pm): State<PluginManagerState>,
 ) -> Response {
     let Some(proc_map) = pm.processes.get(&id) else {
-        return Json(serde_json::json!([])).into_response();
+        return Json(Vec::<ProcessInfo>::new()).into_response();
     };
     let list: Vec<ProcessInfo> = proc_map.iter().map(|e| e.value().info.clone()).collect();
     Json(list).into_response()
@@ -406,4 +406,15 @@ mod tests {
         stop_waiter.unwrap().send(()).unwrap();
         stopped.await.unwrap();
     }
+}
+
+/// Response of `POST /api/plugins/:id/process/start`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct ProcessStartResponse {
+    pub pid: u32,
+    pub command: String,
+    pub args: Vec<String>,
+    pub state: &'static str,
 }

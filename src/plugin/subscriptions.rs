@@ -102,7 +102,7 @@ pub async fn subscribe(
         return AppError::bad_request("event_name_required", "event_name required").into_response();
     }
     registry.subscribe(&plugin_id, &body.event_name);
-    (StatusCode::OK, Json(serde_json::json!({"ok": true}))).into_response()
+    (StatusCode::OK, Json(crate::api::types::OkResponse { ok: true })).into_response()
 }
 
 pub async fn unsubscribe(
@@ -111,7 +111,7 @@ pub async fn unsubscribe(
     Json(body): Json<SubscribeBody>,
 ) -> impl IntoResponse {
     registry.unsubscribe(&plugin_id, &body.event_name);
-    (StatusCode::OK, Json(serde_json::json!({"ok": true})))
+    (StatusCode::OK, Json(crate::api::types::OkResponse { ok: true }))
 }
 
 pub async fn has_subscriber(

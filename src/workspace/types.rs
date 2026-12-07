@@ -260,3 +260,31 @@ pub struct RenameBody {
 pub struct MoveBody {
     pub dest: String,
 }
+
+/// Response of a route that answers with a workspace-relative path.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct RelResponse {
+    pub rel: String,
+}
+
+/// Response of a mutation that succeeded and names the resulting path.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct OkRelResponse {
+    pub ok: bool,
+    pub rel: String,
+}
+
+/// Response of `GET /api/workspace/cwd`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct WorkspaceCwdResponse {
+    pub cwd: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub uri: Option<String>,
+}

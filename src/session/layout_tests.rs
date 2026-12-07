@@ -286,31 +286,6 @@ fn collect_terminal_leaf_pane_ids_legacy_no_kind_defaults_terminal() {
     assert_eq!(ids, vec!["p1", "p2"]);
 }
 
-// ── ensure_leaf_kind ──────────────────────────────────────────
-
-#[test]
-fn ensure_leaf_kind_adds_terminal_when_absent() {
-    let layout = leaf("p1");
-    let result = ensure_leaf_kind(layout);
-    assert_eq!(result.get("kind").unwrap(), "terminal");
-}
-
-#[test]
-fn ensure_leaf_kind_preserves_existing_kind() {
-    let layout = leaf_with_kind("p1", "plugin");
-    let result = ensure_leaf_kind(layout);
-    assert_eq!(result.get("kind").unwrap(), "plugin");
-}
-
-#[test]
-fn ensure_leaf_kind_recurses_split_children() {
-    let layout = split("horizontal", vec![leaf("p1"), leaf_with_kind("p2", "plugin")]);
-    let result = ensure_leaf_kind(layout);
-    let children = result.get("children").unwrap().as_array().unwrap();
-    assert_eq!(children[0].get("kind").unwrap(), "terminal");
-    assert_eq!(children[1].get("kind").unwrap(), "plugin");
-}
-
 // ── insert_subtree_into_layout ────────────────────────────────
 
 #[test]

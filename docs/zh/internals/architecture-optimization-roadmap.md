@@ -557,6 +557,11 @@ D 类收尾第四片：
 - workspace：新增 `RelResponse`、`OkRelResponse`、`WorkspaceCwdResponse` 与 `FileViewerDeliveryResponse`；本地与 SSH 远程镜像共用这几个类型；git 的三个 `{"ok":true}` 用 `OkResponse`。
 
 wire 形状不变。
+### 2026-12-08 · C2 第 6 步清理：删除 `ensure_leaf_kind`
+
+`ensure_leaf_kind` 已无生产调用方（布局在写入与快照恢复时都已归一化），连同三条测试和 `session::` 的 re-export 一并删除。
+
+第 6 步的前端部分（`normalizeDirection` / `ensureSplitId`）**暂不删除**：wire 类型仍允许分屏缺少 `id`（旧 localStorage / 旧快照），前端需要一个发布周期的只读兜底；等确认旧数据窗口过去后再删。第 5 步后半（消息里的 `layout` 强类型）仍受 `Unparsed` 旧布局约束，留待单独设计——消息必须能携带服务端原样保存的未知节点布局。
 
 ### 2026-12-07 · REST 响应类型：settings
 

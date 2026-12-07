@@ -88,6 +88,27 @@ impl SessionSnapshotStore {
         self.base_dir.join(SNAPSHOT_FILENAME)
     }
 
+    /// Bring an older snapshot up to the current version.
+    ///
+    /// The layout field already migrates itself: [`StoredTabLayout`] parses
+    /// both typed and legacy JSON, so v0/v1 files need no field rewrite — only
+    /// the version stamp is lifted. A file from a *newer* build is refused
+    /// rather than guessed at, because writing our older shape over it would
+    /// lose data the newer build may rely on.
+    fn migrate_snapshot(mut snapshot: SessionSnapshot) -> Option<SessionSnapshot> {
+        if snapshot.version > SNAPSHOT_VERSION {
+            warn!(
+                "session snapshot version {} is newer than {}; not loading it",
+                snapshot.version, SNAPSHOT_VERSION
+            );
+            return None;
+        }
+        if snapshot.version < SNAPSHOT_VERSION {
+            snapshot.version = SNAPSHOT_VERSION;
+        }
+        Some(snapshot)
+    }
+
     /// Load the snapshot. Returns an empty default if the file does not exist
     /// or is corrupt (corrupt files are removed so the next save can write fresh).
     #[must_use]
@@ -104,7 +125,21 @@ impl SessionSnapshotStore {
             }
         };
         match serde_json::from_slice::<SessionSnapshot>(&bytes) {
-            Ok(s) => s,
+            Ok(snapshot) => {
+                if let Some(migrated) = Self::migrate_snapshot(snapshot) {
+                    migrated
+                } else {
+                    // A newer build wrote this. Isolate it for that build rather
+                    // than overwriting it with our older shape.
+                    if let Some(target) = quarantine_corrupt(&path) {
+                        warn!(
+                            "session snapshot from a newer build, isolated as {}",
+                            target.display()
+                        );
+                    }
+                    SessionSnapshot::default()
+                }
+            }
             Err(e) => {
                 if let Some(target) = quarantine_corrupt(&path) {
                     warn!("session snapshot corrupt ({}), isolated as {}", e, target.display());
@@ -385,6 +420,56 @@ mod tests {
             panic!("expected leaf");
         };
         assert_eq!(leaf.kind, Some(crate::session::PaneKind::Terminal));
+    }
+
+    #[test]
+    fn a_v1_file_loads_as_the_current_version() {
+        let store = fresh_store();
+        let v1 = serde_json::json!({
+            "version": 1,
+            "saved_at": 1,
+            "active_pane_id": "p1",
+            "tab_order": ["t1"],
+            "tabs": [{
+                "tab_id": "t1",
+                "pane_id": "p1",
+                "layout": {"type": "leaf", "paneId": "p1", "title": "Terminal"},
+                "active_pane_id": "p1"
+            }]
+        });
+        std::fs::write(store.path(), v1.to_string()).unwrap();
+
+        let loaded = store.load();
+
+        assert_eq!(loaded.version, SNAPSHOT_VERSION);
+        assert_eq!(loaded.tabs.len(), 1);
+        assert!(loaded.tabs[0].layout.parsed().is_some());
+    }
+
+    #[test]
+    fn a_newer_snapshot_is_isolated_not_read_or_overwritten() {
+        let store = fresh_store();
+        let future = serde_json::json!({
+            "version": SNAPSHOT_VERSION + 1,
+            "saved_at": 1,
+            "active_pane_id": null,
+            "tab_order": [],
+            "tabs": []
+        });
+        let path = store.path();
+        std::fs::write(&path, future.to_string()).unwrap();
+
+        let loaded = store.load();
+
+        assert!(loaded.tabs.is_empty());
+        assert!(!path.exists(), "the newer file must be moved aside, not consumed");
+        let quarantined: Vec<String> = std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.contains(".corrupt-"))
+            .collect();
+        assert_eq!(quarantined.len(), 1, "expected one quarantined file: {quarantined:?}");
     }
 
     #[test]

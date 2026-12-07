@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::session::Session;
 use crate::ssh::sftp::{clear_sftp_cache, get_or_create_sftp, ssh_exec};
-use crate::workspace::json_err;
+use crate::workspace::ws_err;
 
 /// Get SFTP session, clearing cache on error and retrying once.
 pub(super) async fn sftp(session: &Session) -> Result<Arc<SftpSession>, Response> {
@@ -14,15 +14,15 @@ pub(super) async fn sftp(session: &Session) -> Result<Arc<SftpSession>, Response
         Err(_e) => {
             clear_sftp_cache(session);
             // Retry once in case the cached session was stale
-            get_or_create_sftp(session)
-                .await
-                .map_err(|e2| json_err(StatusCode::BAD_GATEWAY, &format!("SFTP error: {e2}")))
+            get_or_create_sftp(session).await.map_err(|e2| {
+                ws_err(StatusCode::BAD_GATEWAY, "remote_io_failed", format!("SFTP error: {e2}"))
+            })
         }
     }
 }
 
 pub(super) fn sftp_err(e: impl std::fmt::Display) -> Response {
-    json_err(StatusCode::BAD_GATEWAY, &format!("SFTP: {e}"))
+    ws_err(StatusCode::BAD_GATEWAY, "remote_io_failed", format!("SFTP: {e}"))
 }
 
 /// Check if an SFTP error message indicates a permission denied error.

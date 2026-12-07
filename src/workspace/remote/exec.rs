@@ -3,7 +3,7 @@ use axum::response::Response;
 
 use crate::session::Session;
 use crate::ssh::sftp::ssh_exec;
-use crate::workspace::{json_err, DirEntry};
+use crate::workspace::{ws_err, DirEntry};
 
 /// List directory via SSH exec with sudo as fallback.
 /// Used when SFTP fails due to permission issues after user switch (e.g. `su root`).
@@ -16,13 +16,14 @@ pub(super) async fn list_via_ssh_exec(
         .map_or_else(|| "/".to_string(), |path| path.to_string_lossy().into_owned());
     // Use `sudo ls -la` to get file types and names
     let cmd = format!("sudo ls -la {}", shell_escape_path(target));
-    let (code, stdout, stderr) = ssh_exec(session, &cmd, &cwd)
-        .await
-        .map_err(|e| json_err(StatusCode::BAD_GATEWAY, &format!("SSH exec error: {e}")))?;
+    let (code, stdout, stderr) = ssh_exec(session, &cmd, &cwd).await.map_err(|e| {
+        ws_err(StatusCode::BAD_GATEWAY, "remote_exec_failed", format!("SSH exec error: {e}"))
+    })?;
     if code != 0 {
-        return Err(json_err(
+        return Err(ws_err(
             StatusCode::FORBIDDEN,
-            &format!("Permission denied (sudo exit {code}): {}", stderr.trim()),
+            "permission_denied",
+            format!("Permission denied (sudo exit {code}): {}", stderr.trim()),
         ));
     }
     let entries = parse_ls_la_entries(&stdout, target);
@@ -80,13 +81,14 @@ pub(super) async fn read_via_ssh_exec(
         .cwd_for_workspace()
         .map_or_else(|| "/".to_string(), |path| path.to_string_lossy().into_owned());
     let cmd = format!("sudo cat {}", shell_escape_path(target));
-    let (code, stdout, stderr) = ssh_exec(session, &cmd, &cwd)
-        .await
-        .map_err(|e| json_err(StatusCode::BAD_GATEWAY, &format!("SSH exec error: {e}")))?;
+    let (code, stdout, stderr) = ssh_exec(session, &cmd, &cwd).await.map_err(|e| {
+        ws_err(StatusCode::BAD_GATEWAY, "remote_exec_failed", format!("SSH exec error: {e}"))
+    })?;
     if code != 0 {
-        return Err(json_err(
+        return Err(ws_err(
             StatusCode::FORBIDDEN,
-            &format!("Permission denied (sudo exit {code}): {}", stderr.trim()),
+            "permission_denied",
+            format!("Permission denied (sudo exit {code}): {}", stderr.trim()),
         ));
     }
     Ok(stdout.into_bytes())

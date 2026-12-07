@@ -491,6 +491,16 @@ workspace_mgmt 的 13 处手拼错误体改为 `AppError`：路径为空、非�
 `lsp/ws.rs` 的 `json_error` 改用 `AppError::from_status`；语言服务器缺失的 422 从 `{"error":"lsp_server_missing","language":…,"program":…}` 改为 `error.code = lsp_server_missing`、两个字段进 `error.details`（前端不读这个响应）。文件里另外两处 `"error":` 是 LSP 的 JSON-RPC 错误对象，属于协议，不属于 HTTP 错误体，保持原样。
 
 `tests/error_contract.rs` 的 `"error":` 基线 43 → 28。
+### 2026-12-07 · 剩余 `json_err` 迁完，`json_err` 删除
+
+最后 69 处改为 `ws_err`，`json_err(` 调用点归零，函数本身删除：
+
+- `plugin/workspace.rs` 的 32 处：路径/敏感目录沿用 workspace 核心的码；IO 失败按操作区分（`listing_failed`、`read_failed`、`write_failed`、`create_failed`、`delete_failed`、`rename_failed`、`move_failed`）。
+- `workspace/remote/` 的 22 处：新增 `remote_exec_failed`、`remote_io_failed`、`permission_denied`；SFTP/SSH 的 502 保持。
+- `workspace/git.rs` 与 `git_changes.rs` 的 15 处：`path_required`、`git_failed`、`git_apply_failed`、`git_unavailable`、`unsupported_base`。
+
+`tests/error_contract.rs` 改为只守 `"error":` 字面量（基线 8：4 处协议帧 + 4 处测试字符串），`json_err(` 计数随函数一起删除。
+
 ### 2026-12-07 · workspace 上传的 `json_err` 改为带错误码
 
 `workspace/upload.rs` 的 44 处改为 `ws_err`：上传目录校验（`upload_dir_unavailable`、`upload_dir_empty`、`upload_dir_invalid`、`upload_dir_not_managed`）、文件名（`invalid_filename`、`upload_name_exhausted`）、大小（`file_too_large`、`insufficient_storage`）、IO（`io_failed`）以及请求参数（`unsupported_parameter`、`invalid_path`）。消息与状态不变。`json_err(` 基线 113 → 69。

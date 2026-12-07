@@ -529,6 +529,15 @@ D 类收尾第一片：
 - notification：新增 `NotifyAcceptedPaneResponse`（camelCase 的 `paneId`/`eventSeq`/`revision`）、`NotifyAcceptedNotifResponse`，以及带 `status` 判别字段的 `NotifyStatusResponse` 联合（conflict/retry/not_found/suppressed+reason）。
 
 wire 形状逐字不变；前端 `apiBase.ts` 的 token-configured/request-code 解析保持不变（它转成客户端的 camelCase 视图）。
+### 2026-12-08 · REST 响应类型：themes / locales / lsp
+
+D 类收尾第二片：
+
+- themes：`ThemeFile`、`RegistryTheme` 导出；新增 `ThemeInstallResponse`（安装/注册表安装）、`ThemeDeleteResponse`、`ThemeRegistryResponse`（未配置时只发 `configured`/`themes`，`url`/`schema` 可选）。
+- locales：`LocaleFile`、`RegistryPack`、`RegistryListing` 导出（`minAppVersion` 保持 camelCase）；新增 `LocaleInstallResponse`、`LocaleDeleteResponse`。
+- lsp：`GET /api/workspace/lsp/resolve` 的 `{path}` 改为 `LspResolveResponse`。
+
+wire 形状不变；前端对注册表条目仍保留运行时校验（`isRegistryEntry`），因为它们是服务端拉取的外部数据。
 
 ### 2026-12-07 · REST 响应类型：settings
 

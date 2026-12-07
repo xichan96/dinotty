@@ -28,7 +28,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::error::AppError;
@@ -149,6 +149,8 @@ pub fn is_valid_tag(tag: &str) -> bool {
 
 // `Deserialize` is here so the endpoint tests can read the response back
 // through the same shape the frontend sees.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, serde::Deserialize)]
 pub struct LocaleFile {
     /// Filename stem. The frontend prefers the manifest's own `tag` when
@@ -166,6 +168,8 @@ pub struct LocaleFile {
 /// cannot drift into different vocabularies.
 // `Serialize` so the listing is this shape, `Deserialize` so the install route
 // accepts it back.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct RegistryPack {
     /// Locale tag, and the fallback filename when the pack omits its own.
@@ -173,15 +177,18 @@ pub struct RegistryPack {
     /// Endonym shown in the picker — never translated.
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub version: Option<String>,
     /// The app version the pack was written against, same key the manifest uses.
     #[serde(default, rename = "minAppVersion", skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub min_app_version: Option<String>,
     /// Where the pack file lives.
     pub url: String,
     /// sha256 of the pack file, lowercase hex. Optional but verified when
     /// present — see [`fetch_locale`] for what it is and is not good for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub sha256: Option<String>,
 }
 
@@ -203,10 +210,13 @@ struct RegistryDocument {
 
 /// What `GET /api/locales/registry` returns: the same document, minus the
 /// entries that could not have been installed anyway.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
-struct RegistryListing {
-    schema: u32,
-    packs: Vec<RegistryPack>,
+pub struct RegistryListing {
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
+    pub schema: u32,
+    pub packs: Vec<RegistryPack>,
 }
 
 /// `GET /api/locales` — every readable, plausibly-named pack in the directory.
@@ -424,12 +434,8 @@ fn install_pack(text: &str, fallback_tag: &str) -> Response {
     }
 
     tracing::info!(tag = %pack.tag, path = %final_path.display(), "installed locale pack");
-    axum::Json(json!({
-        "tag": pack.tag,
-        "name": pack.name,
-        "count": pack.messages.len(),
-    }))
-    .into_response()
+    axum::Json(LocaleInstallResponse { tag: pack.tag, name: pack.name, count: pack.messages.len() })
+        .into_response()
 }
 
 /// `DELETE /api/locales/:tag` — remove an installed pack.
@@ -447,10 +453,10 @@ pub async fn delete_locale(Path(tag): Path<String>) -> Response {
     match std::fs::remove_file(&path) {
         Ok(()) => {
             tracing::info!(tag = %tag, "removed locale pack");
-            axum::Json(json!({ "tag": tag })).into_response()
+            axum::Json(LocaleDeleteResponse { tag }).into_response()
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            axum::Json(json!({ "tag": tag })).into_response()
+            axum::Json(LocaleDeleteResponse { tag }).into_response()
         }
         Err(e) => AppError::internal("pack_remove_failed", format!("could not remove pack: {e}"))
             .into_response(),
@@ -525,6 +531,25 @@ fn sha256_hex(bytes: &[u8]) -> String {
         let _ = write!(acc, "{byte:02x}");
         acc
     })
+}
+
+/// Response of `POST /api/locales`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct LocaleInstallResponse {
+    pub tag: String,
+    pub name: String,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
+    pub count: usize,
+}
+
+/// Response of `DELETE /api/locales/:tag`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct LocaleDeleteResponse {
+    pub tag: String,
 }
 
 /// `GET /api/locales/registry` — the packs the configured registry offers.

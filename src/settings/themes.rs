@@ -39,7 +39,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::error::AppError;
 use crate::settings::config_dir;
@@ -367,6 +367,8 @@ fn store_theme(theme: &SanitizedTheme) -> Result<PathBuf, String> {
 
 // `Deserialize` is here so the endpoint tests can read the response back
 // through the same shape the frontend sees.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, serde::Deserialize)]
 pub struct ThemeFile {
     /// Filename stem, which is also the id used by the delete route and by an
@@ -466,7 +468,9 @@ pub async fn post_theme(Query(params): Query<InstallQuery>, body: Bytes) -> Resp
     };
 
     match store_theme(&theme) {
-        Ok(_) => axum::Json(json!({ "id": theme.id, "name": theme.name })).into_response(),
+        Ok(_) => {
+            axum::Json(ThemeInstallResponse { id: theme.id, name: theme.name }).into_response()
+        }
         Err(e) => server_error("theme_save_failed", e),
     }
 }
@@ -500,7 +504,7 @@ pub async fn delete_theme(AxumPath(id): AxumPath<String>) -> Response {
     if removed {
         tracing::info!(id = %id, "removed theme");
     }
-    axum::Json(json!({ "id": id })).into_response()
+    axum::Json(ThemeDeleteResponse { id }).into_response()
 }
 
 /// The configured theme registry, if any. See [`DEFAULT_REGISTRY_URL`].
@@ -520,6 +524,8 @@ fn registry_url() -> Option<String> {
 /// `sha256` is read but never echoed: verifying it is the server's job, and
 /// handing it to a client that cannot check it would only invite the client to
 /// pretend it had.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct RegistryTheme {
@@ -527,12 +533,48 @@ pub struct RegistryTheme {
     #[serde(default)]
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub min_app_version: Option<String>,
     pub url: String,
     #[serde(default, skip_serializing)]
+    #[cfg_attr(feature = "typegen", ts(skip))]
     pub sha256: Option<String>,
+}
+
+/// Response of `POST /api/themes` and `POST /api/themes/install/:id`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct ThemeInstallResponse {
+    pub id: String,
+    pub name: String,
+}
+
+/// Response of `DELETE /api/themes/:id`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct ThemeDeleteResponse {
+    pub id: String,
+}
+
+/// Response of `GET /api/themes/registry`. With no registry configured only
+/// `configured` and `themes` are sent.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct ThemeRegistryResponse {
+    pub configured: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional, type = "number"))]
+    pub schema: Option<u32>,
+    pub themes: Vec<RegistryTheme>,
 }
 
 #[derive(Deserialize)]
@@ -602,7 +644,13 @@ fn is_offered(entry: &RegistryTheme) -> bool {
 /// error and says so.
 pub async fn get_theme_registry() -> Response {
     let Some(url) = registry_url() else {
-        return axum::Json(json!({ "configured": false, "themes": [] })).into_response();
+        return axum::Json(ThemeRegistryResponse {
+            configured: false,
+            url: None,
+            schema: None,
+            themes: Vec::new(),
+        })
+        .into_response();
     };
 
     match fetch_registry(&url).await {
@@ -619,12 +667,12 @@ pub async fn get_theme_registry() -> Response {
                     usable
                 })
                 .collect();
-            axum::Json(json!({
-                "configured": true,
-                "url": url,
-                "schema": REGISTRY_SCHEMA,
-                "themes": offered,
-            }))
+            axum::Json(ThemeRegistryResponse {
+                configured: true,
+                url: Some(url),
+                schema: Some(REGISTRY_SCHEMA),
+                themes: offered,
+            })
             .into_response()
         }
         Err(e) => bad_gateway("theme_registry_unavailable", e),
@@ -700,7 +748,9 @@ pub async fn install_registry_theme(AxumPath(id): AxumPath<String>) -> Response 
     }
 
     match store_theme(&theme) {
-        Ok(_) => axum::Json(json!({ "id": theme.id, "name": theme.name })).into_response(),
+        Ok(_) => {
+            axum::Json(ThemeInstallResponse { id: theme.id, name: theme.name }).into_response()
+        }
         Err(e) => server_error("theme_save_failed", e),
     }
 }
@@ -723,6 +773,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     /// A 16-colour palette, distinct per slot so a shifted entry is visible.
     fn palette() -> Value {

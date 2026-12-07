@@ -484,6 +484,14 @@ workspace_mgmt 的 13 处手拼错误体改为 `AppError`：路径为空、非�
 
 `tests/error_contract.rs` 的 `"error":` 基线 51 → 43。
 
+### 2026-12-07 · token 与 lsp/ws 的错误响应改用 AppError
+
+`token.rs` 的 13 处 token 管理响应（`UNAUTHORIZED`、`CAPABILITY_DENIED`、`INVALID_REQUEST`、`NOT_FOUND`、`INTERNAL_ERROR`）原本就是信封形状，只是手拼；现在改走 `AppError`，**错误码保持大写、消息逐字不变**，`tests/token_scope.rs` 的断言不需要改。
+
+`lsp/ws.rs` 的 `json_error` 改用 `AppError::from_status`；语言服务器缺失的 422 从 `{"error":"lsp_server_missing","language":…,"program":…}` 改为 `error.code = lsp_server_missing`、两个字段进 `error.details`（前端不读这个响应）。文件里另外两处 `"error":` 是 LSP 的 JSON-RPC 错误对象，属于协议，不属于 HTTP 错误体，保持原样。
+
+`tests/error_contract.rs` 的 `"error":` 基线 43 → 28。
+
 ### 2026-12-07 · settings 的错误响应改用 AppError
 
 settings 的三组路由（`remote_servers.rs`、`themes.rs`、`locales.rs`）里的 13 处手拼错误体改为 `AppError`：主题/语言包的安装、删除、校验，注册表不可达、过大、非法、schema 不支持，包的校验和与大小，远程服务器地址非法与保存失败等，HTTP 状态不变。错误码按情况区分（`invalid_theme_id`、`theme_checksum_mismatch`、`registry_unreachable`、`pack_url_private_address`、`invalid_remote_server_url` 等）。

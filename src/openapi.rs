@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use axum::{
     extract::{FromRef, Path, Query, State},
-    http::StatusCode,
     response::IntoResponse,
     routing::{get, post},
     Json, Router,
@@ -10,6 +9,7 @@ use axum::{
 use serde::Deserialize;
 use tokio::sync::RwLock;
 
+use crate::error::AppError;
 use crate::session::SessionManager;
 use crate::settings::Settings;
 
@@ -31,14 +31,12 @@ where
         .route("/api/sessions/:pane_id/resize", post(session_resize))
 }
 
-async fn check_open_api(
-    settings: &SettingsState,
-) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+async fn check_open_api(settings: &SettingsState) -> Result<(), AppError> {
     let s = settings.read().await;
     if s.open_api.enabled {
         Ok(())
     } else {
-        Err((StatusCode::FORBIDDEN, Json(serde_json::json!({ "error": "open_api is disabled" }))))
+        Err(AppError::forbidden("open_api_disabled", "open_api is disabled"))
     }
 }
 
@@ -108,8 +106,7 @@ pub async fn get_screen(
     }
 
     let Some(session) = manager.sessions.get(&pane_id) else {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "pane not found" })))
-            .into_response();
+        return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
 
     let screen = session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -144,8 +141,7 @@ pub async fn get_scrollback(
     }
 
     let Some(session) = manager.sessions.get(&pane_id) else {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "pane not found" })))
-            .into_response();
+        return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
 
     let screen = session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -188,16 +184,11 @@ pub async fn session_input(
     }
 
     let Some(session) = manager.sessions.get(&pane_id) else {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "pane not found" })))
-            .into_response();
+        return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
 
     if session.write_input_sync(req.data.as_bytes()).is_err() {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "error": "write failed" })),
-        )
-            .into_response();
+        return AppError::internal("write_failed", "write failed").into_response();
     }
 
     Json(serde_json::json!({ "ok": true })).into_response()
@@ -221,22 +212,16 @@ pub async fn session_resize(
     }
 
     let Some(session) = manager.sessions.get(&pane_id) else {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "pane not found" })))
-            .into_response();
+        return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
 
     if req.cols == 0 || req.rows == 0 {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "cols and rows must be > 0" })),
-        )
-            .into_response();
+        return AppError::bad_request("invalid_size", "cols and rows must be > 0").into_response();
     }
 
     let _resize_gate = session.resize_gate.lock().await;
     if let Err(e) = session.resize_async(req.cols, req.rows).await {
-        return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e })))
-            .into_response();
+        return AppError::internal("resize_failed", e).into_response();
     }
 
     Json(serde_json::json!({ "ok": true })).into_response()

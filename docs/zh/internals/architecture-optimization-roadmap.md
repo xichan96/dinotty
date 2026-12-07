@@ -491,6 +491,19 @@ workspace_mgmt 的 13 处手拼错误体改为 `AppError`：路径为空、非�
 `lsp/ws.rs` 的 `json_error` 改用 `AppError::from_status`；语言服务器缺失的 422 从 `{"error":"lsp_server_missing","language":…,"program":…}` 改为 `error.code = lsp_server_missing`、两个字段进 `error.details`（前端不读这个响应）。文件里另外两处 `"error":` 是 LSP 的 JSON-RPC 错误对象，属于协议，不属于 HTTP 错误体，保持原样。
 
 `tests/error_contract.rs` 的 `"error":` 基线 43 → 28。
+### 2026-12-07 · agent / clipboard / update_check / proxy / openapi 的错误响应改用 AppError
+
+五处剩余 HTTP 错误体改为 `AppError`，HTTP 状态不变：
+
+- `agent.rs` 的两个辅助函数（`error_response`、`error_response_with_headers`）不再手拼；后者改用 `with_header`，`Retry-After` 与信封都保留，同时删掉两份不再需要的 `expect` 豁免。为容纳 `AgentError` 的运行期错误码，`AppError` 的 code 从 `&'static str` 改为 `String`，构造函数与各快捷方法接受 `impl Into<String>`（现有调用点不变）。
+- `api/clipboard.rs` 的 `error_response` 改用 `from_status` 并保留 `no-store`——顺带修掉旧实现用 `format!` 拼 JSON 的转义隐患。
+- `update_check.rs` 的 503 改用 `update_check_unavailable` 错误码并保留 `no-store`。
+- `proxy/mod.rs` 的 401 改用 `AppError::unauthorized`。
+- `openapi.rs` 与 `ws/openapi.rs` 的 11 处改用 `AppError`（`open_api_disabled`、`pane_not_found`、`write_failed`、`invalid_size`、`resize_failed`、`no_active_pane`）。
+
+前端 `useOpenApiTest` 之前直接读 `json.error`，迁移后会显示 `[object Object]`；改用 `errorDetail()` 并加测试。`agent.rs` 与 `lsp/ws.rs` 里剩下的 `"error":` 是 WS/JSON-RPC 协议帧，不属于 HTTP 错误体。
+
+`tests/error_contract.rs` 的 `"error":` 基线 28 → 8。三片错误迁移（本片、plugin/templates/notification、token/lsp）都合并后，dev 上只剩 8 处：协议帧 4、测试里的字面量 4。
 
 ### 2026-12-07 · settings 的错误响应改用 AppError
 

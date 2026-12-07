@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 
+use crate::error::AppError;
 use crate::session::SessionManager;
 use crate::settings::SettingsState;
 
@@ -15,10 +16,7 @@ pub async fn post_input(
 ) -> impl IntoResponse {
     let s = settings.read().await;
     if !s.open_api.enabled {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(serde_json::json!({ "error": "open_api is disabled" })),
-        );
+        return AppError::forbidden("open_api_disabled", "open_api is disabled").into_response();
     }
     drop(s);
 
@@ -33,10 +31,8 @@ pub async fn post_input(
             match manager.sessions.iter().next() {
                 Some(entry) => entry.key().clone(),
                 None => {
-                    return (
-                        StatusCode::BAD_REQUEST,
-                        Json(serde_json::json!({ "error": "no active pane" })),
-                    )
+                    return AppError::bad_request("no_active_pane", "no active pane")
+                        .into_response()
                 }
             }
         }
@@ -45,8 +41,8 @@ pub async fn post_input(
     match manager.sessions.get(&pane_id) {
         Some(session) => {
             let _ = session.write_input_async(req.data.as_bytes()).await;
-            (StatusCode::OK, Json(serde_json::json!({ "ok": true })))
+            (StatusCode::OK, Json(serde_json::json!({ "ok": true }))).into_response()
         }
-        None => (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "pane not found" }))),
+        None => AppError::not_found("pane_not_found", "pane not found").into_response(),
     }
 }

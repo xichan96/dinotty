@@ -34,7 +34,7 @@ use crate::settings::SettingsState;
 use crate::workspace_mgmt;
 
 use super::store::{StoreError, TemplateStore};
-use super::types::{ApplyTemplateBody, Template, TemplateScope};
+use super::types::{ApplyTemplateBody, ApplyTemplateResult, Template, TemplateScope};
 use crate::context::TemplateApplyCtx;
 
 fn err_response(status: StatusCode, msg: &str) -> axum::response::Response {
@@ -389,14 +389,14 @@ pub async fn apply_template(
         });
     }
 
-    Json(json!({
-        "tab_id": new_tab_id,
-        "layout": layout,
-        "warnings": warnings,
-        "cwd": effective_cwd,
-        "connection_id": connection_id,
-        "workspace_id": workspace_id,
-    }))
+    Json(ApplyTemplateResult {
+        tab_id: new_tab_id,
+        layout,
+        warnings,
+        cwd: effective_cwd,
+        connection_id,
+        workspace_id,
+    })
     .into_response()
 }
 

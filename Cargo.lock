@@ -1481,7 +1481,7 @@ dependencies = [
  "tracing-subscriber",
  "urlencoding",
  "uuid",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
  "winreg 0.55.0",
 ]
 
@@ -4650,7 +4650,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.60.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

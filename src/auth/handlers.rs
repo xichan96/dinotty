@@ -15,6 +15,10 @@ use crate::session::SessionManager;
 use crate::settings::{self, SettingsState};
 
 use super::session::SessionStore;
+use super::types::{
+    AuthOkResponse, RequestCodeResponse, SessionsResponse, TokenConfiguredResponse,
+    TokenValueResponse,
+};
 use super::verification_code::{CodeStore, VerifyOutcome};
 use super::{
     check_lockout, constant_time_eq, get_fail_count, is_local_request, real_client_ip,
@@ -231,7 +235,7 @@ async fn create_session_response(
             (header::SET_COOKIE, HeaderValue::from_str(&cookie).expect("session cookie is ASCII")),
             (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
         ],
-        Json(serde_json::json!({"ok": true})),
+        Json(AuthOkResponse { ok: true }),
     )
         .into_response()
 }
@@ -385,7 +389,7 @@ pub async fn request_code(
     (
         StatusCode::OK,
         [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-        Json(serde_json::json!({"request_id": request_id})),
+        Json(RequestCodeResponse { request_id }),
     )
         .into_response()
 }
@@ -422,7 +426,7 @@ pub async fn logout(
             ),
             (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
         ],
-        Json(serde_json::json!({"ok": true})),
+        Json(AuthOkResponse { ok: true }),
     )
 }
 
@@ -446,7 +450,7 @@ pub async fn put_settings_with_session_ttl(
 #[allow(clippy::unused_async)]
 pub async fn list_sessions(State(state): State<AuthHandlerState>) -> impl IntoResponse {
     let sessions = state.sessions.list();
-    Json(serde_json::json!({ "sessions": sessions }))
+    Json(SessionsResponse { sessions })
 }
 
 #[derive(Deserialize)]
@@ -461,7 +465,7 @@ pub async fn revoke_session(
 ) -> impl IntoResponse {
     let ok = state.sessions.revoke(&path.id);
     let () = state.audit.record(&path.id, "revoke", "session", serde_json::json!({ "by": "user" }));
-    Json(serde_json::json!({ "ok": ok }))
+    Json(AuthOkResponse { ok })
 }
 
 #[allow(clippy::unused_async)]
@@ -484,7 +488,7 @@ pub async fn revoke_other_sessions(
         Some(ref sid) => state.sessions.revoke_all_except(sid),
         None => state.sessions.revoke_all(),
     }
-    Json(serde_json::json!({ "ok": true }))
+    Json(AuthOkResponse { ok: true })
 }
 
 #[allow(clippy::unused_async)]
@@ -495,7 +499,7 @@ pub async fn check_auth(State(_state): State<AuthHandlerState>) -> impl IntoResp
 
 pub async fn get_token(State(state): State<AuthHandlerState>) -> impl IntoResponse {
     let token = state.auth_token.read().await;
-    Json(serde_json::json!({ "token": *token }))
+    Json(TokenValueResponse { token: token.clone() })
 }
 
 pub async fn token_configured(
@@ -516,12 +520,12 @@ pub async fn token_configured(
     // browser must not keep an old `login_method` after the user switches modes.
     (
         [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-        Json(serde_json::json!({
-            "configured": !token.is_empty(),
-            "server_mode": cfg!(feature = "server"),
-            "local_access": local_access,
-            "login_method": login_method,
-        })),
+        Json(TokenConfiguredResponse {
+            configured: !token.is_empty(),
+            server_mode: cfg!(feature = "server"),
+            local_access,
+            login_method,
+        }),
     )
 }
 
@@ -549,7 +553,7 @@ pub async fn auto_token(
     if token.is_empty() {
         return AppError::not_found("no_token", "no token").into_response();
     }
-    Json(serde_json::json!({ "token": *token })).into_response()
+    Json(TokenValueResponse { token: token.clone() }).into_response()
 }
 
 pub async fn update_token(

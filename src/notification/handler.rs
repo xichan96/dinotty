@@ -8,7 +8,10 @@ use axum::{
 use crate::attention::ProducerOutcome;
 use crate::error::AppError;
 
-use super::types::{NotifyRequest, ProducerProcessResult};
+use super::types::{
+    NotifyAcceptedNotifResponse, NotifyAcceptedPaneResponse, NotifyRequest, NotifyStatusResponse,
+    ProducerProcessResult,
+};
 use crate::context::NotificationCtx;
 
 pub async fn post_notify(
@@ -23,12 +26,10 @@ pub async fn post_notify(
     }) {
         ProducerProcessResult::Outcome(outcome) => producer_response(outcome),
         ProducerProcessResult::Conflict => {
-            (StatusCode::CONFLICT, Json(serde_json::json!({ "status": "conflict" })))
-                .into_response()
+            (StatusCode::CONFLICT, Json(NotifyStatusResponse::Conflict)).into_response()
         }
         ProducerProcessResult::Retry => {
-            (StatusCode::SERVICE_UNAVAILABLE, Json(serde_json::json!({ "status": "retry" })))
-                .into_response()
+            (StatusCode::SERVICE_UNAVAILABLE, Json(NotifyStatusResponse::Retry)).into_response()
         }
         ProducerProcessResult::Malformed(error) => {
             AppError::bad_request("malformed_notification", error).into_response()
@@ -40,29 +41,27 @@ pub(crate) fn producer_response(outcome: ProducerOutcome) -> Response {
     match outcome {
         ProducerOutcome::AcceptedPane { pane_id, event_seq, revision } => (
             StatusCode::OK,
-            Json(serde_json::json!({
-                "paneId": pane_id,
-                "eventSeq": event_seq.to_string(),
-                "revision": revision.to_string()
-            })),
+            Json(NotifyAcceptedPaneResponse {
+                pane_id,
+                event_seq: event_seq.to_string(),
+                revision: revision.to_string(),
+            }),
         )
             .into_response(),
         ProducerOutcome::AcceptedNotif { notif_id, event_seq, revision } => (
             StatusCode::OK,
-            Json(serde_json::json!({
-                "notifId": notif_id,
-                "eventSeq": event_seq.to_string(),
-                "revision": revision.to_string()
-            })),
+            Json(NotifyAcceptedNotifResponse {
+                notif_id,
+                event_seq: event_seq.to_string(),
+                revision: revision.to_string(),
+            }),
         )
             .into_response(),
         ProducerOutcome::Suppressed { reason } => {
-            (StatusCode::OK, Json(serde_json::json!({ "status": "suppressed", "reason": reason })))
-                .into_response()
+            (StatusCode::OK, Json(NotifyStatusResponse::Suppressed { reason })).into_response()
         }
         ProducerOutcome::NotFound => {
-            (StatusCode::NOT_FOUND, Json(serde_json::json!({ "status": "not_found" })))
-                .into_response()
+            (StatusCode::NOT_FOUND, Json(NotifyStatusResponse::NotFound)).into_response()
         }
     }
 }

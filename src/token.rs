@@ -32,6 +32,8 @@ use crate::settings::{config_dir, SettingsState};
 use crate::workspace;
 
 /// An agent token with capabilities and scopes.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct AgentToken {
     pub id: String,
@@ -41,13 +43,33 @@ pub struct AgentToken {
     pub capabilities: HashSet<String>,
     #[serde(default)]
     pub scopes: HashMap<String, Vec<String>>,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub created_at: u64,
     #[serde(default)]
+    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
     pub expires_at: Option<u64>,
     #[serde(default)]
+    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
     pub last_used_at: Option<u64>,
     #[serde(default)]
     pub description: String,
+}
+
+/// Response of `POST /api/tokens`: the raw token is shown once.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct CreateTokenResponse {
+    pub token: String,
+    pub token_info: AgentToken,
+}
+
+/// Response of `GET /api/tokens`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct TokenListResponse {
+    pub tokens: Vec<AgentToken>,
 }
 
 /// Minimal token info stored in request extensions for handler extraction.
@@ -520,7 +542,7 @@ pub async fn create_token(
 
     match state.create(req.name, req.description, req.capabilities, req.scopes, req.expires_in) {
         Ok((raw, token)) => {
-            (StatusCode::CREATED, Json(serde_json::json!({"token": raw, "token_info": token})))
+            (StatusCode::CREATED, Json(CreateTokenResponse { token: raw, token_info: token }))
                 .into_response()
         }
         Err(e) => {
@@ -541,7 +563,7 @@ pub async fn list_tokens(
         )
         .into_response();
     }
-    Json(serde_json::json!({"tokens": state.list()})).into_response()
+    Json(TokenListResponse { tokens: state.list() }).into_response()
 }
 
 pub async fn get_token_detail(
@@ -558,7 +580,7 @@ pub async fn get_token_detail(
         .into_response();
     }
     match state.get(&id) {
-        Some(t) => Json(serde_json::json!(t)).into_response(),
+        Some(t) => Json(t).into_response(),
         None => AppError::not_found("NOT_FOUND", "token not found").into_response(),
     }
 }
@@ -578,7 +600,7 @@ pub async fn update_token(
         .into_response();
     }
     match state.update(&id, req.name, req.capabilities, req.scopes) {
-        Ok(t) => Json(serde_json::json!(t)).into_response(),
+        Ok(t) => Json(t).into_response(),
         Err(e) => AppError::not_found("NOT_FOUND", e).into_response(),
     }
 }

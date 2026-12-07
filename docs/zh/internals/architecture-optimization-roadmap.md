@@ -540,6 +540,11 @@ D1 的尾巴：模板与 workspace 的 REST 响应改为 Rust 导出结构体，
 - 资产与权限：`file_not_found`、`access_denied`
 
 消息与 HTTP 状态不变。`process_start` 因每个调用多出 error code 参数越过 100 行，加了函数级 `allow(clippy::too_many_lines)`。
+### 2026-12-07 · E1 第一刀：抽出终端链接提供器
+
+`useTerminal.ts` 从 2552 行降到 2439 行：URL 与文件路径两个链接提供器（连同 `matchRange` 与回调类型，约 120 行）移到 `composables/terminalLinkProviders.ts`。它们是纯函数，原本就为可测试而单独设计（`readLine` 注入 + xterm buffer range 转换），搬走后 `useTerminal` 直接导入并继续 re-export，现有调用方与测试的 import 路径不变。
+
+验证：`useTerminal.urllink` / `useTerminal.filelink` 13 条通过，全量 vitest 305 文件 2875 条通过，vue-tsc 干净。
 
 ### 2026-12-07 · A1：tuple extractor 换成具名上下文
 

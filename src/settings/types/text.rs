@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use super::default_true;
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct TextConfig {
     #[serde(default = "default_font_size")]

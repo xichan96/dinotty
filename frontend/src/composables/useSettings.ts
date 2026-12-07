@@ -9,6 +9,12 @@ import type { KeyBinding } from './useKeybindings'
 import type { SavedTheme } from './useDeviceThemeSelection'
 import type { PreviewOpenMode } from '../types/floatWindow'
 import type { PreviewToolbarItem } from '../utils/previewToolbar'
+import type { NotificationHook } from '../types/generated'
+import type {
+  Settings as WireSettings,
+  ThemeConfig as WireThemeConfig,
+  TextConfig as WireTextConfig,
+} from '../types/generated'
 export type WorkspaceBadgeMode = 'off' | 'tab' | 'icon' | 'both'
 /** 'builtin' | 'system' 为宿主键盘；其余字符串为键盘插件 id（keyboard-plugin-design.md §3.2C） */
 export type MobileInputMode = 'builtin' | 'system' | (string & {})
@@ -60,10 +66,31 @@ function clearLegacyImeKeyboardOverlapPx() {
   } catch {}
 }
 
-export interface SettingsData {
-  settings_version: number
-  theme: {
-    preset: string
+/**
+ * The settings the UI holds: the generated wire shape, with the few places
+ * where the client is deliberately narrower or carries display-only data
+ * spelled out. Everything else — bookmarks, monitor, log, auth, themes — comes
+ * from `src/settings/types/`, so a server field added there is visible here
+ * without a second edit.
+ */
+export type SettingsData = Omit<
+  WireSettings,
+  | 'auth'
+  | 'keybindings'
+  | 'preview'
+  | 'preview_open_modes'
+  | 'ssh_profiles'
+  | 'text'
+  | 'notification'
+  | 'plugin_prefs'
+  | 'action_keyboard'
+  | 'action_keyboard_user_default'
+  | 'system_keyboard'
+  | 'system_keyboard_user_default'
+  | 'toolbar_quick_keys'
+  | 'theme'
+> & {
+  theme: Omit<WireThemeConfig, 'custom'> & {
     custom: {
       foreground?: string
       background?: string
@@ -71,99 +98,32 @@ export interface SettingsData {
       ansi?: (string | undefined)[]
     } | null
   }
-  custom_themes: SavedTheme[]
-  hidden_builtins: string[]
-  plugin_prefs: PluginPrefsConfig
-  background: {
-    mode: string
-    color: string | null
-    opacity: number
-    has_image: boolean
-  }
-  text: TextConfig
-  bookmarks: CommandBookmark[]
-  workspace_bookmarks: WorkspaceBookmark[]
-  web_bookmarks: WebBookmark[]
-  recent_files: RecentEntry[]
-  recent_urls: RecentEntry[]
-  action_keyboard: ActionKeyboardConfig | null
-  action_keyboard_user_default?: ActionKeyboardConfig | null
-  toolbar_quick_keys: ActionKey[]
-  system_keyboard: SystemKeyboardConfig | null
-  system_keyboard_user_default?: SystemKeyboardConfig | null
-  system_toolbar_mode: SystemToolbarMode
-  upload_dir: string
-  default_base_dir?: string | null
-  default_workspace_root?: string | null
-  default_workspace_name?: string | null
-  default_workspace_abbr?: string | null
-  default_workspace_color?: string | null
-  default_workspace_tab_badge?: boolean | null
-  upload_cap_mb: number
-  upload_file_cap_mb: number
-  upload_cap_count: number
-  keyboard_sound: boolean
-  quick_send_threshold: number
-  show_virtual_keyboard: boolean
-  mobile_input_mode: MobileInputMode | null
-  keyboard_guard_mode: KeyboardGuardMode
-  ime_keyboard_overlap_px: number | null
-  workspace_badge_mode: WorkspaceBadgeMode | null
-  inherit_cwd_for_new_tab: boolean
-  confirm_before_close_tab: boolean
-  restore_session_on_startup: boolean
-  reload_after_supervise_tabs: boolean
-  space_confirms_dialogs: boolean
-  windowsAltAsCmd: boolean
-  locale: string
-  auto_check_updates: boolean
-  shell: string
-  shell_path: string | null
-  wsl_distro: string | null
-  port?: number | null
-  monitor: MonitorConfig
-  notification: NotificationConfig
-  open_api: OpenApiConfig
-  mcp: McpConfig
-  auth_token?: string
-  ip_whitelist: string[]
-  auth: {
-    allowed_origins: string[]
-    trusted_proxies: string[]
-    lockout_strategy: string
-    session_ttl_days: number
-    lockout_max_failures: number
-    lockout_secs: number
-    global_lockout_max_failures: number
-    global_lockout_secs: number
+  auth: Omit<WireSettings['auth'], 'login_method'> & {
     login_method: 'token' | 'verification_code'
   }
-  preview: {
-    allow_external: boolean
+  keybindings: Record<string, KeyBinding>
+  preview: Omit<WireSettings['preview'], 'toolbar_items'> & {
     toolbar_items: PreviewToolbarItem[]
   }
-  /** How the built-in file/web preview opens from the toolbar/palette; absent
-   *  key = 'split'. Session-persistent only (server schema has no field). */
   preview_open_modes?: Partial<Record<'files' | 'web', PreviewOpenMode>>
-  keybindings: Record<string, KeyBinding>
-  log: LogConfig
   ssh_profiles: SshProfile[]
+  text: TextConfig
+  notification: NotificationConfig
+  plugin_prefs: PluginPrefsConfig
+  action_keyboard: ActionKeyboardConfig | null
+  action_keyboard_user_default?: ActionKeyboardConfig | null
+  system_keyboard: SystemKeyboardConfig | null
+  system_keyboard_user_default?: SystemKeyboardConfig | null
+  toolbar_quick_keys: ActionKey[]
+  /** In-memory only; the server never echoes it. */
+  auth_token?: string
 }
 
-export interface OpenApiConfig {
-  enabled: boolean
-}
+export type { OpenApiConfig } from '../types/generated'
 
-export interface McpConfig {
-  http_enabled: boolean
-  stdio_enabled: boolean
-}
+export type { McpConfig } from '../types/generated'
 
-export interface LogConfig {
-  enabled: boolean
-  path: string
-  max_size_mb: number
-}
+export type { LogConfig } from '../types/generated'
 
 export interface NotificationConfig {
   enabled: boolean
@@ -184,34 +144,12 @@ export interface NotificationConfig {
   hooks: NotificationHook[]
 }
 
-export interface NotificationHook {
-  enabled: boolean
-  notification_type: string | null
-  command: string
-}
+export type { NotificationHook } from '../types/generated'
 
-export interface MonitorConfig {
-  enabled: boolean
-  cpu: boolean
-  memory: boolean
-  disk: boolean
-  network: boolean
-  gpu: boolean
-  plugin_series: Record<string, boolean>
-}
+export type { MonitorConfig } from '../types/generated'
 
-export interface TextConfig {
-  font_size: number
-  font_family: string
-  line_height: number
-  letter_spacing: number
+export type TextConfig = Omit<WireTextConfig, 'cursor_style'> & {
   cursor_style: 'block' | 'underline' | 'bar'
-  cursor_blink: boolean
-  scrollback: number
-  scroll_sensitivity: number
-  scroll_acceleration: number
-  scrollbar_width: number
-  custom_fonts?: string[] | null
 }
 
 export interface SshProfile {
@@ -230,33 +168,13 @@ export type SshAuthMethod =
   | { type: 'key_file'; key_path: string; passphrase?: string | null }
   | { type: 'key_inline'; private_key: string; passphrase?: string | null }
 
-export interface CommandBookmark {
-  id: string
-  name: string
-  command: string
-  group: string | null
-}
+export type { CommandBookmark } from '../types/generated'
 
-export interface WorkspaceBookmark {
-  id: string
-  name: string
-  path: string
-  is_dir: boolean
-  group: string | null
-}
+export type { WorkspaceBookmark } from '../types/generated'
 
-export interface WebBookmark {
-  id: string
-  name: string
-  url: string
-  group: string | null
-}
+export type { WebBookmark } from '../types/generated'
 
-export interface RecentEntry {
-  path_or_url: string
-  name: string
-  visited_at: number
-}
+export type { RecentEntry } from '../types/generated'
 
 export interface PluginPrefsConfig {
   hidden_toolbar: string[]
@@ -518,6 +436,12 @@ export const settings = reactive<SettingsData>({
   theme: { preset: 'dark', custom: null },
   custom_themes: [],
   hidden_builtins: [],
+  default_base_dir: null,
+  default_workspace_root: null,
+  default_workspace_name: null,
+  default_workspace_abbr: null,
+  default_workspace_color: null,
+  default_workspace_tab_badge: null,
   plugin_prefs: {
     hidden_toolbar: [],
     hidden_overlays: [],
@@ -572,6 +496,8 @@ export const settings = reactive<SettingsData>({
   shell: 'auto',
   shell_path: null,
   wsl_distro: null,
+  panel_position: 'auto',
+  active_workspace_id: null,
   monitor: {
     enabled: true,
     cpu: true,
@@ -623,6 +549,8 @@ export const settings = reactive<SettingsData>({
     global_lockout_max_failures: 50,
     global_lockout_secs: 300,
     login_method: 'token',
+    verification_code_ttl_seconds: 300,
+    verification_code_rate_limit_per_minute: 5,
   },
   preview: {
     allow_external: true,
@@ -644,6 +572,7 @@ export const settings = reactive<SettingsData>({
     max_size_mb: 50,
   },
   ssh_profiles: [],
+  remote_servers: [],
 })
 
 export const imeKeyboardOverlapPx: WritableComputedRef<number> = computed({

@@ -23,6 +23,8 @@ use tokio::sync::RwLock;
 pub const CURRENT_SETTINGS_VERSION: u32 = 16;
 pub(crate) const LEGACY_UPLOAD_DIR: &str = "~/.dinotty/uploads";
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum KeyboardGuardMode {
@@ -48,6 +50,8 @@ impl<'de> Deserialize<'de> for KeyboardGuardMode {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum SystemToolbarMode {
@@ -77,6 +81,8 @@ where
     Ok(value.as_bool().unwrap_or(false))
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkspaceBadgeMode {
@@ -89,6 +95,9 @@ pub enum WorkspaceBadgeMode {
 /// Mobile input source: the two host keyboards, or a keyboard plugin id
 /// (see keyboard-plugin-design.md §3.2C). Serialized as a plain string:
 /// "builtin" / "system" / "<plugin-id>".
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[cfg_attr(feature = "typegen", ts(as = "String"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MobileInputMode {
     Builtin,
@@ -117,6 +126,8 @@ impl<'de> Deserialize<'de> for MobileInputMode {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct Settings {
@@ -124,6 +135,7 @@ pub struct Settings {
     pub settings_version: u32,
     /// PUT-only schema capability; never echoed or persisted.
     #[serde(default, skip_serializing)]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub client_settings_version: Option<u32>,
     #[serde(default)]
     pub theme: ThemeConfig,
@@ -160,15 +172,18 @@ pub struct Settings {
     #[serde(default)]
     pub default_workspace_tab_badge: Option<bool>,
     #[serde(default = "default_upload_cap_mb")]
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub upload_cap_mb: u64,
     #[serde(default = "default_upload_cap_count")]
     pub upload_cap_count: u32,
     #[serde(default)]
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub upload_file_cap_mb: u64,
     #[serde(default)]
     pub toolbar_quick_keys: Vec<ActionKey>,
     // Legacy v8 input retained only so v9 migration can deserialize it.
     #[serde(default, skip_serializing)]
+    #[cfg_attr(feature = "typegen", ts(skip))]
     pub system_toolbar_quick_keys: Vec<ActionKey>,
     #[serde(default)]
     pub system_keyboard: Option<SystemKeyboardConfig>,
@@ -192,9 +207,11 @@ pub struct Settings {
     pub ime_keyboard_overlap_px: Option<u32>,
     // Legacy v6 input retained only so v7 migration can deserialize it.
     #[serde(default, deserialize_with = "tolerant_legacy_bool", skip_serializing)]
+    #[cfg_attr(feature = "typegen", ts(skip))]
     pub keyboard_keep_on_scroll: bool,
     // Legacy v4 input retained only so v5 migration can deserialize it.
     #[serde(default, skip_serializing)]
+    #[cfg_attr(feature = "typegen", ts(skip))]
     pub show_workspace_badge_on_tab: Option<bool>,
     #[serde(default)]
     pub workspace_badge_mode: Option<WorkspaceBadgeMode>,
@@ -226,6 +243,7 @@ pub struct Settings {
     #[serde(default)]
     pub mcp: McpConfig,
     #[serde(skip)]
+    #[cfg_attr(feature = "typegen", ts(skip))]
     pub auth_token: String,
     #[serde(default = "default_ip_whitelist")]
     pub ip_whitelist: Vec<String>,
@@ -264,6 +282,8 @@ pub struct Settings {
     pub wsl_distro: Option<String>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct KeyBinding {
@@ -283,12 +303,16 @@ pub(crate) fn is_false(b: &bool) -> bool {
     !*b
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct OpenApiConfig {
     #[serde(default)]
     pub enabled: bool,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct McpConfig {
     #[serde(default = "default_true", alias = "sse_enabled")]
@@ -303,6 +327,8 @@ impl Default for McpConfig {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct LogConfig {
     #[serde(default)]
@@ -310,6 +336,7 @@ pub struct LogConfig {
     #[serde(default)]
     pub path: String,
     #[serde(default = "default_log_max_size")]
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub max_size_mb: u64,
 }
 
@@ -323,6 +350,8 @@ pub(crate) fn default_log_max_size() -> u64 {
     50
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct MonitorConfig {
@@ -402,6 +431,8 @@ pub(crate) fn default_true() -> bool {
     true
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum PanelPosition {

@@ -546,6 +546,12 @@ D1 的尾巴：模板与 workspace 的 REST 响应改为 Rust 导出结构体，
 
 验证：`useTerminal.urllink` / `useTerminal.filelink` 13 条通过，全量 vitest 305 文件 2875 条通过，vue-tsc 干净。
 
+### 2026-12-07 · B3：宿主本地路由必须是显式清单
+
+router parity 原来只比较两个宿主的路径集合：**两端都手挂的同一条新路由**会被视为一致而通过。新增 `host_local_routes_are_exactly_the_documented_ones`：把每个宿主源码里仍然出现的 API/WS/MCP 路径与 `HANDLER_OVERRIDES` + `HOST_ONLY` 的并集做等值断言，多一条或少一条都失败。
+
+补上此前漏记的 `/api/info` 覆盖（两端同名 `server_info`，但服务器的是 `main.rs` 里的本地函数、桌面端从 `static_handlers` 导入），另加一条测试钉住这个来源差异。反向验证：在 `main.rs` 手挂一条新路由、或从覆盖表删掉 `/api/info`，新测试都会失败。
+
 ### 2026-12-07 · A1：tuple extractor 换成具名上下文
 
 `State<(A, B)>` 全部改为具名上下文，两个宿主只为上下文实现 `FromRef<AppState>`：

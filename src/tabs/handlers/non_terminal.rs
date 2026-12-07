@@ -23,7 +23,7 @@ fn insert_non_terminal_pane(
     direction: &str,
     new_leaf: serde_json::Value,
     new_pane_id: &str,
-) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<super::super::types::CreatePaneResponse>, (StatusCode, Json<serde_json::Value>)> {
     // The entry is copied out, so no map guard is held when
     // `manager.insert_tab` writes back below. Holding one would block the
     // write and deadlock the handler.
@@ -70,10 +70,10 @@ fn insert_non_terminal_pane(
         active_pane_id,
     });
 
-    Ok(Json(serde_json::json!({
-        "new_pane_id": new_pane_id,
-        "layout": new_layout,
-    })))
+    Ok(Json(super::super::types::CreatePaneResponse {
+        new_pane_id: new_pane_id.to_string(),
+        layout: new_layout,
+    }))
 }
 
 #[allow(clippy::unused_async)]

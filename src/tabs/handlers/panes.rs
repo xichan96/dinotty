@@ -13,8 +13,8 @@ use crate::settings::SettingsState;
 
 use super::super::service;
 use super::super::types::{
-    ClosePaneResponse, ExtractPaneRequest, MovePaneRequest, SplitPaneRequest, SplitPaneResponse,
-    UpdateLayoutRequest,
+    ClosePaneResponse, ExtractPaneRequest, ExtractPaneResponse, MoveMode, MovePaneRequest,
+    MovePaneResponse, SplitPaneRequest, SplitPaneResponse, UpdateLayoutRequest,
 };
 use super::shell_error_response;
 
@@ -154,11 +154,12 @@ pub async fn move_pane(
             });
             manager.broadcast_sync(&SyncMsg::TabClosed { pane_id: req.source_tab_id.clone() });
 
-            Json(serde_json::json!({
-                "layout": new_dst_layout,
-                "active_pane_id": active_pane_id,
-                "mode": "a",
-            }))
+            Json(MovePaneResponse {
+                source_layout: None,
+                layout: new_dst_layout,
+                active_pane_id,
+                mode: MoveMode::A,
+            })
             .into_response()
         }
         // Mode B: move single pane across tabs.
@@ -247,12 +248,12 @@ pub async fn move_pane(
                 active_pane_id: active_pane_id.clone(),
             });
 
-            Json(serde_json::json!({
-                "source_layout": new_src_layout,
-                "layout": new_dst_layout,
-                "active_pane_id": active_pane_id,
-                "mode": "b",
-            }))
+            Json(MovePaneResponse {
+                source_layout: Some(new_src_layout),
+                layout: new_dst_layout,
+                active_pane_id,
+                mode: MoveMode::B,
+            })
             .into_response()
         }
     }
@@ -378,14 +379,14 @@ pub async fn extract_pane(
         workspace_id: workspace_id.clone(),
     });
 
-    Json(serde_json::json!({
-        "new_tab_id": new_tab_id,
-        "pane_id": active_pane_id,
-        "source_layout": new_src_layout,
-        "cwd": cwd,
-        "connection_id": connection_id,
-        "workspace_id": workspace_id,
-    }))
+    Json(ExtractPaneResponse {
+        new_tab_id,
+        pane_id: active_pane_id,
+        source_layout: new_src_layout,
+        cwd,
+        connection_id,
+        workspace_id,
+    })
     .into_response()
 }
 

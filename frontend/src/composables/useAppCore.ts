@@ -29,6 +29,7 @@ import {
 } from '../utils/imeDiagnostics'
 import { FOCUS_ACTIVE_KEY } from './useFocusActive'
 import { useSshAuth } from './useSshAuth'
+import type { SshConnectResult } from './useSshConnectFlow'
 import { useCursorPicker } from './useCursorPicker'
 import { useOverviewCallbacks } from './useOverviewCallbacks'
 import { markServerVerified, reconcileActiveServer, useRemoteServers } from './useRemoteServers'
@@ -245,15 +246,7 @@ export function useAppCore(options: AppCoreOptions) {
   const filesRefs = shallowReactive<Record<string, any>>({})
   const webRefs = shallowReactive<Record<string, any>>({})
 
-  const onSshConnectRef = shallowRef<
-    (result: {
-      tab_id: string
-      pane_id: string
-      layout: any
-      connection_id?: string
-      workspace_id?: string
-    }) => Promise<void>
-  >(async () => {
+  const onSshConnectRef = shallowRef<(result: SshConnectResult) => Promise<void>>(async () => {
     throw new Error('onSshConnect not wired')
   })
 

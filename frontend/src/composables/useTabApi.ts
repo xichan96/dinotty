@@ -3,7 +3,12 @@ import { apiErrorFromResponse } from '../utils/apiError'
 import type {
   ClosePaneResponse,
   CreatePluginTabResponse,
+  CreatePaneResponse,
+  CreateSshQuickTabResponse,
+  CreateSshTabResponse,
   CreateTabResponse,
+  ExtractPaneResponse,
+  MovePaneResponse,
   SplitPaneResponse,
   TabListResponse,
 } from '../types/generated'
@@ -11,15 +16,14 @@ import type {
 /** What `POST /api/tabs` returns: generated from the Rust type. */
 export type CreateTabResult = CreateTabResponse
 
-/** SSH tab creation answers with the profile it connected through; its
- *  response type is the next slice. */
-export interface CreateSshTabResult {
-  tab_id: string
-  pane_id: string
-  layout: unknown
-  connection_id?: string
-  workspace_id?: string
-}
+/** What `POST /api/tabs/ssh/quick` returns: the profile may be absent. */
+export type CreateSshQuickTabResult = CreateSshQuickTabResponse
+
+/** What `POST /api/tabs/ssh` returns. */
+export type CreateSshTabResult = CreateSshTabResponse
+
+/** Either SSH creation answer; the caller reads the fields both carry. */
+export type SshTabResult = CreateSshQuickTabResult | CreateSshTabResult
 
 /** What `POST /api/tabs/:tab_id/pane` returns. */
 export type SplitPaneResult = SplitPaneResponse
@@ -123,10 +127,8 @@ export async function apiUpdateLayout(
 
 // ─── Non-terminal panes (plugin/files/web) ─────────────────────────
 
-export interface CreatePaneResult {
-  new_pane_id: string
-  layout: any
-}
+/** What creating a plugin, files, or web pane returns. */
+export type CreatePaneResult = CreatePaneResponse
 
 export async function apiCreatePluginPane(
   tabId: string,
@@ -187,12 +189,8 @@ export async function apiCreateWebPane(
 
 // ─── Cross-tab move/extract ────────────────────────────────────────
 
-export interface MovePaneResult {
-  source_layout?: any
-  layout: any
-  active_pane_id: string
-  mode: 'a' | 'b'
-}
+/** What `POST /api/tabs/:dst_tab_id/pane/move` returns. */
+export type MovePaneResult = MovePaneResponse
 
 export async function apiMovePane(
   dstTabId: string,
@@ -212,14 +210,8 @@ export async function apiMovePane(
   return res.json()
 }
 
-export interface ExtractPaneResult {
-  new_tab_id: string
-  pane_id: string
-  source_layout: any
-  cwd?: string
-  connection_id?: string
-  workspace_id?: string
-}
+/** What `POST /api/tabs/extract` returns. */
+export type ExtractPaneResult = ExtractPaneResponse
 
 export async function apiExtractPane(
   sourceTabId: string,
@@ -286,7 +278,7 @@ export interface SshProfileConnectRequest {
 export async function apiCreateSshQuickTab(
   req: SshConnectRequest,
   signal?: AbortSignal
-): Promise<CreateSshTabResult> {
+): Promise<CreateSshQuickTabResult> {
   const res = await authFetch(apiUrl('/api/tabs/ssh/quick'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

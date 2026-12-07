@@ -68,12 +68,12 @@ pub async fn create_ssh_quick_tab(
     });
     manager.recheck_publish_or_correct(&pane_id, &session);
 
-    Json(serde_json::json!({
-        "tab_id": tab_id,
-        "pane_id": pane_id,
-        "layout": layout,
-        "connection_id": req.profile_id,
-    }))
+    Json(super::types::CreateSshQuickTabResponse {
+        tab_id,
+        pane_id,
+        layout,
+        connection_id: req.profile_id,
+    })
     .into_response()
 }
 
@@ -164,12 +164,12 @@ pub async fn create_ssh_tab(
     });
     manager.recheck_publish_or_correct(&pane_id, &session);
 
-    Json(serde_json::json!({
-        "tab_id": tab_id,
-        "pane_id": pane_id,
-        "layout": layout,
-        "connection_id": req.profile_id,
-        "workspace_id": req.workspace_id,
-    }))
+    Json(super::types::CreateSshTabResponse {
+        tab_id,
+        pane_id,
+        layout,
+        connection_id: req.profile_id,
+        workspace_id: req.workspace_id,
+    })
     .into_response()
 }

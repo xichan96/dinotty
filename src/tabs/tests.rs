@@ -1,6 +1,7 @@
 use super::types::{
-    validate_create_tab_request, ClosePaneResponse, CreateTabRequest, CreateTabResponse,
-    TabListResponse,
+    validate_create_tab_request, ClosePaneResponse, CreatePaneResponse, CreateSshQuickTabResponse,
+    CreateSshTabResponse, CreateTabRequest, CreateTabResponse, ExtractPaneResponse, MoveMode,
+    MovePaneResponse, TabListResponse,
 };
 
 fn request(argv: Vec<&str>) -> CreateTabRequest {
@@ -29,6 +30,84 @@ fn create_tab_argv_rejects_nul_bytes() {
 // ---------------------------------------------------------------------------
 // GET /api/tabs
 // ---------------------------------------------------------------------------
+
+#[test]
+fn move_and_extract_responses_keep_their_wire_shape() {
+    // Mode A removes the source tab; it carries no source layout at all.
+    let whole_tab = MovePaneResponse {
+        source_layout: None,
+        layout: serde_json::json!({ "type": "leaf" }),
+        active_pane_id: "p".into(),
+        mode: MoveMode::A,
+    };
+    assert_eq!(
+        serde_json::to_string(&whole_tab).unwrap(),
+        r#"{"layout":{"type":"leaf"},"active_pane_id":"p","mode":"a"}"#
+    );
+
+    let one_pane = MovePaneResponse {
+        source_layout: Some(serde_json::json!({ "type": "leaf" })),
+        layout: serde_json::json!({ "type": "leaf" }),
+        active_pane_id: "p".into(),
+        mode: MoveMode::B,
+    };
+    assert_eq!(
+        serde_json::to_string(&one_pane).unwrap(),
+        r#"{"source_layout":{"type":"leaf"},"layout":{"type":"leaf"},"active_pane_id":"p","mode":"b"}"#
+    );
+
+    // The inherited metadata is always sent; `null` means "none".
+    let extracted = ExtractPaneResponse {
+        new_tab_id: "t".into(),
+        pane_id: "p".into(),
+        source_layout: serde_json::json!({ "type": "leaf" }),
+        cwd: None,
+        connection_id: None,
+        workspace_id: None,
+    };
+    assert_eq!(
+        serde_json::to_string(&extracted).unwrap(),
+        r#"{"new_tab_id":"t","pane_id":"p","source_layout":{"type":"leaf"},"cwd":null,"connection_id":null,"workspace_id":null}"#
+    );
+}
+
+#[test]
+fn non_terminal_pane_response_keeps_its_wire_shape() {
+    let created = CreatePaneResponse {
+        new_pane_id: "p".into(),
+        layout: serde_json::json!({ "type": "leaf" }),
+    };
+    assert_eq!(
+        serde_json::to_string(&created).unwrap(),
+        r#"{"new_pane_id":"p","layout":{"type":"leaf"}}"#
+    );
+}
+
+#[test]
+fn ssh_tab_responses_keep_their_wire_shape() {
+    let quick = CreateSshQuickTabResponse {
+        tab_id: "t".into(),
+        pane_id: "p".into(),
+        layout: serde_json::json!({ "type": "leaf" }),
+        connection_id: None,
+    };
+    assert_eq!(
+        serde_json::to_string(&quick).unwrap(),
+        r#"{"tab_id":"t","pane_id":"p","layout":{"type":"leaf"},"connection_id":null}"#
+    );
+
+    let profile = CreateSshTabResponse {
+        tab_id: "t".into(),
+        pane_id: "p".into(),
+        layout: serde_json::json!({ "type": "leaf" }),
+        connection_id: "ssh-profile-1".into(),
+        workspace_id: None,
+    };
+    assert_eq!(
+        serde_json::to_string(&profile).unwrap(),
+        r#"{"tab_id":"t","pane_id":"p","layout":{"type":"leaf"},"connection_id":"ssh-profile-1","workspace_id":null}"#
+    );
+}
 
 #[test]
 fn tab_action_responses_keep_their_wire_shape() {

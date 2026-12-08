@@ -624,6 +624,15 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 
 验证：Rust 1245、clippy、生成物校验通过。
 
+### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
+
+- **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。
+- **H2**：新增 `docs/adr/0003-no-sqlite-yet.md`（Proposed），写明三个触发条件（跨维查询、单文件 >100MB 或启动 >500ms、跨文件事务一致性）、候选方案顺序与后果，并进 ADR 索引。
+- **I3**：新增 `docs/scripts/check-bilingual-docs.mjs`，对比 `docs/zh` 与 `docs/en` 的页面集合，允许在 `translation-pending.txt` 显式登记未翻译页；当前两边集合一致。**未接入 CI**（改 CI 需单独授权）。
+- **D3（文档部分）**：新增 `docs/openapi.yaml`，覆盖 `openapi` 域的 5 个 HTTP 接口，schema 与 Rust 导出的响应类型一致；中英文 API 页都链接到它。机器可读规范的完整验收（与路由 parity 联动）仍待实现。
+
+路线图 Phase 2 的退出条件修订与 sessions 后续项已在 E1 批合入。
+
 ### 2026-12-07 · REST 响应类型：settings
 
 `Settings` 及其 35 个嵌套类型改为导出到 TypeScript。处理了几个特殊形状：

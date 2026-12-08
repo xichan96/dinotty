@@ -665,6 +665,15 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 
 前端全量：312 文件（311 passed、1 skipped）、2905 条通过。
 
+### 2026-12-09 · sessions 私有化设计（实现第 1/3 批）
+
+新增 `docs/zh|en/internals/session-registry.md`：把公开的 `DashMap` 收进 `SessionRegistry`，只暴露锁自由读（`get`/`contains`/`len`/`ids`/`snapshot`）与 `pub(crate)` 写方法（`insert_vacant`/`remove_if`，带 `debug_assert!(lifecycle_is_held())`）。文档固定五条不变量、锁序（`lifecycle → registry 分片 → reservations/unowned_since → 每会话锁`）与两批迁移：
+
+1. 类型落地 + 核心读取点（manager、restore、snapshot、file_watcher、notification、ws/sync、所有 `iter()` key 扫描）；
+2. 其余读取点（openapi/agent/mcp/tabs/workspace/src-tauri/cli/tests）迁移到 `manager.session()`，字段转私有、删除测试用插入口。
+
+wire 与行为不变；两批各自独立 PR、每批前后跑全量 Rust 与 SSH 冒烟。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

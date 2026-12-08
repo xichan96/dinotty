@@ -21,34 +21,34 @@ paths:
       operationId: listSessions
       summary: List panes and the active pane
       responses:
-        '200':
+        "200":
           description: The session list
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OpenApiSessionsResponse' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema: { $ref: "#/components/schemas/OpenApiSessionsResponse" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/sessions/{pane_id}/screen:
     get:
       operationId: getScreen
       summary: The current screen of a pane
       parameters:
-        - $ref: '#/components/parameters/PaneId'
+        - $ref: "#/components/parameters/PaneId"
         - name: format
           in: query
           schema: { type: string, enum: [plain, ansi], default: plain }
       responses:
-        '200':
+        "200":
           description: The screen
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ScreenResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ScreenResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/sessions/{pane_id}/scrollback:
     get:
       operationId: getScrollback
       summary: The scrollback of a pane
       parameters:
-        - $ref: '#/components/parameters/PaneId'
+        - $ref: "#/components/parameters/PaneId"
         - name: lines
           in: query
           schema: { type: integer, minimum: 1, default: 200 }
@@ -56,18 +56,18 @@ paths:
           in: query
           schema: { type: string, enum: [plain, ansi], default: plain }
       responses:
-        '200':
+        "200":
           description: The scrollback lines
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ScrollbackResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ScrollbackResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/sessions/{pane_id}/input:
     post:
       operationId: sendInput
       summary: Write raw bytes to the pane's PTY
       parameters:
-        - $ref: '#/components/parameters/PaneId'
+        - $ref: "#/components/parameters/PaneId"
       requestBody:
         required: true
         content:
@@ -78,19 +78,19 @@ paths:
               properties:
                 data: { type: string }
       responses:
-        '200':
+        "200":
           description: Input accepted
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OkResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/OkResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/sessions/{pane_id}/resize:
     post:
       operationId: resizePane
       summary: Resize the pane's PTY
       parameters:
-        - $ref: '#/components/parameters/PaneId'
+        - $ref: "#/components/parameters/PaneId"
       requestBody:
         required: true
         content:
@@ -102,13 +102,13 @@ paths:
                 cols: { type: integer, minimum: 1 }
                 rows: { type: integer, minimum: 1 }
       responses:
-        '200':
+        "200":
           description: Resized
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OkResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/OkResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
 components:
   securitySchemes:
     bearerAuth:
@@ -125,17 +125,17 @@ components:
       description: Invalid request
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
+          schema: { $ref: "#/components/schemas/Error" }
     Forbidden:
       description: Open API is disabled
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
+          schema: { $ref: "#/components/schemas/Error" }
     NotFound:
       description: No such pane
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
+          schema: { $ref: "#/components/schemas/Error" }
   schemas:
     Error:
       type: object
@@ -159,26 +159,26 @@ components:
       required: [pane_id, tab_id, shell_type, status, size, cwd]
       properties:
         pane_id: { type: string }
-        tab_id: { type: [string, 'null'] }
+        tab_id: { type: [string, "null"] }
         shell_type: { type: string }
         status: { type: string, enum: [connected, detached] }
-        size: { $ref: '#/components/schemas/ScreenSize' }
-        cwd: { type: [string, 'null'] }
+        size: { $ref: "#/components/schemas/ScreenSize" }
+        cwd: { type: [string, "null"] }
     OpenApiSessionsResponse:
       type: object
       required: [sessions, active_pane_id]
       properties:
         sessions:
           type: array
-          items: { $ref: '#/components/schemas/OpenApiSessionInfo' }
-        active_pane_id: { type: [string, 'null'] }
+          items: { $ref: "#/components/schemas/OpenApiSessionInfo" }
+        active_pane_id: { type: [string, "null"] }
     ScreenResponse:
       type: object
       required: [pane_id, content, size]
       properties:
         pane_id: { type: string }
-        content: { type: string, description: 'ANSI escapes when format=ansi' }
-        size: { $ref: '#/components/schemas/ScreenSize' }
+        content: { type: string, description: "ANSI escapes when format=ansi" }
+        size: { $ref: "#/components/schemas/ScreenSize" }
     ScrollbackResponse:
       type: object
       required: [pane_id, lines, total]
@@ -187,7 +187,11 @@ components:
         lines:
           type: array
           items: { type: string }
-        total: { type: integer, description: 'Total scrollback lines, not just the returned window' }
+        total:
+          {
+            type: integer,
+            description: "Total scrollback lines, not just the returned window",
+          }
     OkResponse:
       type: object
       required: [ok]

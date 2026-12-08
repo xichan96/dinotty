@@ -589,6 +589,16 @@ SessionManager 的三个标签页字段（`tab_layouts`、`tab_workspaces`、`ta
 
 先补了缺失的特征测试 `reorder_tabs_drops_unknown_ids_and_appends_missing_tabs`（未知 id 丢弃、重复 id 去重、未列出的 tab 保持相对顺序追加、无变化返回 None）；order 去重、remove 清理、rename、workspace 分配/清除/批量清除已有测试覆盖。Rust 1238、clippy、生成物校验通过。
 
+### 2026-12-08 · C1 收尾：SyncFanout 与快照调度
+
+C1 剩余两批合并在一个 PR 内，按两个独立 commit：
+
+- `SyncFanout`：`sync_clients` 与全部 `broadcast_sync*` / `add_sync_client*`、事件总线镜像迁入 `SyncFanout`（`manager.sync.clients`）；`SessionManager` 保留同名委托。监控/历史/通知的接线改为 `manager.sync.clients`。
+- `SnapshotDebouncer`：快照信号 channel 与 receiver 的“只交出一次”逻辑迁入 `SnapshotDebouncer`（`schedule()` / `take_receiver()`）；`start_snapshot_task` / `flush_snapshot_sync` 仍留在 manager，因为构建快照需要 sessions 与布局。
+- 新增 `the_debouncer_hands_out_its_receiver_once` 测试。
+
+验证：Rust 1239、`ssh_smoke` 7 条、clippy、生成物校验全部通过。
+
 ### 2026-12-07 · REST 响应类型：settings
 
 `Settings` 及其 35 个嵌套类型改为导出到 TypeScript。处理了几个特殊形状：

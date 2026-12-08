@@ -363,6 +363,34 @@ impl SyncFanout {
     }
 }
 
+/// The snapshot debounce signal.
+///
+/// Layout-changing methods call [`Self::schedule`]; the receiver is handed to
+/// the background task once (`take_receiver`) so a second `start_snapshot_task`
+/// is a no-op. Persisting itself stays with `SessionManager` because building a
+/// snapshot needs the sessions and the layout registry.
+pub struct SnapshotDebouncer {
+    tx: mpsc::UnboundedSender<()>,
+    rx: Mutex<Option<mpsc::UnboundedReceiver<()>>>,
+}
+
+impl SnapshotDebouncer {
+    #[must_use]
+    pub fn new() -> Self {
+        let (tx, rx) = mpsc::unbounded_channel();
+        Self { tx, rx: Mutex::new(Some(rx)) }
+    }
+
+    /// Non-blocking: safe to call while a lifecycle lock is held.
+    pub fn schedule(&self) {
+        let _ = self.tx.send(());
+    }
+
+    fn take_receiver(&self) -> Option<mpsc::UnboundedReceiver<()>> {
+        self.rx.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take()
+    }
+}
+
 pub struct SessionManager {
     pub sessions: DashMap<String, Arc<Session>>,
     /// Fan-out to the sync sockets, plus the event-bus mirror of tab events.
@@ -392,11 +420,9 @@ pub struct SessionManager {
     /// natural PTY/SSH exit, which never goes through `kill_and_remove` - can notify the
     /// attention ledger without threading a notifier handle through every call site.
     notifier: std::sync::OnceLock<Arc<crate::notification::NotificationBroadcast>>,
-    /// Snapshot debounce signal channel. Layout-changing methods send `()` here;
-    /// the debounce task (started by `start_snapshot_task`) drains and writes
-    /// `session.json` after 1s of quiet.
-    snapshot_tx: mpsc::UnboundedSender<()>,
-    snapshot_rx: Mutex<Option<mpsc::UnboundedReceiver<()>>>,
+    /// Snapshot debounce plumbing (signal channel + the receiver handed to the
+    /// background task). Layout-changing methods schedule through this.
+    snapshot: SnapshotDebouncer,
 }
 
 pub(crate) struct SessionReservation {
@@ -459,7 +485,6 @@ impl Default for SessionManager {
 impl SessionManager {
     #[must_use]
     pub fn new() -> Self {
-        let (snapshot_tx, snapshot_rx) = mpsc::unbounded_channel();
         Self {
             sessions: DashMap::new(),
             sync: SyncFanout::new(EventBus::new()),
@@ -472,15 +497,14 @@ impl SessionManager {
             unowned_since: Mutex::new(HashMap::new()),
             notify_port: AtomicU16::new(0),
             notifier: std::sync::OnceLock::new(),
-            snapshot_tx,
-            snapshot_rx: Mutex::new(Some(snapshot_rx)),
+            snapshot: SnapshotDebouncer::new(),
         }
     }
 
     /// Signal the snapshot debounce task that a layout change occurred.
     /// Non-blocking; safe to call from within `lifecycle` lock holds.
     fn schedule_snapshot(&self) {
-        let _ = self.snapshot_tx.send(());
+        self.snapshot.schedule();
     }
 
     /// Start the background debounce task that writes `session.json` to disk
@@ -488,11 +512,9 @@ impl SessionManager {
     /// Must be called from a tokio runtime context (main.rs does this after
     /// `SessionManager::new()`).
     pub fn start_snapshot_task(self: &Arc<Self>) {
-        let mut rx_opt = self.snapshot_rx.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(mut rx) = rx_opt.take() else {
+        let Some(mut rx) = self.snapshot.take_receiver() else {
             return; // already started
         };
-        drop(rx_opt);
 
         let manager = Arc::clone(self);
         tokio::spawn(async move {
@@ -1506,6 +1528,14 @@ mod layout_registry_tests {
         TabLayoutEntry::from_value(serde_json::json!({
             "layout": { "type": "leaf", "paneId": pane_id }
         }))
+    }
+
+    #[test]
+    fn the_debouncer_hands_out_its_receiver_once() {
+        let debouncer = SnapshotDebouncer::new();
+        debouncer.schedule(); // must not panic with no task running yet
+        assert!(debouncer.take_receiver().is_some());
+        assert!(debouncer.take_receiver().is_none(), "a second start must be a no-op");
     }
 
     #[test]

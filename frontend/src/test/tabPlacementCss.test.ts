@@ -10,6 +10,10 @@ const tabBarSource = readFileSync(
   'utf8'
 )
 const appSource = readFileSync(resolve(process.cwd(), 'src/App.vue'), 'utf8')
+const sideMenuSource = readFileSync(
+  resolve(process.cwd(), 'src/utils/tabBarSideMenu.ts'),
+  'utf8'
+)
 
 // Every menu that hangs off a tab bar control, and the file its rules live in.
 const TAB_BAR_DROPDOWNS: [string, string][] = [
@@ -240,6 +244,6 @@ describe('vertical dropdown containment', () => {
   it('measures against the sidebar, not the button, when deciding to flip', () => {
     // The button is a 30px square inside the grid; its own edge says nothing
     // about how much room the menu has outside the sidebar.
-    expect(tabBarSource).toMatch(/closest\('#tab-bar'\)/)
+    expect(sideMenuSource).toMatch(/closest\('#tab-bar'\)/)
   })
 })

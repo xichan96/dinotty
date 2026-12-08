@@ -341,6 +341,7 @@ import CsvPreview from './CsvPreview.vue'
 import ImagePreview from './ImagePreview.vue'
 import { isIpynbFile as isIpynbPath } from '../../utils/ipynb'
 import { structuredFormatForPath } from '../../utils/structuredOutline'
+import { filePreviewKind } from '../../utils/previewFileKind'
 const MonacoEditor = defineAsyncComponent(() => import('./MonacoEditor.vue'))
 const LogPreview = defineAsyncComponent(() => import('./LogPreview.vue'))
 const IpynbPreview = defineAsyncComponent(() => import('./IpynbPreview.vue'))
@@ -409,42 +410,17 @@ const props = withDefaults(
 )
 
 const language = computed(() => props.meta?.language || 'plaintext')
-const csvFilePath = computed(function computeCsvFilePath() {
-  // 步骤1：优先使用编辑器文件路径，缺失时使用导航器选中路径。
-  return props.filePath || props.selectedRel || ''
-})
-const isCsvFile = computed(function computeIsCsvFile() {
-  // 步骤1：按当前文件路径判断是否启用 CSV 预览。
-  return isCsvPreviewFile(csvFilePath.value)
-})
-const isSvgFile = computed(function computeIsSvgFile() {
-  // SVG arrives as editable text; the extension alone picks the SVG viewer.
-  return csvFilePath.value.toLowerCase().endsWith('.svg')
-})
-const isLogFile = computed(function computeIsLogFile() {
-  // Only the explicit `.log` extension gets the ANSI log viewer; every other
-  // text file keeps the generic editor branch.
-  return csvFilePath.value.toLowerCase().endsWith('.log')
-})
-
-const ipynbFilePath = computed(function computeIpynbFilePath() {
-  return props.filePath || props.selectedRel || ''
-})
-const isIpynb = computed(function computeIsIpynb() {
-  // Jupyter notebooks arrive as kind 'text'; their extension picks the viewer.
-  return isIpynbPath(ipynbFilePath.value)
-})
-
-const structuredFilePath = computed(function computeStructuredFilePath() {
-  return props.filePath || props.selectedRel || ''
-})
-const structuredFormat = computed(function computeStructuredFormat() {
-  // JSON/YAML/TOML arrive as generic text; the extension picks the tree view.
-  // Notebooks, logs and CSV keep their dedicated viewers.
-  if (props.meta?.kind !== 'text') return null
-  if (isIpynb.value || isLogFile.value || isCsvFile.value) return null
-  return structuredFormatForPath(structuredFilePath.value)
-})
+const previewKind = computed(() =>
+  filePreviewKind(props.filePath, props.selectedRel, props.meta?.kind)
+)
+const csvFilePath = computed(() => previewKind.value.path)
+const isCsvFile = computed(() => previewKind.value.isCsv)
+const isSvgFile = computed(() => previewKind.value.isSvg)
+const isLogFile = computed(() => previewKind.value.isLog)
+const ipynbFilePath = computed(() => previewKind.value.path)
+const isIpynb = computed(() => previewKind.value.isIpynb)
+const structuredFilePath = computed(() => previewKind.value.path)
+const structuredFormat = computed(() => previewKind.value.structuredFormat)
 
 const htmlSandbox = computed(function computeHtmlSandbox() {
   // allow-same-origin would give workspace HTML the Dinotty origin, and with it

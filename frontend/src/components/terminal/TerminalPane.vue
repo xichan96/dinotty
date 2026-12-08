@@ -98,7 +98,8 @@ import { ref, shallowRef, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import type { Terminal } from '@xterm/xterm'
 import { TerminalInstance } from '../../composables/useTerminal'
 import type { MobileTerminalModifiers } from '../../utils/terminalInput'
-import { copyToClipboard, readHostClipboard } from '../../utils/clipboard'
+import { copyToClipboard } from '../../utils/clipboard'
+import { readClipboardWithFallback } from '../../utils/clipboardFallback'
 import { readText as readClipboardText } from '@tauri-apps/plugin-clipboard-manager'
 import { isTauri, tauriInvoke } from '../../composables/useTransport'
 import { apiUrl, authFetch, getApiBase } from '../../composables/apiBase'
@@ -366,36 +367,7 @@ async function onMenuPaste() {
   // just-closed context menu or the body.
   terminal.focus()
 
-  let text: string | null = null
-  let source: 'tauri' | 'browser' | 'host' | null = null
-
-  if (isTauri()) {
-    try {
-      text = await readClipboardText()
-      source = 'tauri'
-    } catch (err) {
-      console.warn('[TerminalPane] Tauri clipboard read failed:', err)
-    }
-  }
-
-  if (text === null && typeof navigator !== 'undefined' && navigator.clipboard?.readText) {
-    try {
-      text = await navigator.clipboard.readText()
-      source = 'browser'
-    } catch (err) {
-      console.warn('[TerminalPane] Browser clipboard read failed:', err)
-    }
-  }
-
-  // Fallback to the Dinotty host clipboard endpoint. This covers Linux browsers
-  // where navigator.clipboard.readText is unavailable or permission-denied
-  // (e.g. Firefox defaults, locked-down Chromium). For local usage the host
-  // clipboard matches the client clipboard; for remote usage it is a degraded
-  // but functional fallback.
-  if (text === null) {
-    text = await readHostClipboard()
-    if (text !== null) source = 'host'
-  }
+  const { text, source } = await readClipboardWithFallback()
 
   if (text === null) {
     toast.error(t('mobileKb.pasteFailed'), { position: resolveResponsiveToastPosition() })

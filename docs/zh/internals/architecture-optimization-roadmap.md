@@ -708,6 +708,16 @@ wire 与行为不变；两批各自独立 PR、每批前后跑全量 Rust 与 SS
 
 前端 319 文件（318 passed、1 skipped）、2943 条通过。
 
+### 2026-12-09 · E1⑤：TerminalPane / TabBar / FilePreviewContent / IpynbPreview
+
+- `TerminalPane.vue`（1271 → 1243）：粘贴的剪贴板回退链（Tauri → 浏览器 → host）移进 `utils/clipboardFallback.readClipboardWithFallback`；组件保留 focus/toast 与写入。
+- `TabBar.vue`（1216 → 1218，含导入）：侧向菜单溢出判断移进 `utils/tabBarSideMenu.sideMenuOverflows`（纯几何，右/左停靠与 #tab-bar 容器）。
+- `FilePreviewContent.vue`（1248 → 1224）：CSV/SVG/log/ipynb 与结构化格式判定合并为 `utils/previewFileKind.filePreviewKind`。
+- `IpynbPreview.vue`（1073 → 995）：语言别名、HTML 转义、输出 key、图片/HTML 分类、显示文本与可展开阈值移进 `utils/ipynbOutput`。
+- 新增 4 个测试文件；`tabPlacementCss` 改为断言几何 helper 仍以 `#tab-bar` 为容器。
+
+前端 319 文件（318 passed、1 skipped）、2935 条通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

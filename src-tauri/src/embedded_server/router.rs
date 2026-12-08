@@ -180,5 +180,7 @@ pub fn build_router(state: AppState) -> Router {
                 response
             },
         ))
+        // Outermost: one span per request so handler logs share a request_id.
+        .layer(middleware::from_fn(dinotty_server::api::request_trace::request_trace))
         .with_state(state)
 }

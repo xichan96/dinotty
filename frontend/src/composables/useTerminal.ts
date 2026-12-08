@@ -17,7 +17,7 @@ import {
 } from './useDeviceTextSettings'
 import { wsUrl } from './apiBase'
 import { useKeybindings } from './useKeybindings'
-import { hostTarget, isWindowsClient } from '../utils/clientPlatform'
+import { isWindowsClient } from '../utils/clientPlatform'
 import { copyToClipboard, readClipboardText } from '../utils/clipboard'
 import { setupTouchScroll } from '../utils/touchScroll'
 import {
@@ -39,6 +39,7 @@ import {
   type MobileTerminalModifiers,
 } from '../utils/terminalInput'
 import { createTerminalWheel, type TerminalWheel } from './useTerminalWheel'
+import { buildTerminalAppearance, resolveTerminalFontFamily } from './terminalAppearance'
 import { attachImeHeuristic } from '../utils/imeAnchor'
 import { recordImeInput } from '../utils/imeDiagnostics'
 import { setupTerminalDrop } from './useTerminalDrop'
@@ -100,12 +101,6 @@ function installTrustedActivityTracker() {
   document.addEventListener('pointerdown', mark, true)
   document.addEventListener('keydown', mark, true)
   document.addEventListener('touchstart', mark, true)
-}
-
-function resolveTerminalFontFamily(configuredFamily: string, cssFallback: string): string {
-  if (configuredFamily) return configuredFamily
-  if (isTauri() && hostTarget()?.startsWith('linux-')) return 'monospace'
-  return cssFallback
 }
 
 // Sticky typing mode (mobile web): while the user is typing in the app's own
@@ -357,16 +352,12 @@ export class TerminalInstance {
     const v = (name: string) => s.getPropertyValue(name).trim()
 
     const text = getEffectiveText()
-    const fontFamily = resolveTerminalFontFamily(text.font_family, v('--font-mono'))
+    const appearance = buildTerminalAppearance(text, v)
 
     this.xterm = new XTerm({
-      cursorBlink: text.cursor_blink,
-      cursorStyle: text.cursor_style as any,
-      scrollback: text.scrollback,
-      fontSize: text.font_size,
-      fontFamily,
-      lineHeight: text.line_height,
-      letterSpacing: text.letter_spacing,
+      ...appearance,
+      // The settings value is a plain string; xterm's union is narrower.
+      cursorStyle: appearance.cursorStyle as any,
       allowProposedApi: true,
       linkHandler: {
         // OSC-8 hyperlinks only (provider-detected URLs use the link
@@ -380,29 +371,6 @@ export class TerminalInstance {
             window.open(uri, '_blank')
           }
         },
-      },
-      theme: {
-        background: v('--bg') || '#1A1A1A',
-        foreground: v('--fg') || '#C7C7C7',
-        cursor: v('--fg-muted') || '#666666',
-        cursorAccent: v('--color-black') || '#000000',
-        selectionBackground: 'rgba(77,127,255,0.35)',
-        black: v('--color-black') || '#000000',
-        red: v('--color-red') || '#C91B00',
-        green: v('--color-green') || '#00C200',
-        yellow: v('--color-yellow') || '#C7C400',
-        blue: v('--color-blue') || '#0225C7',
-        magenta: v('--color-magenta') || '#CA30C7',
-        cyan: v('--color-cyan') || '#00C5C7',
-        white: v('--color-white') || '#C7C7C7',
-        brightBlack: v('--color-bright-black') || '#686868',
-        brightRed: v('--color-bright-red') || '#FF6E67',
-        brightGreen: v('--color-bright-green') || '#5FFA68',
-        brightYellow: v('--color-bright-yellow') || '#FFFC67',
-        brightBlue: v('--color-bright-blue') || '#6871FF',
-        brightMagenta: v('--color-bright-magenta') || '#FF77FF',
-        brightCyan: v('--color-bright-cyan') || '#60FDFF',
-        brightWhite: v('--color-bright-white') || '#FFFFFF',
       },
     })
 

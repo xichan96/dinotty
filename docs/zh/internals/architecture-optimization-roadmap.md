@@ -680,6 +680,12 @@ wire 与行为不变；两批各自独立 PR、每批前后跑全量 Rust 与 SS
 - **第二批**：其余读取点（agent/mcp/tabs/workspace/openapi/ws/templates/src-tauri/tests）改用 `manager.session()`/`session_exists()`/`session_count()`/`session_ids()`；`SessionManager.sessions` 转为私有，删除公开 map 形状与 `insert_for_test` 的公开入口（仅测试 helper）。验收 grep 只剩 `SessionManager` 内部、auth 的 `SessionStore` 与测试辅助。
 - 验证：Rust 1097、clippy、`ssh_smoke` 7 条、生成物校验通过。
 
+### 2026-12-09 · E1①：useTerminal 外观配置拆分
+
+`useTerminal.attach` 里的 xterm 外观配置（字号/字体/行高/字距/滚动回看/光标/16 色主题与 CSS 变量回退）移进 `terminalAppearance.ts`：`buildTerminalAppearance(text, cssVar)` 与 `buildTerminalTheme` 为纯函数，字体解析 `resolveTerminalFontFamily` 同处导出。`useTerminal` 只保留 `...appearance` 与实例装配。新增 `terminalAppearance.test.ts` 覆盖主题映射/缺失色回退、文本设置透传、配置字体优先与 Linux Tauri 的 monospace 回退。
+
+`useTerminal.ts` 2438 → 2406；前端 313 文件（312 passed、1 skipped）、2909 条通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

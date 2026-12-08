@@ -51,6 +51,21 @@ export default tseslint.config(
       'vue/no-unused-vars': 'off',
     },
   },
+  // E2: the API layer is the only place that calls fetch. Tests may stub the
+  // global, and a raw preview URL is an explicit, commented exception.
+  {
+    files: ['src/**/*.{ts,vue}'],
+    ignores: ['src/api/client.ts', 'src/test/**', 'src/**/__tests__/**'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'fetch',
+          message: 'Call the API layer (src/api/client.ts) instead of the global fetch.',
+        },
+      ],
+    },
+  },
   {
     rules: {
       // TypeScript adjustments for existing codebase
@@ -60,7 +75,10 @@ export default tseslint.config(
       'no-empty': ['error', { allowEmptyCatch: true }],
       // Allow optional chaining expressions like event?.()
       'no-unused-expressions': 'off',
-      '@typescript-eslint/no-unused-expressions': ['error', { allowShortCircuit: true, allowTernary: true }],
+      '@typescript-eslint/no-unused-expressions': [
+        'error',
+        { allowShortCircuit: true, allowTernary: true },
+      ],
       // Disable no-undef for TypeScript files (TypeScript handles this)
       'no-undef': 'off',
       // Downgrade to warnings for existing codebase
@@ -72,5 +90,5 @@ export default tseslint.config(
       'vue/no-mutating-props': 'warn',
       'vue/valid-next-tick': 'warn',
     },
-  },
+  }
 )

@@ -391,6 +391,51 @@ impl SnapshotDebouncer {
     }
 }
 
+/// The lifecycle lock, wrapped so its acquisition is observable.
+///
+/// The rule this exists to check: the lifecycle mutex and per-session locks
+/// (`screen`, `status`, `backend`, `exited`) are never held together. A
+/// thread-local counter is enough because a `std::sync::MutexGuard` cannot be
+/// held across an await, so the guard stays on the acquiring thread.
+mod lock_order {
+    use std::cell::Cell;
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+
+    thread_local! {
+        static HELD: Cell<u32> = const { Cell::new(0) };
+    }
+
+    /// True while this thread holds a [`LifecycleGuard`].
+    pub(crate) fn lifecycle_is_held() -> bool {
+        HELD.with(|held| held.get() > 0)
+    }
+
+    pub(crate) struct LifecycleMutex(Mutex<()>);
+
+    impl LifecycleMutex {
+        pub(crate) fn new() -> Self {
+            Self(Mutex::new(()))
+        }
+
+        pub(crate) fn lock(&self) -> LifecycleGuard<'_> {
+            let guard = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            HELD.with(|held| held.set(held.get() + 1));
+            LifecycleGuard(guard)
+        }
+    }
+
+    pub(crate) struct LifecycleGuard<'a>(#[allow(dead_code)] MutexGuard<'a, ()>);
+
+    impl Drop for LifecycleGuard<'_> {
+        fn drop(&mut self) {
+            HELD.with(|held| held.set(held.get().saturating_sub(1)));
+        }
+    }
+}
+
+pub(crate) use lock_order::lifecycle_is_held;
+use lock_order::LifecycleMutex;
+
 pub struct SessionManager {
     pub sessions: DashMap<String, Arc<Session>>,
     /// Fan-out to the sync sockets, plus the event-bus mirror of tab events.
@@ -412,7 +457,7 @@ pub struct SessionManager {
     /// Lock order rule: this lock and per-session locks (`exited`, `status`,
     /// and `backend`) are never held together in either order. Signals,
     /// broadcasts, disk I/O, and async work must also happen after release.
-    lifecycle: Mutex<()>,
+    lifecycle: LifecycleMutex,
     session_reservations: Mutex<HashSet<String>>,
     unowned_since: Mutex<HashMap<String, Instant>>,
     notify_port: AtomicU16,
@@ -434,8 +479,7 @@ pub(crate) struct SessionReservation {
 impl SessionReservation {
     pub(crate) fn publish(mut self, session: Arc<Session>) -> bool {
         let published = {
-            let _lifecycle =
-                self.manager.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _lifecycle = self.manager.lifecycle.lock();
             match self.manager.sessions.entry(self.pane_id.clone()) {
                 dashmap::mapref::entry::Entry::Vacant(entry) => {
                     entry.insert(session);
@@ -466,8 +510,7 @@ impl Drop for SessionReservation {
         if !self.active {
             return;
         }
-        let _lifecycle =
-            self.manager.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.manager.lifecycle.lock();
         self.manager
             .session_reservations
             .lock()
@@ -492,7 +535,7 @@ impl SessionManager {
             tabs: LayoutRegistry::default(),
             pending_ssh_auth: DashMap::new(),
             event_bus: EventBus::new(),
-            lifecycle: Mutex::new(()),
+            lifecycle: LifecycleMutex::new(),
             session_reservations: Mutex::new(HashSet::new()),
             unowned_since: Mutex::new(HashMap::new()),
             notify_port: AtomicU16::new(0),
@@ -586,7 +629,7 @@ impl SessionManager {
 
     /// Insert a tab layout and record its order position.
     pub fn insert_tab(&self, tab_id: String, value: serde_json::Value) {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.insert_tab_locked(tab_id, value);
     }
 
@@ -654,7 +697,7 @@ impl SessionManager {
 
     /// Remove a tab layout and its order entry.
     pub fn remove_tab(&self, tab_id: &str) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.remove_tab_locked(tab_id)
     }
 
@@ -670,7 +713,7 @@ impl SessionManager {
     /// Returns `false` when the tab does not exist. Clearing removes the map
     /// entry so the tab falls back to derived attribution again.
     pub fn set_tab_workspace(&self, tab_id: &str, workspace_id: Option<String>) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         let applied = self.tabs.set_workspace(tab_id, workspace_id);
         if applied {
             self.schedule_snapshot();
@@ -684,8 +727,7 @@ impl SessionManager {
     /// can broadcast them after the lifecycle lock is released.
     pub fn clear_tab_workspace_assignments(&self, workspace_id: &str) -> Vec<String> {
         let cleared = {
-            let _lifecycle =
-                self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _lifecycle = self.lifecycle.lock();
             self.tabs.clear_workspace_assignments(workspace_id)
         };
         if !cleared.is_empty() {
@@ -714,12 +756,12 @@ impl SessionManager {
         value: serde_json::Value,
         active_pane_id: Option<String>,
     ) {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.update_layout_locked(tab_id, value, active_pane_id);
     }
 
     pub fn rename_tab(&self, tab_id: &str, title: &str) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         let renamed = self.tabs.rename(tab_id, title);
         if renamed {
             self.schedule_snapshot();
@@ -733,7 +775,7 @@ impl SessionManager {
     /// the order changed, or `None` when it is a no-op (so the caller can skip
     /// the broadcast).
     pub fn reorder_tabs(&self, tab_ids: &[String]) -> Option<Vec<String>> {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         let new_order = self.tabs.reorder(tab_ids);
         if new_order.is_some() {
             self.schedule_snapshot();
@@ -750,7 +792,7 @@ impl SessionManager {
         value: serde_json::Value,
         active_pane_id: String,
     ) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         let is_current =
             self.sessions.get(pane_id).is_some_and(|current| Arc::ptr_eq(current.value(), session));
         if is_current {
@@ -760,7 +802,7 @@ impl SessionManager {
     }
 
     pub fn set_active_pane_id(&self, pane_id: Option<String>) {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         *self.active_pane_id.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = pane_id;
         self.schedule_snapshot();
     }
@@ -769,7 +811,7 @@ impl SessionManager {
     ///
     /// Returns false when another creator already published the pane.
     pub fn insert_session(&self, pane_id: &str, session: Arc<Session>) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         if self
             .session_reservations
             .lock()
@@ -795,7 +837,7 @@ impl SessionManager {
         self: &Arc<Self>,
         pane_id: &str,
     ) -> Result<SessionReservation, String> {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         let mut reservations =
             self.session_reservations.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if self.sessions.contains_key(pane_id) || !reservations.insert(pane_id.to_string()) {
@@ -810,13 +852,13 @@ impl SessionManager {
 
     /// Clone a session only after synchronizing with lifecycle removal.
     pub fn session_for_attach(&self, pane_id: &str) -> Option<Arc<Session>> {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.sessions.get(pane_id).map(|session| Arc::clone(session.value()))
     }
 
     /// Revalidate that a cloned session is still the current member.
     pub fn is_current_session(&self, pane_id: &str, session: &Arc<Session>) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.sessions.get(pane_id).is_some_and(|current| Arc::ptr_eq(current.value(), session))
     }
 
@@ -827,8 +869,7 @@ impl SessionManager {
         }
 
         let changes = {
-            let _lifecycle =
-                self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _lifecycle = self.lifecycle.lock();
             self.purge_pane_from_layouts_locked(pane_id, true)
         };
         self.broadcast_layout_changes(changes);
@@ -837,12 +878,12 @@ impl SessionManager {
     /// Check if a `pane_id` belongs to any registered tab layout.
     /// Used to prevent creating fallback PTY sessions for SSH panes.
     pub fn is_pane_in_any_tab(&self, pane_id: &str) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.tabs.any_tab_has_pane(pane_id)
     }
 
     fn is_pane_referenced_by_terminal_leaf(&self, pane_id: &str) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.tabs.any_tab_has_terminal_leaf(pane_id)
     }
 
@@ -959,7 +1000,7 @@ impl SessionManager {
     /// Returns the list of tab IDs whose layouts became empty (i.e. the pane
     /// was the last leaf) so the caller can broadcast `TabClosed` for them.
     pub fn purge_pane_from_layouts(&self, pane_id: &str) -> Vec<String> {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.purge_pane_from_layouts_locked(pane_id, true).closed_tabs
     }
 
@@ -1024,8 +1065,7 @@ impl SessionManager {
         // Leaves with kind=plugin|files|web have no PTY and are exempt - a tab with
         // only non-terminal leaves is NOT stale.
         {
-            let _lifecycle =
-                self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _lifecycle = self.lifecycle.lock();
             let stale = self
                 .tabs
                 .layouts
@@ -1150,7 +1190,7 @@ impl SessionManager {
         pane_id: &str,
         expected: Option<&Arc<Session>>,
     ) -> Option<ClosePlan> {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.remove_session_locked(pane_id, expected)
     }
 
@@ -1158,8 +1198,7 @@ impl SessionManager {
     /// this remains for callers that only need the guarded layout mutation.
     pub fn on_pty_exited(&self, leaf_pane_id: &str) -> Option<String> {
         let changes = {
-            let _lifecycle =
-                self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _lifecycle = self.lifecycle.lock();
             self.on_pty_exited_locked(leaf_pane_id)
         };
         for update in changes.updates {
@@ -1205,8 +1244,7 @@ impl SessionManager {
     /// Close a pane even when it is a non-terminal layout leaf with no session.
     pub fn close_pane(&self, pane_id: &str) -> bool {
         let plan = {
-            let _lifecycle =
-                self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _lifecycle = self.lifecycle.lock();
             if let Some(plan) = self.remove_session_locked(pane_id, None) {
                 PaneClosePlan::Session(plan)
             } else {
@@ -1384,7 +1422,7 @@ impl SessionManager {
         &self,
         now: Instant,
     ) -> (ReapTickStats, Vec<(String, Arc<Session>, Instant)>) {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         let referenced_pane_ids = self.referenced_pane_ids_locked();
         let session_ids = self.sessions.iter().map(|entry| entry.key().clone()).collect::<Vec<_>>();
         let (stats, unowned) = reconcile_unowned_since(
@@ -1406,8 +1444,7 @@ impl SessionManager {
 
     fn try_reap_session(&self, pane_id: &str, session: &Arc<Session>, now: Instant) -> bool {
         let plan = {
-            let _lifecycle =
-                self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _lifecycle = self.lifecycle.lock();
             if self.pane_is_referenced_locked(pane_id) {
                 self.unowned_since
                     .lock()
@@ -1522,12 +1559,55 @@ mod reap_tests {
 
 #[cfg(test)]
 mod layout_registry_tests {
+    use super::lifecycle_is_held;
     use super::*;
 
     fn entry(pane_id: &str) -> TabLayoutEntry {
         TabLayoutEntry::from_value(serde_json::json!({
             "layout": { "type": "leaf", "paneId": pane_id }
         }))
+    }
+
+    #[test]
+    fn the_lifecycle_guard_marks_and_clears_the_thread() {
+        let lock = LifecycleMutex::new();
+        assert!(!lifecycle_is_held());
+        {
+            let _guard = lock.lock();
+            assert!(lifecycle_is_held());
+        }
+        assert!(!lifecycle_is_held());
+    }
+
+    #[test]
+    fn the_lifecycle_lock_is_mutually_exclusive() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+        use std::sync::Arc;
+
+        let lock = Arc::new(LifecycleMutex::new());
+        let inside = Arc::new(AtomicUsize::new(0));
+        let overlapped = Arc::new(AtomicBool::new(false));
+        let handles: Vec<_> = (0..4)
+            .map(|_| {
+                let lock = Arc::clone(&lock);
+                let inside = Arc::clone(&inside);
+                let overlapped = Arc::clone(&overlapped);
+                std::thread::spawn(move || {
+                    for _ in 0..200 {
+                        let _guard = lock.lock();
+                        if inside.fetch_add(1, Ordering::SeqCst) != 0 {
+                            overlapped.store(true, Ordering::SeqCst);
+                        }
+                        std::thread::yield_now();
+                        inside.fetch_sub(1, Ordering::SeqCst);
+                    }
+                })
+            })
+            .collect();
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        assert!(!overlapped.load(Ordering::SeqCst), "two threads held the lifecycle lock");
     }
 
     #[test]

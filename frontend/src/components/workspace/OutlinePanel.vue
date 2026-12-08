@@ -298,13 +298,13 @@
             <span :class="iconClass(row.item)">{{ iconText(row.item) }}</span>
           </span>
           <span class="row-label">
-            <template v-for="(part, index) in labelSegments(row.item.label)" :key="index">
+            <template v-for="(part, index) in labelSegments(row.item.label, needle)" :key="index">
               <mark v-if="part.match">{{ part.text }}</mark>
               <template v-else>{{ part.text }}</template>
             </template>
           </span>
           <span class="row-meta" :class="{ value: isStructuredMode(source.mode) }">{{
-            metaFor(row.item)
+            metaFor(row.item, isStructuredMode(mode))
           }}</span>
         </div>
         <div
@@ -361,6 +361,7 @@ import {
   outlineRows,
 } from '../../utils/outlineTree'
 import { shouldCloseOnSwipe } from '../../utils/outlineSwipe'
+import { iconClass, iconText, labelSegments, metaFor } from '../../utils/outlinePresentation'
 import { useOutlineWidth } from '../../composables/useOutlineWidth'
 import {
   OUTLINE_ROW_HEIGHT,
@@ -697,68 +698,6 @@ function onSwipeEnd(event: PointerEvent): void {
     return
   }
   swipeOffset.value = 0
-}
-
-function iconText(item: OutlineItem): string {
-  if (item.kind === 'heading') return `H${item.level ?? 1}`
-  switch (item.kind) {
-    case 'interface':
-      return '<>'
-    case 'class':
-      return 'C'
-    case 'function':
-    case 'method':
-      return 'ƒ'
-    case 'property':
-      return '•'
-    case 'const':
-      return 'c'
-    case 'type':
-      return 'T'
-    case 'object':
-      return '{}'
-    case 'array':
-      return '[]'
-    default:
-      return '·'
-  }
-}
-
-function iconClass(item: OutlineItem): string {
-  if (item.kind === 'heading') return 'hbadge'
-  if (item.kind === 'function' || item.kind === 'method') return 'kind-fn'
-  if (item.kind === 'object' || item.kind === 'property') return `kind-${item.kind}`
-  if (item.kind === 'array') return 'kind-array'
-  if (item.kind === 'scalar') return 'kind-leaf'
-  return `kind-${item.kind}`
-}
-
-interface LabelSegment {
-  text: string
-  match: boolean
-}
-
-function labelSegments(label: string): LabelSegment[] {
-  const value = needle.value
-  if (!value) return [{ text: label, match: false }]
-  const lower = label.toLowerCase()
-  const target = value.toLowerCase()
-  const parts: LabelSegment[] = []
-  let cursor = 0
-  let at = lower.indexOf(target)
-  while (at >= 0) {
-    if (at > cursor) parts.push({ text: label.slice(cursor, at), match: false })
-    parts.push({ text: label.slice(at, at + target.length), match: true })
-    cursor = at + target.length
-    at = lower.indexOf(target, cursor)
-  }
-  if (cursor < label.length) parts.push({ text: label.slice(cursor), match: false })
-  return parts
-}
-
-function metaFor(item: OutlineItem): string {
-  if (isStructuredMode(props.source.mode)) return item.value ?? ''
-  return String(item.line)
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {

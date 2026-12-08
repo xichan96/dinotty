@@ -345,7 +345,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from '../../composables/useI18n'
 import FileGlyph from './FileGlyph.vue'
 import {
@@ -361,6 +361,7 @@ import {
   outlineRows,
 } from '../../utils/outlineTree'
 import { shouldCloseOnSwipe } from '../../utils/outlineSwipe'
+import { useOutlineWidth } from '../../composables/useOutlineWidth'
 import {
   OUTLINE_ROW_HEIGHT,
   OUTLINE_ROW_HEIGHT_MOBILE,
@@ -397,17 +398,18 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const MIN_WIDTH = 220
-const MAX_WIDTH = 480
-const DEFAULT_WIDTH = 300
-const WIDTH_KEY = 'dinotty.outline.width'
-
 const panelEl = ref<HTMLElement | null>(null)
 const scrollEl = ref<HTMLElement | null>(null)
 const filterEl = ref<HTMLInputElement | null>(null)
 const query = ref('')
-const resizing = ref(false)
-const width = ref(loadWidth())
+const {
+  width,
+  resizing,
+  onResizeStart,
+  resetWidth,
+  attach: attachWidthDrag,
+  detach: detachWidthDrag,
+} = useOutlineWidth({ mobile: toRef(props, 'mobile'), panelEl })
 
 const expanded = ref<Set<string>>(new Set())
 let expansionReady = false
@@ -426,16 +428,9 @@ const swipeOffset = ref(0)
 const swiping = ref(false)
 
 const virtualized = computed(() => rows.value.length > OUTLINE_VIRTUALIZE_THRESHOLD)
-const rowHeight = computed(() =>
-  props.mobile ? OUTLINE_ROW_HEIGHT_MOBILE : OUTLINE_ROW_HEIGHT
-)
+const rowHeight = computed(() => (props.mobile ? OUTLINE_ROW_HEIGHT_MOBILE : OUTLINE_ROW_HEIGHT))
 const windowState = computed(() =>
-  virtualWindow(
-    rows.value.length,
-    scrollTop.value,
-    viewportHeight.value,
-    rowHeight.value
-  )
+  virtualWindow(rows.value.length, scrollTop.value, viewportHeight.value, rowHeight.value)
 )
 const visibleRows = computed(() => {
   if (!virtualized.value) return rows.value
@@ -528,12 +523,9 @@ watch(
 
 // Rows, expansion and filtering all change the total height; re-measure after
 // the DOM settles so the window never straddles a stale scroll position.
-watch(
-  [rows, () => props.mobile],
-  () => {
-    void nextTick(syncScrollMetrics)
-  }
-)
+watch([rows, () => props.mobile], () => {
+  void nextTick(syncScrollMetrics)
+})
 
 // A spy hit inside a manually collapsed branch must stay visible, and a
 // virtualized row outside the window must be scrolled into view.
@@ -553,56 +545,6 @@ watch(
     void ensureActiveRowVisible(id)
   }
 )
-
-function loadWidth(): number {
-  try {
-    const stored = Number(localStorage.getItem(WIDTH_KEY))
-    if (Number.isFinite(stored) && stored > 0) return clampWidth(stored)
-  } catch {
-    // Storage can be unavailable in private or test contexts.
-  }
-  return DEFAULT_WIDTH
-}
-
-function clampWidth(value: number, max = MAX_WIDTH): number {
-  return Math.min(Math.max(MIN_WIDTH, Math.round(value)), Math.max(MIN_WIDTH, max))
-}
-
-function persistWidth(): void {
-  try {
-    localStorage.setItem(WIDTH_KEY, String(width.value))
-  } catch {
-    // Ignore storage failures; the in-memory width still applies.
-  }
-}
-
-function onResizeStart(event: PointerEvent): void {
-  if (props.mobile) return
-  event.preventDefault()
-  resizing.value = true
-  document.body.classList.add('outline-resizing')
-}
-
-function onPointerMove(event: PointerEvent): void {
-  if (!resizing.value) return
-  const parent = panelEl.value?.parentElement
-  const rect = parent?.getBoundingClientRect()
-  const right = rect?.right ?? window.innerWidth
-  const max = Math.min(MAX_WIDTH, (rect?.width ?? window.innerWidth) - 64)
-  width.value = clampWidth(right - event.clientX, max)
-}
-
-function endResize(): void {
-  if (!resizing.value) return
-  resizing.value = false
-  document.body.classList.remove('outline-resizing')
-  persistWidth()
-}
-
-function resetWidth(): void {
-  width.value = DEFAULT_WIDTH
-  persistWidth()
-}
 
 function isExpanded(item: OutlineItem): boolean {
   return needle.value.length > 0 || expanded.value.has(item.id)
@@ -841,9 +783,7 @@ function onKeydown(event: KeyboardEvent): void {
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
-  window.addEventListener('pointermove', onPointerMove)
-  window.addEventListener('pointerup', endResize)
-  window.addEventListener('pointercancel', endResize)
+  attachWidthDrag()
   window.addEventListener('resize', measureViewport)
   measureViewport()
   if (scrollEl.value && typeof ResizeObserver !== 'undefined') {
@@ -854,9 +794,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('pointermove', onPointerMove)
-  window.removeEventListener('pointerup', endResize)
-  window.removeEventListener('pointercancel', endResize)
+  detachWidthDrag()
   window.removeEventListener('resize', measureViewport)
   resizeObserver?.disconnect()
   resizeObserver = null
@@ -864,7 +802,6 @@ onBeforeUnmount(() => {
     cancelAnimationFrame(scrollFrame)
     scrollFrame = null
   }
-  document.body.classList.remove('outline-resizing')
 })
 </script>
 

@@ -48,9 +48,7 @@
             </button>
             <button class="shortcut-btn" @click="toggleRegistry">
               {{
-                registryOpen
-                  ? t('settings.lang.registry.hide')
-                  : t('settings.lang.registry.browse')
+                registryOpen ? t('settings.lang.registry.hide') : t('settings.lang.registry.browse')
               }}
             </button>
           </div>
@@ -845,6 +843,7 @@ import { useUploadManagement } from '../../composables/useUploadManagement'
 import { useTokenManagement } from '../../composables/useTokenManagement'
 import { useAccessUrl } from '../../composables/useAccessUrl'
 import { useAutostart } from '../../composables/useAutostart'
+import { useAutostartCard } from '../../composables/useAutostartCard'
 import { showDebugPanel } from '../../composables/useDebugRecorder'
 import { uiConfirm } from '../../composables/useConfirm'
 import { onAppForegroundGain } from '../../composables/useAppForeground'
@@ -957,49 +956,21 @@ async function removePack(tag: string, name: string) {
   toast.error(packError.value)
 }
 
-const autostartToggleDisabled = computed(() => {
-  const status = autostart.status.value
-  if (!status || autostart.requesting.value || status.state === 'error') return true
-  return status.state === 'onCurrent' ? !status.canDisable : !status.canEnable
+const {
+  toggleDisabled: autostartToggleDisabled,
+  supportText: autostartSupportText,
+  stateErrorText: autostartStateErrorText,
+  warnings: displayAutostartWarnings,
+  enable: enableAutostart,
+  disable: disableAutostart,
+  onToggle: onAutostartToggle,
+} = useAutostartCard({
+  status: autostart.status,
+  requesting: autostart.requesting,
+  setEnabled: autostart.setEnabled,
+  t,
+  confirm: (message, options) => uiConfirm(message, options),
 })
-const autostartSupportText = computed(() => {
-  const reason = autostart.status.value?.supportReason
-  return reason ? t(`autostart.support.${reason}`) : ''
-})
-const autostartStateErrorText = computed(() => {
-  const error = autostart.status.value?.stateError
-  return error ? t(`autostart.stateError.${error}`) : ''
-})
-const displayAutostartWarnings = computed(() =>
-  (autostart.status.value?.warnings ?? []).filter(
-    (warning) =>
-      warning !== 'pathMoveBreaksRegistration' &&
-      warning !== 'desktopEnvironmentDependent' &&
-      warning !== 'systemMaySuppress'
-  )
-)
-
-async function confirmPortableAutostart() {
-  const messageKey =
-    autostart.status.value?.packageKind === 'linuxAppImage'
-      ? 'autostart.portableConfirm.appImage'
-      : 'autostart.portableConfirm.windows'
-  return uiConfirm(t(messageKey), { danger: false })
-}
-
-function enableAutostart() {
-  void autostart.setEnabled(true, confirmPortableAutostart)
-}
-
-function disableAutostart() {
-  void autostart.setEnabled(false)
-}
-
-async function onAutostartToggle(event: Event) {
-  const input = event.target as HTMLInputElement
-  await autostart.setEnabled(input.checked, confirmPortableAutostart)
-  input.checked = autostart.status.value?.state === 'onCurrent'
-}
 
 const stopAutostartFocusRefresh = onAppForegroundGain(() => void autostart.refresh())
 onBeforeUnmount(stopAutostartFocusRefresh)

@@ -19,8 +19,8 @@ export type LeafPane = Omit<WireLeafPane, 'kind'> & {
 
 /**
  * The split as the UI works with it: the renderer needs a stable `id` for the
- * Vue key, so it is required here even though the wire type allows legacy
- * splits without one (`ensureSplitId` supplies it on read).
+ * Vue key, so it is required here. The server fills ids when it parses a
+ * stored layout, and `tabsStorage` does the same once for legacy localStorage.
  */
 export type SplitPane = Omit<WireSplitPane, 'id' | 'children'> & {
   type: 'split'
@@ -329,36 +329,16 @@ export function genSplitId(): string {
   return 's-' + randomId()
 }
 
-/** Map any position/axis direction string onto the axis union type.
+/**
+ * Wrap a leaf layout in a single-child split so the root is always a SplitPane.
  *
- * Backend `insert_subtree_into_layout` historically stored `"left"` /
- * `"right"` / `"top"` / `"bottom"` as the split `direction` field (now
- * normalized on write, but localStorage may still hold legacy values).
- * Frontend `SplitContainer` / `SplitDivider` only handle `"horizontal"` /
- * `"vertical"`, so we coerce here on read to self-heal stale data. */
-function normalizeDirection(direction: string | undefined): 'horizontal' | 'vertical' {
-  return direction === 'vertical' || direction === 'top' || direction === 'bottom'
-    ? 'vertical'
-    : 'horizontal'
-}
-
-/** Recursively ensure every split node has a valid axis direction. */
-function normalizeSplitTree(layout: PaneLayout): void {
-  if (layout.type !== 'split') return
-  layout.direction = normalizeDirection(layout.direction)
-  for (const child of layout.children) normalizeSplitTree(child)
-}
-
-/** Ensure a SplitPane has an id (for deserialized/migrated data) */
-export function ensureSplitId(split: SplitPane): SplitPane {
-  if (!split.id) split.id = genSplitId()
-  normalizeSplitTree(split)
-  return split
-}
-
-/** Wrap a leaf layout in a single-child split so the root is always a SplitPane */
+ * Split layouts are returned untouched: the server normalizes layouts where
+ * it parses them (`PaneLayout::from_raw`), and `tabsStorage` migrates legacy
+ * localStorage once at load. Neither direction values nor split ids are
+ * repaired on this path.
+ */
 export function ensureSplitRoot(layout: PaneLayout): SplitPane {
-  if (layout.type === 'split') return ensureSplitId(layout)
+  if (layout.type === 'split') return layout
   return {
     type: 'split',
     id: genSplitId(),

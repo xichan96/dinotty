@@ -32,8 +32,9 @@ describe('parsePaneLayout', () => {
   })
 
   it('accepts the older layouts the server still stores', () => {
-    // No split id, and a position where the axis now goes. Both are repaired
-    // later by ensureSplitId, so they must not be rejected here.
+    // No split id, and a position where the axis now goes. The server (and
+    // the one-time localStorage migration) normalizes these; this boundary
+    // only validates shape, so they must not be rejected here.
     const legacy = {
       type: 'split',
       direction: 'left',

@@ -28,8 +28,7 @@ import { useSessionStore } from '../stores/sessionStore'
 import { useUiStore } from '../stores/uiStore'
 import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
 import { getApiBase, wsUrl } from './apiBase'
-import { isLocalActive } from './activeServer'
-import { scopedKey } from './serverScope'
+import { loadPersistedTabs } from './tabsStorage'
 import { toActiveWorkspaceId, useWorkspaces } from './useWorkspaces'
 import { apiCreatePluginTab } from './useTabApi'
 import { clearFileWorkspaceState } from './useFileWorkspaceState'
@@ -256,25 +255,11 @@ export function useSyncWebSocket(opts: {
   }
 
   /**
-   * Saved tabs for the active server. Scoped per server so a switch does not
-   * resurrect the previous server's panes. On the local server, fall back to
-   * the pre-namespacing key so upgrading users don't lose their tabs.
+   * Saved tabs for the active server. Scoping and the one-time schema/
+   * namespacing migration live in `tabsStorage`; this read path is plain.
    */
   function readSavedTabs(): any[] {
-    try {
-      const raw = localStorage.getItem(scopedKey('dinotty_tabs'))
-      if (raw) return JSON.parse(raw)?.tabs ?? []
-    } catch {
-      /* fall through to the legacy key */
-    }
-    if (!isLocalActive()) return []
-    try {
-      const raw = localStorage.getItem('dinotty_tabs')
-      if (!raw) return []
-      return JSON.parse(raw)?.tabs ?? []
-    } catch {
-      return []
-    }
+    return loadPersistedTabs()
   }
 
   function getSavedTab(paneId: string): any {

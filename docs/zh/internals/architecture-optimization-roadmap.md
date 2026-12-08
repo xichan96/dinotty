@@ -583,6 +583,12 @@ SessionManager 的三个标签页字段（`tab_layouts`、`tab_workspaces`、`ta
 
 新增 `layout_registry_tests::the_accessors_read_the_maps_the_registry_owns` 直接对 registry 断言计数/存在性/反查 tab/聚焦 pane。Rust 1237、clippy、生成物校验通过。
 
+### 2026-12-08 · C1 第三批：布局 mutators 移入 LayoutRegistry
+
+`store`（插入 tab + order 去重）、`remove`（layout/workspace/order 一起清）、`rename`、`reorder`、`set_workspace`、`clear_workspace_assignments` 移到 `LayoutRegistry`，**只改三张 map、不触发快照**；`SessionManager` 的同名方法继续持 `lifecycle`，按 registry 的返回值决定是否 `schedule_snapshot()`（该调用是非阻塞 channel send，与原行为一致，不引入锁内 I/O）。`active_pane_id` 仍留在 manager（`update_layout_locked` 要写它）。
+
+先补了缺失的特征测试 `reorder_tabs_drops_unknown_ids_and_appends_missing_tabs`（未知 id 丢弃、重复 id 去重、未列出的 tab 保持相对顺序追加、无变化返回 None）；order 去重、remove 清理、rename、workspace 分配/清除/批量清除已有测试覆盖。Rust 1238、clippy、生成物校验通过。
+
 ### 2026-12-07 · REST 响应类型：settings
 
 `Settings` 及其 35 个嵌套类型改为导出到 TypeScript。处理了几个特殊形状：

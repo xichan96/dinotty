@@ -155,6 +155,93 @@ impl LayoutRegistry {
             .iter()
             .any(|entry| entry.value().terminal_leaf_ids().iter().any(|id| id == pane_id))
     }
+
+    /// Store a tab and (once) its order position. Callers decide whether the
+    /// change is worth a snapshot: the registry never signals the debounce task.
+    pub(crate) fn store(&self, tab_id: String, entry: TabLayoutEntry) {
+        let mut order = self.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !order.contains(&tab_id) {
+            order.push(tab_id.clone());
+        }
+        drop(order);
+        self.layouts.insert(tab_id, entry);
+    }
+
+    /// Drop the layout, the workspace assignment and the order entry.
+    pub(crate) fn remove(&self, tab_id: &str) -> bool {
+        let removed = self.layouts.remove(tab_id).is_some();
+        self.workspaces.remove(tab_id);
+        let mut order = self.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        order.retain(|id| id != tab_id);
+        removed
+    }
+
+    pub(crate) fn rename(&self, tab_id: &str, title: &str) -> bool {
+        let Some(mut entry) = self.layouts.get_mut(tab_id) else {
+            return false;
+        };
+        entry.title = Some(title.to_owned());
+        true
+    }
+
+    /// Apply a client-provided order. Unknown ids are dropped, tabs missing
+    /// from the list keep their relative position after the listed ones, and
+    /// `None` means "nothing changed".
+    pub(crate) fn reorder(&self, tab_ids: &[String]) -> Option<Vec<String>> {
+        let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+        let mut new_order: Vec<String> = Vec::new();
+        for id in tab_ids {
+            if seen.insert(id.as_str()) && self.layouts.contains_key(id.as_str()) {
+                new_order.push(id.clone());
+            }
+        }
+        if new_order.is_empty() {
+            return None;
+        }
+        let mut order = self.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        for id in order.iter() {
+            if !seen.contains(id.as_str()) {
+                new_order.push(id.clone());
+            }
+        }
+        if *order == new_order {
+            return None;
+        }
+        order.clone_from(&new_order);
+        Some(new_order)
+    }
+
+    /// Set or clear a tab's explicit workspace assignment. `false` when the
+    /// tab does not exist.
+    pub(crate) fn set_workspace(&self, tab_id: &str, workspace_id: Option<String>) -> bool {
+        if !self.layouts.contains_key(tab_id) {
+            return false;
+        }
+        match workspace_id {
+            Some(id) => {
+                self.workspaces.insert(tab_id.to_string(), Some(id));
+            }
+            None => {
+                self.workspaces.remove(tab_id);
+            }
+        }
+        true
+    }
+
+    /// Drop assignments pointing at `workspace_id`; sorted ids come back.
+    pub(crate) fn clear_workspace_assignments(&self, workspace_id: &str) -> Vec<String> {
+        let mut cleared = Vec::new();
+        self.workspaces.retain(|tab_id, assigned| {
+            if assigned.as_deref() == Some(workspace_id) {
+                cleared.push(tab_id.clone());
+                false
+            } else {
+                true
+            }
+        });
+        cleared.sort();
+        cleared
+    }
 }
 
 pub struct SessionManager {
@@ -351,12 +438,7 @@ impl SessionManager {
     }
 
     fn store_tab_locked(&self, tab_id: String, entry: TabLayoutEntry) {
-        let mut order = self.tabs.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !order.contains(&tab_id) {
-            order.push(tab_id.clone());
-        }
-        drop(order);
-        self.tabs.layouts.insert(tab_id, entry);
+        self.tabs.store(tab_id, entry);
         self.schedule_snapshot();
     }
 
@@ -421,10 +503,7 @@ impl SessionManager {
     }
 
     fn remove_tab_locked(&self, tab_id: &str) -> bool {
-        let removed = self.tabs.layouts.remove(tab_id).is_some();
-        self.tabs.workspaces.remove(tab_id);
-        let mut order = self.tabs.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        order.retain(|id| id != tab_id);
+        let removed = self.tabs.remove(tab_id);
         if removed {
             self.schedule_snapshot();
         }
@@ -450,19 +529,11 @@ impl SessionManager {
     /// entry so the tab falls back to derived attribution again.
     pub fn set_tab_workspace(&self, tab_id: &str, workspace_id: Option<String>) -> bool {
         let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !self.tabs.layouts.contains_key(tab_id) {
-            return false;
+        let applied = self.tabs.set_workspace(tab_id, workspace_id);
+        if applied {
+            self.schedule_snapshot();
         }
-        match workspace_id {
-            Some(id) => {
-                self.tabs.workspaces.insert(tab_id.to_string(), Some(id));
-            }
-            None => {
-                self.tabs.workspaces.remove(tab_id);
-            }
-        }
-        self.schedule_snapshot();
-        true
+        applied
     }
 
     /// Drop every explicit workspace assignment pointing at `workspace_id`,
@@ -470,20 +541,11 @@ impl SessionManager {
     /// attribution. Returns the cleared tab ids in sorted order so the caller
     /// can broadcast them after the lifecycle lock is released.
     pub fn clear_tab_workspace_assignments(&self, workspace_id: &str) -> Vec<String> {
-        let mut cleared = Vec::new();
-        {
+        let cleared = {
             let _lifecycle =
                 self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            self.tabs.workspaces.retain(|tab_id, assigned| {
-                if assigned.as_deref() == Some(workspace_id) {
-                    cleared.push(tab_id.clone());
-                    false
-                } else {
-                    true
-                }
-            });
-        }
-        cleared.sort();
+            self.tabs.clear_workspace_assignments(workspace_id)
+        };
         if !cleared.is_empty() {
             self.schedule_snapshot();
         }
@@ -516,12 +578,11 @@ impl SessionManager {
 
     pub fn rename_tab(&self, tab_id: &str, title: &str) -> bool {
         let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(mut entry) = self.tabs.layouts.get_mut(tab_id) else {
-            return false;
-        };
-        entry.title = Some(title.to_owned());
-        self.schedule_snapshot();
-        true
+        let renamed = self.tabs.rename(tab_id, title);
+        if renamed {
+            self.schedule_snapshot();
+        }
+        renamed
     }
 
     /// Apply a client-provided tab order. Unknown ids are dropped and tabs
@@ -531,29 +592,11 @@ impl SessionManager {
     /// the broadcast).
     pub fn reorder_tabs(&self, tab_ids: &[String]) -> Option<Vec<String>> {
         let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
-        let mut new_order: Vec<String> = Vec::new();
-        for id in tab_ids {
-            if seen.insert(id.as_str()) && self.tabs.layouts.contains_key(id.as_str()) {
-                new_order.push(id.clone());
-            }
+        let new_order = self.tabs.reorder(tab_ids);
+        if new_order.is_some() {
+            self.schedule_snapshot();
         }
-        if new_order.is_empty() {
-            return None;
-        }
-        let mut order = self.tabs.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        for id in order.iter() {
-            if !seen.contains(id.as_str()) {
-                new_order.push(id.clone());
-            }
-        }
-        if *order == new_order {
-            return None;
-        }
-        order.clone_from(&new_order);
-        drop(order);
-        self.schedule_snapshot();
-        Some(new_order)
+        new_order
     }
 
     /// Publish a newly-created tab only if the exact session is still a member.

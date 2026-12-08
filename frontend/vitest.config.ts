@@ -34,5 +34,14 @@ export default defineConfig({
     globals: true,
     include: ['src/**/*.{test,spec}.ts'],
     setupFiles: ['src/test/helpers/i18n-preload.ts'],
+    // Coverage is reported, not gated (F6). JSON summary is what the baseline
+    // in `docs/zh/internals/test-coverage.md` is recorded from.
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'json-summary'],
+      reportsDirectory: './coverage',
+      include: ['src/**/*.{ts,vue}'],
+      exclude: ['src/test/**', 'src/types/generated/**', 'src/**/*.d.ts'],
+    },
   },
 })

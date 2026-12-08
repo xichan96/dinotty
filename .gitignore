@@ -27,3 +27,6 @@ frontend/src/keyboard/__tests__/__plugin_bundles__/
 
 # builtin-keyboard seed directory (built by npm run build:builtin-kb, embedded by rust_embed)
 seed/builtin-keyboard/
+
+# Frontend coverage output (npm run test:coverage)
+frontend/coverage/

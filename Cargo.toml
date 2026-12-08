@@ -94,7 +94,7 @@ russh-sftp = "2.3"
 zeroize = { version = "1", features = ["derive"] }
 base64 = "0.22"
 arboard = "3"
-ts-rs = { version = "10", optional = true }
+ts-rs = { version = "12", optional = true }
 
 [package.metadata.deb]
 maintainer = "Dinotty Contributors <noreply@github.com>"

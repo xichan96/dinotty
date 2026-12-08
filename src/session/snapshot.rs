@@ -214,7 +214,8 @@ fn build_snapshot(manager: &crate::session::SessionManager) -> SessionSnapshot {
     snapshot.active_pane_id.clone_from(&active_pane_id);
     drop(active_pane_id);
 
-    let order = manager.tab_order.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    let order =
+        manager.tabs.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
 
     for tab_id in &order {
         let Some(tab) = manager.tab_layout_entry(tab_id) else {

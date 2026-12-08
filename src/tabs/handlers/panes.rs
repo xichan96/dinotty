@@ -17,6 +17,7 @@ use super::super::types::{
 use super::shell_error_response;
 use crate::context::SessionCtx;
 use crate::error::AppError;
+use crate::session::WireLayout;
 
 pub async fn split_pane(
     State(SessionCtx { manager, settings }): State<SessionCtx>,
@@ -126,7 +127,7 @@ pub async fn move_pane(
             // Broadcast: dst layout first, then src tab closed.
             manager.broadcast_sync(&SyncMsg::LayoutUpdated {
                 pane_id: dst_tab_id.clone(),
-                layout: new_dst_layout.clone(),
+                layout: WireLayout::from_value(new_dst_layout.clone()),
                 active_pane_id: active_pane_id.clone(),
             });
             manager.broadcast_sync(&SyncMsg::TabClosed { pane_id: req.source_tab_id.clone() });
@@ -210,13 +211,13 @@ pub async fn move_pane(
 
             manager.broadcast_sync(&SyncMsg::LayoutUpdated {
                 pane_id: req.source_tab_id.clone(),
-                layout: new_src_layout.clone(),
+                layout: WireLayout::from_value(new_src_layout.clone()),
                 active_pane_id: session::first_leaf_id(&new_src_layout)
                     .unwrap_or_else(|| req.target_pane_id.clone()),
             });
             manager.broadcast_sync(&SyncMsg::LayoutUpdated {
                 pane_id: dst_tab_id.clone(),
-                layout: new_dst_layout.clone(),
+                layout: WireLayout::from_value(new_dst_layout.clone()),
                 active_pane_id: active_pane_id.clone(),
             });
 
@@ -293,7 +294,7 @@ pub async fn extract_pane(
 
     manager.broadcast_sync(&SyncMsg::LayoutUpdated {
         pane_id: req.source_tab_id.clone(),
-        layout: new_src_layout.clone(),
+        layout: WireLayout::from_value(new_src_layout.clone()),
         active_pane_id: session::first_leaf_id(&new_src_layout)
             .unwrap_or_else(|| req.pane_id.clone()),
     });
@@ -326,7 +327,7 @@ pub async fn extract_pane(
     manager.broadcast_sync(&SyncMsg::TabCreated {
         tab_id: new_tab_id.clone(),
         pane_id: active_pane_id.clone(),
-        layout: Some(new_layout.clone()),
+        layout: Some(WireLayout::from_value(new_layout.clone())),
         cwd: cwd.clone(),
         connection_id: connection_id.clone(),
         workspace_id: workspace_id.clone(),
@@ -433,7 +434,7 @@ pub async fn update_layout(
     // Broadcast to all sync clients
     manager.broadcast_sync(&SyncMsg::LayoutUpdated {
         pane_id: tab_id,
-        layout: req.layout,
+        layout: WireLayout::from_value(req.layout),
         active_pane_id: req.active_pane_id,
     });
 

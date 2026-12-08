@@ -6,14 +6,15 @@ import type { SshAuthPrompt } from "./SshAuthPrompt";
 import type { SuggestionItem } from "./SuggestionItem";
 import type { TabInfo } from "./TabInfo";
 import type { TargetResult } from "./TargetResult";
+import type { WireLayout } from "./WireLayout";
 import type { Workspace } from "./Workspace";
 
 export type SyncMsg = { "type": "tab_list", tabs: Array<TabInfo>, active_pane_id: string | null, } | { "type": "tab_created", tab_id: string, pane_id: string, 
 /**
- * Always serialized (including `null`); typed once C2 lands on the
- * tab layout payload.
+ * Always serialized (including `null`). A layout the server could
+ * not parse is sent verbatim; see [`WireLayout`].
  */
-layout: unknown, cwd: string | null, connection_id?: string, workspace_id?: string, } | { "type": "tab_closed", pane_id: string, } | { "type": "tab_activated", pane_id: string, } | { "type": "layout_updated", pane_id: string, layout: unknown, active_pane_id: string, } | { "type": "plugin_changed", plugin_id: string, change: string, } | { "type": "process_exited", plugin_id: string, pid: number, exit_code: number | null, } | { "type": "command_finished", pane_id: string, command: string, exit_code: number, duration_ms: number, stdout: string, method: string, } | { "type": "workspace_created", workspace: Workspace, } | { "type": "workspace_updated", workspace: Workspace, } | { "type": "workspace_deleted", id: string, } | { "type": "workspace_activated", id: string | null, } | { "type": "workspace_reordered", ids: Array<string>, } | { "type": "workspace_list", workspaces: Array<Workspace>, active_workspace_id: string | null, } | { "type": "event", source_pane_id?: string, plugin_id?: string, target_plugin_id?: string, event_name: string, data: unknown, } | { "type": "sync_hello", client_id: string, } | { "type": "bell", v: number, pane_id: string, title?: string, body: string, notification_type: string, eventSeq: string, occurredAt: number, severity: Severity, notifId?: string, } | { "type": "notify", v: number, pane_id: string, 
+layout: WireLayout | null, cwd: string | null, connection_id?: string, workspace_id?: string, } | { "type": "tab_closed", pane_id: string, } | { "type": "tab_activated", pane_id: string, } | { "type": "layout_updated", pane_id: string, layout: WireLayout, active_pane_id: string, } | { "type": "plugin_changed", plugin_id: string, change: string, } | { "type": "process_exited", plugin_id: string, pid: number, exit_code: number | null, } | { "type": "command_finished", pane_id: string, command: string, exit_code: number, duration_ms: number, stdout: string, method: string, } | { "type": "workspace_created", workspace: Workspace, } | { "type": "workspace_updated", workspace: Workspace, } | { "type": "workspace_deleted", id: string, } | { "type": "workspace_activated", id: string | null, } | { "type": "workspace_reordered", ids: Array<string>, } | { "type": "workspace_list", workspaces: Array<Workspace>, active_workspace_id: string | null, } | { "type": "event", source_pane_id?: string, plugin_id?: string, target_plugin_id?: string, event_name: string, data: unknown, } | { "type": "sync_hello", client_id: string, } | { "type": "bell", v: number, pane_id: string, title?: string, body: string, notification_type: string, eventSeq: string, occurredAt: number, severity: Severity, notifId?: string, } | { "type": "notify", v: number, pane_id: string, 
 /**
  * Which pane actually produced this, when one is known.
  *

@@ -13,6 +13,7 @@ use super::super::types::{
     CreateFilesPaneRequest, CreatePluginPaneRequest, CreatePluginTabRequest,
     CreatePluginTabResponse, CreateWebPaneRequest,
 };
+use crate::session::WireLayout;
 
 /// Shared helper: insert a non-terminal leaf (plugin/files/web) into the
 /// layout by splitting the target pane. Does NOT create a PTY session.
@@ -57,7 +58,7 @@ fn insert_non_terminal_pane(
 
     manager.broadcast_sync(&SyncMsg::LayoutUpdated {
         pane_id: tab_id.to_string(),
-        layout: new_layout.clone(),
+        layout: WireLayout::from_value(new_layout.clone()),
         active_pane_id,
     });
 
@@ -133,7 +134,7 @@ pub async fn create_plugin_tab(
     manager.broadcast_sync(&SyncMsg::TabCreated {
         tab_id: tab_id.clone(),
         pane_id: pane_id.clone(),
-        layout: Some(layout.clone()),
+        layout: Some(WireLayout::from_value(layout.clone())),
         cwd: None,
         connection_id: None,
         workspace_id: None,

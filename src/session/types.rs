@@ -1,3 +1,4 @@
+use super::pane_layout::WireLayout;
 use crate::attention::{MarkReadResult, Severity, Snapshot, StateDelta};
 use crate::workspace_mgmt::Workspace;
 use serde::Serialize;
@@ -45,10 +46,9 @@ pub enum SyncMsg {
     TabCreated {
         tab_id: String,
         pane_id: String,
-        /// Always serialized (including `null`); typed once C2 lands on the
-        /// tab layout payload.
-        #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
-        layout: Option<serde_json::Value>,
+        /// Always serialized (including `null`). A layout the server could
+        /// not parse is sent verbatim; see [`WireLayout`].
+        layout: Option<WireLayout>,
         cwd: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "typegen", ts(optional))]
@@ -65,8 +65,7 @@ pub enum SyncMsg {
     },
     LayoutUpdated {
         pane_id: String,
-        #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
-        layout: serde_json::Value,
+        layout: WireLayout,
         active_pane_id: String,
     },
     PluginChanged {
@@ -308,8 +307,8 @@ pub struct TabInfo {
     pub tab_id: String,
     pub pane_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "typegen", ts(optional, type = "unknown"))]
-    pub layout: Option<serde_json::Value>,
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub layout: Option<WireLayout>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typegen", ts(optional))]
     pub active_pane_id: Option<String>,

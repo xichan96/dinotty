@@ -20,7 +20,7 @@ use super::layout::{
     legacy_insert_subtree_into_layout, legacy_remove_pane_from_layout, remove_pane_from_layout,
 };
 use super::pane_layout::{
-    InsertSide, LeafPane, PaneKind, PaneLayout, SplitDirection, StoredTabLayout,
+    InsertSide, LeafPane, PaneKind, PaneLayout, SplitDirection, StoredTabLayout, WireLayout,
 };
 
 const NEW_LEAF: &str = "new-pane";
@@ -253,6 +253,30 @@ fn an_unknown_node_is_kept_verbatim_and_never_parsed() {
     assert!(stored.parsed().is_none());
     assert!(PaneLayout::from_raw(raw.clone()).is_err());
     assert_eq!(stored.to_value(), raw);
+}
+
+#[test]
+fn a_wire_layout_sends_an_unparsable_tree_verbatim() {
+    let raw = sample_named("unknown_node_type").json;
+    let wire = WireLayout::from_value(raw.clone());
+    assert!(wire.parsed().is_none());
+    assert_eq!(serde_json::to_value(&wire).expect("serializable"), raw);
+}
+
+#[test]
+fn a_wire_layout_sends_a_parsed_tree_normalized() {
+    let wire = WireLayout::from_value(sample_named("split_legacy_direction").json);
+    let value = serde_json::to_value(&wire).expect("serializable");
+    assert_eq!(value["direction"], "vertical", "position becomes the axis");
+    assert_eq!(value["children"][0]["kind"], "terminal", "legacy leaf gains its kind");
+}
+
+#[test]
+fn a_legacy_leaf_gains_its_kind_on_the_wire() {
+    let wire = WireLayout::from_value(serde_json::json!({
+        "type": "leaf", "paneId": "p", "title": "t", "ratio": 1, "zoomed": false
+    }));
+    assert_eq!(serde_json::to_value(&wire).expect("serializable")["kind"], "terminal");
 }
 
 // ── differential: readers ────────────────────────────────────────

@@ -36,6 +36,7 @@ use crate::workspace_mgmt;
 use super::store::{StoreError, TemplateStore};
 use super::types::{ApplyTemplateBody, ApplyTemplateResult, Template, TemplateScope};
 use crate::context::TemplateApplyCtx;
+use crate::session::WireLayout;
 
 fn err_response(status: StatusCode, msg: &str) -> axum::response::Response {
     AppError::from_status(status, msg).into_response()
@@ -360,14 +361,14 @@ pub async fn apply_template(
     manager.broadcast_sync(&SyncMsg::TabCreated {
         tab_id: new_tab_id.clone(),
         pane_id: active_pane_id.clone(),
-        layout: Some(layout.clone()),
+        layout: Some(WireLayout::from_value(layout.clone())),
         cwd: effective_cwd.clone(),
         connection_id: connection_id.clone(),
         workspace_id: workspace_id.clone(),
     });
     manager.broadcast_sync(&SyncMsg::LayoutUpdated {
         pane_id: new_tab_id.clone(),
-        layout: layout.clone(),
+        layout: WireLayout::from_value(layout.clone()),
         active_pane_id: active_pane_id.clone(),
     });
 

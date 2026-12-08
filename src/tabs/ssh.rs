@@ -4,6 +4,7 @@ use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 
 use crate::context::SessionCtx;
 use crate::error::AppError;
+use crate::session::WireLayout;
 use crate::session::{SessionManager, SshSessionParams, SyncMsg};
 use crate::ssh;
 
@@ -61,7 +62,7 @@ pub async fn create_ssh_quick_tab(
     manager.broadcast_sync(&SyncMsg::TabCreated {
         tab_id: tab_id.clone(),
         pane_id: pane_id.clone(),
-        layout: Some(layout.clone()),
+        layout: Some(WireLayout::from_value(layout.clone())),
         cwd: None,
         connection_id: req.profile_id.clone(),
         workspace_id: None,
@@ -153,7 +154,7 @@ pub async fn create_ssh_tab(
     manager.broadcast_sync(&SyncMsg::TabCreated {
         tab_id: tab_id.clone(),
         pane_id: pane_id.clone(),
-        layout: Some(layout.clone()),
+        layout: Some(WireLayout::from_value(layout.clone())),
         cwd: None,
         connection_id: Some(req.profile_id.clone()),
         workspace_id: req.workspace_id.clone(),

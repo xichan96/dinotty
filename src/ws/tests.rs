@@ -75,9 +75,10 @@ fn sync_client_msg_activate_tab() {
 
 #[test]
 fn sync_client_msg_create_tab_with_optional_fields() {
-    let msg: SyncClientMsg =
-        serde_json::from_str(r#"{"type":"create_tab","layout":{},"tab_id":"t1","pane_id":"p1"}"#)
-            .unwrap();
+    let msg: SyncClientMsg = serde_json::from_str(
+        r#"{"type":"create_tab","layout":{"type":"leaf","paneId":"p1"},"tab_id":"t1","pane_id":"p1"}"#,
+    )
+    .unwrap();
     match msg {
         SyncClientMsg::CreateTab { tab_id, pane_id, .. } => {
             assert_eq!(tab_id.unwrap(), "t1");
@@ -89,7 +90,9 @@ fn sync_client_msg_create_tab_with_optional_fields() {
 
 #[test]
 fn sync_client_msg_create_tab_without_optional_fields() {
-    let msg: SyncClientMsg = serde_json::from_str(r#"{"type":"create_tab","layout":{}}"#).unwrap();
+    let msg: SyncClientMsg =
+        serde_json::from_str(r#"{"type":"create_tab","layout":{"type":"leaf","paneId":"p1"}}"#)
+            .unwrap();
     match msg {
         SyncClientMsg::CreateTab { tab_id, pane_id, .. } => {
             assert!(tab_id.is_none());
@@ -112,7 +115,7 @@ fn sync_client_msg_close_tab() {
 #[test]
 fn sync_client_msg_update_layout() {
     let msg: SyncClientMsg = serde_json::from_str(
-        r#"{"type":"update_layout","pane_id":"t1","layout":{"type":"leaf"},"active_pane_id":"p1"}"#,
+        r#"{"type":"update_layout","pane_id":"t1","layout":{"type":"leaf","paneId":"t1"},"active_pane_id":"p1"}"#,
     )
     .unwrap();
     match msg {

@@ -291,6 +291,7 @@ import type { ContextMenuItem } from '../ui/ContextMenu.vue'
 import { useTabDrag } from '../../composables/useTabDrag'
 import { useTabPlacement } from '../../composables/useTabPlacement'
 import { useSidebarResize } from '../../composables/useSidebarResize'
+import { sideMenuOverflows as sideMenuWouldOverflow } from '../../utils/tabBarSideMenu'
 import { copyToClipboard } from '../../utils/clipboard'
 import { isTauri } from '../../composables/useTransport'
 import { useToast } from 'vue-toastification'
@@ -737,11 +738,12 @@ const PLUGIN_MENU_WIDTH = 260
  * leftward, and each checks the viewport edge it is heading toward.
  */
 function sideMenuOverflows(wrap: HTMLElement, width: number): boolean {
-  const bar = wrap.closest('#tab-bar')
-  const rect = (bar ?? wrap).getBoundingClientRect()
-  return placementState.mode.value === 'right'
-    ? rect.left - width < 0
-    : rect.right + width > window.innerWidth
+  return sideMenuWouldOverflow(
+    wrap,
+    width,
+    placementState.mode.value === 'right',
+    window.innerWidth
+  )
 }
 
 function emitAction(type: 'new-tab' | 'split-h' | 'split-v' | 'broadcast' | 'ssh-connect') {

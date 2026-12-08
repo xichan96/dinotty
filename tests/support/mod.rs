@@ -322,7 +322,7 @@ pub struct Terminal {
 impl Terminal {
     /// Sends one protocol frame.
     pub async fn send(&mut self, frame: Value) -> TestResult<()> {
-        Ok(self.ws.send(Message::Text(frame.to_string())).await?)
+        Ok(self.ws.send(Message::Text(frame.to_string().into())).await?)
     }
 
     /// Sends what a user types.

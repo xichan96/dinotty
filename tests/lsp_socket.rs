@@ -157,7 +157,7 @@ async fn open(server: &Server, path: &str) -> TestResult<WebSocket> {
 }
 
 async fn send(socket: &mut WebSocket, message: &Value) -> TestResult {
-    Ok(socket.send(Message::Text(message.to_string())).await?)
+    Ok(socket.send(Message::Text(message.to_string().into())).await?)
 }
 
 /// The response to the request with id `id`, skipping anything else the

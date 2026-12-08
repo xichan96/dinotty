@@ -78,6 +78,7 @@ const zhSidebar = [
           { text: '游离终端窗口（设计稿）', link: '/zh/internals/detached-terminal-window' },
           { text: '独立文件查看器（设计稿）', link: '/zh/internals/standalone-file-viewer' },
           { text: '测试与覆盖率', link: '/zh/internals/testing' },
+          { text: 'Session 注册表（设计）', link: '/zh/internals/session-registry' },
           { text: '架构优化路线图', link: '/zh/internals/architecture-optimization-roadmap' }
         ]
       },
@@ -148,7 +149,8 @@ const enSidebar = [
           { text: 'Event Bus', link: '/en/internals/event-bus' },
           { text: 'Token Permission System', link: '/en/internals/token-system' },
           { text: 'Audit Log & Webhook', link: '/en/internals/audit-webhook' },
-          { text: 'Testing & Coverage', link: '/en/internals/testing' }
+          { text: 'Testing & Coverage', link: '/en/internals/testing' },
+          { text: 'Session Registry (Design)', link: '/en/internals/session-registry' }
         ]
       },
       { text: 'Contributing Guide', link: '/en/getting-started/contributing' },

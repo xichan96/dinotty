@@ -1,0 +1,44 @@
+# Test Layers, Coverage and Flaky Tests
+
+This page records how the test suite is split, where coverage baselines live, and who owns the known flaky tests. The numbers are a local **reporting baseline**, not a gate; the gates are still CI's `cargo test --workspace --all-targets` and `pnpm test`.
+
+## Layers
+
+| Layer | Command | Contents | When |
+| --- | --- | --- | --- |
+| Fast (unit) | `scripts/test-fast.sh` | `cargo test --workspace --lib`, no integration binaries | edit loop |
+| Integration | `scripts/test-integration.sh` | `cargo test --workspace --tests` + `pnpm --dir frontend test` | before committing |
+| Full | `cargo test --workspace --all-targets` + `pnpm --dir frontend test` | both layers | CI / before merge |
+
+The frontend suite is component/composable level and runs as part of the integration layer; `pnpm --dir frontend test` stays the single entry point so there is no second config to drift.
+
+## Coverage
+
+Coverage is reported, not gated. Both commands produce a local report; a PR author should note the delta in the description (automation can come once it is wired into CI).
+
+- Rust: `scripts/coverage-rust.sh` (requires `rustup component add llvm-tools-preview` and `cargo install cargo-llvm-cov --locked`).
+- Frontend: `pnpm --dir frontend run test:coverage`, configured in `frontend/vitest.config.ts` (v8 provider, excludes `src/test/**` and generated types).
+
+### Baseline (2026-12-08)
+
+| Scope | Metric | Baseline |
+| --- | --- | --- |
+| Frontend | Statements / Lines | 78.14% |
+| Frontend | Branches | 79.45% |
+| Frontend | Functions | 63.80% |
+| Rust workspace | Line coverage | 58.89% (31600 lines) |
+| `session` module | Line coverage | 83.77% (3246/3875) |
+| `token.rs` | Line coverage | 51.59% (260/504) |
+| `workspace` module | Line coverage | 43.64% (1648/3776) |
+
+The baseline moves with the code; when updating the table, paste the before/after command output in the PR.
+
+## Flaky tests
+
+Known unstable tests are registered here with an owner and a review deadline. When one is fixed, delete its row and keep the regression assertion in the normal suite.
+
+| Test | Symptom | Owner | Review by | Handling |
+| --- | --- | --- | --- | --- |
+| `ssh_smoke::ssh_shell_takes_input_and_resizes_and_reports_its_exit` (Linux) | resize occasionally does not reach the remote and the assertion times out | @xichan96 | 2026-12-31 | `gh run rerun --failed` first; repeated failures are a defect. Five consecutive local runs pass |
+
+`scripts/repro-*.mjs` are historical reproductions; delete a script once its regression assertion is in the suite, and say which test replaces it in the PR.

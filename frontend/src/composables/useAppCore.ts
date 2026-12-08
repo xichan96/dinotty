@@ -60,6 +60,12 @@ import { useSyncWebSocket, setPluginChangedHandler } from './useSyncWebSocket'
 import type { SyncClientMsg } from '../types/protocol'
 import { workspaceIdFromPaneId } from '../utils/pluginPaneId'
 import {
+  buildNotificationPaneLabels,
+  buildTabIndicators,
+  visibleTabs,
+  workspaceIdOfTab as workspaceIdOfTabPure,
+} from '../utils/appTabPresentation'
+import {
   initMonitorHistory,
   monitorData,
   cpuHistory,
@@ -309,16 +315,7 @@ export function useAppCore(options: AppCoreOptions) {
   } = useWorkspaces()
 
   function workspaceIdOfTab(tab: Tab): string | null {
-    if (tab.type === 'plugin') {
-      return toActiveWorkspaceId(tab.workspaceId ?? workspaceIdFromPaneId(tab.paneId))
-    }
-    return toActiveWorkspaceId(
-      matchWorkspace(
-        tab.cwd ?? '',
-        tab.connectionId,
-        tab.workspaceId ?? workspaceIdFromPaneId(tab.paneId)
-      )?.id ?? null
-    )
+    return workspaceIdOfTabPure(tab, matchWorkspace)
   }
   const activeWorkspaceAbbr = computed(() =>
     activeWorkspace.value ? resolveAbbr(activeWorkspace.value) : ''
@@ -327,34 +324,13 @@ export function useAppCore(options: AppCoreOptions) {
     activeWorkspace.value ? resolveColor(activeWorkspace.value) : undefined
   )
 
-  const visibleTabList = computed(() => {
-    const list = tabList.value.filter((info) => {
-      // Detached tabs stay in the store (Mission Control and workspace counts
-      // still see them) but never reach the main window's tab bar.
-      if (detachedStore.isDetached(info.paneId)) return false
-      const rawTab = tabs.value.find((t) => t.paneId === info.paneId)
-      if (!rawTab) return false
-      if (rawTab.type === 'plugin') return true
-      // Terminal tab: match by connectionId (SSH) or cwd (local)
-      const ws =
-        rawTab.type === 'terminal'
-          ? matchWorkspace(
-              rawTab.cwd ?? '',
-              rawTab.connectionId,
-              rawTab.type === 'terminal' ? rawTab.workspaceId : undefined
-            )
-          : null
-      if (activeWorkspaceId.value) {
-        // Specific workspace: only tabs matching this workspace
-        return ws?.id === activeWorkspaceId.value
-      }
-      // Default workspace: tabs matching the default workspace's path OR
-      // tabs that don't belong to any workspace.
-      return !ws || ws.id === DEFAULT_WORKSPACE_ID
+  const visibleTabList = computed(() =>
+    visibleTabs(tabList.value, tabs.value, {
+      isDetached: detachedStore.isDetached,
+      matchWorkspace,
+      activeWorkspaceId: activeWorkspaceId.value,
     })
-    // Reindex: workspace-relative 1-based indices
-    return list.map((t, i) => ({ ...t, index: i + 1 }))
-  })
+  )
 
   /** Tabs the main window actually mounts. App.vue renders this instead of the
    *  full store list so a detached tab's TerminalPane unmounts (no double
@@ -362,45 +338,14 @@ export function useAppCore(options: AppCoreOptions) {
   const contentTabs = computed(() => detachedStore.withoutDetached(tabs.value))
 
   /** Aggregated per-tab unread notification severity (rolls up all leaves of a split tab). */
-  const tabIndicators = computed(() => {
-    const result: Record<string, string> = {}
-    if (!presentationSettings.channels.tab_indicator) return result
-    for (const tab of tabs.value) {
-      const paneIds =
-        tab.type === 'terminal'
-          ? [tab.paneId, ...getAllLeaves(tab.layout).map((l) => l.paneId)]
-          : [tab.paneId]
-      const sev = aggregateSeverity(paneIds)
-      if (sev) result[tab.paneId] = sev
-    }
-    return result
-  })
+  const tabIndicators = computed(() =>
+    buildTabIndicators(tabs.value, !!presentationSettings.channels.tab_indicator, aggregateSeverity)
+  )
 
   /** Enriched pane labels with workspace and tab context for notifications */
-  const notificationPaneLabels = computed(() => {
-    const result: Record<string, string> = {}
-    for (const tab of tabs.value) {
-      if (tab.type === 'terminal') {
-        const ws = matchWorkspace(tab.cwd ?? '', tab.connectionId, tab.workspaceId)
-        const wsPrefix = ws ? `${ws.name} › ` : ''
-        const leaves = getAllLeaves(tab.layout)
-        const activeLeaf = leaves.find((l) => l.paneId === tab.activePaneId)
-        const tabTitle = tab.customTitle ?? activeLeaf?.title ?? ''
-        for (const leaf of leaves) {
-          if (leaves.length > 1 && tabTitle && tabTitle !== leaf.title) {
-            result[leaf.paneId] = `${wsPrefix}${tabTitle} / ${leaf.title}`
-          } else {
-            result[leaf.paneId] = `${wsPrefix}${leaf.title}`
-          }
-        }
-      } else {
-        // Plugin tab
-        const ws = tab.workspaceId ? workspaces.value.find((w) => w.id === tab.workspaceId) : null
-        result[tab.paneId] = ws ? `${ws.name} › ${tab.title}` : tab.title
-      }
-    }
-    return result
-  })
+  const notificationPaneLabels = computed(() =>
+    buildNotificationPaneLabels(tabs.value, workspaces.value, matchWorkspace)
+  )
 
   // ── Tab / split orchestration ────────────────────────────────────
   const {

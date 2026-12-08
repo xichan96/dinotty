@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { normalizePreviewToolbarItems } from '../utils/previewToolbar'
+import {
+  normalizePreviewToolbarItems,
+  previewToolbarLabel,
+  splitPreviewToolbarItems,
+} from '../utils/previewToolbar'
 
 describe('preview toolbar settings', () => {
   it('uses all toolbar actions in the default order when settings are absent', () => {
@@ -58,5 +62,33 @@ describe('preview toolbar settings', () => {
       { id: 'reload', visible: true },
       { id: 'notifications', visible: true },
     ])
+  })
+})
+
+describe('toolbar splitting and labels', () => {
+  it('separates visible slots from hidden toggleable ones', () => {
+    const items = normalizePreviewToolbarItems([
+      { id: 'files', visible: false },
+      { id: 'web', visible: true },
+      { id: 'reload', visible: true },
+    ])
+    const { visible, hidden } = splitPreviewToolbarItems(items)
+    expect(visible.map((i) => i.id)).toEqual([
+      'web',
+      'reload',
+      'broadcast',
+      'new_tab',
+      'plugins',
+      'settings',
+      'notifications',
+    ])
+    expect(hidden.map((i) => i.id)).toEqual(['files'])
+  })
+
+  it('labels every slot through the translator', () => {
+    const t = (key: string) => `t:${key}`
+    expect(previewToolbarLabel('broadcast', t)).toBe('t:settings.previewToolbar.broadcast')
+    expect(previewToolbarLabel('files', t)).toBe('t:previewPanel.switchFiles')
+    expect(previewToolbarLabel('notifications', t)).toBe('t:notification.title')
   })
 })

@@ -59,6 +59,7 @@ export {
 }
 import { createTerminalWheel, type TerminalWheel } from './useTerminalWheel'
 import { buildTerminalAppearance, resolveTerminalFontFamily } from './terminalAppearance'
+import { TerminalIme229 } from './terminalIme229'
 import { attachImeHeuristic } from '../utils/imeAnchor'
 import { recordImeInput } from '../utils/imeDiagnostics'
 import { setupTerminalDrop } from './useTerminalDrop'
@@ -134,13 +135,7 @@ export class TerminalInstance {
   private _lastInputTime = 0
   private _symCredits: Array<{ data: string; src: 0 | 1; at: number }> = []
   private _inputTextarea: HTMLTextAreaElement | null = null
-  private _ime229Baseline: TerminalTextareaSnapshot | null = null
-  private _ime229InputData: string | null = null
-  private _ime229Timer: ReturnType<typeof setTimeout> | null = null
-  // The same textarea snapshot/diff owner handles keyCode 229 and mobile
-  // dictation tail replacements, but their event lifecycles must not overlap.
-  private _ime229Owner: 'key' | 'tail-replacement' | null = null
-  private _imeTailReplacement: { data: string; value: string; sawRaw: boolean } | null = null
+  private _ime229: TerminalIme229 | null = null
   // IME composition state. Tracked via compositionstart/compositionend on the
   // xterm textarea so focusActive() can avoid .focus()/.blur()/.fit() during
   // composition - those calls interrupt the IME session and cause xterm's
@@ -281,6 +276,21 @@ export class TerminalInstance {
     this._forceWebSocket = opts?.forceWebSocket ?? false
   }
 
+  /** Lazily built so instances created via Object.create in tests still work. */
+  private get ime229(): TerminalIme229 {
+    if (!this._ime229) {
+      this._ime229 = new TerminalIme229({
+        textarea: () => this._inputTextarea,
+        isComposing: () => this._composing,
+        applicationCursorKeysMode: () => this.xterm?.modes.applicationCursorKeysMode ?? false,
+        shouldDropEmptyKeyEdit: (data) =>
+          hasTouchHardware() && !isTauri() && isTerminalEditWithoutText(data),
+        emit: (data) => this._handleXtermData(data, true),
+      })
+    }
+    return this._ime229
+  }
+
   attach(wrapper: HTMLElement) {
     this._wrapper = wrapper
 
@@ -351,15 +361,15 @@ export class TerminalInstance {
       const ownsTextarea229 =
         isTextarea229 ||
         (acceptsTextarea229 &&
-          this._ime229Owner === 'key' &&
-          this._ime229Baseline != null &&
+          this.ime229.owner === 'key' &&
+          this.ime229.baselineActive &&
           e.type === 'keyup')
       if (ownsTextarea229) {
-        if (e.type === 'keydown' && !this._composing) this._startIme229()
-        else if (e.type === 'keyup') this._flushIme229(false)
+        if (e.type === 'keydown' && !this._composing) this.ime229.start()
+        else if (e.type === 'keyup') this.ime229.flush(false)
         return false
       }
-      if (e.type === 'keydown' && this._ime229Baseline != null) this._flushIme229(true)
+      if (e.type === 'keydown' && this.ime229.baselineActive) this.ime229.flush(true)
       if (e.type === 'keydown') {
         if (e.isComposing || (e as any).keyCode === 229 || e.key === 'Process') return true
 
@@ -507,7 +517,7 @@ export class TerminalInstance {
     // text as raw input (P3).
     if (textarea) {
       const onStart = () => {
-        this._clearIme229()
+        this.ime229.clear()
         this._composing = true
         textarea.dataset.dinottyComposing = 'true'
       }
@@ -535,32 +545,32 @@ export class TerminalInstance {
       let _trackedTextareaValue = ''
       textarea.addEventListener('input', ((e: Event) => {
         const ie = e as InputEvent
-        const tailReplacement = this._imeTailReplacement
+        const tailReplacement = this.ime229.tailReplacement
         if (tailReplacement) {
           const matches =
             !ie.isComposing &&
             ie.inputType === 'insertText' &&
             ie.data === tailReplacement.data &&
             textarea.value === tailReplacement.value
-          this._imeTailReplacement = null
+          this.ime229.tailReplacement = null
           if (tailReplacement.sawRaw && matches) {
-            this._ime229InputData = ie.data
-            this._armIme229Fallback()
+            this.ime229.inputData = ie.data
+            this.ime229.armFallback()
             return
           }
           if (tailReplacement.sawRaw) {
             // The DOM is the authoritative result. Reconcile from the original
             // chain baseline so a later prediction mismatch cannot discard the
             // earlier raw candidates that were already suppressed.
-            this._ime229InputData = ie.data
-            this._flushIme229(true)
+            this.ime229.inputData = ie.data
+            this.ime229.flush(true)
             return
           }
-          this._clearIme229()
+          this.ime229.clear()
         }
-        if (this._ime229Baseline != null && !ie.isComposing) {
-          this._ime229InputData = ie.data
-          this._armIme229Fallback()
+        if (this.ime229.baselineActive && !ie.isComposing) {
+          this.ime229.inputData = ie.data
+          this.ime229.armFallback()
           return
         }
         if (ie.isComposing) return
@@ -591,11 +601,11 @@ export class TerminalInstance {
             end != null &&
             start !== end &&
             end === textarea.value.length &&
-            this._ime229Owner !== 'key'
+            this.ime229.owner !== 'key'
           ) {
-            if (this._ime229Baseline == null) this._startIme229('tail-replacement')
-            if (this._ime229Owner === 'tail-replacement') {
-              this._imeTailReplacement = {
+            if (!this.ime229.baselineActive) this.ime229.start('tail-replacement')
+            if (this.ime229.owner === 'tail-replacement') {
+              this.ime229.tailReplacement = {
                 data: ie.data,
                 value: `${textarea.value.slice(0, start)}${ie.data}`,
                 sawRaw: false,
@@ -613,7 +623,7 @@ export class TerminalInstance {
         // instead and let the DOM diff turn the replacement into the minimal
         // edit, so a casing fix cannot take a bite out of the line.
         if (hasTouchHardware() && !isTauri()) {
-          if (this._ime229Owner == null) this._startIme229('key')
+          if (this.ime229.owner == null) this.ime229.start('key')
           return
         }
         // Only intercept insertReplacementText (macOS text replacement);
@@ -632,7 +642,7 @@ export class TerminalInstance {
     }
     if (textarea && (isTauri() || isTouchDevice())) {
       const onImeInput = (e: InputEvent) => {
-        if (this._ime229Baseline != null) return
+        if (this.ime229.baselineActive) return
         if (e.inputType !== 'insertText') return
         const data = stripImeConfirmSpace(e.data || '')
         if (!isShiftSymbolChar(data)) return
@@ -1066,87 +1076,6 @@ export class TerminalInstance {
     return dims
   }
 
-  private _startIme229(owner: 'key' | 'tail-replacement' = 'key') {
-    if (!this._inputTextarea || this._ime229Baseline != null) return
-    this._ime229Owner = owner
-    this._ime229Baseline = {
-      value: this._inputTextarea.value,
-      selectionStart: this._inputTextarea.selectionStart,
-      selectionEnd: this._inputTextarea.selectionEnd,
-    }
-    this._armIme229Fallback()
-  }
-
-  private _armIme229Fallback() {
-    if (this._ime229Timer) clearTimeout(this._ime229Timer)
-    this._ime229Timer = setTimeout(() => {
-      this._ime229Timer = null
-      this._flushIme229(true)
-    }, 80)
-  }
-
-  private _flushIme229(clearEmpty: boolean) {
-    const before = this._ime229Baseline
-    const textarea = this._inputTextarea
-    if (!before || !textarea || this._composing) {
-      this._clearIme229()
-      return
-    }
-    const observed = {
-      value: textarea.value,
-      selectionStart: textarea.selectionStart,
-      selectionEnd: textarea.selectionEnd,
-    }
-    const after = normalizeTerminalTextareaSelection(before, observed, this._ime229InputData)
-    let data = terminalTextareaEdit(
-      before,
-      after,
-      this.xterm?.modes.applicationCursorKeysMode ?? false
-    )
-    // WebKit can deliver the IME confirm keydown after compositionend, so it
-    // reads as a fresh non-composition 229 and arms this baseline while xterm
-    // has already forwarded the commit via onData (dropped while the baseline
-    // owns the diff) and cleared the textarea. The diff then reconstructs
-    // nothing; _ime229InputData still holds the authoritative committed text
-    // and is the only thing preventing the whole IME word from being lost.
-    if (!data && this._ime229InputData) data = this._ime229InputData
-    // iPadOS clears the helper textarea between the 229 keydown and its flush
-    // (autocapitalisation, dictation, focus changes). The snapshot diff then
-    // reads as "delete everything that was in the textarea", which erases the
-    // user's line. A key-owned edit with no printable text is never a real edit
-    // there, so drop it. Insertions and delete+insert corrections are
-    // untouched, and the tail-replacement owner keeps its own corrections.
-    if (
-      data &&
-      this._ime229Owner === 'key' &&
-      !this._composing &&
-      hasTouchHardware() &&
-      !isTauri() &&
-      isTerminalEditWithoutText(data)
-    ) {
-      this._clearIme229()
-      return
-    }
-    if (!data && !clearEmpty) return
-    if (
-      after.selectionStart !== observed.selectionStart ||
-      after.selectionEnd !== observed.selectionEnd
-    ) {
-      textarea.setSelectionRange(after.selectionStart, after.selectionEnd)
-    }
-    this._clearIme229()
-    if (data) this._handleXtermData(data, true)
-  }
-
-  private _clearIme229() {
-    if (this._ime229Timer) clearTimeout(this._ime229Timer)
-    this._ime229Timer = null
-    this._ime229Baseline = null
-    this._ime229InputData = null
-    this._ime229Owner = null
-    this._imeTailReplacement = null
-  }
-
   private _resolveSym(data: string, src: 0 | 1, now: number): boolean {
     if (this._symCredits.length)
       this._symCredits = this._symCredits.filter((c) => now - c.at < IME_SYM_PAIR_MS)
@@ -1168,10 +1097,10 @@ export class TerminalInstance {
       this._emitInput(rawData)
       return
     }
-    const tailReplacement = this._imeTailReplacement
+    const tailReplacement = this.ime229.tailReplacement
     if (
       !fromIme229 &&
-      this._ime229Owner === 'tail-replacement' &&
+      this.ime229.owner === 'tail-replacement' &&
       tailReplacement &&
       rawData === tailReplacement.data
     ) {
@@ -1180,7 +1109,7 @@ export class TerminalInstance {
     }
     // The non-composition 229 cycle owns the final textarea diff. xterm can
     // also surface the same input through onData; accepting both duplicates it.
-    if (this._ime229Baseline != null) return
+    if (this.ime229.baselineActive) return
     const tauri = isTauri()
     const rescueImeSymbols = tauri || isTouchDevice()
     let data = rescueImeSymbols ? stripImeConfirmSpace(rawData) : rawData
@@ -1281,7 +1210,7 @@ export class TerminalInstance {
     this._compositionCleanup?.()
     this._imeAnchorDetach?.detach()
     this._imeAnchorDetach = null
-    this._clearIme229()
+    this.ime229.clear()
     this._inputTextarea = null
     this._dropCleanup?.()
     this._dropCleanup = null

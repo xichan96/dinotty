@@ -465,7 +465,7 @@ describe('useTerminal device text integration', () => {
     dispatchTextareaInsert(textarea, '我说一句', 0, '我说一句话', '我说一句呢')
 
     expect(input.mock.calls.map(([data]) => data)).toEqual(['我', '说一句呢'])
-    expect((term as any)._ime229Baseline).toBeNull()
+    expect((term as any)._ime229?.baselineActive ?? false).toBe(false)
     term.destroy()
   })
 
@@ -494,7 +494,7 @@ describe('useTerminal device text integration', () => {
     await vi.advanceTimersByTimeAsync(80)
 
     expect(input.mock.calls.map(([data]) => data)).toEqual(['你好'])
-    expect((term as any)._ime229Baseline).toBeNull()
+    expect((term as any)._ime229?.baselineActive ?? false).toBe(false)
     term.destroy()
     vi.useRealTimers()
   })
@@ -512,7 +512,7 @@ describe('useTerminal device text integration', () => {
     // textarea, but the 229 snapshot/diff machinery is system-mode only
     // (HEAD behavior). Arming it here drops the builtin keyboard's input.
     keyHandler(new KeyboardEvent('keydown', { keyCode: 229, key: 'Process' }))
-    expect((term as any)._ime229Baseline).toBeNull()
+    expect((term as any)._ime229?.baselineActive ?? false).toBe(false)
 
     lastXterm().dataHandler!('你')
     expect(input.mock.calls.map(([data]) => data)).toEqual(['你'])
@@ -533,7 +533,7 @@ describe('useTerminal device text integration', () => {
     const keyHandler = lastXterm().keyHandler!
 
     keyHandler(new KeyboardEvent('keydown', { keyCode: 229, key: 'Process' }))
-    expect((term as any)._ime229Baseline).toBeNull()
+    expect((term as any)._ime229?.baselineActive ?? false).toBe(false)
     lastXterm().dataHandler!('你好')
 
     expect(input.mock.calls.map(([data]) => data)).toEqual(['你好'])
@@ -581,7 +581,7 @@ describe('useTerminal device text integration', () => {
     await vi.advanceTimersByTimeAsync(80)
 
     expect(input).not.toHaveBeenCalled()
-    expect((term as any)._ime229Baseline).toBeNull()
+    expect((term as any)._ime229?.baselineActive ?? false).toBe(false)
     term.destroy()
     vi.useRealTimers()
   })
@@ -607,7 +607,7 @@ describe('useTerminal device text integration', () => {
       dispatchTextareaInsert(textarea, '旧候选', 0, '新候选', '新候选')
 
       expect(input.mock.calls.map(([data]) => data)).toEqual(['新候选'])
-      expect((term as any)._ime229Baseline).toBeNull()
+      expect((term as any)._ime229?.baselineActive ?? false).toBe(false)
       term.destroy()
     }
   )
@@ -634,7 +634,7 @@ describe('useTerminal device text integration', () => {
     keyHandler(new KeyboardEvent('keyup', { keyCode: 229, key: 'Process' }))
 
     expect(input.mock.calls.map(([data]) => data)).toEqual([])
-    expect((term as any)._ime229Baseline).toBeNull()
+    expect((term as any)._ime229?.baselineActive ?? false).toBe(false)
     term.destroy()
   })
 

@@ -724,6 +724,12 @@ wire 与行为不变；两批各自独立 PR、每批前后跑全量 Rust 与 SS
 
 `useTerminal.ts` 2406 → 2342。
 
+### 2026-12-09 · E1 第二季②：useTerminal IME 229 状态机
+
+keyCode 229 的 snapshot/diff 状态机（baseline、inputData、fallback timer、owner、tail replacement、flush 规则）移进 `terminalIme229.ts` 的 `TerminalIme229` 类，host 注入 textarea/composition/cursor-mode/空编辑丢弃/emit 回调；`useTerminal` 保留事件接线并懒加载实例（兼容测试里的 `Object.create` 构造）。新增 `terminalIme229.test.ts`（diff 提交、inputData 回退、空编辑丢弃、composition 清理、fallback、clear 与无 textarea）。
+
+`useTerminal.ts` 2342 → 2271。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

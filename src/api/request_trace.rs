@@ -57,6 +57,9 @@ pub async fn request_trace(mut request: Request<Body>, next: Next) -> Response {
     let started = Instant::now();
     let mut response = next.run(request).instrument(span.clone()).await;
     let status = response.status();
+    if status.is_server_error() {
+        crate::metrics::record_http_5xx();
+    }
     let elapsed_ms = started.elapsed().as_millis();
 
     // A handler that already set the header wins; otherwise mirror ours.

@@ -5,9 +5,9 @@
 use dinotty_server::{
     agent,
     api::{clipboard, request_trace, shells},
-    audit, auth, context, events, history, lsp, mcp, mission_control, monitor, notification,
-    openapi, plugin, proxy, session, settings, tabs, templates, token, update_check, workspace,
-    workspace_mgmt, ws,
+    audit, auth, context, events, health, history, lsp, mcp, mission_control, monitor,
+    notification, openapi, plugin, proxy, session, settings, tabs, templates, token, update_check,
+    workspace, workspace_mgmt, ws,
 };
 
 use axum::{
@@ -515,6 +515,8 @@ async fn main() {
         Router::<AppState>::new()
             .merge(ws::router())
             .merge(events::router())
+            // Liveness/readiness (and /metrics) shared with the desktop host.
+            .merge(health::router())
             // Open API - public endpoints (session cookie / global Bearer via
             // outer auth_middleware). Single source of truth in `openapi::router`.
             .merge(openapi::router())

@@ -61,10 +61,24 @@ jobs:
           $reason = "no base commit to compare against; running the full suite"
 
           if ($base -and $base -notmatch '^0+$') {
-            git fetch --no-tags --depth=1 origin $base 2>$null
-            if ($LASTEXITCODE -eq 0) {
-              $changed = @(git diff --name-only $base HEAD)
-              if ($LASTEXITCODE -eq 0) {
+            # PowerShell 5.1 turns a native command's stderr into a thrown
+            # NativeCommandError when $ErrorActionPreference is Stop. `git
+            # fetch` writes its progress ("From ...") to stderr even when it
+            # succeeds, so relax the preference around these two calls and
+            # judge them by $LASTEXITCODE only.
+            $ErrorActionPreference = "Continue"
+            git fetch --no-tags --depth=1 origin $base 2>&1 | Out-Null
+            $fetchOk = ($LASTEXITCODE -eq 0)
+            $diffOk = $false
+            $changed = @()
+            if ($fetchOk) {
+              $changed = @(git diff --name-only $base HEAD 2>&1)
+              $diffOk = ($LASTEXITCODE -eq 0)
+            }
+            $ErrorActionPreference = "Stop"
+
+            if ($fetchOk) {
+              if ($diffOk) {
                 $heavyPaths = @($changed | Where-Object {
                   $_ -match '^(src/|src-tauri/|cli/|tests/|Cargo\.toml$|Cargo\.lock$|rust-toolchain|scripts/|\.github/workflows/windows-ci\.yml$)'
                 })

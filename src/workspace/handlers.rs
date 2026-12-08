@@ -18,9 +18,9 @@ use super::remote;
 use super::search::NativeSearchRequest;
 use super::types::{
     CreateEntryBody, CreateEntryQuery, DirEntry, ListResponse, MetaResponse, MoveBody,
-    PanePathQuery, PaneQuery, PreviewTokenBody, PreviewTokenResponse, PutFileBody, RenameBody,
-    ResolveAbsResponse, ResolveQuery, ResolveResponse, SearchResponse, WorkspaceListQuery,
-    WorkspaceSearchBody,
+    OkRelResponse, PanePathQuery, PaneQuery, PreviewTokenBody, PreviewTokenResponse, PutFileBody,
+    RelResponse, RenameBody, ResolveAbsResponse, ResolveQuery, ResolveResponse, SearchResponse,
+    WorkspaceCwdResponse, WorkspaceListQuery, WorkspaceSearchBody,
 };
 use super::util::{
     detect_language, get_root, is_user_path, media_kind, normalize_join, office_kind,
@@ -580,7 +580,7 @@ pub async fn workspace_create_entry(
     let Some(rel) = rel_from_root(&root, &dest) else {
         return ws_err(StatusCode::BAD_REQUEST, "invalid_path", "bad path");
     };
-    Json(serde_json::json!({ "rel": rel })).into_response()
+    Json(RelResponse { rel }).into_response()
 }
 
 #[allow(clippy::unused_async)]
@@ -604,7 +604,7 @@ pub async fn workspace_put_file(
     if let Err(e) = std::fs::write(&target, body.content.as_bytes()) {
         return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "write_failed", e.to_string());
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 #[allow(clippy::unused_async)]
@@ -629,7 +629,7 @@ pub async fn workspace_reveal(
     if let Err(e) = reveal_in_file_manager(target) {
         return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "reveal_failed", e.to_string());
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 /// Opens the OS file manager at `path`, selecting it where the platform's file
@@ -710,7 +710,7 @@ pub async fn workspace_delete(
             "not a file or directory",
         );
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 #[allow(clippy::unused_async)]
@@ -744,7 +744,7 @@ pub async fn workspace_rename(
         return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "rename_failed", e.to_string());
     }
     let rel = rel_from_root(&root, &dest).unwrap_or_default();
-    Json(serde_json::json!({ "ok": true, "rel": rel })).into_response()
+    Json(OkRelResponse { ok: true, rel }).into_response()
 }
 
 #[allow(clippy::unused_async)]
@@ -790,7 +790,7 @@ pub async fn workspace_move(
         return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "move_failed", e.to_string());
     }
     let rel = rel_from_root(&root, &dest).unwrap_or_default();
-    Json(serde_json::json!({ "ok": true, "rel": rel })).into_response()
+    Json(OkRelResponse { ok: true, rel }).into_response()
 }
 
 #[allow(clippy::unused_async)]
@@ -807,5 +807,5 @@ pub async fn workspace_cwd(
     let cwd_path = dunce::simplified(&cwd);
     let cwd = cwd_path.to_string_lossy().into_owned();
     let uri = crate::lsp::path_to_file_uri(cwd_path);
-    Json(serde_json::json!({ "cwd": cwd, "uri": uri })).into_response()
+    Json(WorkspaceCwdResponse { cwd, uri }).into_response()
 }

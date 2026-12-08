@@ -133,19 +133,16 @@ pub async fn plugin_workspace_read_dir(Query(q): Query<PluginPathQuery>) -> Resp
                 return None;
             }
             let meta = std::fs::metadata(&canonical).ok()?;
-            Some(serde_json::json!({
-                "name": e.file_name().to_string_lossy(),
-                "is_dir": meta.is_dir(),
-                "size": meta.len(),
-            }))
+            Some(PluginDirEntry {
+                name: e.file_name().to_string_lossy().into_owned(),
+                is_dir: meta.is_dir(),
+                size: meta.len(),
+            })
         })
         .collect::<Vec<_>>();
-    list.sort_by_key(|e| (!e["is_dir"].as_bool().unwrap_or(false), e["name"].to_string()));
-    Json(serde_json::json!({
-        "path": target.to_string_lossy(),
-        "entries": list,
-    }))
-    .into_response()
+    list.sort_by_key(|e| (!e.is_dir, e.name.clone()));
+    Json(PluginReadDirResponse { path: target.to_string_lossy().into_owned(), entries: list })
+        .into_response()
 }
 
 #[allow(clippy::unused_async)]
@@ -171,22 +168,22 @@ pub async fn plugin_workspace_read_file(Query(q): Query<PluginPathQuery>) -> Res
     let text = match std::str::from_utf8(slice) {
         Ok(t) => t.to_string(),
         Err(_) => {
-            return Json(serde_json::json!({
-                "kind": "binary",
-                "content": null,
-                "truncated": false,
-                "language": null,
-            }))
+            return Json(PluginReadFileResponse {
+                kind: "binary",
+                content: None,
+                truncated: false,
+                language: None,
+            })
             .into_response();
         }
     };
     let lang = detect_language(&target);
-    Json(serde_json::json!({
-        "kind": "text",
-        "content": text,
-        "truncated": truncated,
-        "language": lang,
-    }))
+    Json(PluginReadFileResponse {
+        kind: "text",
+        content: Some(text),
+        truncated,
+        language: Some(lang.to_string()),
+    })
     .into_response()
 }
 
@@ -202,7 +199,7 @@ pub async fn plugin_workspace_put_file(Json(body): Json<PluginPutFileBody>) -> R
     if let Err(e) = std::fs::write(&target, body.content.as_bytes()) {
         return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "write_failed", e.to_string());
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 #[allow(clippy::unused_async)]
@@ -229,7 +226,7 @@ pub async fn plugin_workspace_mkdir(Json(body): Json<PluginMkdirBody>) -> Respon
     if let Err(e) = std::fs::create_dir_all(&target) {
         return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "create_failed", e.to_string());
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 #[allow(clippy::unused_async)]
@@ -250,7 +247,7 @@ pub async fn plugin_workspace_delete(Query(q): Query<PluginPathQuery>) -> Respon
             "not a file or directory",
         );
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 #[allow(clippy::unused_async)]
@@ -274,7 +271,7 @@ pub async fn plugin_workspace_rename(Json(body): Json<PluginRenameBody>) -> Resp
     if let Err(e) = std::fs::rename(&target, &dest) {
         return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "rename_failed", e.to_string());
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 #[allow(clippy::unused_async)]
@@ -309,7 +306,7 @@ pub async fn plugin_workspace_move(Json(body): Json<PluginMoveBody>) -> Response
     if let Err(e) = std::fs::rename(&source, &dest) {
         return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "move_failed", e.to_string());
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 #[allow(clippy::unused_async)]
@@ -542,4 +539,37 @@ mod tests {
             .unwrap();
         assert_eq!(read.status(), StatusCode::OK);
     }
+}
+
+/// One entry in `GET /api/plugins/:id/workspace/readDir`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct PluginDirEntry {
+    pub name: String,
+    pub is_dir: bool,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
+    pub size: u64,
+}
+
+/// Response of `GET /api/plugins/:id/workspace/readDir`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct PluginReadDirResponse {
+    pub path: String,
+    pub entries: Vec<PluginDirEntry>,
+}
+
+/// Response of `GET /api/plugins/:id/workspace/readFile`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct PluginReadFileResponse {
+    pub kind: &'static str,
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub content: Option<String>,
+    pub truncated: bool,
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub language: Option<String>,
 }

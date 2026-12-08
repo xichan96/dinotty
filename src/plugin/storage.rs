@@ -29,7 +29,7 @@ pub async fn plugin_storage_list(
             }
         }
     }
-    Json(serde_json::json!({ "keys": keys })).into_response()
+    Json(StorageKeysResponse { keys }).into_response()
 }
 
 pub async fn plugin_storage_get(
@@ -44,7 +44,7 @@ pub async fn plugin_storage_get(
         return plugin_err(StatusCode::NOT_FOUND, "key_not_found", "key not found");
     };
     match serde_json::from_str::<serde_json::Value>(&content) {
-        Ok(val) => Json(serde_json::json!({ "value": val })).into_response(),
+        Ok(val) => Json(StorageValueResponse { value: val }).into_response(),
         Err(_) => plugin_err(StatusCode::INTERNAL_SERVER_ERROR, "storage_corrupt", "corrupt data"),
     }
 }
@@ -86,4 +86,21 @@ pub async fn plugin_storage_delete(
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(_) => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+/// Response of `GET /api/plugins/:id/storage`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct StorageKeysResponse {
+    pub keys: Vec<String>,
+}
+
+/// Response of `GET /api/plugins/:id/storage/:key`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct StorageValueResponse {
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub value: serde_json::Value,
 }

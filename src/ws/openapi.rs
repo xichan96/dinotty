@@ -38,7 +38,7 @@ pub async fn post_input(
     match manager.sessions.get(&pane_id) {
         Some(session) => {
             let _ = session.write_input_async(req.data.as_bytes()).await;
-            (StatusCode::OK, Json(serde_json::json!({ "ok": true }))).into_response()
+            (StatusCode::OK, Json(crate::api::types::OkResponse { ok: true })).into_response()
         }
         None => AppError::not_found("pane_not_found", "pane not found").into_response(),
     }

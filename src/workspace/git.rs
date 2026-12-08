@@ -289,7 +289,7 @@ pub async fn workspace_git_stage_lines(
         patch.push_str(&hunk.to_string());
     }
     if patch.lines().count() <= 2 {
-        return Json(serde_json::json!({ "ok": true })).into_response();
+        return Json(crate::api::types::OkResponse { ok: true }).into_response();
     }
     let result = tokio::task::spawn_blocking(move || {
         git_command()
@@ -307,7 +307,9 @@ pub async fn workspace_git_stage_lines(
     })
     .await;
     match result {
-        Ok(Ok(s)) if s.success() => Json(serde_json::json!({ "ok": true })).into_response(),
+        Ok(Ok(s)) if s.success() => {
+            Json(crate::api::types::OkResponse { ok: true }).into_response()
+        }
         Ok(Ok(s)) => ws_err(
             StatusCode::INTERNAL_SERVER_ERROR,
             "git_failed",
@@ -361,7 +363,7 @@ pub async fn workspace_git_revert_lines(
     if let Err(e) = std::fs::write(&target, write_content.as_bytes()) {
         return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "git_failed", e.to_string());
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 #[cfg(test)]

@@ -115,96 +115,15 @@ export function hasAuthToken(): boolean {
   return !!readTokenMap()[id]
 }
 
-export type ValidateTokenResult =
-  { ok: true } | { ok: false; reason: 'invalid' | 'locked'; retryAfter?: number }
-
-export async function validateToken(token: string): Promise<ValidateTokenResult> {
-  try {
-    await getApiBase()
-    const init: RequestInit = {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token }),
-    }
-    if (!isTauri()) {
-      ;(init as RequestInit).credentials = 'include'
-    }
-    // `hubApiUrl`, not `apiUrl`: `/api/auth` is in the relay's
-    // `is_hub_only_path` list. `apiUrl` would still prepend `/__srv/<id>`, and
-    // the relay rejects that with 403 before forwarding — so a browser whose
-    // active-server id points at a remote server could never log in. The hub
-    // is also the only server that can complete this: it owns the roster
-    // credentials the relay uses. See `hubApiUrl` in this file. Same for the
-    // other auth helpers (`/api/token-configured`, `/api/auto-token`,
-    // `/api/auth/request-code`).
-    const res = await fetch(hubApiUrl('/api/auth'), init)
-    if (res.ok) {
-      setAuthToken(token)
-      return { ok: true }
-    }
-    if (res.status === 429) {
-      return {
-        ok: false,
-        reason: 'locked',
-        retryAfter: parseRetryAfter(res.headers.get('Retry-After')),
-      }
-    }
-    return { ok: false, reason: 'invalid' }
-  } catch {
-    return { ok: false, reason: 'invalid' }
-  }
-}
-
-function parseRetryAfter(value: string | null): number | undefined {
-  if (!value) return undefined
-  const n = parseInt(value, 10)
-  return Number.isFinite(n) && n > 0 ? n : undefined
-}
-
-export async function checkTokenConfigured(): Promise<{
-  configured: boolean
-  serverMode: boolean
-  localAccess: boolean
-  loginMethod?: 'token' | 'verification_code'
-}> {
-  try {
-    await getApiBase()
-    const res = await fetch(hubApiUrl('/api/token-configured'))
-    if (!res.ok) return { configured: true, serverMode: true, localAccess: false }
-    const data = await res.json()
-    return {
-      configured: !!data.configured,
-      serverMode: !!data.server_mode,
-      localAccess: !!data.local_access,
-      loginMethod: data.login_method === 'verification_code' ? 'verification_code' : 'token',
-    }
-  } catch {
-    return { configured: true, serverMode: true, localAccess: false }
-  }
-}
-
-export async function fetchAutoToken(): Promise<string> {
-  try {
-    await getApiBase()
-    const res = await fetch(hubApiUrl('/api/auto-token'))
-    if (!res.ok) return ''
-    const data = await res.json()
-    return data.token || ''
-  } catch {
-    return ''
-  }
-}
-
-export async function fetchServerToken(): Promise<string> {
-  try {
-    await getApiBase()
-    const res = await authFetch(hubApiUrl('/api/token'))
-    if (!res.ok) return ''
-    const data = await res.json()
-    return data.token || ''
-  } catch {
-    return ''
-  }
+/**
+ * Fetch against the hub itself for endpoints that run before a session exists
+ * (token/code login). Browser mode carries cookies; Tauri reaches the embedded
+ * server over loopback and needs neither a token nor a cookie.
+ */
+export function hubFetch(url: string, init?: RequestInit): Promise<Response> {
+  const merged: RequestInit = { ...init }
+  if (!isTauri()) merged.credentials = 'include'
+  return fetch(url, merged)
 }
 
 export async function getApiBase(): Promise<string> {
@@ -358,87 +277,4 @@ export function wsUrlWithToken(url: string): string {
   // Browser: same-origin WS sends cookies automatically.
   // Tauri: loopback bypass or Bearer in WS URL is not needed.
   return url
-}
-
-export type RequestCodeResult =
-  | { ok: true; requestId: string }
-  | { ok: false; reason: 'rate_limited' | 'unknown'; retryAfter?: number }
-
-export async function requestCode(): Promise<RequestCodeResult> {
-  try {
-    await getApiBase()
-    const init: RequestInit = {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    }
-    if (!isTauri()) {
-      ;(init as RequestInit).credentials = 'include'
-    }
-    const res = await fetch(hubApiUrl('/api/auth/request-code'), init)
-    if (res.ok) {
-      const data = await res.json()
-      return { ok: true, requestId: String(data.request_id ?? '') }
-    }
-    if (res.status === 429) {
-      return {
-        ok: false,
-        reason: 'rate_limited',
-        retryAfter: parseRetryAfter(res.headers.get('Retry-After')),
-      }
-    }
-    return { ok: false, reason: 'unknown' }
-  } catch {
-    return { ok: false, reason: 'unknown' }
-  }
-}
-
-export type ValidateCodeResult =
-  | { ok: true }
-  | {
-      ok: false
-      reason:
-        | 'invalid'
-        | 'locked'
-        | 'not_found'
-        | 'expired'
-        | 'consumed'
-        | 'too_many_attempts'
-        | 'method_mismatch'
-      retryAfter?: number
-    }
-
-export async function validateCode(requestId: string, code: string): Promise<ValidateCodeResult> {
-  try {
-    await getApiBase()
-    const init: RequestInit = {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ request_id: requestId, code }),
-    }
-    if (!isTauri()) {
-      ;(init as RequestInit).credentials = 'include'
-    }
-    const res = await fetch(hubApiUrl('/api/auth'), init)
-    if (res.ok) {
-      setAuthToken('cookie')
-      return { ok: true }
-    }
-    if (res.status === 429) {
-      return {
-        ok: false,
-        reason: 'locked',
-        retryAfter: parseRetryAfter(res.headers.get('Retry-After')),
-      }
-    }
-    const data = await res.json().catch(() => ({}))
-    const errStr = typeof data.error === 'string' ? data.error : ''
-    if (errStr === 'code not found') return { ok: false, reason: 'not_found' }
-    if (errStr === 'code expired') return { ok: false, reason: 'expired' }
-    if (errStr === 'code already used') return { ok: false, reason: 'consumed' }
-    if (errStr === 'too many attempts') return { ok: false, reason: 'too_many_attempts' }
-    if (errStr === 'login method mismatch') return { ok: false, reason: 'method_mismatch' }
-    return { ok: false, reason: 'invalid' }
-  } catch {
-    return { ok: false, reason: 'invalid' }
-  }
 }

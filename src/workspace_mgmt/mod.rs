@@ -295,13 +295,30 @@ pub struct ReorderWorkspacesReq {
     pub ids: Vec<String>,
 }
 
+/// Response of `GET /api/workspaces`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct WorkspaceListResponse {
+    pub workspaces: Vec<Workspace>,
+}
+
+/// Response of `GET /api/list-dirs`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct ListDirsResponse {
+    pub path: String,
+    pub dirs: Vec<String>,
+}
+
 // ---------------------------------------------------------------------------
 // REST handlers
 // ---------------------------------------------------------------------------
 
 pub async fn list_workspaces(State(state): State<WorkspacesState>) -> impl IntoResponse {
     let ws = state.read().await;
-    Json(serde_json::json!({ "workspaces": &*ws }))
+    Json(WorkspaceListResponse { workspaces: ws.clone() })
 }
 
 pub async fn create_workspace(
@@ -364,7 +381,7 @@ pub async fn create_workspace(
 
     manager.broadcast_sync(&SyncMsg::WorkspaceCreated { workspace: workspace.clone() });
 
-    (StatusCode::CREATED, Json(serde_json::json!(workspace))).into_response()
+    (StatusCode::CREATED, Json(workspace)).into_response()
 }
 
 pub async fn update_workspace(
@@ -451,7 +468,7 @@ pub async fn update_workspace(
 
     manager.broadcast_sync(&SyncMsg::WorkspaceUpdated { workspace: workspace.clone() });
 
-    Json(serde_json::json!(workspace)).into_response()
+    Json(workspace).into_response()
 }
 
 pub async fn delete_workspace(
@@ -500,7 +517,7 @@ pub async fn delete_workspace(
         manager.broadcast_sync(&SyncMsg::TabWorkspaceUpdated { tab_id, workspace_id: None });
     }
 
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 pub async fn activate_workspace(
@@ -516,7 +533,7 @@ pub async fn activate_workspace(
 
     manager.broadcast_sync(&SyncMsg::WorkspaceActivated { id: Some(id) });
 
-    Json(serde_json::json!({ "ok": true }))
+    Json(crate::api::types::OkResponse { ok: true })
 }
 
 pub async fn deactivate_workspace(
@@ -567,7 +584,7 @@ pub async fn reorder_workspaces(
 
     manager.broadcast_sync(&SyncMsg::WorkspaceReordered { ids: req.ids });
 
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 /// List subdirectories at a given path for workspace path selection.
@@ -610,11 +627,9 @@ pub async fn list_dirs(
     .await;
 
     match result {
-        Ok(Ok((path_str, entries))) => Json(serde_json::json!({
-            "path": path_str,
-            "dirs": entries
-        }))
-        .into_response(),
+        Ok(Ok((path_str, entries))) => {
+            Json(ListDirsResponse { path: path_str, dirs: entries }).into_response()
+        }
         Ok(Err(e)) => AppError::internal("list_dirs_failed", e).into_response(),
         Err(e) => AppError::internal("list_dirs_failed", e.to_string()).into_response(),
     }

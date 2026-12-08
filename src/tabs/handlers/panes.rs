@@ -398,7 +398,7 @@ pub async fn activate_pane(
     // Broadcast to all sync clients
     manager.broadcast_sync(&SyncMsg::TabActivated { pane_id });
 
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 #[allow(clippy::unused_async)]
@@ -437,5 +437,5 @@ pub async fn update_layout(
         active_pane_id: req.active_pane_id,
     });
 
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }

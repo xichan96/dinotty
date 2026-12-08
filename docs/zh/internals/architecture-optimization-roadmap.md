@@ -538,6 +538,16 @@ D 类收尾第二片：
 - lsp：`GET /api/workspace/lsp/resolve` 的 `{path}` 改为 `LspResolveResponse`。
 
 wire 形状不变；前端对注册表条目仍保留运行时校验（`isRegistryEntry`），因为它们是服务端拉取的外部数据。
+### 2026-12-08 · REST 响应类型：session / workspace_mgmt / agent
+
+D 类收尾第三片：
+
+- 新增共享 `api::types::OkResponse`，tabs、panes、workspace_mgmt、openapi 的 `{"ok": true}` 统一用它。
+- openapi/session：`OpenApiSessionsResponse` + `OpenApiSessionInfo` + `ScreenSize`（`GET /api/sessions`）、`ScreenResponse`、`ScrollbackResponse`；input/resize 用 `OkResponse`。
+- workspace_mgmt：`WorkspaceListResponse`、`ListDirsResponse`；create/update 直接返回 `Workspace`。
+- agent：`AgentSendResponse`；`AgentReadResponse`/`CursorInfo` 导出并直接返回结构体。
+
+wire 形状不变。
 
 ### 2026-12-07 · REST 响应类型：settings
 

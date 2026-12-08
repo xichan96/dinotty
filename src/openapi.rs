@@ -40,6 +40,61 @@ async fn check_open_api(settings: &SettingsState) -> Result<(), AppError> {
     }
 }
 
+/// Terminal grid size, sent with screen and session answers.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct ScreenSize {
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
+    pub cols: usize,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
+    pub rows: usize,
+}
+
+/// One pane in `GET /api/sessions`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct OpenApiSessionInfo {
+    pub pane_id: String,
+    pub tab_id: Option<String>,
+    pub shell_type: String,
+    /// `connected` or `detached`.
+    pub status: String,
+    pub size: ScreenSize,
+    pub cwd: Option<String>,
+}
+
+/// Response of `GET /api/sessions`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct OpenApiSessionsResponse {
+    pub sessions: Vec<OpenApiSessionInfo>,
+    pub active_pane_id: Option<String>,
+}
+
+/// Response of `GET /api/sessions/:pane_id/screen`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct ScreenResponse {
+    pub pane_id: String,
+    pub content: String,
+    pub size: ScreenSize,
+}
+
+/// Response of `GET /api/sessions/:pane_id/scrollback`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct ScrollbackResponse {
+    pub pane_id: String,
+    pub lines: Vec<String>,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
+    pub total: usize,
+}
+
 // ─── GET /api/sessions ───
 
 pub async fn list_sessions(
@@ -49,7 +104,7 @@ pub async fn list_sessions(
         return e.into_response();
     }
 
-    let mut sessions = Vec::new();
+    let mut sessions: Vec<OpenApiSessionInfo> = Vec::new();
     for entry in &manager.sessions {
         let pane_id = entry.key().clone();
         let session = entry.value();
@@ -65,23 +120,19 @@ pub async fn list_sessions(
         // The tab this pane belongs to, if any
         let tab_id = manager.tab_for_pane(&pane_id);
 
-        sessions.push(serde_json::json!({
-            "pane_id": pane_id,
-            "tab_id": tab_id,
-            "shell_type": session.shell_type,
-            "status": status,
-            "size": { "cols": cols, "rows": rows },
-            "cwd": cwd,
-        }));
+        sessions.push(OpenApiSessionInfo {
+            pane_id,
+            tab_id,
+            shell_type: session.shell_type.clone(),
+            status: status.to_string(),
+            size: ScreenSize { cols: cols.into(), rows: rows.into() },
+            cwd,
+        });
     }
 
     let active_pane_id =
         manager.active_pane_id.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
-    Json(serde_json::json!({
-        "sessions": sessions,
-        "active_pane_id": active_pane_id,
-    }))
-    .into_response()
+    Json(OpenApiSessionsResponse { sessions, active_pane_id }).into_response()
 }
 
 // ─── GET /api/sessions/:pane_id/screen ───
@@ -114,12 +165,7 @@ pub async fn get_screen(
 
     let content = if q.format == "ansi" { screen.snapshot() } else { screen.snapshot_plain() };
 
-    Json(serde_json::json!({
-        "pane_id": pane_id,
-        "content": content,
-        "size": { "cols": cols, "rows": rows },
-    }))
-    .into_response()
+    Json(ScreenResponse { pane_id, content, size: ScreenSize { cols, rows } }).into_response()
 }
 
 // ─── GET /api/sessions/:pane_id/scrollback ───
@@ -149,21 +195,12 @@ pub async fn get_scrollback(
 
     if q.format == "ansi" {
         let chunks = screen.snapshot_scrollback_chunks(q.lines.unwrap_or(200));
-        let lines: Vec<&str> = chunks.iter().flat_map(|c| c.lines()).collect();
-        Json(serde_json::json!({
-            "pane_id": pane_id,
-            "lines": lines,
-            "total": total,
-        }))
-        .into_response()
+        let lines: Vec<String> =
+            chunks.iter().flat_map(|c| c.lines()).map(str::to_string).collect();
+        Json(ScrollbackResponse { pane_id, lines, total }).into_response()
     } else {
         let lines = screen.snapshot_scrollback_plain(q.lines);
-        Json(serde_json::json!({
-            "pane_id": pane_id,
-            "lines": lines,
-            "total": total,
-        }))
-        .into_response()
+        Json(ScrollbackResponse { pane_id, lines, total }).into_response()
     }
 }
 
@@ -191,7 +228,7 @@ pub async fn session_input(
         return AppError::internal("write_failed", "write failed").into_response();
     }
 
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 // ─── POST /api/sessions/:pane_id/resize ───
@@ -224,7 +261,7 @@ pub async fn session_resize(
         return AppError::internal("resize_failed", e).into_response();
     }
 
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 #[cfg(test)]

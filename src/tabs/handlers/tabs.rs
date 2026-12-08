@@ -38,7 +38,7 @@ pub async fn rename_tab(
     }
     if manager.rename_tab(&tab_id, title) {
         manager.broadcast_sync(&SyncMsg::TabRenamed { tab_id, title: title.to_string() });
-        Json(serde_json::json!({ "ok": true })).into_response()
+        Json(crate::api::types::OkResponse { ok: true }).into_response()
     } else {
         AppError::not_found("tab_not_found", "tab not found").into_response()
     }
@@ -88,7 +88,7 @@ pub async fn set_tab_workspace(
 
     if manager.set_tab_workspace(&tab_id, workspace_id.clone()) {
         manager.broadcast_sync(&SyncMsg::TabWorkspaceUpdated { tab_id, workspace_id });
-        Json(serde_json::json!({ "ok": true })).into_response()
+        Json(crate::api::types::OkResponse { ok: true }).into_response()
     } else {
         // The tab was removed between the existence check and the mutation.
         AppError::not_found("tab_not_found", "tab not found").into_response()
@@ -146,5 +146,5 @@ pub async fn close_tab(
         manager.broadcast_sync(&SyncMsg::TabClosed { pane_id: tab_id });
     }
 
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }

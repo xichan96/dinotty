@@ -116,20 +116,36 @@ fn default_active() -> String {
     "active".into()
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct AgentReadResponse {
     pub pane_id: String,
     pub lines: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub scrollback: Option<Vec<String>>,
     pub cursor: CursorInfo,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub cwd: Option<String>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct AgentSendResponse {
+    pub ok: bool,
+    pub pane_id: String,
+}
+
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct CursorInfo {
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub row: usize,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub col: usize,
 }
 
@@ -484,8 +500,7 @@ pub async fn sessions_send(
                     serde_json::json!({"command": req.command}),
                 );
             }
-            (StatusCode::OK, Json(serde_json::json!({"ok": true, "pane_id": pane_id})))
-                .into_response()
+            (StatusCode::OK, Json(AgentSendResponse { ok: true, pane_id })).into_response()
         }
         None => error_response(StatusCode::NOT_FOUND, "NOT_FOUND", "Pane not found"),
     }
@@ -559,16 +574,7 @@ pub async fn sessions_read(
 
             let cwd = session.cwd_for_workspace().and_then(|path| path.to_str().map(String::from));
 
-            (
-                StatusCode::OK,
-                Json(serde_json::json!(AgentReadResponse {
-                    pane_id,
-                    lines,
-                    scrollback,
-                    cursor,
-                    cwd,
-                })),
-            )
+            (StatusCode::OK, Json(AgentReadResponse { pane_id, lines, scrollback, cursor, cwd }))
                 .into_response()
         }
         None => error_response(StatusCode::NOT_FOUND, "NOT_FOUND", "Pane not found"),

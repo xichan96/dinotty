@@ -302,20 +302,18 @@ pub async fn extract_pane(
     // The new tab must carry the pane's real cwd/connection/workspace or the
     // frontend drops it into the default workspace (previously broadcast
     // `cwd: None`).
-    let cwd = manager.sessions.get(&req.pane_id).and_then(|session| {
+    let cwd = manager.session(&req.pane_id).and_then(|session| {
         session.cwd_for_workspace().map(|path| path.to_string_lossy().to_string())
     });
     let connection_id = manager
-        .sessions
-        .get(&req.pane_id)
+        .session(&req.pane_id)
         .and_then(|s| s.ssh_params.as_ref().and_then(|p| p.profile_id.clone()));
     // An explicit assignment on the source tab wins over SSH-derived
     // attribution, then the pane's SSH params, then nothing.
     let source_explicit_workspace = manager.explicit_tab_workspace(&req.source_tab_id);
     let workspace_id = source_explicit_workspace.clone().or_else(|| {
         manager
-            .sessions
-            .get(&req.pane_id)
+            .session(&req.pane_id)
             .and_then(|s| s.ssh_params.as_ref().and_then(|p| p.workspace_id.clone()))
     });
     // Persist a transferred explicit assignment so subsequent `tab_list`

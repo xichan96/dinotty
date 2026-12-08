@@ -116,11 +116,7 @@ fn viewer_error_response(error: ViewerError) -> Response {
 }
 
 fn workspace_root(manager: &SessionManager, pane_id: &str) -> Result<PathBuf, ViewerError> {
-    let session = manager
-        .sessions
-        .get(pane_id)
-        .map(|entry| std::sync::Arc::clone(entry.value()))
-        .ok_or(ViewerError::UnknownPane)?;
+    let session = manager.session(pane_id).ok_or(ViewerError::UnknownPane)?;
     if session.is_ssh() {
         return Err(ViewerError::SshUnsupported);
     }

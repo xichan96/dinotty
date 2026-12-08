@@ -22,7 +22,7 @@ pub async fn post_notify(
         return AppError::bad_request("malformed_notification", "malformed").into_response();
     };
     match notifier.process_notify(req, |pane_id| {
-        manager.is_pane_in_any_tab(pane_id) && manager.sessions.contains_key(pane_id)
+        manager.is_pane_in_any_tab(pane_id) && manager.session_exists(pane_id)
     }) {
         ProducerProcessResult::Outcome(outcome) => producer_response(outcome),
         ProducerProcessResult::Conflict => {

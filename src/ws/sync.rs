@@ -453,9 +453,7 @@ async fn handle_sync_socket(
                                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                                 .clone();
                             let Some(pane_id) = active else { continue };
-                            let Some(session) =
-                                manager.sessions.get(&pane_id).map(|e| Arc::clone(e.value()))
-                            else {
+                            let Some(session) = manager.session(&pane_id) else {
                                 continue;
                             };
                             tokio::spawn(async move {

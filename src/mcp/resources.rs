@@ -92,8 +92,7 @@ impl McpResources {
             if let Some(pane_id) = rest.strip_suffix("/screen") {
                 let session = self
                     .manager
-                    .sessions
-                    .get(pane_id)
+                    .session(pane_id)
                     .ok_or_else(|| format!("Pane not found: {pane_id}"))?;
                 let screen =
                     session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -102,8 +101,7 @@ impl McpResources {
             if let Some(pane_id) = rest.strip_suffix("/scrollback") {
                 let session = self
                     .manager
-                    .sessions
-                    .get(pane_id)
+                    .session(pane_id)
                     .ok_or_else(|| format!("Pane not found: {pane_id}"))?;
                 let screen =
                     session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

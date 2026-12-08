@@ -153,7 +153,7 @@ pub async fn get_screen(
         return e.into_response();
     }
 
-    let Some(session) = manager.sessions.get(&pane_id) else {
+    let Some(session) = manager.session(&pane_id) else {
         return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
 
@@ -183,7 +183,7 @@ pub async fn get_scrollback(
         return e.into_response();
     }
 
-    let Some(session) = manager.sessions.get(&pane_id) else {
+    let Some(session) = manager.session(&pane_id) else {
         return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
 
@@ -217,7 +217,7 @@ pub async fn session_input(
         return e.into_response();
     }
 
-    let Some(session) = manager.sessions.get(&pane_id) else {
+    let Some(session) = manager.session(&pane_id) else {
         return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
 
@@ -245,7 +245,7 @@ pub async fn session_resize(
         return e.into_response();
     }
 
-    let Some(session) = manager.sessions.get(&pane_id) else {
+    let Some(session) = manager.session(&pane_id) else {
         return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
 
@@ -304,9 +304,7 @@ mod tests {
             }),
         );
         for pane_id in ["pane-1", "pane-2", "loose"] {
-            manager
-                .sessions
-                .insert_for_test(pane_id.to_owned(), crate::session::test_support::stub_session());
+            manager.insert_session_for_test(pane_id, crate::session::test_support::stub_session());
         }
 
         let body = list(manager).await;

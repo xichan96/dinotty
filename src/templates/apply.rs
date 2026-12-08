@@ -377,9 +377,7 @@ pub async fn apply_template(
         let manager_clone = Arc::clone(&manager);
         tokio::task::spawn_blocking(move || {
             for (pane_id, cmd) in startup_commands {
-                let Some(session) =
-                    manager_clone.sessions.get(&pane_id).map(|r| Arc::clone(r.value()))
-                else {
+                let Some(session) = manager_clone.session(&pane_id) else {
                     continue;
                 };
                 let payload = format!("{cmd}\n");

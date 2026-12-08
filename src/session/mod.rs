@@ -22,7 +22,7 @@ pub use pane_layout::{
     InsertSide, LayoutError, LeafPane, PaneKind, PaneLayout, SplitDirection, SplitPane,
     StoredTabLayout, WireLayout,
 };
-pub use registry::{SessionRef, SessionRegistry};
+pub use registry::SessionRegistry;
 pub use restore::restore_session;
 pub use snapshot::{SessionSnapshot, SessionSnapshotStore, TabSnapshot};
 pub use tab_entry::TabLayoutEntry;

@@ -438,7 +438,7 @@ pub(crate) use lock_order::lifecycle_is_held;
 use lock_order::LifecycleMutex;
 
 pub struct SessionManager {
-    pub sessions: super::SessionRegistry,
+    sessions: super::SessionRegistry,
     /// Fan-out to the sync sockets, plus the event-bus mirror of tab events.
     pub sync: SyncFanout,
     pub active_pane_id: Arc<Mutex<Option<String>>>,
@@ -799,7 +799,7 @@ impl SessionManager {
     ) -> bool {
         let _lifecycle = self.lifecycle.lock();
         let is_current =
-            self.sessions.get(pane_id).is_some_and(|current| Arc::ptr_eq(current.value(), session));
+            self.sessions.get(pane_id).is_some_and(|current| Arc::ptr_eq(&current, session));
         if is_current {
             self.update_layout_locked(tab_id, value, Some(active_pane_id));
         }
@@ -856,7 +856,7 @@ impl SessionManager {
     /// Clone a session only after synchronizing with lifecycle removal.
     pub fn session_for_attach(&self, pane_id: &str) -> Option<Arc<Session>> {
         let _lifecycle = self.lifecycle.lock();
-        self.sessions.get(pane_id).map(|session| Arc::clone(session.value()))
+        self.sessions.get(pane_id)
     }
 
     /// Lock-free probe for a session handle.
@@ -866,7 +866,7 @@ impl SessionManager {
     /// worst case is a dropped request, not for publishing membership.
     #[must_use]
     pub fn session(&self, pane_id: &str) -> Option<Arc<Session>> {
-        self.sessions.get(pane_id).map(|session| session.arc())
+        self.sessions.get(pane_id)
     }
 
     #[must_use]
@@ -897,10 +897,16 @@ impl SessionManager {
         self.sessions.entries()
     }
 
+    /// Seed membership from tests that do not run the spawn path.
+    #[cfg(test)]
+    pub(crate) fn insert_session_for_test(&self, pane_id: &str, session: Arc<Session>) {
+        self.sessions.insert_for_test(pane_id.to_string(), session);
+    }
+
     /// Revalidate that a cloned session is still the current member.
     pub fn is_current_session(&self, pane_id: &str, session: &Arc<Session>) -> bool {
         let _lifecycle = self.lifecycle.lock();
-        self.sessions.get(pane_id).is_some_and(|current| Arc::ptr_eq(current.value(), session))
+        self.sessions.get(pane_id).is_some_and(|current| Arc::ptr_eq(&current, session))
     }
 
     /// Correct a just-published layout if its session exited during the broadcast race.
@@ -1470,9 +1476,7 @@ impl SessionManager {
         let unowned = unowned
             .into_iter()
             .filter_map(|(pane_id, since)| {
-                self.sessions
-                    .get(&pane_id)
-                    .map(|session| (pane_id, Arc::clone(session.value()), since))
+                self.sessions.get(&pane_id).map(|session| (pane_id, session, since))
             })
             .collect();
         (stats, unowned)

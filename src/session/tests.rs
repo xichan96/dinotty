@@ -321,7 +321,7 @@ fn broadcast_sync_removes_closed_clients() {
     manager.broadcast_sync(&SyncMsg::TabActivated { pane_id: "p1".into() });
 
     // Client should have been pruned
-    let clients = manager.sync_clients.lock().unwrap();
+    let clients = manager.sync.clients.lock().unwrap();
     assert!(clients.is_empty());
 }
 
@@ -617,7 +617,7 @@ fn sync_role_broadcast_is_zero_when_the_main_client_is_gone() {
 
     assert_eq!(manager.broadcast_sync_counted_role(&msg, SyncClientRole::Main), 0);
     assert!(
-        manager.sync_clients.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_empty(),
+        manager.sync.clients.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_empty(),
         "closed clients are reaped by the broadcast"
     );
 }

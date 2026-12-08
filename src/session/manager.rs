@@ -99,6 +99,64 @@ pub struct LayoutRegistry {
     pub(crate) order: Mutex<Vec<String>>,
 }
 
+impl LayoutRegistry {
+    /// The tab's stored entry, copied out so the caller holds no map guard.
+    #[must_use]
+    pub(crate) fn entry(&self, tab_id: &str) -> Option<TabLayoutEntry> {
+        self.layouts.get(tab_id).map(|entry| entry.value().clone())
+    }
+
+    #[must_use]
+    pub(crate) fn has(&self, tab_id: &str) -> bool {
+        self.layouts.contains_key(tab_id)
+    }
+
+    #[must_use]
+    pub(crate) fn count(&self) -> usize {
+        self.layouts.len()
+    }
+
+    #[must_use]
+    pub(crate) fn focus_pane(&self, tab_id: &str) -> Option<String> {
+        self.entry(tab_id)?.focus_pane()
+    }
+
+    #[must_use]
+    pub(crate) fn title(&self, tab_id: &str) -> Option<String> {
+        self.entry(tab_id)?.title
+    }
+
+    #[must_use]
+    pub(crate) fn tab_for_pane(&self, pane_id: &str) -> Option<String> {
+        self.layouts
+            .iter()
+            .find(|entry| entry.value().has_pane(pane_id))
+            .map(|entry| entry.key().clone())
+    }
+
+    #[must_use]
+    pub(crate) fn tab_with_focus_pane(&self, pane_id: &str) -> Option<String> {
+        self.layouts
+            .iter()
+            .find(|entry| {
+                entry.key() == pane_id || entry.value().focus_pane().as_deref() == Some(pane_id)
+            })
+            .map(|entry| entry.key().clone())
+    }
+
+    #[must_use]
+    pub(crate) fn any_tab_has_pane(&self, pane_id: &str) -> bool {
+        self.layouts.iter().any(|entry| entry.value().has_pane(pane_id))
+    }
+
+    #[must_use]
+    pub(crate) fn any_tab_has_terminal_leaf(&self, pane_id: &str) -> bool {
+        self.layouts
+            .iter()
+            .any(|entry| entry.value().terminal_leaf_ids().iter().any(|id| id == pane_id))
+    }
+}
+
 pub struct SessionManager {
     pub sessions: DashMap<String, Arc<Session>>,
     pub sync_clients: Arc<Mutex<Vec<SyncClient>>>,
@@ -595,15 +653,12 @@ impl SessionManager {
     /// Used to prevent creating fallback PTY sessions for SSH panes.
     pub fn is_pane_in_any_tab(&self, pane_id: &str) -> bool {
         let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.tabs.layouts.iter().any(|entry| entry.value().has_pane(pane_id))
+        self.tabs.any_tab_has_pane(pane_id)
     }
 
     fn is_pane_referenced_by_terminal_leaf(&self, pane_id: &str) -> bool {
         let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.tabs
-            .layouts
-            .iter()
-            .any(|entry| entry.value().terminal_leaf_ids().iter().any(|id| id == pane_id))
+        self.tabs.any_tab_has_terminal_leaf(pane_id)
     }
 
     /// The tab's stored entry, copied out so the caller holds no map guard.
@@ -613,19 +668,19 @@ impl SessionManager {
     /// cannot read is kept as it is instead of being lost.
     #[must_use]
     pub fn tab_layout_entry(&self, tab_id: &str) -> Option<TabLayoutEntry> {
-        self.tabs.layouts.get(tab_id).map(|entry| entry.value().clone())
+        self.tabs.entry(tab_id)
     }
 
     /// Whether `tab_id` names a stored tab.
     #[must_use]
     pub fn has_tab(&self, tab_id: &str) -> bool {
-        self.tabs.layouts.contains_key(tab_id)
+        self.tabs.has(tab_id)
     }
 
     /// How many tabs are stored.
     #[must_use]
     pub fn tab_count(&self) -> usize {
-        self.tabs.layouts.len()
+        self.tabs.count()
     }
 
     /// The leaf `activate` should focus for `tab_id`: its active pane when it
@@ -633,35 +688,25 @@ impl SessionManager {
     /// no leaf to focus.
     #[must_use]
     pub fn tab_focus_pane(&self, tab_id: &str) -> Option<String> {
-        self.tab_layout_entry(tab_id)?.focus_pane()
+        self.tabs.focus_pane(tab_id)
     }
 
     /// The title a client gave `tab_id` with `rename_tab`.
     #[must_use]
     pub fn tab_title(&self, tab_id: &str) -> Option<String> {
-        self.tab_layout_entry(tab_id)?.title
+        self.tabs.title(tab_id)
     }
 
     /// The tab whose layout holds `pane_id`, if there is one.
     #[must_use]
     pub fn tab_for_pane(&self, pane_id: &str) -> Option<String> {
-        self.tabs
-            .layouts
-            .iter()
-            .find(|entry| entry.value().has_pane(pane_id))
-            .map(|entry| entry.key().clone())
+        self.tabs.tab_for_pane(pane_id)
     }
 
     /// The tab that focuses `pane_id`, or that is `pane_id` itself.
     #[must_use]
     pub fn tab_with_focus_pane(&self, pane_id: &str) -> Option<String> {
-        self.tabs
-            .layouts
-            .iter()
-            .find(|entry| {
-                entry.key() == pane_id || entry.value().focus_pane().as_deref() == Some(pane_id)
-            })
-            .map(|entry| entry.key().clone())
+        self.tabs.tab_with_focus_pane(pane_id)
     }
 
     /// # Panics
@@ -1360,5 +1405,32 @@ mod reap_tests {
             after_grace,
             &SessionStatus::Detached { since: after_grace }
         ));
+    }
+}
+
+#[cfg(test)]
+mod layout_registry_tests {
+    use super::*;
+
+    fn entry(pane_id: &str) -> TabLayoutEntry {
+        TabLayoutEntry::from_value(serde_json::json!({
+            "layout": { "type": "leaf", "paneId": pane_id }
+        }))
+    }
+
+    #[test]
+    fn the_accessors_read_the_maps_the_registry_owns() {
+        let registry = LayoutRegistry::default();
+        registry.layouts.insert("t1".into(), entry("p1"));
+        registry.layouts.insert("t2".into(), entry("p2"));
+
+        assert_eq!(registry.count(), 2);
+        assert!(registry.has("t1"));
+        assert!(!registry.has("missing"));
+        assert_eq!(registry.tab_for_pane("p2").as_deref(), Some("t2"));
+        assert_eq!(registry.tab_with_focus_pane("p1").as_deref(), Some("t1"));
+        assert!(registry.any_tab_has_pane("p1"));
+        assert!(!registry.any_tab_has_pane("nope"));
+        assert_eq!(registry.focus_pane("t2").as_deref(), Some("p2"));
     }
 }

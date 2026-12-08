@@ -562,6 +562,14 @@ wire 形状不变。
 `ensure_leaf_kind` 已无生产调用方（布局在写入与快照恢复时都已归一化），连同三条测试和 `session::` 的 re-export 一并删除。
 
 第 6 步的前端部分（`normalizeDirection` / `ensureSplitId`）**暂不删除**：wire 类型仍允许分屏缺少 `id`（旧 localStorage / 旧快照），前端需要一个发布周期的只读兜底；等确认旧数据窗口过去后再删。第 5 步后半（消息里的 `layout` 强类型）仍受 `Unparsed` 旧布局约束，留待单独设计——消息必须能携带服务端原样保存的未知节点布局。
+### 2026-12-08 · C4：session 快照的显式迁移
+
+`session.json` 原来直接把字节反序列化成 `SessionSnapshot`，版本字段只写不读。现在读取路径显式经过 `migrate_snapshot`：
+
+- v0/v1 升到 v2：布局本身由 `StoredTabLayout` 的宽松反序列化处理（旧 leaf 补 `kind: "terminal"`、旧方向读成轴），迁移只抬版本号。
+- 比当前版本**更新**的文件不再按旧结构读取：隔离成 `.corrupt-<ts>` 并返回空快照，避免用旧形状覆盖新版本写入的数据。
+
+新增两条测试：v1 文件经 `load()` 后版本为 2 且布局可解析；未来版本被隔离且原路径不复存在。两条都做过反向验证（去掉版本抬升 / 去掉未来版本检查会失败）。settings 侧已有 `migrate_settings`，无需改动。
 
 ### 2026-12-07 · REST 响应类型：settings
 

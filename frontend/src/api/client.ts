@@ -2,7 +2,12 @@
 // authFetch/apiUrl from here (directly or through the apiBase re-export shim);
 // only this file may touch the global `fetch` for API calls.
 import { isTauri, tauriInvoke } from '../composables/useTransport'
-import { activeServerId, isLocalActive, LOCAL_SERVER_ID, relayPrefix } from '../composables/activeServer'
+import {
+  activeServerId,
+  isLocalActive,
+  LOCAL_SERVER_ID,
+  relayPrefix,
+} from '../composables/activeServer'
 
 /**
  * Header the hub's relay demands on every mutating relayed request, mirroring
@@ -111,8 +116,7 @@ export function hasAuthToken(): boolean {
 }
 
 export type ValidateTokenResult =
-  | { ok: true }
-  | { ok: false; reason: 'invalid' | 'locked'; retryAfter?: number }
+  { ok: true } | { ok: false; reason: 'invalid' | 'locked'; retryAfter?: number }
 
 export async function validateToken(token: string): Promise<ValidateTokenResult> {
   try {

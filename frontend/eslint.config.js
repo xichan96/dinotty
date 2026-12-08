@@ -75,7 +75,10 @@ export default tseslint.config(
       'no-empty': ['error', { allowEmptyCatch: true }],
       // Allow optional chaining expressions like event?.()
       'no-unused-expressions': 'off',
-      '@typescript-eslint/no-unused-expressions': ['error', { allowShortCircuit: true, allowTernary: true }],
+      '@typescript-eslint/no-unused-expressions': [
+        'error',
+        { allowShortCircuit: true, allowTernary: true },
+      ],
       // Disable no-undef for TypeScript files (TypeScript handles this)
       'no-undef': 'off',
       // Downgrade to warnings for existing codebase
@@ -87,5 +90,5 @@ export default tseslint.config(
       'vue/no-mutating-props': 'warn',
       'vue/valid-next-tick': 'warn',
     },
-  },
+  }
 )

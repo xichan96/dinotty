@@ -22,8 +22,9 @@ use crate::session::{PaneLayout, SessionManager, SyncClientRole, SyncMsg, TabInf
 use crate::settings::SettingsState;
 use crate::workspace_mgmt::{tab_workspace_id, Workspace, WorkspacesState};
 
-use super::types::SyncClientMsg;
 use crate::context::SyncCtx;
+use crate::session::WireLayout;
+use crate::ws::types::SyncClientMsg;
 
 /// `?role=detached` marks a single-tab terminal window: it may receive
 /// broadcasts but must not count as a UI that can present something.
@@ -316,21 +317,17 @@ async fn handle_sync_socket(
                                 &client_id,
                             );
                         }
-                        SyncClientMsg::CreateTab { layout, tab_id, pane_id } => 'create: {
-                            // A layout the typed parser cannot read is dropped
-                            // rather than stored; the socket stays up.
-                            if let Err(error) = PaneLayout::validate_input(&layout) {
-                                tracing::warn!(%error, "ignoring create_tab with an invalid layout");
-                                break 'create;
-                            }
+                        SyncClientMsg::CreateTab { layout, tab_id, pane_id } => {
+                            // The frame type is PaneLayout, so an unparsable
+                            // layout never reaches this point; the socket stays up.
                             let tab_id = tab_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
                             let leaf_id = pane_id
-                                .or_else(|| crate::session::first_leaf_id(&layout))
+                                .or_else(|| layout.first_leaf_id().map(str::to_string))
                                 .unwrap_or_else(|| tab_id.clone());
                             manager.update_layout(
                                 tab_id.clone(),
                                 serde_json::json!({
-                                    "layout": layout,
+                                    "layout": serde_json::to_value(&layout).unwrap_or_default(),
                                     "active_pane_id": leaf_id.clone(),
                                 }),
                                 Some(leaf_id.clone()),
@@ -340,7 +337,7 @@ async fn handle_sync_socket(
                                 serde_json::to_string(&SyncMsg::TabCreated {
                                     tab_id: tab_id.clone(),
                                     pane_id: leaf_id.clone(),
-                                    layout: Some(layout.clone()),
+                                    layout: Some(WireLayout::Parsed(layout.clone())),
                                     cwd: None,
                                     connection_id: None,
                                     workspace_id: None,
@@ -352,7 +349,7 @@ async fn handle_sync_socket(
                                 &SyncMsg::TabCreated {
                                     tab_id,
                                     pane_id: leaf_id,
-                                    layout: Some(layout),
+                                    layout: Some(WireLayout::Parsed(layout)),
                                     cwd: None,
                                     connection_id: None,
                                     workspace_id: None,
@@ -524,26 +521,22 @@ fn apply_layout_update(
     manager: &SessionManager,
     client_id: &str,
     pane_id: String,
-    layout: serde_json::Value,
+    layout: PaneLayout,
     active_pane_id: String,
     activate: bool,
 ) {
-    // A layout the typed parser cannot read is ignored: nothing is stored and
-    // nothing is broadcast, so other clients keep the last valid layout.
-    if let Err(error) = PaneLayout::validate_input(&layout) {
-        tracing::warn!(%pane_id, %error, "ignoring invalid layout update");
-        return;
-    }
+    // The frame type is PaneLayout, so an unparsable layout is refused by the
+    // deserializer (and logged as unreadable) before reaching this function.
     manager.update_layout(
         pane_id.clone(),
         serde_json::json!({
-            "layout": layout,
+            "layout": serde_json::to_value(&layout).unwrap_or_default(),
             "active_pane_id": active_pane_id.clone(),
         }),
         activate.then(|| active_pane_id.clone()),
     );
     manager.broadcast_sync_others(
-        &SyncMsg::LayoutUpdated { pane_id, layout, active_pane_id },
+        &SyncMsg::LayoutUpdated { pane_id, layout: WireLayout::Parsed(layout), active_pane_id },
         client_id,
     );
 }
@@ -1096,7 +1089,8 @@ mod tests {
             &manager,
             &origin_id,
             "tab-1".to_string(),
-            serde_json::json!({ "type": "leaf", "paneId": "pane-b" }),
+            PaneLayout::from_raw(serde_json::json!({ "type": "leaf", "paneId": "pane-b" }))
+                .expect("valid layout"),
             "pane-b".to_string(),
             false,
         );
@@ -1128,7 +1122,8 @@ mod tests {
             &manager,
             &origin_id,
             "tab-1".to_string(),
-            serde_json::json!({ "type": "leaf", "paneId": "pane-b" }),
+            PaneLayout::from_raw(serde_json::json!({ "type": "leaf", "paneId": "pane-b" }))
+                .expect("valid layout"),
             "pane-b".to_string(),
             true,
         );
@@ -1141,10 +1136,11 @@ mod tests {
         assert_eq!(global.as_deref(), Some("pane-b"));
     }
 
-    /// A layout the typed parser cannot read is dropped: nothing is stored and
-    /// nothing is broadcast, so every client keeps the last valid layout.
+    /// A layout the typed parser cannot read never becomes a `SyncClientMsg`:
+    /// the deserializer refuses it, the socket logs an unreadable message and
+    /// nothing is stored or broadcast.
     #[test]
-    fn invalid_layout_update_is_ignored() {
+    fn invalid_layout_update_is_refused_at_the_frame() {
         let manager = SessionManager::new();
         manager.update_layout(
             "tab-1".to_string(),
@@ -1155,16 +1151,13 @@ mod tests {
             Some("pane-a".to_string()),
         );
         let (_, mut observer) = manager.add_sync_client();
-        let (origin_id, _origin) = manager.add_sync_client();
 
-        apply_layout_update(
-            &manager,
-            &origin_id,
-            "tab-1".to_string(),
-            serde_json::json!({ "type": "grid", "cells": [] }),
-            "pane-b".to_string(),
-            true,
+        let frame = r#"{"type":"update_layout","pane_id":"tab-1","layout":{"type":"grid","cells":[]},"active_pane_id":"pane-b"}"#;
+        assert!(
+            serde_json::from_str::<crate::ws::types::SyncClientMsg>(frame).is_err(),
+            "an unparsable layout must be refused by the frame type"
         );
+        assert!(observer.try_recv().is_err(), "nothing is broadcast");
 
         let stored = manager.tab_layout_entry("tab-1").expect("tab layout");
         assert_eq!(
@@ -1190,7 +1183,7 @@ mod tests {
     #[test]
     fn update_layout_activate_flag_is_optional() {
         let legacy: SyncClientMsg = serde_json::from_str(
-            r#"{"type":"update_layout","pane_id":"t","layout":{},"active_pane_id":"p"}"#,
+            r#"{"type":"update_layout","pane_id":"t","layout":{"type":"leaf","paneId":"t"},"active_pane_id":"p"}"#,
         )
         .expect("legacy message");
         match legacy {
@@ -1198,7 +1191,7 @@ mod tests {
             other => panic!("unexpected message: {other:?}"),
         }
         let suppressed: SyncClientMsg = serde_json::from_str(
-            r#"{"type":"update_layout","pane_id":"t","layout":{},"active_pane_id":"p","activate":false}"#,
+            r#"{"type":"update_layout","pane_id":"t","layout":{"type":"leaf","paneId":"t"},"active_pane_id":"p","activate":false}"#,
         )
         .expect("suppressed message");
         match suppressed {

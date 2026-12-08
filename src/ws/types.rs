@@ -1,3 +1,4 @@
+use crate::session::PaneLayout;
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
@@ -68,8 +69,7 @@ pub enum SyncClientMsg {
         pane_id: String,
     },
     CreateTab {
-        #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
-        layout: serde_json::Value,
+        layout: PaneLayout,
         // `serde(default)` is invisible to ts-rs, so the optionality it grants
         // is spelled out for each field below.
         #[serde(default)]
@@ -87,8 +87,7 @@ pub enum SyncClientMsg {
     },
     UpdateLayout {
         pane_id: String,
-        #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
-        layout: serde_json::Value,
+        layout: PaneLayout,
         active_pane_id: String,
         /// `false` updates and broadcasts the layout without touching the
         /// server-global active pane (detached-window focus/resize must not

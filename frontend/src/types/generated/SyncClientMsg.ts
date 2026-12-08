@@ -3,11 +3,12 @@ import type { MarkReadNotif } from "./MarkReadNotif";
 import type { MarkReadPane } from "./MarkReadPane";
 import type { MarkReadReason } from "./MarkReadReason";
 import type { McOp } from "./McOp";
+import type { PaneLayout } from "./PaneLayout";
 
 /**
  * Messages a sync client sends to the server over `/ws/sync`.
  */
-export type SyncClientMsg = { "type": "activate_tab", pane_id: string, } | { "type": "create_tab", layout: unknown, tab_id?: string | null, pane_id?: string | null, } | { "type": "close_tab", pane_id: string, } | { "type": "close_pane", pane_id: string, } | { "type": "update_layout", pane_id: string, layout: unknown, active_pane_id: string, 
+export type SyncClientMsg = { "type": "activate_tab", pane_id: string, } | { "type": "create_tab", layout: PaneLayout, tab_id?: string | null, pane_id?: string | null, } | { "type": "close_tab", pane_id: string, } | { "type": "close_pane", pane_id: string, } | { "type": "update_layout", pane_id: string, layout: PaneLayout, active_pane_id: string, 
 /**
  * `false` updates and broadcasts the layout without touching the
  * server-global active pane (detached-window focus/resize must not

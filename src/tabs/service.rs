@@ -8,6 +8,7 @@ use crate::session::{self, SessionManager, SyncMsg};
 use crate::settings::SettingsState;
 
 use super::types::{validate_create_tab_request, CreateTabRequest, SplitPaneRequest};
+use crate::session::WireLayout;
 
 pub struct CreateTabOutcome {
     pub tab_id: String,
@@ -102,7 +103,7 @@ pub async fn create_tab(
         manager.broadcast_sync(&SyncMsg::TabCreated {
             tab_id: tab_id.clone(),
             pane_id: pane_id.clone(),
-            layout: Some(layout.clone()),
+            layout: Some(WireLayout::from_value(layout.clone())),
             cwd: cwd_str.clone(),
             connection_id: None,
             workspace_id: None,
@@ -258,7 +259,7 @@ pub async fn split_pane(
     // Broadcast to all sync clients
     manager.broadcast_sync(&SyncMsg::LayoutUpdated {
         pane_id: tab_id.to_string(),
-        layout: new_layout.clone(),
+        layout: WireLayout::from_value(new_layout.clone()),
         active_pane_id,
     });
     manager.recheck_publish_or_correct(&new_pane_id, &session);

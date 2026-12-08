@@ -686,6 +686,13 @@ wire 与行为不变；两批各自独立 PR、每批前后跑全量 Rust 与 SS
 
 `useTerminal.ts` 2438 → 2406；前端 313 文件（312 passed、1 skipped）、2909 条通过。
 
+### 2026-12-09 · E1②：OutlinePanel 与 GeneralTab 再各拆一块
+
+- `OutlinePanel.vue`（1555 → 1494）：行的展示映射（kind 图标/徽章 class、筛选高亮分段、结构化/行号 meta）移进 `utils/outlinePresentation.ts` 纯函数；新增 `outlinePresentation.test.ts`。
+- `GeneralTab.vue`（1544 → 1461）：语言包操作（导入/移除、按需加载 registry、installed/orphan 选项、错误与 toast）移进 `useLocalePackSettings`；组件只保留模板解构与启动项/外观等其他设置。新增 `useLocalePackSettings.test.ts` 覆盖过滤、orphan locale、导入成功/失败、registry 懒加载、安装与确认后移除。
+
+前端 315 文件（314 passed、1 skipped）、2920 条通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

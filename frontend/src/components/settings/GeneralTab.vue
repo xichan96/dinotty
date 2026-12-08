@@ -844,18 +844,10 @@ import { useTokenManagement } from '../../composables/useTokenManagement'
 import { useAccessUrl } from '../../composables/useAccessUrl'
 import { useAutostart } from '../../composables/useAutostart'
 import { useAutostartCard } from '../../composables/useAutostartCard'
+import { useLocalePackSettings } from '../../composables/useLocalePackSettings'
 import { showDebugPanel } from '../../composables/useDebugRecorder'
 import { uiConfirm } from '../../composables/useConfirm'
 import { onAppForegroundGain } from '../../composables/useAppForeground'
-import {
-  installFromRegistry,
-  installLocalePack,
-  loadLocalePacks,
-  loadRegistry,
-  localePacks,
-  removeLocalePack,
-  type RegistryEntry,
-} from '../../composables/useLocalePacks'
 
 const emit = defineEmits<{ 'token-changed': [] }>()
 const props = withDefaults(defineProps<{ visible?: boolean }>(), { visible: true })
@@ -865,96 +857,21 @@ const { isMobile } = useIsMobile()
 const toast = useToast()
 const autostart = useAutostart()
 
-/** Packs that can be selected right now. */
-const installedLocales = computed(() =>
-  localePacks.covers.filter((cover) => cover.tag !== 'en' && cover.tag !== 'zh')
-)
-
-/**
- * The current locale when no pack (and no builtin) offers it any more — the
- * pack was deleted while it was selected. Kept in the list so the `<select>`
- * still shows what is actually stored instead of silently falling back.
- */
-const orphanLocale = computed(() => {
-  const current = settings.locale
-  if (!current || current === 'auto') return ''
-  if (current === 'en' || current === 'zh') return ''
-  if (installedLocales.value.some((cover) => cover.tag === current)) return ''
-  return current
-})
-
-/** Re-read packs from disk. Does not re-fetch settings; see `useLocalePacks`. */
-async function reloadLocalePacks() {
-  await loadLocalePacks()
-  toast.success(t('settings.lang.reloaded'))
-}
-
-const packInput = ref<HTMLInputElement | null>(null)
-/** Last install/remove failure, shown under the list until the next action. */
-const packError = ref('')
-
-async function onPackFile(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  // Reset first: picking the same file twice in a row must still fire `change`,
-  // which matters right after fixing a pack the server just rejected.
-  input.value = ''
-  if (!file) return
-
-  packError.value = ''
-  const result = await installLocalePack(await file.text(), file.name)
-  if (result.ok) {
-    toast.success(t('settings.lang.imported', { name: result.name, count: result.count }))
-    return
-  }
-  // Kept on screen rather than only toasted: a rejection reason ("invalid JSON
-  // at position 42") is long enough to need reading, and the toast times out.
-  packError.value = t('settings.lang.importFailed', { error: result.error })
-  toast.error(packError.value)
-}
-
-/** The registry is opt-in: most users have none configured, so nothing is
- *  fetched until the section is opened. */
-const registryOpen = ref(false)
-
-async function toggleRegistry() {
-  registryOpen.value = !registryOpen.value
-  if (registryOpen.value && !localePacks.registryLoaded) await loadRegistry()
-}
-
-/** Tags already installed, so the registry list can say so instead of nagging. */
-const installedTags = computed(() => new Set(localePacks.covers.map((cover) => cover.tag)))
-
-async function installPack(entry: RegistryEntry) {
-  packError.value = ''
-  const result = await installFromRegistry(entry)
-  if (result.ok) {
-    toast.success(
-      t('settings.lang.registry.installedToast', { name: result.name, count: result.count })
-    )
-    return
-  }
-  // Same reasoning as a file import: the reason is long enough to need reading.
-  packError.value = t('settings.lang.registry.installFailed', { error: result.error })
-  toast.error(packError.value)
-}
-
-async function removePack(tag: string, name: string) {
-  const confirmed = await uiConfirm(t('settings.lang.confirmRemove', { name }))
-  if (!confirmed) return
-
-  packError.value = ''
-  const result = await removeLocalePack(tag)
-  if (result.ok) {
-    toast.success(t('settings.lang.removed', { name }))
-    return
-  }
-  // Removing the pack the user is currently on would leave the UI on English;
-  // the language setting is left alone on purpose, and the picker keeps showing
-  // it as a dangling entry so the state is visible rather than silent.
-  packError.value = t('settings.lang.removeFailed', { error: result.error })
-  toast.error(packError.value)
-}
+const {
+  localePacks,
+  loadRegistry,
+  installedLocales,
+  orphanLocale,
+  reloadLocalePacks,
+  packInput,
+  packError,
+  onPackFile,
+  registryOpen,
+  toggleRegistry,
+  installedTags,
+  installPack,
+  removePack,
+} = useLocalePackSettings()
 
 const {
   toggleDisabled: autostartToggleDisabled,

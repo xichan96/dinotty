@@ -624,6 +624,16 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 
 验证：Rust 1245、clippy、生成物校验通过。
 
+### 2026-12-08 · G3 健康检查分层 + G2 指标端点
+
+两个运维入口放在同一个共享 builder（`src/health.rs`）里，两个宿主都 merge，route parity 清单加入 `health`，扫描前缀补上 `/healthz`、`/readyz`、`/metrics`。
+
+- **G3**：`/healthz` 只证明 HTTP 栈还能应答；`/readyz` 另外检查 settings 锁可读，writer 持有（或锁中毒）时返回 `503 {"status":"not_ready","reason":"settings_unavailable"}`。两者免鉴权（编排器/systemd 在会话建立前探测，响应体不含配置或用户数据）；其余接口仍走原鉴权。
+- **G2**：`metrics` feature（默认开启；需要时可用 `--no-default-features --features server` 关闭）在 `/metrics` 输出 Prometheus 文本。gauge：活跃会话总数、SSH 会话、终端 WS 客户端、sync 客户端（main / detached 分角色）；counter：HTTP 5xx、事件总线“无订阅者丢弃”、快照写入次数/失败次数/累计耗时。埋点在事件发生处（`request_trace` 完成时、`EventBus::publish` 无接收者时、快照 debounce 与同步 flush 写盘后），抓取时只聚合原子量与表长度。
+- `/metrics` 保持鉴权：连接/会话数是运维数据，不公开。
+
+测试：`/healthz`、`/readyz`（可读与 writer 持锁两种）、`/metrics` 的 content-type/内容；计数器与渲染格式；事件总线丢弃计数；快照写入计时。验证：Rust 1096、clippy、`ssh_smoke` 7 条、生成物校验通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

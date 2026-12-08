@@ -399,14 +399,13 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { localeIs, useI18n } from '../../composables/useI18n'
-import { authFetch, apiUrl } from '../../composables/apiBase'
+import { describeRequestError } from '../../utils/httpError'
 import { usePluginLoader } from '../../composables/usePluginLoader'
 import { usePluginOverlaysStore } from '../../stores/pluginOverlays'
 import { useMarketplace, type MarketPlugin } from '../../composables/useMarketplace'
 import { hasHostPluginView } from '../../utils/hostPluginViews'
-import { errorPermissions } from '../../utils/apiError'
-import { describeHttpError, describeRequestError } from '../../utils/httpError'
 import { uiConfirm } from '../../composables/useConfirm'
+import { usePluginInstall } from '../../composables/usePluginInstall'
 import { settings, saveSettings } from '../../composables/useSettings'
 import { isTauri, tauriInvoke } from '../../composables/useTransport'
 import ConfirmModal from '../ui/ConfirmModal.vue'
@@ -436,6 +435,9 @@ const installDirPath = ref('')
 const busyOps = ref<Set<string>>(new Set())
 const confirmUninstall = ref<string | null>(null)
 const showPicker = ref(false)
+const install = usePluginInstall({
+  confirmNative: (permissions) => confirmNativePermissions(permissions),
+})
 
 // Per-card collapse state for the prefs (toolbar / open mode) behind the header gear.
 const prefsOpen = ref<Record<string, boolean>>({})
@@ -736,11 +738,6 @@ async function browseInstallDirectory() {
   }
 }
 
-async function requestedNativePermissions(res: Response): Promise<string[] | null> {
-  if (res.status !== 428) return null
-  return errorPermissions(await res.json().catch(() => null)) ?? []
-}
-
 function confirmNativePermissions(permissions: string[]): Promise<boolean> {
   return uiConfirm(
     `${t('settings.plugins.nativePermissionWarning')}\n\n${permissions.join('\n')}`,
@@ -757,34 +754,17 @@ async function onInstallFromDir() {
   if (!path) return
   markBusy('dir-install')
   try {
-    const request = (approveNative: boolean) =>
-      authFetch(apiUrl('/api/plugins/install-dir'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          path,
-          dev_link: devLinkMode.value,
-          approve_native: approveNative,
-        }),
-      })
-    let res = await request(false)
-    const permissions = await requestedNativePermissions(res)
-    if (permissions && (await confirmNativePermissions(permissions))) {
-      res = await request(true)
-    }
-    if (res.ok) {
-      const manifest = await res.json()
+    const result = await install.installFromDir(path, devLinkMode.value)
+    if (result.ok) {
       const mode = devLinkMode.value ? 'Linked' : 'Installed'
-      setStatus(`${mode} ${manifest.name} v${manifest.version}`, true)
+      setStatus(`${mode} ${result.manifest.name} v${result.manifest.version}`, true)
       installDirPath.value = ''
       showDirInstall.value = false
       await loadAll()
       await fetchMarket()
     } else {
-      setStatus(await describeHttpError(res, 'Install failed'), false)
+      setStatus(result.error, false)
     }
-  } catch (error) {
-    setStatus(describeRequestError(error, 'Install failed'), false)
   } finally {
     unmarkBusy('dir-install')
   }
@@ -796,30 +776,15 @@ async function onUpdateFile(e: Event, id: string) {
   if (!file) return
   markBusy(`update:${id}`)
   try {
-    const request = (approveNative: boolean) => {
-      const form = new FormData()
-      form.append('file', file)
-      return authFetch(
-        apiUrl(`/api/plugins/${id}/update?approve_native=${approveNative ? 'true' : 'false'}`),
-        { method: 'POST', body: form }
-      )
-    }
-    let res = await request(false)
-    const permissions = await requestedNativePermissions(res)
-    if (permissions && (await confirmNativePermissions(permissions))) {
-      res = await request(true)
-    }
-    if (res.ok) {
-      const manifest = await res.json()
-      setStatus(`Updated ${manifest.name} to v${manifest.version}`, true)
+    const result = await install.updateFromFile(id, file)
+    if (result.ok) {
+      setStatus(`Updated ${result.manifest.name} to v${result.manifest.version}`, true)
       await unloadPlugin(id)
       await loadAll()
       await fetchMarket()
     } else {
-      setStatus(await describeHttpError(res, 'Update failed'), false)
+      setStatus(result.error, false)
     }
-  } catch (error) {
-    setStatus(describeRequestError(error, 'Update failed'), false)
   } finally {
     unmarkBusy(`update:${id}`)
     input.value = ''
@@ -833,21 +798,17 @@ function onUninstall(id: string) {
 async function doUninstall() {
   const id = confirmUninstall.value!
   confirmUninstall.value = null
-  try {
-    const res = await authFetch(apiUrl(`/api/plugins/${id}`), { method: 'DELETE' })
-    if (res.ok) {
-      await unloadPlugin(id)
-      setStatus(`Uninstalled ${id}`, true)
-      await fetchMarket()
-      if (detailPlugin.value?.id === id) {
-        const updated = marketPlugins.value.find((p) => p.id === id)
-        if (updated) detailPlugin.value = updated
-      }
-    } else {
-      setStatus(await describeHttpError(res, 'Uninstall failed'), false)
+  const result = await install.uninstall(id)
+  if (result.ok) {
+    await unloadPlugin(id)
+    setStatus(`Uninstalled ${id}`, true)
+    await fetchMarket()
+    if (detailPlugin.value?.id === id) {
+      const updated = marketPlugins.value.find((p) => p.id === id)
+      if (updated) detailPlugin.value = updated
     }
-  } catch (error) {
-    setStatus(describeRequestError(error, 'Uninstall failed'), false)
+  } else {
+    setStatus(result.error, false)
   }
 }
 

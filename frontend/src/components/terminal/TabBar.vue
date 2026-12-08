@@ -289,7 +289,8 @@ import WorkspaceBadge from '../WorkspaceBadge.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import type { ContextMenuItem } from '../ui/ContextMenu.vue'
 import { useTabDrag } from '../../composables/useTabDrag'
-import { SIDEBAR_WIDTH_DEFAULT, useTabPlacement } from '../../composables/useTabPlacement'
+import { useTabPlacement } from '../../composables/useTabPlacement'
+import { useSidebarResize } from '../../composables/useSidebarResize'
 import { copyToClipboard } from '../../utils/clipboard'
 import { isTauri } from '../../composables/useTransport'
 import { useToast } from 'vue-toastification'
@@ -798,73 +799,17 @@ watch([pluginMenuOpen, newMenuOpen], ([pluginOpen, newOpen]) => {
 })
 
 // ── Sidebar width drag (vertical placements only) ────────────
-const resizing = ref(false)
-let stopResize: (() => void) | null = null
-
-function pointerX(e: MouseEvent | TouchEvent): number | null {
-  if ('touches' in e) return e.touches[0]?.clientX ?? null
-  return e.clientX
-}
-
-/**
- * Drives --tab-sidebar-width live while dragging. The width is measured from
- * the viewport edge the bar is docked to, so `right` placement mirrors the
- * delta. Clamping lives in useTabPlacement so a stored value and a dragged one
- * settle on the same bounds.
- */
-function startSidebarResize(e: MouseEvent | TouchEvent) {
-  if (!isVertical.value || resizing.value) return
-  const bar = (e.currentTarget as HTMLElement | null)?.closest('#tab-bar') as HTMLElement | null
-  if (!bar) return
-
-  const isTouch = 'touches' in e
-  const dockRight = placementState.mode.value === 'right'
-  resizing.value = true
-
-  // A full-screen overlay keeps the pointer stream from being stolen by the
-  // terminal or a plugin iframe mid-drag.
-  const overlay = isTouch
-    ? null
-    : (() => {
-        const d = document.createElement('div')
-        d.style.cssText = 'position:fixed;inset:0;z-index:9999;cursor:col-resize;'
-        document.body.appendChild(d)
-        return d
-      })()
-
-  const onMove = (ev: MouseEvent | TouchEvent) => {
-    if ('touches' in ev) ev.preventDefault()
-    const x = pointerX(ev)
-    if (x === null) return
-    const rect = bar.getBoundingClientRect()
-    placementState.setSidebarWidth(dockRight ? rect.right - x : x - rect.left)
-  }
-
-  const moveEvent = isTouch ? 'touchmove' : 'mousemove'
-  const endEvent = isTouch ? 'touchend' : 'mouseup'
-
-  const onEnd = () => {
-    if (!resizing.value) return
-    resizing.value = false
-    overlay?.remove()
-    window.removeEventListener(moveEvent, onMove as EventListener)
-    window.removeEventListener(endEvent, onEnd)
-    window.removeEventListener('touchcancel', onEnd)
-    stopResize = null
-    // Nudge xterm's ResizeObserver in case the flex reflow landed in the same frame.
-    window.dispatchEvent(new Event('resize'))
-    updateFades()
-  }
-
-  stopResize = onEnd
-  window.addEventListener(
-    moveEvent,
-    onMove as EventListener,
-    { passive: !isTouch } as AddEventListenerOptions
-  )
-  window.addEventListener(endEvent, onEnd)
-  window.addEventListener('touchcancel', onEnd)
-}
+const {
+  resizing,
+  start: startSidebarResize,
+  reset: resetSidebarWidth,
+  stop: stopSidebarResize,
+} = useSidebarResize({
+  isVertical,
+  getMode: () => placementState.mode.value,
+  setWidth: (width) => placementState.setSidebarWidth(width),
+  onSettled: updateFades,
+})
 
 function onResizeMouseDown(e: MouseEvent) {
   startSidebarResize(e)
@@ -872,11 +817,6 @@ function onResizeMouseDown(e: MouseEvent) {
 
 function onResizeTouchStart(e: TouchEvent) {
   startSidebarResize(e)
-}
-
-function resetSidebarWidth() {
-  placementState.setSidebarWidth(SIDEBAR_WIDTH_DEFAULT)
-  window.dispatchEvent(new Event('resize'))
 }
 
 const drag = usePaneDrag()
@@ -913,7 +853,7 @@ defineExpose({ hasTab, scrollTabIntoView })
 
 onBeforeUnmount(() => {
   cleanupDrag()
-  stopResize?.()
+  stopSidebarResize()
   tabsListRef.value?.removeEventListener('scroll', updateFades)
   tabsListRef.value?.removeEventListener('wheel', onTabsWheel)
   window.removeEventListener('resize', updateFades)

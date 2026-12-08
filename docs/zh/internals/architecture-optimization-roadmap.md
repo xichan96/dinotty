@@ -633,6 +633,21 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 
 路线图 Phase 2 的退出条件修订与 sessions 后续项已在 E1 批合入。
 
+### 2026-12-08 · E2 领域模块与 E1 第三刀
+
+E2 的领域拆分完成：`api/tabs.ts`（18 个端点）、`api/workspaces.ts`（7 个）、`api/auth.ts`（登录/令牌 6 个）、`api/plugins.ts`（插件宿主的 exec/进程/存储/工作区/加密/资源读取）。原有 `useTabApi` / `useWorkspaceApi` 保留为一行 re-export，`apiBase` 继续聚合两个模块，现有约 100 个 import 与测试里的 apiBase mock 不用改。
+
+- `client.ts` 仍是唯一 fetch 出口：登录端点需要的“发往 hub、未登录也要带 cookie”的请求收敛成 `hubFetch`，不再在四个函数里各写一遍 `credentials`。
+- 插件模块使用 Rust 导出的响应类型；插件面向 API 比 wire 更窄的地方（`exitCode` 可选 vs `null`、`content` 为 `null`）在 loader 边界显式转换。
+- 验收：`grep 'fetch(' frontend/src` 只剩 `api/client.ts`、CSV 预览的显式例外（带注释）与测试/注释。
+
+E1 第三刀，两个大文件各拆一块，先写特征测试：
+
+- `TabBar.vue`（1276 → 1216）：侧边栏宽度拖拽（指针跟踪、左右停靠镜像、拖拽期间全屏 overlay、结束时通知 fades、重置）移进 `useSidebarResize`；`useSidebarResize.test.ts` 覆盖左右测量、非垂直布局空操作、重复按下、松手后停止跟随、重置与卸载中断。
+- `PluginsTab.vue`（1425 → 1386）：目录安装 / 压缩包更新 / 卸载的 HTTP 与 428 原生权限重试移进 `usePluginInstall`，组件只保留 busy/status/刷新与确认弹窗；`usePluginInstall.test.ts` 覆盖无需审批、428 后批准重试、拒绝不重试、HTTP/网络错误文案、FormData 更新与卸载。
+
+前端全量：311 文件（310 passed、1 skipped）、2899 条通过；vue-tsc、ESLint、Prettier 干净。
+
 ### 2026-12-07 · REST 响应类型：settings
 
 `Settings` 及其 35 个嵌套类型改为导出到 TypeScript。处理了几个特殊形状：

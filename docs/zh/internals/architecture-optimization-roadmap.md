@@ -274,10 +274,14 @@
 
 #### F6 · 覆盖率基线（P2 / M）
 
+**暂缓（2026-12-08，用户决定）**：本轮不投入，时间优先给 D3 完整 parity 与 sessions 私有化。
+
 - **方案**：用 `cargo llvm-cov` 与 `vitest --coverage` 产出报告，先只报告不设门禁；稳定后对核心模块（session/token/workspace）设下限。
 - **验收**：PR 可看到覆盖率变化；核心模块有基线数字。
 
 #### F7 · 测试分层与 flaky 治理（P2 / M）
+
+**暂缓（2026-12-08，用户决定）**：本轮不投入，时间优先给 D3 完整 parity 与 sessions 私有化。
 
 - **证据**：测试数量充足，但集成测试与前端组件测试共用一个 `test` 命令，缺少快/慢分层；`scripts/repro-*.mjs` 显示曾出现难以复现的问题。
 - **方案**：拆 `test:unit` / `test:integration`；对 flaky 测试打标签并单列；复现脚本沉淀为回归测试后删除。
@@ -640,6 +644,11 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 - **F7**：新增 `scripts/test-fast.sh`（`cargo test --workspace --lib`）与 `scripts/test-integration.sh`（`cargo test --workspace --tests` + 前端全量），全量命令保持 `--all-targets` + `pnpm test`。已知 flaky 的 SSH resize 冒烟登记了 owner（@xichan96）、复核期限（2026-12-31）与处理方式；文档同时说明 `scripts/repro-*.mjs` 在回归断言落地后删除。
 - **未做（需 CI 授权/单独批次）**：覆盖率尚未在 PR 中自动展示，主 CI 也还没切换为“只跑稳定集”；本轮不动 `.github/workflows`。
 
+### 2026-12-08 · CI：Windows 路径门与 docs parity
+
+- **Windows CI**：`Windows tests (self-hosted)` 的 job 名与 required check 行为不变；新增第一步 `git diff` 路径门（`src/**`、`src-tauri/**`、`cli/**`、`tests/**`、`Cargo.toml`、`Cargo.lock`、`rust-toolchain*`、`scripts/**`、该 workflow 自身）。未触及时跳过 toolchain/安装/build/clippy/生成物/测试，job 仍成功秒过；触及才跑全量。取不到 base SHA 时 fail-safe 跑全量。删除与 Linux 重复的 `vue-tsc --noEmit` 与 `pnpm test`，保留 `pnpm install` 与 `pnpm run build`（Rust 测试需要 `frontend/dist`）。
+- **I3**：新增独立的 `docs-ci.yml`（仅 `docs/**` 与该 workflow 触发）运行 `docs/scripts/check-bilingual-docs.mjs`。`ci.yml` 本身用 paths-ignore 跳 docs-only 改动，所以放进 frontend job 覆盖不到这种情况。
+- **F6/F7**：曾按用户决定暂缓并关闭 #468，随后用户改主意恢复并合并（见上一节）；D3 完整 parity 与 sessions 私有化仍是主线优先项。
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

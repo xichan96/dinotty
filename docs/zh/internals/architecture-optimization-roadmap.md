@@ -634,6 +634,12 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 
 测试：`/healthz`、`/readyz`（可读与 writer 持锁两种）、`/metrics` 的 content-type/内容；计数器与渲染格式；事件总线丢弃计数；快照写入计时。验证：Rust 1096、clippy、`ssh_smoke` 7 条、生成物校验通过。
 
+### 2026-12-08 · F6 覆盖率基线 + F7 测试分层
+
+- **F6**：新增 `scripts/coverage-rust.sh`（cargo-llvm-cov，缺工具时给出安装指令）与前端 `test:coverage`（`@vitest/coverage-v8`，v8 provider，排除测试与生成类型，输出目录已进 .gitignore）。本地实测基线：前端 statements/lines 78.14%、branches 79.45%、functions 63.80%；Rust 工作区行覆盖 58.89%，`session` 83.77%、`token.rs` 51.59%、`workspace` 43.64%。只报告不设门禁；数字与命令写进 `docs/zh|en/internals/testing.md`。
+- **F7**：新增 `scripts/test-fast.sh`（`cargo test --workspace --lib`）与 `scripts/test-integration.sh`（`cargo test --workspace --tests` + 前端全量），全量命令保持 `--all-targets` + `pnpm test`。已知 flaky 的 SSH resize 冒烟登记了 owner（@xichan96）、复核期限（2026-12-31）与处理方式；文档同时说明 `scripts/repro-*.mjs` 在回归断言落地后删除。
+- **未做（需 CI 授权/单独批次）**：覆盖率尚未在 PR 中自动展示，主 CI 也还没切换为“只跑稳定集”；本轮不动 `.github/workflows`。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

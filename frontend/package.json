@@ -13,7 +13,8 @@
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",
     "format": "prettier --write src/",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
@@ -57,6 +58,7 @@
     "@eslint/js": "^10.0.1",
     "@types/qrcode": "^1.5.6",
     "@vitejs/plugin-vue": "^5.2.3",
+    "@vitest/coverage-v8": "^2.1.9",
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",

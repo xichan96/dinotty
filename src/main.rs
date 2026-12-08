@@ -4,7 +4,7 @@
 
 use dinotty_server::{
     agent,
-    api::{clipboard, shells},
+    api::{clipboard, request_trace, shells},
     audit, auth, context, events, history, lsp, mcp, mission_control, monitor, notification,
     openapi, plugin, proxy, session, settings, tabs, templates, token, update_check, workspace,
     workspace_mgmt, ws,
@@ -606,6 +606,8 @@ async fn main() {
             // SSE (text/event-stream), gRPC, images and bodies under 32 bytes,
             // so terminal streaming and already-compressed assets are untouched.
             .layer(CompressionLayer::new().gzip(true).br(true))
+            // Outermost: one span per request so handler logs share a request_id.
+            .layer(middleware::from_fn(request_trace::request_trace))
             .with_state(state);
 
     if local_access {

@@ -616,6 +616,14 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 
 前端全量：309 文件（308 passed、1 skipped）、2885 条通过；vue-tsc 与 ESLint 干净。
 
+### 2026-12-08 · G1 + C3：请求追踪与可执行的锁序
+
+- **G1**：新增 `api::request_trace` 中间件（两个宿主的组合根都挂为最外层）。每个 HTTP 请求一个 `http` span，字段 `method`/`path`/`request_id`/`client_ip`；请求进行中 handler 的 `tracing` 事件都带同一组字段。`x-request-id` 会回写到响应；客户端传来的值只有在 1–128 个可打印 ASCII 字符时才被采纳，否则生成 UUID（防止伪造与日志注入）。响应若已自带该头则不覆盖。
+- **C3**：`lifecycle` 换成 `LifecycleMutex`/`LifecycleGuard`，用 thread-local 标记持有线程；`Session::set_status`、`write_input_sync`、`resize_blocking`、`apply_and_broadcast_resize`、`add_client` 在取每会话状态前 `debug_assert` lifecycle 未持有——注释里的锁序规则变成每次 debug 测试都会执行的检查。新增测试：guard 标记/清除线程、锁的互斥性、以及“快照写入与 tab 删除并发时不会复活已删 tab”。
+- Windows 冒烟新增一条断言：带 `x-request-id` 的请求会收到同值响应头。
+
+验证：Rust 1245、clippy、生成物校验通过。
+
 ### 2026-12-07 · REST 响应类型：settings
 
 `Settings` 及其 35 个嵌套类型改为导出到 TypeScript。处理了几个特殊形状：

@@ -225,6 +225,41 @@ fn reorder_tabs_drops_unknown_ids_and_appends_missing_tabs() {
     assert_eq!(manager.reorder_tabs(&["ghost".into()]), None);
 }
 
+/// A snapshot written while tabs are being removed must stay readable and must
+/// never resurrect a tab that was already gone when the file was written.
+#[test]
+fn a_snapshot_built_during_tab_removal_stays_consistent() {
+    use crate::session::snapshot::SessionSnapshotStore;
+
+    let manager = Arc::new(super::SessionManager::new());
+    for tab in ["t1", "t2", "t3"] {
+        manager.insert_tab(
+            tab.into(),
+            serde_json::json!({"layout": leaf("p"), "active_pane_id": "p"}),
+        );
+    }
+    let dir = tempfile::tempdir().unwrap().keep();
+    let store = SessionSnapshotStore::new_with_base(dir);
+    let writer_store = store.clone();
+    let writer_manager = Arc::clone(&manager);
+
+    let writer = std::thread::spawn(move || {
+        for _ in 0..100 {
+            writer_store.build_and_save(&writer_manager).expect("snapshot write");
+        }
+    });
+    manager.remove_tab("t1");
+    manager.remove_tab("t2");
+    writer.join().unwrap();
+
+    let loaded = store.load();
+    assert!(
+        loaded.tabs.iter().all(|tab| tab.tab_id == "t3"),
+        "a removed tab reappeared: {:?}",
+        loaded.tabs.iter().map(|tab| tab.tab_id.as_str()).collect::<Vec<_>>()
+    );
+}
+
 #[test]
 fn remove_nonexistent_tab_no_panic() {
     let manager = SessionManager::new();

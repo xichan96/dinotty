@@ -371,11 +371,11 @@ async fn main() {
     let manager = Arc::new(SessionManager::new());
     session::ledger::boot_sweep();
 
-    let monitor_state = MonitorState::new(Arc::clone(&manager.sync_clients));
+    let monitor_state = MonitorState::new(Arc::clone(&manager.sync.clients));
     monitor_state.clone().start_collector();
 
     let notifier = Arc::new(NotificationBroadcast::new(
-        Arc::clone(&manager.sync_clients),
+        Arc::clone(&manager.sync.clients),
         manager.event_bus.clone(),
     ));
     let settings_state = settings::create_settings_state();
@@ -412,7 +412,7 @@ async fn main() {
             }
         });
     }
-    let history_state = HistoryState::new(Arc::clone(&manager.sync_clients));
+    let history_state = HistoryState::new(Arc::clone(&manager.sync.clients));
 
     let git_info = read_git_info();
     tracing::info!("Git info: {}", git_info.version);

@@ -344,7 +344,7 @@ fn multi_param_sync_enable_emits_exactly_one_sync_begin() {
 async fn kill_and_remove_notifies_attention_ledger_with_a_single_removal_delta() {
     let manager = Arc::new(SessionManager::new());
     let notifier = Arc::new(NotificationBroadcast::new(
-        Arc::clone(&manager.sync_clients),
+        Arc::clone(&manager.sync.clients),
         manager.event_bus.clone(),
     ));
     manager.register_notifier(Arc::clone(&notifier));
@@ -388,7 +388,7 @@ fn osc_broadcast_setup(
 ) -> (Arc<SessionManager>, Arc<NotificationBroadcast>, mpsc::UnboundedReceiver<String>) {
     let manager = Arc::new(SessionManager::new());
     let notifier = Arc::new(NotificationBroadcast::new(
-        Arc::clone(&manager.sync_clients),
+        Arc::clone(&manager.sync.clients),
         manager.event_bus.clone(),
     ));
     manager.register_notifier(Arc::clone(&notifier));

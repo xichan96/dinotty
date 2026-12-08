@@ -38,6 +38,25 @@ import {
   type TerminalTextareaSnapshot,
   type MobileTerminalModifiers,
 } from '../utils/terminalInput'
+import {
+  installTrustedActivityTracker,
+  hasRecentTrustedActivity,
+  setActivePaneId,
+  getActivePaneId,
+  setSystemImeAuthorized,
+  setKbTypingLock,
+  isKbTypingLocked,
+  configureMobileInputTextarea,
+  configureAllMobileInputTextareas,
+} from './terminalFocus'
+export {
+  setActivePaneId,
+  setSystemImeAuthorized,
+  setKbTypingLock,
+  isKbTypingLocked,
+  configureMobileInputTextarea,
+  configureAllMobileInputTextareas,
+}
 import { createTerminalWheel, type TerminalWheel } from './useTerminalWheel'
 import { buildTerminalAppearance, resolveTerminalFontFamily } from './terminalAppearance'
 import { attachImeHeuristic } from '../utils/imeAnchor'
@@ -48,7 +67,6 @@ import { createFilePathLinkProvider, createUrlLinkProvider } from './terminalLin
 import { readLogicalTerminalLine } from '../utils/terminalLogicalLine'
 import { createTerminalOverlay } from './useTerminalOverlay'
 import { t } from './useI18n'
-import { hasOpenGuard } from '../utils/keyboardGuardMode'
 
 // Re-export pure helpers so existing callers (App.vue, useTabLifecycle,
 // useSplitPane, tests) don't need to update their import paths.
@@ -76,88 +94,6 @@ export {
   type FilePathLinkProviderCallbacks,
   type UrlLinkProviderCallbacks,
 } from './terminalLinkProviders'
-
-// Guard for Tauri WKWebView multi-focus: only the active pane should send input.
-let _activePaneId: string | null = null
-export function setActivePaneId(paneId: string | null) {
-  _activePaneId = paneId
-}
-
-// Last trusted local gesture. Programmatic `terminal.focus()` calls (tab sync,
-// layout sync, remote activation) must not claim PTY ownership; only a local
-// user action should. `focus()` consults this window instead of claiming
-// unconditionally, which is what stopped an idle iPad from stealing the size
-// whenever the PC activated a tab.
-let _lastTrustedActivityAt = 0
-let _activityTrackerInstalled = false
-const CLAIM_ACTIVITY_WINDOW_MS = 1500
-
-function installTrustedActivityTracker() {
-  if (_activityTrackerInstalled || typeof document === 'undefined') return
-  _activityTrackerInstalled = true
-  const mark = (event: Event) => {
-    if (event.isTrusted) _lastTrustedActivityAt = Date.now()
-  }
-  document.addEventListener('pointerdown', mark, true)
-  document.addEventListener('keydown', mark, true)
-  document.addEventListener('touchstart', mark, true)
-}
-
-// Sticky typing mode (mobile web): while the user is typing in the app's own
-// mobile-keyboard textarea, every xterm helper textarea is disabled so that no
-// focus can land there — neither programmatic (xterm's own mousedown handler
-// calls an explicit focus(), and split-pane activation focuses again on a later
-// tick) nor native. That helper carries inputMode='none', so focus landing on it
-// is exactly what closes the iOS system keyboard; keeping focus from EVER leaving
-// our textarea is what makes this flicker-free instead of restoring it after the
-// fact. The query covers hidden split panes too.
-// Deliberately sweep on every call so late-created or re-enabled helpers are reconciled.
-let _kbTypingLock = false
-let _systemImeAuthorized = false
-
-export function setSystemImeAuthorized(open: boolean) {
-  _systemImeAuthorized = open
-}
-
-export function setKbTypingLock(active: boolean) {
-  _kbTypingLock = active
-  document.querySelectorAll('.xterm-helper-textarea').forEach((el) => {
-    ;(el as HTMLTextAreaElement).disabled = active
-  })
-}
-
-// True while sticky typing mode holds the iOS keyboard open (touch + collapse
-// guard + our textarea focused). Consumers use it to suppress terminal focus
-// moves that would blur the mobile keyboard input and close the iOS keyboard.
-export function isKbTypingLocked(): boolean {
-  return _kbTypingLock
-}
-
-export function configureMobileInputTextarea(
-  textarea: HTMLTextAreaElement,
-  mode: MobileInputMode | null | undefined = settings.mobile_input_mode
-) {
-  const allowSoftwareKeyboard =
-    mode === 'system' &&
-    (!isTouchDevice() || !hasOpenGuard(settings.keyboard_guard_mode) || _systemImeAuthorized)
-  if (allowSoftwareKeyboard) {
-    textarea.inputMode = 'text'
-    textarea.setAttribute('virtualkeyboardpolicy', 'auto')
-    textarea.enterKeyHint = 'enter'
-  } else {
-    textarea.inputMode = 'none'
-    textarea.setAttribute('virtualkeyboardpolicy', 'manual')
-    textarea.removeAttribute('enterkeyhint')
-  }
-  textarea.disabled = _kbTypingLock
-}
-
-export function configureAllMobileInputTextareas(mode: MobileInputMode | null | undefined) {
-  if (typeof document === 'undefined') return
-  document.querySelectorAll<HTMLTextAreaElement>('.xterm-helper-textarea').forEach((textarea) => {
-    configureMobileInputTextarea(textarea, mode)
-  })
-}
 
 interface TerminalFit {
   cols: number
@@ -861,7 +797,7 @@ export class TerminalInstance {
     // gained focus (handled by the window focus listener).
     if (
       typeof document !== 'undefined' &&
-      Date.now() - _lastTrustedActivityAt <= CLAIM_ACTIVITY_WINDOW_MS &&
+      hasRecentTrustedActivity() &&
       document.visibilityState === 'visible' &&
       document.hasFocus() &&
       this._paneVisible()
@@ -912,7 +848,7 @@ export class TerminalInstance {
   sendData(data: string, force = false) {
     if (this._sessionExited) return
     // Guard: only the active pane sends input (prevents WKWebView multi-focus duplication)
-    if (!force && _activePaneId !== null && _activePaneId !== this.paneId) return
+    if (!force && getActivePaneId() !== null && getActivePaneId() !== this.paneId) return
     const claim = force ? undefined : this._consumeClaimForInput()
     const msg: ClientMsg = claim ? { type: 'input', data, claim } : { type: 'input', data }
     if (this._transport) {
@@ -1003,7 +939,7 @@ export class TerminalInstance {
     // A visible wrapper means this pane belongs to the active DinoTTY tab.
     // The active-pane fallback covers the transient 0×0 window before layout
     // settles; an inactive tab's display:none panes match neither.
-    return this._paneVisible() || _activePaneId === this.paneId
+    return this._paneVisible() || getActivePaneId() === this.paneId
   }
 
   /**
@@ -1280,7 +1216,7 @@ export class TerminalInstance {
 
   private _emitInput(data: string): boolean {
     if (this._sessionExited) return false
-    if (_activePaneId !== null && _activePaneId !== this.paneId) return false
+    if (getActivePaneId() !== null && getActivePaneId() !== this.paneId) return false
     recordImeInput('emit', data)
     this.onInput?.(data)
     this.sendData(data)

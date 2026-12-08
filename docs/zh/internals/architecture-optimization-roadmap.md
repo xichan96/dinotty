@@ -718,6 +718,12 @@ wire 与行为不变；两批各自独立 PR、每批前后跑全量 Rust 与 SS
 
 前端 319 文件（318 passed、1 skipped）、2935 条通过。
 
+### 2026-12-09 · E1 第二季①：useTerminal 焦点与输入装配模块
+
+`useTerminal` 的模块级焦点/输入状态（active pane、可信手势窗口、sticky typing lock、系统 IME 授权、helper textarea 配置）移进 `terminalFocus.ts`；`useTerminal` 继续 re-export 公共符号，调用方不变。新增 `terminalFocus.test.ts`（active pane、textarea 锁、builtin/system/guarded touch 配置、全部 textarea 应用、可信手势窗口）。
+
+`useTerminal.ts` 2406 → 2342。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

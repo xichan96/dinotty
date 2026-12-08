@@ -580,7 +580,10 @@ impl SessionManager {
                     let tab_count = manager_clone.tabs.layouts.len();
                     let session_count = manager_clone.sessions.len();
                     info!(tab_count, session_count, "debounce: writing session.json");
-                    if let Err(e) = store.build_and_save(&manager_clone) {
+                    let started = std::time::Instant::now();
+                    let result = store.build_and_save(&manager_clone);
+                    crate::metrics::record_snapshot_write(started.elapsed(), result.is_ok());
+                    if let Err(e) = result {
                         warn!("session snapshot save failed: {e}");
                     }
                 })
@@ -596,7 +599,10 @@ impl SessionManager {
         let tab_count = self.tab_count();
         let session_count = self.sessions.len();
         info!(tab_count, session_count, "flush_snapshot_sync: writing session.json");
-        if let Err(e) = store.build_and_save(self) {
+        let started = std::time::Instant::now();
+        let result = store.build_and_save(self);
+        crate::metrics::record_snapshot_write(started.elapsed(), result.is_ok());
+        if let Err(e) = result {
             warn!("session snapshot flush failed: {e}");
         }
     }

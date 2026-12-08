@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 /// `(module path as used by the hosts, source file defining the builder)`.
 const SHARED_BUILDERS: &[(&str, &str)] = &[
     ("ws", "src/ws/router.rs"),
+    ("health", "src/health.rs"),
     ("events", "src/events/router.rs"),
     ("workspace_mgmt", "src/workspace_mgmt/router.rs"),
     ("history", "src/history.rs"),
@@ -108,7 +109,7 @@ fn read(path: &Path) -> String {
 fn routes_in(path: &Path) -> HashSet<String> {
     let source = read(path);
     let mut found = HashSet::new();
-    for prefix in ["\"/api/", "\"/ws", "\"/mcp/"] {
+    for prefix in ["\"/api/", "\"/ws", "\"/mcp/", "\"/healthz", "\"/readyz", "\"/metrics"] {
         let mut rest = source.as_str();
         while let Some(start) = rest.find(prefix) {
             rest = &rest[start + 1..];

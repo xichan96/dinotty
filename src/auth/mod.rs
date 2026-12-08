@@ -157,6 +157,11 @@ pub async fn auth_middleware(
 
     if path == "/"
         || path == "/api/token-configured"
+        // Probes are reachable without credentials: orchestrators and systemd
+        // run them before a session exists, and the bodies carry no
+        // configuration or user data.
+        || path == "/healthz"
+        || path == "/readyz"
         || path == "/manifest.json"
         || path == "/sw.js"
         || path == "/logo.png"

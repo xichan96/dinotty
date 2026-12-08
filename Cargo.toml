@@ -120,8 +120,11 @@ start = true
 workspace = true
 
 [features]
-default = ["server"]
+default = ["server", "metrics"]
 server = []
+# Operational endpoints at /metrics (see src/metrics.rs). Disable for a build
+# that must not expose them.
+metrics = []
 # Only enable when generating TypeScript bindings; production builds must not
 # include the export code.
 typegen = ["dep:ts-rs"]

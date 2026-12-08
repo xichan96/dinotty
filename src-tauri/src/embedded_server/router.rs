@@ -11,6 +11,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use dinotty_server::api::{clipboard, shells};
 use dinotty_server::auth;
 use dinotty_server::events;
+use dinotty_server::health;
 use dinotty_server::history;
 use dinotty_server::lsp;
 use dinotty_server::openapi;
@@ -42,6 +43,7 @@ use super::StaticFiles;
 pub fn build_router(state: AppState) -> Router {
     Router::<AppState>::new()
         .merge(ws::router())
+        .merge(health::router())
         // Tab/Pane management (single source of truth in `tabs::router`).
         .merge(tabs::router())
         // Open API - public endpoints (session cookie / global Bearer via outer

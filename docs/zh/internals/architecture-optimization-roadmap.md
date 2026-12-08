@@ -599,6 +599,14 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 
 验证：Rust 1239、`ssh_smoke` 7 条、clippy、生成物校验全部通过。
 
+### 2026-12-08 · 前端基础设施批：E2 / E3 / E4
+
+- **E3**：`genPaneId` 的两份实现删除，统一用 `utils/id.randomId`（已有 UUID v4 + 非安全上下文兜底）；新增 `utilsId.test.ts` 钉住 v4 形状与唯一性。
+- **E2**：fetch 边界移到 `src/api/client.ts`；`composables/apiBase.ts` 变成一行 re-export shim，现有约 100 个 import 不用改。ESLint 新增 `no-restricted-globals: fetch`，只允许 `src/api/client.ts`（测试可 stub；CSV 预览的原始文件 URL 是带注释的显式例外）。领域模块拆分（tabs/workspace/auth/plugin）留到后续。
+- **E4**：`docs/zh/getting-started/contributing.md` 增加「前端状态边界」：跨组件持久状态 → Pinia；组件生命周期内的行为/资源 → composable；服务端数据 → API 层 + 生成类型；展示派生 → computed。
+
+**E1 未包含在本批**：拆 `OutlinePanel.vue`（1618 行）/ `GeneralTab.vue`（1573 行）这类组件需要先补特征测试再移动，和本批的基础设施改动风险不同，另开一批处理。
+
 ### 2026-12-07 · REST 响应类型：settings
 
 `Settings` 及其 35 个嵌套类型改为导出到 TypeScript。处理了几个特殊形状：

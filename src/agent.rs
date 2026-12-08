@@ -160,10 +160,10 @@ fn resolve_pane_id(requested: Option<&str>, manager: &SessionManager) -> Option<
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .clone()
-                .filter(|id| manager.sessions.contains_key(id))
-                .or_else(|| manager.sessions.ids().into_iter().next())
+                .filter(|id| manager.session_exists(id))
+                .or_else(|| manager.session_ids().into_iter().next())
         }
-        Some(id) if manager.sessions.contains_key(id) => Some(id.to_string()),
+        Some(id) if manager.session_exists(id) => Some(id.to_string()),
         _ => None,
     }
 }
@@ -338,7 +338,7 @@ async fn execute_command(
     command: &str,
     timeout_ms: u64,
 ) -> Result<AgentRunResponse, (StatusCode, AgentError)> {
-    let session = state.manager.sessions.get(pane_id).ok_or_else(|| {
+    let session = state.manager.session(pane_id).ok_or_else(|| {
         (
             StatusCode::NOT_FOUND,
             AgentError {
@@ -482,7 +482,7 @@ pub async fn sessions_send(
         );
     }
 
-    match state.manager.sessions.get(&pane_id) {
+    match state.manager.session(&pane_id) {
         Some(session) => {
             let cmd = format!("{}\n", req.command);
             if let Err(e) = session.write_input_sync(cmd.as_bytes()) {
@@ -547,7 +547,7 @@ pub async fn sessions_read(
         );
     }
 
-    match state.manager.sessions.get(&pane_id) {
+    match state.manager.session(&pane_id) {
         Some(session) => {
             let screen = session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let lines_raw = screen.snapshot_plain();

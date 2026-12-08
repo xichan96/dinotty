@@ -64,7 +64,7 @@ fn close_session_removes_singleton_tab_without_ghost() {
     let _created = rx.try_recv().expect("tab_created must be broadcast");
 
     assert!(manager.close_session(pane_id, CloseReason::NaturalExit, false, Some(0)));
-    assert!(!manager.sessions.contains_key(pane_id));
+    assert!(!manager.session_exists(pane_id));
     assert!(!manager.tabs.layouts.contains_key(pane_id));
     assert!(!manager
         .tabs
@@ -94,7 +94,7 @@ fn reap_claim_removes_exact_detached_generation_under_lifecycle() {
     manager.age_unowned_for_test(pane_id, since);
 
     assert!(manager.try_reap_session_for_test(pane_id, &session, since + Duration::from_secs(61)));
-    assert!(!manager.sessions.contains_key(pane_id));
+    assert!(!manager.session_exists(pane_id));
 }
 
 #[test]
@@ -156,10 +156,7 @@ fn stale_generation_cannot_replace_or_close_current_session() {
         false,
         Some(0)
     ));
-    assert!(manager
-        .sessions
-        .get(pane_id)
-        .is_some_and(|session| Arc::ptr_eq(session.value(), &current)));
+    assert!(manager.session(pane_id).is_some_and(|session| Arc::ptr_eq(&session, &current)));
 }
 
 #[test]

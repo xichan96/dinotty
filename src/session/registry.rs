@@ -6,37 +6,12 @@
 //! holds one while taking `lifecycle`. `insert_vacant`/`remove_if` are
 //! crate-private and assert the caller holds `lifecycle`.
 
-use std::ops::Deref;
 use std::sync::Arc;
 
 use dashmap::DashMap;
 
 use super::manager::lifecycle_is_held;
 use super::Session;
-
-/// One session read out of the registry. Owns its `Arc`, so the shard guard is
-/// released before the caller does anything with it.
-pub struct SessionRef(Arc<Session>);
-
-impl SessionRef {
-    #[must_use]
-    pub fn value(&self) -> &Arc<Session> {
-        &self.0
-    }
-
-    #[must_use]
-    pub fn arc(&self) -> Arc<Session> {
-        Arc::clone(&self.0)
-    }
-}
-
-impl Deref for SessionRef {
-    type Target = Session;
-
-    fn deref(&self) -> &Session {
-        &self.0
-    }
-}
 
 /// Membership table with lock-free reads and lifecycle-guarded writes.
 pub struct SessionRegistry {
@@ -50,8 +25,8 @@ impl SessionRegistry {
     }
 
     #[must_use]
-    pub fn get(&self, pane_id: &str) -> Option<SessionRef> {
-        self.sessions.get(pane_id).map(|entry| SessionRef(Arc::clone(entry.value())))
+    pub fn get(&self, pane_id: &str) -> Option<Arc<Session>> {
+        self.sessions.get(pane_id).map(|entry| Arc::clone(entry.value()))
     }
 
     #[must_use]
@@ -122,13 +97,12 @@ impl SessionRegistry {
         self.sessions.remove(pane_id).map(|(_, session)| session)
     }
 
-    /// Seed membership from tests that do not run the spawn path.
+    /// Seed membership from the manager's test-only helper.
     ///
-    /// Deliberately does not assert the lifecycle lock; production code must
-    /// not call this. Replaced by a test-only constructor when the field
-    /// becomes private.
-    #[doc(hidden)]
-    pub fn insert_for_test(&self, pane_id: String, session: Arc<Session>) {
+    /// Deliberately does not assert the lifecycle lock; only compiled for
+    /// tests in this crate.
+    #[cfg(test)]
+    pub(crate) fn insert_for_test(&self, pane_id: String, session: Arc<Session>) {
         self.sessions.insert(pane_id, session);
     }
 }

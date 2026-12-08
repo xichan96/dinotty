@@ -36,9 +36,7 @@ pub(crate) fn get_session(
     pane_id: &str,
 ) -> Result<Arc<Session>, Response> {
     manager
-        .sessions
-        .get(pane_id)
-        .map(|r| Arc::clone(r.value()))
+        .session(pane_id)
         .ok_or_else(|| ws_err(StatusCode::NOT_FOUND, "pane_not_found", "unknown pane"))
 }
 
@@ -52,7 +50,7 @@ pub(crate) fn get_root(manager: &SessionManager, pane_id: &str) -> Result<PathBu
 
 /// Check if a session is SSH. Returns `Some(session)` if SSH, `None` if local.
 pub(crate) fn ssh_session(manager: &SessionManager, pane_id: &str) -> Option<Arc<Session>> {
-    let session = manager.sessions.get(pane_id).map(|r| Arc::clone(r.value()))?;
+    let session = manager.session(pane_id)?;
     if session.is_ssh() {
         Some(session)
     } else {

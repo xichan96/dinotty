@@ -52,7 +52,7 @@ fn snapshot_write_seconds() -> String {
 pub fn render(manager: &SessionManager) -> String {
     let mut out = String::with_capacity(1024);
 
-    let sessions = manager.sessions.len();
+    let sessions = manager.session_count();
     let members = manager.sessions_snapshot();
     let ssh = members.iter().filter(|session| session.ssh_params.is_some()).count();
     let terminal_clients: usize = members

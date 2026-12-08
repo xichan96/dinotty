@@ -674,6 +674,12 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 
 wire 与行为不变；两批各自独立 PR、每批前后跑全量 Rust 与 SSH 冒烟。
 
+### 2026-12-09 · sessions 私有化实现（第 2-3/3 批）
+
+- **第一批**：新增 `SessionRegistry`（私有 DashMap；读接口返回克隆句柄，写接口 `insert_vacant`/`remove_if` 为 crate-private 且 debug 断言 lifecycle 持锁）；manager 发布/移除路径与核心消费者（restore/snapshot/file_watcher/notification/ws_sync/metrics/openapi list/mcp/desktop shutdown）迁移到快照读；字段类型变更，wire/行为不变。
+- **第二批**：其余读取点（agent/mcp/tabs/workspace/openapi/ws/templates/src-tauri/tests）改用 `manager.session()`/`session_exists()`/`session_count()`/`session_ids()`；`SessionManager.sessions` 转为私有，删除公开 map 形状与 `insert_for_test` 的公开入口（仅测试 helper）。验收 grep 只剩 `SessionManager` 内部、auth 的 `SessionStore` 与测试辅助。
+- 验证：Rust 1097、clippy、`ssh_smoke` 7 条、生成物校验通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

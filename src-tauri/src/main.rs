@@ -353,7 +353,7 @@ async fn pty_write(
     claim_rows: Option<u16>,
     state: State<'_, Arc<SessionManager>>,
 ) -> Result<(), String> {
-    let session = state.sessions.get(&pane_id).ok_or("session not found")?.value().clone();
+    let session = state.session(&pane_id).ok_or("session not found")?;
     if session.is_exited() {
         return Err("session exited".into());
     }
@@ -389,7 +389,7 @@ async fn pty_claim(
     rows: u16,
     state: State<'_, Arc<SessionManager>>,
 ) -> Result<(), String> {
-    let session = state.sessions.get(&pane_id).ok_or("session not found")?.value().clone();
+    let session = state.session(&pane_id).ok_or("session not found")?;
     let origin_id = session
         .tauri_client_id
         .lock()
@@ -409,8 +409,7 @@ fn pty_resize(
     rows: u16,
     state: State<'_, Arc<SessionManager>>,
 ) -> Result<(), String> {
-    let sessions = &state.sessions;
-    let session = sessions.get(&pane_id).ok_or("session not found")?;
+    let session = state.session(&pane_id).ok_or("session not found")?;
     // Use debounced resize to coalesce rapid resize events (e.g. window drag)
     // and avoid blocking the Tauri command thread on the screen mutex.
     let origin_id = session
@@ -438,7 +437,7 @@ async fn pty_snapshot_request(
     app: AppHandle,
     state: State<'_, Arc<SessionManager>>,
 ) -> Result<(), String> {
-    let session = state.sessions.get(&pane_id).ok_or("session not found")?.value().clone();
+    let session = state.session(&pane_id).ok_or("session not found")?;
     let origin_id = session
         .tauri_client_id
         .lock()
@@ -475,8 +474,7 @@ fn pty_kill(pane_id: String, state: State<'_, Arc<SessionManager>>) {
     reason = "tauri command arguments are deserialized by value"
 )]
 fn pty_detach(pane_id: String, state: State<'_, Arc<SessionManager>>) {
-    if let Some(entry) = state.sessions.get(&pane_id) {
-        let session = Arc::clone(entry.value());
+    if let Some(session) = state.session(&pane_id) {
         // The main window is unmounting, possibly before a detached window
         // attaches over WebSocket. Release only the Tauri IPC forwarder; the
         // PTY and any remaining WebSocket clients keep running.
@@ -1098,7 +1096,7 @@ mod pty_spawn_tests {
             .expect("an unknown pane must not be recreated");
 
         assert_eq!(error.code, "session_unavailable");
-        assert!(manager.sessions.is_empty());
+        assert_eq!(manager.session_count(), 0);
         assert_eq!(manager.tab_count(), 0);
     }
 }

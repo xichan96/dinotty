@@ -798,7 +798,7 @@ pub async fn workspace_cwd(
     State(manager): State<Arc<SessionManager>>,
     Query(q): Query<PaneQuery>,
 ) -> Response {
-    let Some(session) = manager.sessions.get(&q.pane_id) else {
+    let Some(session) = manager.session(&q.pane_id) else {
         return ws_err(StatusCode::NOT_FOUND, "pane_not_found", "unknown pane");
     };
     let Some(cwd) = session.cwd_for_workspace() else {

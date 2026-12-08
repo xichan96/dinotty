@@ -22,10 +22,10 @@ pub async fn post_input(
     });
 
     let pane_id = match pane_id {
-        Some(id) if manager.sessions.contains_key(&id) => id,
+        Some(id) if manager.session_exists(&id) => id,
         _ => {
             // Fall back to first available session
-            match manager.sessions.ids().into_iter().next() {
+            match manager.session_ids().into_iter().next() {
                 Some(pane_id) => pane_id,
                 None => {
                     return AppError::bad_request("no_active_pane", "no active pane")
@@ -35,7 +35,7 @@ pub async fn post_input(
         }
     };
 
-    match manager.sessions.get(&pane_id) {
+    match manager.session(&pane_id) {
         Some(session) => {
             let _ = session.write_input_async(req.data.as_bytes()).await;
             (StatusCode::OK, Json(crate::api::types::OkResponse { ok: true })).into_response()

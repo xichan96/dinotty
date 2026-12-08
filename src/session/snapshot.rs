@@ -268,7 +268,7 @@ fn enrich_leaf_cwd_in_place(v: &mut serde_json::Value, manager: &crate::session:
         let Some(pane_id) = obj.get("paneId").and_then(|p| p.as_str()) else {
             return;
         };
-        if let Some(session) = manager.sessions.get(pane_id) {
+        if let Some(session) = manager.session(pane_id) {
             if let Some(cwd) = session.cwd_for_workspace() {
                 obj.insert(
                     "cwd".to_string(),

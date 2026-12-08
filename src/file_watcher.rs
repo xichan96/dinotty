@@ -230,8 +230,8 @@ async fn handle_watch_socket(
     manager: Arc<SessionManager>,
     watcher_state: Arc<FileWatcherState>,
 ) {
-    let session = if let Some(s) = manager.sessions.get(&pane_id) {
-        s.arc()
+    let session = if let Some(s) = manager.session(&pane_id) {
+        s.clone()
     } else {
         let _ = socket
             .send(Message::Text(

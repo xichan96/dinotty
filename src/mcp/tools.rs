@@ -259,7 +259,7 @@ impl McpTools {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .clone()
-                .or_else(|| self.manager.sessions.ids().into_iter().next())
+                .or_else(|| self.manager.session_ids().into_iter().next())
                 .ok_or("No active terminal session")?,
         };
 
@@ -267,7 +267,7 @@ impl McpTools {
             return Err(format!("Token terminal:write scope does not include pane {pane_id}"));
         }
 
-        let session = self.manager.sessions.get(&pane_id).ok_or("Pane not found")?;
+        let session = self.manager.session(&pane_id).ok_or("Pane not found")?;
 
         // Send command
         {
@@ -350,7 +350,7 @@ impl McpTools {
             return Err(format!("Token terminal:read scope does not include pane {pane_id}"));
         }
 
-        let session = self.manager.sessions.get(&pane_id).ok_or("Pane not found")?;
+        let session = self.manager.session(&pane_id).ok_or("Pane not found")?;
         let screen = session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let content = screen.snapshot_plain();
         Ok(content)
@@ -365,7 +365,7 @@ impl McpTools {
             return Err(format!("Token terminal:write scope does not include pane {pane_id}"));
         }
 
-        let session = self.manager.sessions.get(&pane_id).ok_or("Pane not found")?;
+        let session = self.manager.session(&pane_id).ok_or("Pane not found")?;
         let cmd = format!("{command}\n");
         session.write_input_sync(cmd.as_bytes()).map_err(|e| format!("Write failed: {e}"))?;
         Ok(r#"{"ok": true}"#.into())
@@ -614,10 +614,10 @@ fn resolve_pane(requested: &str, manager: &Arc<SessionManager>) -> Result<String
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
-            .filter(|id| manager.sessions.contains_key(id))
-            .or_else(|| manager.sessions.ids().into_iter().next())
+            .filter(|id| manager.session_exists(id))
+            .or_else(|| manager.session_ids().into_iter().next())
             .ok_or_else(|| "No active session".into())
-    } else if manager.sessions.contains_key(requested) {
+    } else if manager.session_exists(requested) {
         Ok(requested.into())
     } else {
         Err(format!("Pane not found: {requested}"))

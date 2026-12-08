@@ -693,6 +693,13 @@ wire 与行为不变；两批各自独立 PR、每批前后跑全量 Rust 与 SS
 
 前端 315 文件（314 passed、1 skipped）、2920 条通过。
 
+### 2026-12-09 · E1③：useAppCore 与 App.vue 展示派生拆分
+
+- `useAppCore.ts`（1543 → 1488）：可见 tab 列表（detached 过滤、插件直通、工作区匹配、默认工作区保留无归属 tab、按工作区重编号）、tab 通知聚合、通知 pane 标签、单 tab 工作区解析移进 `utils/appTabPresentation.ts`；新增 `appTabPresentation.test.ts`。
+- `App.vue`（1170 → 1153）：预览工具栏的 visible/hidden 分组与本地化标题移进 `utils/previewToolbar.ts`，组件只保留模板解构；`previewToolbar.test.ts` 增加分组与标题用例。
+
+前端 316 文件（315 passed、1 skipped）、2926 条通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

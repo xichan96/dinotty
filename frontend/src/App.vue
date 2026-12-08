@@ -497,7 +497,12 @@ import { usePluginBridge } from './composables/usePluginBridge'
 import { loadLocalePacks } from './composables/useLocalePacks'
 import { loadThemePacks } from './composables/useThemePacks'
 import { Settings, Bell, Ellipsis, Radar, RefreshCw, FolderTree, Globe } from 'lucide-vue-next'
-import { normalizePreviewToolbarItems, type PreviewToolbarId } from './utils/previewToolbar'
+import {
+  normalizePreviewToolbarItems,
+  previewToolbarLabel as previewToolbarLabelPure,
+  splitPreviewToolbarItems,
+  type PreviewToolbarId,
+} from './utils/previewToolbar'
 
 // ── Stores & shared app services ────────────────────────────────
 const session = useSessionStore()
@@ -726,14 +731,9 @@ const detachPanesEnabled = computed(() => isTauri() && !isMobile.value)
 const previewToolbarItems = computed(() =>
   normalizePreviewToolbarItems(appSettings.preview.toolbar_items)
 )
-const visiblePreviewToolbarItems = computed(() =>
-  previewToolbarItems.value.filter((item) => item.visible)
-)
-const hiddenPreviewToolbarItems = computed(() =>
-  previewToolbarItems.value.filter(
-    (item) => (item.id === 'files' || item.id === 'web') && !item.visible
-  )
-)
+const previewToolbarLayout = computed(() => splitPreviewToolbarItems(previewToolbarItems.value))
+const visiblePreviewToolbarItems = computed(() => previewToolbarLayout.value.visible)
+const hiddenPreviewToolbarItems = computed(() => previewToolbarLayout.value.hidden)
 
 function isPreviewToolbarItemVisible(id: 'files' | 'web') {
   return visiblePreviewToolbarItems.value.some((item) => item.id === id)
@@ -744,24 +744,7 @@ watch(hiddenPreviewToolbarItems, (items) => {
 })
 
 function previewToolbarLabel(id: PreviewToolbarId) {
-  switch (id) {
-    case 'broadcast':
-      return t('settings.previewToolbar.broadcast')
-    case 'new_tab':
-      return t('settings.previewToolbar.newTab')
-    case 'plugins':
-      return t('settings.previewToolbar.plugins')
-    case 'files':
-      return t('previewPanel.switchFiles')
-    case 'web':
-      return t('previewPanel.switchWeb')
-    case 'reload':
-      return t('app.reload')
-    case 'settings':
-      return t('app.settings')
-    case 'notifications':
-      return t('notification.title')
-  }
+  return previewToolbarLabelPure(id, t)
 }
 
 // Lazy-mount the Mission Control overview on first open; stays mounted

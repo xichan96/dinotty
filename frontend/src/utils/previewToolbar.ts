@@ -53,3 +53,36 @@ export function normalizePreviewToolbarItems(items: unknown): PreviewToolbarItem
 
   return result
 }
+
+/** Split normalized items into the visible button row and the overflow menu. */
+export function splitPreviewToolbarItems(items: PreviewToolbarItem[]): {
+  visible: PreviewToolbarItem[]
+  hidden: PreviewToolbarItem[]
+} {
+  return {
+    visible: items.filter((item) => item.visible),
+    hidden: items.filter((item) => (item.id === 'files' || item.id === 'web') && !item.visible),
+  }
+}
+
+/** Localized title for one toolbar slot. */
+export function previewToolbarLabel(id: PreviewToolbarId, t: (key: string) => string): string {
+  switch (id) {
+    case 'broadcast':
+      return t('settings.previewToolbar.broadcast')
+    case 'new_tab':
+      return t('settings.previewToolbar.newTab')
+    case 'plugins':
+      return t('settings.previewToolbar.plugins')
+    case 'files':
+      return t('previewPanel.switchFiles')
+    case 'web':
+      return t('previewPanel.switchWeb')
+    case 'reload':
+      return t('app.reload')
+    case 'settings':
+      return t('app.settings')
+    case 'notifications':
+      return t('notification.title')
+  }
+}

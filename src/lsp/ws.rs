@@ -109,6 +109,14 @@ pub async fn lsp_handler(
         .into_response()
 }
 
+/// Response of `GET /api/workspace/lsp/resolve`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct LspResolveResponse {
+    pub path: String,
+}
+
 /// `GET /api/workspace/lsp/resolve?pane_id=…&uri=…`
 ///
 /// Maps a definition target back to a workspace-relative path. The browser
@@ -137,7 +145,7 @@ pub async fn lsp_resolve(
     let Some(relative) = rel_from_root(&root, &canonical) else {
         return json_error(StatusCode::BAD_REQUEST, "bad path");
     };
-    Json(json!({ "path": relative })).into_response()
+    Json(LspResolveResponse { path: relative }).into_response()
 }
 
 #[allow(clippy::too_many_lines)]

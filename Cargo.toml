@@ -45,7 +45,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 dirs = "5"
 dunce = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "gzip", "brotli", "blocking", "json"] }
-tokio-tungstenite = "0.24"
+tokio-tungstenite = "0.30"
 tokio-util = { version = "0.7", features = ["io"] }
 bytes = "1"
 regex = "1.12.3"

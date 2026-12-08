@@ -1,5 +1,6 @@
 use super::layout::{collect_leaf_pane_ids, first_leaf_id};
 use super::pane_layout::Removal;
+use super::pane_layout::WireLayout;
 use super::tab_entry::TabLayoutEntry;
 #[cfg(test)]
 use super::types::SessionStatus;
@@ -673,7 +674,7 @@ impl SessionManager {
         self.broadcast_sync(&SyncMsg::TabCreated {
             tab_id: pane_id.to_string(),
             pane_id: pane_id.to_string(),
-            layout: Some(layout),
+            layout: Some(WireLayout::from_value(layout)),
             cwd: None,
             connection_id: None,
             workspace_id: None,
@@ -1122,7 +1123,7 @@ impl SessionManager {
                 TabInfo {
                     tab_id,
                     pane_id,
-                    layout,
+                    layout: layout.map(WireLayout::from_value),
                     active_pane_id,
                     cwd,
                     connection_id,
@@ -1204,7 +1205,7 @@ impl SessionManager {
         for update in changes.updates {
             self.broadcast_sync(&SyncMsg::LayoutUpdated {
                 pane_id: update.tab_id,
-                layout: update.layout,
+                layout: WireLayout::from_value(update.layout),
                 active_pane_id: update.active_pane_id,
             });
         }
@@ -1321,7 +1322,7 @@ impl SessionManager {
         for update in changes.updates {
             self.broadcast_sync(&SyncMsg::LayoutUpdated {
                 pane_id: update.tab_id,
-                layout: update.layout,
+                layout: WireLayout::from_value(update.layout),
                 active_pane_id: update.active_pane_id,
             });
         }

@@ -19,7 +19,7 @@ pub use layout::{
 pub use manager::SessionManager;
 pub use pane_layout::{
     InsertSide, LayoutError, LeafPane, PaneKind, PaneLayout, SplitDirection, SplitPane,
-    StoredTabLayout,
+    StoredTabLayout, WireLayout,
 };
 pub use restore::restore_session;
 pub use snapshot::{SessionSnapshot, SessionSnapshotStore, TabSnapshot};

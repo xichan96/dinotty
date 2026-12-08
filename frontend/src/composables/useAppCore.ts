@@ -10,6 +10,7 @@ import {
   type ComponentPublicInstance,
   type Ref,
 } from 'vue'
+import { randomId } from '../utils/id'
 import TabBar from '../components/terminal/TabBar.vue'
 import type { TabInfo } from '../components/terminal/TabBar.vue'
 import TerminalPane from '../components/terminal/TerminalPane.vue'
@@ -598,7 +599,7 @@ export function useAppCore(options: AppCoreOptions) {
     termRefs,
     webRefs,
     filesRefs,
-    genPaneId,
+    genPaneId: randomId,
     sendSync: (msg) => sendSyncFn(msg),
     sendLayoutSync: syncWs.sendLayoutSync,
     persist,
@@ -617,13 +618,6 @@ export function useAppCore(options: AppCoreOptions) {
     } else if (typeof el.openFromWebUrl === 'function') {
       webRefs[paneId] = el
     }
-  }
-
-  function genPaneId(): string {
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-      const r = (Math.random() * 16) | 0
-      return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
-    })
   }
 
   /** Stable key for tab v-for — uses the first leaf paneId which never changes */
@@ -1508,7 +1502,7 @@ export function useAppCore(options: AppCoreOptions) {
     onClosePane,
     onConfirmClose,
     registerTermRef,
-    genPaneId,
+    genPaneId: randomId,
     tabKey,
     onDividerDragEnd,
     onDropOnTab,

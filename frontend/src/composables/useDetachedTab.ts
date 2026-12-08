@@ -1,4 +1,5 @@
 import { computed, nextTick, ref, watch } from 'vue'
+import { randomId } from '../utils/id'
 import { storeToRefs } from 'pinia'
 import type { DropPosition, TerminalTab } from '../types/pane'
 import {
@@ -128,7 +129,7 @@ export function useDetachedTab(tabId: string, opts: DetachedTabOptions = {}) {
     termRefs,
     webRefs,
     filesRefs,
-    genPaneId,
+    genPaneId: randomId,
     sendSync: (msg) => syncWs.sendSync(msg),
     // A detached window may focus/resize/split, but it must never move the
     // server-global active pane that the main window follows.
@@ -137,13 +138,6 @@ export function useDetachedTab(tabId: string, opts: DetachedTabOptions = {}) {
     persist: () => {},
     showSplitTerminalError: (error) => console.error('[detached] split failed:', error),
   })
-
-  function genPaneId(): string {
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-      const r = (Math.random() * 16) | 0
-      return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
-    })
-  }
 
   function buildTab(info: ListTabsResult['tabs'][number]): TerminalTab {
     const layout = ensureSplitRoot(

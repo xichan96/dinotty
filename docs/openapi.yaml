@@ -1,0 +1,199 @@
+# Hand-written OpenAPI 3.1 description of Dinotty's public session API.
+#
+# Scope (roadmap D3): the endpoints external programs use to read and drive a
+# terminal, which is the `src/openapi.rs` domain. It mirrors the Rust response
+# structs exported to TypeScript, not the whole route table; the remaining
+# domains are documented in docs/zh/api/ for now.
+openapi: 3.1.0
+info:
+  title: Dinotty session API
+  version: 0.32.5
+  description: |
+    Read the screen and scrollback of a pane, type into it and resize it.
+    Disabled unless `open_api.enabled` is on in Settings.
+servers:
+  - url: http://127.0.0.1:8999
+security:
+  - bearerAuth: []
+paths:
+  /api/sessions:
+    get:
+      operationId: listSessions
+      summary: List panes and the active pane
+      responses:
+        "200":
+          description: The session list
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OpenApiSessionsResponse" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/sessions/{pane_id}/screen:
+    get:
+      operationId: getScreen
+      summary: The current screen of a pane
+      parameters:
+        - $ref: "#/components/parameters/PaneId"
+        - name: format
+          in: query
+          schema: { type: string, enum: [plain, ansi], default: plain }
+      responses:
+        "200":
+          description: The screen
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScreenResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/sessions/{pane_id}/scrollback:
+    get:
+      operationId: getScrollback
+      summary: The scrollback of a pane
+      parameters:
+        - $ref: "#/components/parameters/PaneId"
+        - name: lines
+          in: query
+          schema: { type: integer, minimum: 1, default: 200 }
+        - name: format
+          in: query
+          schema: { type: string, enum: [plain, ansi], default: plain }
+      responses:
+        "200":
+          description: The scrollback lines
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScrollbackResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/sessions/{pane_id}/input:
+    post:
+      operationId: sendInput
+      summary: Write raw bytes to the pane's PTY
+      parameters:
+        - $ref: "#/components/parameters/PaneId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data: { type: string }
+      responses:
+        "200":
+          description: Input accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/sessions/{pane_id}/resize:
+    post:
+      operationId: resizePane
+      summary: Resize the pane's PTY
+      parameters:
+        - $ref: "#/components/parameters/PaneId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cols, rows]
+              properties:
+                cols: { type: integer, minimum: 1 }
+                rows: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Resized
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    PaneId:
+      name: pane_id
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Open API is disabled
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: No such pane
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: {}
+    ScreenSize:
+      type: object
+      required: [cols, rows]
+      properties:
+        cols: { type: integer }
+        rows: { type: integer }
+    OpenApiSessionInfo:
+      type: object
+      required: [pane_id, tab_id, shell_type, status, size, cwd]
+      properties:
+        pane_id: { type: string }
+        tab_id: { type: [string, "null"] }
+        shell_type: { type: string }
+        status: { type: string, enum: [connected, detached] }
+        size: { $ref: "#/components/schemas/ScreenSize" }
+        cwd: { type: [string, "null"] }
+    OpenApiSessionsResponse:
+      type: object
+      required: [sessions, active_pane_id]
+      properties:
+        sessions:
+          type: array
+          items: { $ref: "#/components/schemas/OpenApiSessionInfo" }
+        active_pane_id: { type: [string, "null"] }
+    ScreenResponse:
+      type: object
+      required: [pane_id, content, size]
+      properties:
+        pane_id: { type: string }
+        content: { type: string, description: "ANSI escapes when format=ansi" }
+        size: { $ref: "#/components/schemas/ScreenSize" }
+    ScrollbackResponse:
+      type: object
+      required: [pane_id, lines, total]
+      properties:
+        pane_id: { type: string }
+        lines:
+          type: array
+          items: { type: string }
+        total:
+          {
+            type: integer,
+            description: "Total scrollback lines, not just the returned window",
+          }
+    OkResponse:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }

@@ -5,4 +5,4 @@ import type { TemplateScope } from "./TemplateScope";
  * Metadata stored in `index.json` alongside each scope's template directory.
  * Keeps list operations cheap without scanning every template file.
  */
-export type TemplateIndexEntry = { id: string, name: string, scope: TemplateScope, workspace_id: string | null, updated_at: string, };
+export type TemplateIndexEntry = { id: string, name: string, scope: TemplateScope, workspace_id?: string | null, updated_at: string, };

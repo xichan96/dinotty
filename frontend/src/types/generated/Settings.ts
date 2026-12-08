@@ -40,7 +40,7 @@ ime_keyboard_overlap_px: number | null, workspace_badge_mode: WorkspaceBadgeMode
 /**
  * When enabled, a plain New Tab command starts in the active pane's CWD.
  */
-inherit_cwd_for_new_tab: boolean, windowsAltAsCmd: boolean, confirm_before_close_tab: boolean, restore_session_on_startup: boolean, reload_after_supervise_tabs: boolean, space_confirms_dialogs: boolean, locale: string, auto_check_updates: boolean, panel_position: PanelPosition, monitor: MonitorConfig, notification: NotificationConfig, open_api: OpenApiConfig, mcp: McpConfig, ip_whitelist: Array<string>, keybindings: { [key in string]?: KeyBinding }, log: LogConfig, ssh_profiles: Array<SshProfile>, 
+inherit_cwd_for_new_tab: boolean, windowsAltAsCmd: boolean, confirm_before_close_tab: boolean, restore_session_on_startup: boolean, reload_after_supervise_tabs: boolean, space_confirms_dialogs: boolean, locale: string, auto_check_updates: boolean, panel_position: PanelPosition, monitor: MonitorConfig, notification: NotificationConfig, open_api: OpenApiConfig, mcp: McpConfig, ip_whitelist: Array<string>, keybindings: { [key in string]: KeyBinding }, log: LogConfig, ssh_profiles: Array<SshProfile>, 
 /**
  * Remote dinotty servers this hub can relay to (Mission Control server
  * switcher). Full-replace on PUT, with per-`id` token inheritance - see
@@ -51,4 +51,4 @@ remote_servers: Array<RemoteServer>, active_workspace_id: string | null, auth: A
  * Per-pane-kind open mode for the built-in file/web previews: "split" (default) or "floating".
  * Absent key = "split". Plain string values tolerate junk; the frontend normalizes on read.
  */
-preview_open_modes: { [key in string]?: string }, shell: string, shell_path: string | null, wsl_distro: string | null, };
+preview_open_modes: { [key in string]: string }, shell: string, shell_path: string | null, wsl_distro: string | null, };

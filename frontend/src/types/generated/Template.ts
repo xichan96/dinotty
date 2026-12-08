@@ -9,7 +9,7 @@ export type Template = { id: string, name: string, scope: TemplateScope,
 /**
  * Present when `scope == Workspace`. Absent for global templates.
  */
-workspace_id: string | null, 
+workspace_id?: string | null, 
 /**
  * ISO 8601 timestamp from `util::chrono_now()`.
  */

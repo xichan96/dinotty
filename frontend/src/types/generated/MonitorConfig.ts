@@ -5,4 +5,4 @@ export type MonitorConfig = { enabled: boolean, cpu: boolean, memory: boolean, d
  * Per-plugin-series visibility overrides. Keyed by series id.
  * Absent key falls back to the series' `defaultVisible`.
  */
-plugin_series: { [key in string]?: boolean }, };
+plugin_series: { [key in string]: boolean }, };

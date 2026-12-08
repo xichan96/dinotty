@@ -6,8 +6,8 @@ export type PluginPrefsConfig = { hidden_toolbar: Array<string>, hidden_overlays
  * Absent key = "tab". Plain string values tolerate junk instead of failing
  * the settings PUT; the frontend normalizes on read.
  */
-open_modes: { [key in string]?: string }, 
+open_modes: { [key in string]: string }, 
 /**
  * Per-plugin floating-window opacity (0.3–1.0). Absent key = fully opaque.
  */
-float_opacity: { [key in string]?: number }, };
+float_opacity: { [key in string]: number }, };

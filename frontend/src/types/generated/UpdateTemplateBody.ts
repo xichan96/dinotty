@@ -5,4 +5,4 @@ import type { PaneOverride } from "./PaneOverride";
  * `PUT /api/templates/{id}` body. All fields optional; absent fields keep
  * the existing template value.
  */
-export type UpdateTemplateBody = { name?: string, source_tab_id?: string, pane_overrides?: { [key in string]?: PaneOverride }, };
+export type UpdateTemplateBody = { name?: string, source_tab_id?: string, pane_overrides?: { [key in string]: PaneOverride }, };

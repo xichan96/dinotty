@@ -3,4 +3,4 @@
 /**
  * An agent token with capabilities and scopes.
  */
-export type AgentToken = { id: string, name: string, token_hash: string, token_prefix: string, capabilities: Array<string>, scopes: { [key in string]?: Array<string> }, created_at: number, expires_at: number | null, last_used_at: number | null, description: string, };
+export type AgentToken = { id: string, name: string, token_hash: string, token_prefix: string, capabilities: Array<string>, scopes: { [key in string]: Array<string> }, created_at: number, expires_at: number | null, last_used_at: number | null, description: string, };

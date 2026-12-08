@@ -13,4 +13,4 @@ source_tab_id: string,
 /**
  * Per-pane overrides keyed by the source tab's paneId.
  */
-pane_overrides?: { [key in string]?: PaneOverride }, };
+pane_overrides?: { [key in string]: PaneOverride }, };

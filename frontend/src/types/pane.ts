@@ -1,45 +1,41 @@
 import { randomId } from '../utils/id'
 import { initializePaneMru } from './paneMru'
 
+import type { LeafPane as WireLeafPane, SplitPane as WireSplitPane } from './generated'
+
 /** Pane kind. Missing/`terminal` -> PTY-backed; others have no PTY. */
 export type PaneKind = 'terminal' | 'plugin' | 'files' | 'web'
 
-/** 叶子节点：一个终端 Pane */
-export interface LeafPane {
+/**
+ * The leaf as the UI works with it: the generated wire shape with the kind
+ * narrowed to the four values the renderer knows. Everything else — title,
+ * ratio, zoomed, the kind-specific fields, sourcePaneId — comes from Rust.
+ */
+export type LeafPane = Omit<WireLeafPane, 'kind'> & {
   type: 'leaf'
   /** Defaults to `terminal` when absent (legacy layouts). */
-  kind?: PaneKind
-  paneId: string
-  title: string
-  shell_type?: string // "ssh" for SSH tabs, shell name for local tabs
-  ratio: number
-  zoomed: boolean
-  /** Required for kind=plugin. */
-  pluginId?: string
-  /** Required for kind=files. Absolute or workspace-relative path. */
-  path?: string
-  /** Required for kind=web. Full URL or :port/path. */
-  url?: string
-  /** Terminal paneId that owns this non-terminal leaf. Used for workspace API
-   *  calls (list/cwd/git-status) which need the PTY session. Set by backend
-   *  on creation; undefined for terminal leaves (they ARE the session). */
-  sourcePaneId?: string
+  kind?: PaneKind | string
 }
 
-/** 分割容器：水平或垂直排列子节点 */
-export interface SplitPane {
+/**
+ * The split as the UI works with it: the renderer needs a stable `id` for the
+ * Vue key, so it is required here even though the wire type allows legacy
+ * splits without one (`ensureSplitId` supplies it on read).
+ */
+export type SplitPane = Omit<WireSplitPane, 'id' | 'children'> & {
   type: 'split'
-  id: string // Stable identifier for Vue key (survives reorder)
-  direction: 'horizontal' | 'vertical'
+  /** Stable identifier for Vue key (survives reorder). */
+  id: string
+  /** The client tree, not the wire's raw children. */
   children: PaneLayout[]
-  ratios: number[]
 }
 
 export type PaneLayout = LeafPane | SplitPane
 
 /** Returns the pane kind, defaulting to `'terminal'` when absent. */
 export function paneKind(leaf: LeafPane): PaneKind {
-  return leaf.kind ?? 'terminal'
+  const kind = leaf.kind
+  return kind === 'plugin' || kind === 'files' || kind === 'web' ? kind : 'terminal'
 }
 
 /** Drop position for iTerm2-style 4-zone drag-and-drop + editor center drop */

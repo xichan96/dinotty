@@ -406,6 +406,7 @@ import { useMarketplace, type MarketPlugin } from '../../composables/useMarketpl
 import { hasHostPluginView } from '../../utils/hostPluginViews'
 import { uiConfirm } from '../../composables/useConfirm'
 import { usePluginInstall } from '../../composables/usePluginInstall'
+import { usePluginPrefs } from '../../composables/usePluginPrefs'
 import { settings, saveSettings } from '../../composables/useSettings'
 import { isTauri, tauriInvoke } from '../../composables/useTransport'
 import ConfirmModal from '../ui/ConfirmModal.vue'
@@ -531,93 +532,19 @@ const filteredSettingsPlugins = computed(() => {
     .filter((p) => matchesQuery(installedQuery.value, [p.name, p.id, p.description]))
 })
 
-function hiddenToolbarIncludes(id: string): boolean {
-  return (settings.plugin_prefs?.hidden_toolbar ?? []).includes(id)
-}
-
-async function toggleToolbarVisible(id: string, visible: boolean) {
-  const current = settings.plugin_prefs?.hidden_toolbar ?? []
-  const next = visible ? current.filter((x) => x !== id) : [...current, id]
-  settings.plugin_prefs = {
-    ...(settings.plugin_prefs ?? {
-      hidden_toolbar: [],
-      hidden_overlays: [],
-      show_incompatible: false,
-    }),
-    hidden_toolbar: next,
-  }
-  await saveSettings()
-}
-
-function openModeOf(pluginId: string): 'tab' | 'floating' | 'pane' {
-  const stored = settings.plugin_prefs?.open_modes?.[pluginId]
-  return stored === 'floating' || stored === 'pane' ? stored : 'tab'
-}
-
-function onOpenModeChange(pluginId: string, value: string): void {
-  const mode: 'tab' | 'floating' | 'pane' = value === 'floating' || value === 'pane' ? value : 'tab'
-  settings.plugin_prefs = {
-    ...(settings.plugin_prefs ?? {
-      hidden_toolbar: [],
-      hidden_overlays: [],
-      show_incompatible: false,
-    }),
-    open_modes: { ...settings.plugin_prefs?.open_modes, [pluginId]: mode },
-  }
-  void saveSettings()
-}
-
-const FLOAT_OPACITY_MIN = 0.3
-const FLOAT_OPACITY_MAX = 1
-
-function floatOpacityOf(pluginId: string): number {
-  const raw = settings.plugin_prefs?.float_opacity?.[pluginId]
-  if (typeof raw !== 'number' || !Number.isFinite(raw)) return FLOAT_OPACITY_MAX
-  return Math.min(FLOAT_OPACITY_MAX, Math.max(FLOAT_OPACITY_MIN, raw))
-}
-
-function floatOpacityPercent(pluginId: string): number {
-  return Math.round(floatOpacityOf(pluginId) * 100)
-}
-
-/** Apply live while dragging; the value is persisted on the range `change` event. */
-function onFloatOpacityInput(pluginId: string, raw: string): void {
-  const value = Number(raw)
-  if (!Number.isFinite(value)) return
-  const prefs = settings.plugin_prefs ?? {
-    hidden_toolbar: [],
-    hidden_overlays: [],
-    show_incompatible: false,
-    open_modes: {},
-    float_opacity: {},
-  }
-  settings.plugin_prefs = {
-    ...prefs,
-    float_opacity: {
-      ...(prefs.float_opacity ?? {}),
-      [pluginId]: Math.min(FLOAT_OPACITY_MAX, Math.max(FLOAT_OPACITY_MIN, value)),
-    },
-  }
-}
-
-function onFloatOpacityCommit(): void {
-  void saveSettings()
-}
-
-function hiddenOverlayIncludes(id: string): boolean {
-  return (settings.plugin_prefs?.hidden_overlays ?? []).includes(id)
-}
-
-/** 'overlay-demo:fab' -> 'Fab' */
-function overlayName(id: string): string {
-  const short = id.split(':').pop() ?? id
-  return short.charAt(0).toUpperCase() + short.slice(1)
-}
-
-function onToggleOverlay(id: string, visible: boolean) {
-  overlayStore.setUserVisible(id, visible)
-  void saveSettings()
-}
+const {
+  hiddenToolbarIncludes,
+  toggleToolbarVisible,
+  openModeOf,
+  onOpenModeChange,
+  floatOpacityOf,
+  floatOpacityPercent,
+  onFloatOpacityInput,
+  onFloatOpacityCommit,
+  hiddenOverlayIncludes,
+  overlayName,
+  onToggleOverlay,
+} = usePluginPrefs()
 
 function setStatus(msg: string, ok: boolean) {
   statusMsg.value = msg

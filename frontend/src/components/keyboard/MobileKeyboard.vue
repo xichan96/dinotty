@@ -347,7 +347,7 @@ import {
   KeyboardOff,
 } from 'lucide-vue-next'
 import { useSelectedPath } from '@/composables/useFileNavigation'
-import { shellEscapePath, trailingPathDeleteLen } from '@/utils/shell'
+import { shellEscapePath, textDeletionRange } from '@/utils/shell'
 import { isTauri } from '@/composables/useTransport'
 import { formatMB, useUpload, type UploadProgress } from '@/composables/useUpload'
 import type { UploadResponse } from '@/types/uploads'
@@ -797,26 +797,9 @@ function deleteSelectedOrLogicalLine() {
   const el = textInputRef.value
   const start = el?.selectionStart ?? value.length
   const end = el?.selectionEnd ?? start
-  if (start !== end) {
-    replaceTextInputRange(start, end, '')
-    return
-  }
-
-  const caret = start
-  const before = value.slice(0, caret)
-  const pathLen = trailingPathDeleteLen(before)
-  if (pathLen > 0) {
-    replaceTextInputRange(caret - pathLen, caret, '')
-    return
-  }
-
-  const lineStart = value.lastIndexOf('\n', caret - 1) + 1
+  const range = textDeletionRange(value, start, end)
   // Visual-line delete was considered and deferred; this toolbar uses logical lines.
-  if (lineStart < caret) {
-    replaceTextInputRange(lineStart, caret, '')
-  } else if (caret > 0) {
-    replaceTextInputRange(caret - 1, caret, '')
-  }
+  if (range.start !== range.end) replaceTextInputRange(range.start, range.end, '')
 }
 
 let updateHeightRaf = 0

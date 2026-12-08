@@ -655,6 +655,16 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 
 新增 `tests/openapi_parity.rs`：从 17 个共享 builder 与两个组合根的 `.route(...)` 提取路径/方法（去掉 `#[cfg(test)]`、解析同文件 `const` 路径、把 `:id`/`*rest` 归一为 `{id}`/`{rest}`），与 spec 做**双向集合相等**断言——路由新增必须补 spec，spec 残留会被测出来。文档仍按“会话域完整 schema + 其余域路径/方法清单”组织；清单条目带 200/4XX 响应占位，参数按路径模板生成。`npx @redocly/cli lint` 校验通过（0 warning）。
 
+### 2026-12-08 · C2 第 6 步：删除前端布局归一化兜底
+
+先确认了两个权威边界都已在写入/读取时规范化：服务端 `PaneLayout::from_raw` 会填 split id 并把 `left/right/top/bottom` 归一为 axis，restore 重新序列化的是已解析的树；localStorage 则是此前唯一没被覆盖的输入。
+
+- 新增 `composables/tabsStorage.ts`：持久化 payload 带 `version`；读到旧版本（或尚未命名空间的全局 key）时，把整棵布局树归一（方向 + 缺失的 split id）后按当前版本写回，并删除已迁移的全局 key。之后读路径直接返回存储内容，不再逐次兜底。`useTabPersistence` 与 `useSyncWebSocket` 的保存/读取都走这个模块。
+- `pane.ts` 删除 `normalizeDirection` / `normalizeSplitTree` / `ensureSplitId`；`ensureSplitRoot` 只负责把叶子包成根 split，split 原样返回。
+- 回归测试：`tabsStorage.test.ts` 覆盖嵌套的 legacy 方向（top→vertical、right→horizontal）、缺失 id 的补全与二次读取稳定性、全局 key 迁移并删除、v2 payload 不重写、损坏数据、保存版本；`paneParseLayout`、`migratePreview`、`paneMru` 现有用例全绿。
+
+前端全量：312 文件（311 passed、1 skipped）、2905 条通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

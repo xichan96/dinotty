@@ -198,6 +198,34 @@ fn remove_tab_cleans_up() {
 }
 
 #[test]
+fn reorder_tabs_drops_unknown_ids_and_appends_missing_tabs() {
+    let manager = SessionManager::new();
+    for tab in ["t1", "t2", "t3"] {
+        manager.insert_tab(
+            tab.into(),
+            serde_json::json!({"layout": leaf("p"), "active_pane_id": "p"}),
+        );
+    }
+
+    // An unknown id is dropped; a known tab left out keeps its relative
+    // position, appended after the listed ones. A repeated id appears once.
+    assert_eq!(
+        manager.reorder_tabs(&["t2".into(), "ghost".into()]),
+        Some(vec!["t2".to_string(), "t1".to_string(), "t3".to_string()])
+    );
+    assert_eq!(
+        manager.reorder_tabs(&["t3".into(), "t3".into(), "t1".into()]),
+        Some(vec!["t3".to_string(), "t1".to_string(), "t2".to_string()])
+    );
+
+    // A no-op order (the current one, an empty list, or only unknown ids)
+    // returns None so the caller can skip the broadcast.
+    assert_eq!(manager.reorder_tabs(&["t3".into(), "t1".into(), "t2".into()]), None);
+    assert_eq!(manager.reorder_tabs(&[]), None);
+    assert_eq!(manager.reorder_tabs(&["ghost".into()]), None);
+}
+
+#[test]
 fn remove_nonexistent_tab_no_panic() {
     let manager = SessionManager::new();
     manager.remove_tab("nonexistent"); // should not panic

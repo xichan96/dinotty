@@ -105,10 +105,7 @@ pub async fn list_sessions(
     }
 
     let mut sessions: Vec<OpenApiSessionInfo> = Vec::new();
-    for entry in &manager.sessions {
-        let pane_id = entry.key().clone();
-        let session = entry.value();
-
+    for (pane_id, session) in manager.session_entries() {
         let (cols, rows) = *session.size.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let status =
             match &*session.status.lock().unwrap_or_else(std::sync::PoisonError::into_inner) {
@@ -309,7 +306,7 @@ mod tests {
         for pane_id in ["pane-1", "pane-2", "loose"] {
             manager
                 .sessions
-                .insert(pane_id.to_owned(), crate::session::test_support::stub_session());
+                .insert_for_test(pane_id.to_owned(), crate::session::test_support::stub_session());
         }
 
         let body = list(manager).await;

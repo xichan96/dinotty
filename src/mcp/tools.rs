@@ -259,7 +259,7 @@ impl McpTools {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .clone()
-                .or_else(|| self.manager.sessions.iter().next().map(|e| e.key().clone()))
+                .or_else(|| self.manager.sessions.ids().into_iter().next())
                 .ok_or("No active terminal session")?,
         };
 
@@ -374,12 +374,10 @@ impl McpTools {
     fn tool_terminal_list(&self, token_info: &TokenInfo) -> Result<String, String> {
         let sessions: Vec<Value> = self
             .manager
-            .sessions
-            .iter()
-            .filter(|e| token_info.check_scope("terminal:read", e.key()))
-            .map(|e| {
-                let pane_id = e.key();
-                let session = e.value();
+            .session_entries()
+            .into_iter()
+            .filter(|(pane_id, _)| token_info.check_scope("terminal:read", pane_id))
+            .map(|(pane_id, session)| {
                 let (cols, rows) =
                     *session.size.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 let cwd =
@@ -617,7 +615,7 @@ fn resolve_pane(requested: &str, manager: &Arc<SessionManager>) -> Result<String
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
             .filter(|id| manager.sessions.contains_key(id))
-            .or_else(|| manager.sessions.iter().next().map(|e| e.key().clone()))
+            .or_else(|| manager.sessions.ids().into_iter().next())
             .ok_or_else(|| "No active session".into())
     } else if manager.sessions.contains_key(requested) {
         Ok(requested.into())

@@ -71,11 +71,9 @@ impl McpResources {
         if uri == "terminal://sessions" {
             let sessions: Vec<Value> = self
                 .manager
-                .sessions
-                .iter()
-                .map(|e| {
-                    let pane_id = e.key();
-                    let session = e.value();
+                .session_entries()
+                .into_iter()
+                .map(|(pane_id, session)| {
                     let (cols, rows) =
                         *session.size.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                     serde_json::json!({

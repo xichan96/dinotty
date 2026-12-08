@@ -438,7 +438,7 @@ pub(crate) use lock_order::lifecycle_is_held;
 use lock_order::LifecycleMutex;
 
 pub struct SessionManager {
-    pub sessions: DashMap<String, Arc<Session>>,
+    pub sessions: super::SessionRegistry,
     /// Fan-out to the sync sockets, plus the event-bus mirror of tab events.
     pub sync: SyncFanout,
     pub active_pane_id: Arc<Mutex<Option<String>>>,
@@ -481,22 +481,20 @@ impl SessionReservation {
     pub(crate) fn publish(mut self, session: Arc<Session>) -> bool {
         let published = {
             let _lifecycle = self.manager.lifecycle.lock();
-            match self.manager.sessions.entry(self.pane_id.clone()) {
-                dashmap::mapref::entry::Entry::Vacant(entry) => {
-                    entry.insert(session);
-                    self.manager
-                        .unowned_since
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .remove(&self.pane_id);
-                    self.manager
-                        .session_reservations
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .remove(&self.pane_id);
-                    true
-                }
-                dashmap::mapref::entry::Entry::Occupied(_) => false,
+            if self.manager.sessions.insert_vacant(self.pane_id.clone(), session) {
+                self.manager
+                    .unowned_since
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .remove(&self.pane_id);
+                self.manager
+                    .session_reservations
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .remove(&self.pane_id);
+                true
+            } else {
+                false
             }
         };
         if published {
@@ -530,7 +528,7 @@ impl SessionManager {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            sessions: DashMap::new(),
+            sessions: super::SessionRegistry::new(),
             sync: SyncFanout::new(EventBus::new()),
             active_pane_id: Arc::new(Mutex::new(None)),
             tabs: LayoutRegistry::default(),
@@ -827,15 +825,13 @@ impl SessionManager {
         {
             return false;
         }
-        let dashmap::mapref::entry::Entry::Vacant(entry) = self.sessions.entry(pane_id.to_string())
-        else {
+        if !self.sessions.insert_vacant(pane_id.to_string(), session) {
             return false;
-        };
+        }
         self.unowned_since
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(pane_id);
-        entry.insert(session);
         true
     }
 
@@ -861,6 +857,44 @@ impl SessionManager {
     pub fn session_for_attach(&self, pane_id: &str) -> Option<Arc<Session>> {
         let _lifecycle = self.lifecycle.lock();
         self.sessions.get(pane_id).map(|session| Arc::clone(session.value()))
+    }
+
+    /// Lock-free probe for a session handle.
+    ///
+    /// Unlike [`Self::session_for_attach`], this does not take `lifecycle`, so
+    /// the member can be removed right after the call. Use it for reads whose
+    /// worst case is a dropped request, not for publishing membership.
+    #[must_use]
+    pub fn session(&self, pane_id: &str) -> Option<Arc<Session>> {
+        self.sessions.get(pane_id).map(|session| session.arc())
+    }
+
+    #[must_use]
+    pub fn session_exists(&self, pane_id: &str) -> bool {
+        self.sessions.contains_key(pane_id)
+    }
+
+    #[must_use]
+    pub fn session_count(&self) -> usize {
+        self.sessions.len()
+    }
+
+    /// Snapshot of member ids, for callers that currently walk the map. No
+    /// ordering is guaranteed.
+    #[must_use]
+    pub fn session_ids(&self) -> Vec<String> {
+        self.sessions.ids()
+    }
+
+    #[must_use]
+    pub fn sessions_snapshot(&self) -> Vec<Arc<Session>> {
+        self.sessions.snapshot()
+    }
+
+    /// Snapshot of `(pane_id, session)` pairs.
+    #[must_use]
+    pub fn session_entries(&self) -> Vec<(String, Arc<Session>)> {
+        self.sessions.entries()
     }
 
     /// Revalidate that a cloned session is still the current member.
@@ -1174,12 +1208,7 @@ impl SessionManager {
         pane_id: &str,
         expected: Option<&Arc<Session>>,
     ) -> Option<ClosePlan> {
-        let current = self.sessions.get(pane_id)?;
-        if expected.is_some_and(|expected| !Arc::ptr_eq(current.value(), expected)) {
-            return None;
-        }
-        drop(current);
-        let (_, session) = self.sessions.remove(pane_id)?;
+        let session = self.sessions.remove_if(pane_id, expected)?;
         self.unowned_since
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -1431,7 +1460,7 @@ impl SessionManager {
     ) -> (ReapTickStats, Vec<(String, Arc<Session>, Instant)>) {
         let _lifecycle = self.lifecycle.lock();
         let referenced_pane_ids = self.referenced_pane_ids_locked();
-        let session_ids = self.sessions.iter().map(|entry| entry.key().clone()).collect::<Vec<_>>();
+        let session_ids = self.sessions.ids();
         let (stats, unowned) = reconcile_unowned_since(
             &session_ids,
             &referenced_pane_ids,

@@ -53,11 +53,11 @@ pub fn render(manager: &SessionManager) -> String {
     let mut out = String::with_capacity(1024);
 
     let sessions = manager.sessions.len();
-    let ssh = manager.sessions.iter().filter(|entry| entry.value().ssh_params.is_some()).count();
-    let terminal_clients: usize = manager
-        .sessions
+    let members = manager.sessions_snapshot();
+    let ssh = members.iter().filter(|session| session.ssh_params.is_some()).count();
+    let terminal_clients: usize = members
         .iter()
-        .map(|entry| entry.value().clients.lock().map_or(0, |clients| clients.len()))
+        .map(|session| session.clients.lock().map_or(0, |clients| clients.len()))
         .sum();
 
     let (sync_main, sync_detached) = manager.sync.clients.lock().map_or((0, 0), |clients| {

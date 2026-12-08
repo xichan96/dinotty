@@ -161,7 +161,7 @@ fn resolve_pane_id(requested: Option<&str>, manager: &SessionManager) -> Option<
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .clone()
                 .filter(|id| manager.sessions.contains_key(id))
-                .or_else(|| manager.sessions.iter().next().map(|e| e.key().clone()))
+                .or_else(|| manager.sessions.ids().into_iter().next())
         }
         Some(id) if manager.sessions.contains_key(id) => Some(id.to_string()),
         _ => None,

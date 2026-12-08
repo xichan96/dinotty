@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 fn make_server() -> McpServer {
     let manager = Arc::new(SessionManager::new());
-    manager.sessions.insert("pane-1".into(), stub_session());
-    manager.sessions.insert("pane-2".into(), stub_session());
+    manager.sessions.insert_for_test("pane-1".into(), stub_session());
+    manager.sessions.insert_for_test("pane-2".into(), stub_session());
     McpServer::new(
         manager,
         Arc::new(tokio::sync::RwLock::new(crate::settings::Settings::default())),
@@ -254,8 +254,8 @@ async fn tab_create_validation_rejects_bad_argv_and_cwd() {
 #[tokio::test]
 async fn pane_split_denied_out_of_scope_pane() {
     let manager = Arc::new(SessionManager::new());
-    manager.sessions.insert("pane-1".into(), stub_session());
-    manager.sessions.insert("pane-2".into(), stub_session());
+    manager.sessions.insert_for_test("pane-1".into(), stub_session());
+    manager.sessions.insert_for_test("pane-2".into(), stub_session());
     manager.insert_tab(
         "tab-1".into(),
         serde_json::json!({
@@ -312,7 +312,7 @@ async fn handle_request_gates_terminal_create() {
 
 fn viewer_server(root: &std::path::Path) -> (McpServer, Arc<SessionManager>) {
     let manager = Arc::new(SessionManager::new());
-    manager.sessions.insert(
+    manager.sessions.insert_for_test(
         "pane-1".into(),
         crate::session::test_support::stub_session_with_cwd(root.to_path_buf()),
     );

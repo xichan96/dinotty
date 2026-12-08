@@ -4,6 +4,7 @@ mod layout;
 pub mod ledger;
 mod manager;
 mod pane_layout;
+mod registry;
 mod restore;
 mod snapshot;
 mod tab_entry;
@@ -21,6 +22,7 @@ pub use pane_layout::{
     InsertSide, LayoutError, LeafPane, PaneKind, PaneLayout, SplitDirection, SplitPane,
     StoredTabLayout, WireLayout,
 };
+pub use registry::{SessionRef, SessionRegistry};
 pub use restore::restore_session;
 pub use snapshot::{SessionSnapshot, SessionSnapshotStore, TabSnapshot};
 pub use tab_entry::TabLayoutEntry;

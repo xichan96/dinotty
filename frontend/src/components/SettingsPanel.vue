@@ -81,17 +81,9 @@
 </template>
 
 <script setup lang="ts">
-import {
-  ref,
-  computed,
-  watch,
-  nextTick,
-  onMounted,
-  onBeforeUnmount,
-  defineAsyncComponent,
-} from 'vue'
+import { computed, toRef, defineAsyncComponent } from 'vue'
 import { useI18n } from '../composables/useI18n'
-import { useUiStore } from '../stores/uiStore'
+import { useSettingsTabs } from '../composables/useSettingsTabs'
 import {
   Settings as SettingsIcon,
   Palette,
@@ -119,73 +111,11 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const ui = useUiStore()
 
 function openPlugin(pluginId: string) {
   emit('close')
   emit('open-plugin', pluginId)
 }
-
-const activeTab = ref<
-  'general' | 'appearance' | 'keyboard' | 'monitor' | 'notification' | 'plugins' | 'about'
->('general')
-
-const tabsRef = ref<HTMLElement | null>(null)
-const tabsOverflow = ref(false)
-
-function updateTabsOverflow() {
-  const el = tabsRef.value
-  if (!el) return
-  tabsOverflow.value =
-    el.scrollWidth > el.clientWidth && el.scrollLeft + el.clientWidth < el.scrollWidth
-}
-
-function onTabKeydown(e: KeyboardEvent) {
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-  e.preventDefault()
-  const ids = tabs.value.map((tab) => tab.id)
-  const idx = ids.indexOf(activeTab.value)
-  const next = e.key === 'ArrowRight' ? (idx + 1) % ids.length : (idx - 1 + ids.length) % ids.length
-  activeTab.value = ids[next]
-  nextTick(() => {
-    document.getElementById(`settings-tab-${ids[next]}`)?.focus()
-    updateTabsOverflow()
-  })
-}
-
-function openAbout() {
-  activeTab.value = 'about'
-  emit('open-about')
-}
-
-// Plugin pages (e.g. builtin-keyboard info card) can jump straight to the
-// keyboard settings tab. The panel is always mounted, so it owns both the
-// tab selection and the open state.
-function onOpenSettingsKeyboard() {
-  activeTab.value = 'keyboard'
-  ui.settingsOpen = true
-}
-
-onMounted(() => {
-  window.addEventListener('dinotty:open-settings-keyboard', onOpenSettingsKeyboard)
-  window.addEventListener('resize', updateTabsOverflow)
-  nextTick(updateTabsOverflow)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('dinotty:open-settings-keyboard', onOpenSettingsKeyboard)
-  window.removeEventListener('resize', updateTabsOverflow)
-})
-
-// Theme apply / text notify / autosave / refetch-on-open live in
-// useSettingsSync (called from App.vue) so they keep working while this
-// panel is not mounted.
-watch(
-  () => props.open,
-  (v) => {
-    if (!v) return
-    nextTick(updateTabsOverflow)
-  }
-)
 
 const tabs = computed(() => [
   {
@@ -231,6 +161,13 @@ const tabs = computed(() => [
     icon: Info,
   },
 ])
+
+const { activeTab, tabsRef, tabsOverflow, updateTabsOverflow, onTabKeydown, openAbout } =
+  useSettingsTabs({
+    open: toRef(props, 'open'),
+    tabIds: () => tabs.value.map((tab) => tab.id),
+    onOpenAbout: () => emit('open-about'),
+  })
 
 const activeHeaderTitle = computed(
   () => tabs.value.find((tab) => tab.id === activeTab.value)?.header ?? t('settings.title')

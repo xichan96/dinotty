@@ -700,6 +700,14 @@ wire 与行为不变；两批各自独立 PR、每批前后跑全量 Rust 与 SS
 
 前端 316 文件（315 passed、1 skipped）、2926 条通过。
 
+### 2026-12-09 · E1④：PluginsTab / SettingsPanel / MobileKeyboard 各拆一块
+
+- `PluginsTab.vue`（1386 → 1313）：每插件偏好（工具栏可见性、打开模式、浮动透明度、overlay 可见性）移进 `usePluginPrefs`，含默认 prefs、clamp 与持久化；新增 `usePluginPrefs.test.ts`。
+- `SettingsPanel.vue`（1205 → 1142）：tab 选择/键盘左右切换/overflow 测量/`dinotty:open-settings-keyboard` 事件移进 `useSettingsTabs`；新增 `useSettingsTabs.test.ts`（循环、wrap、事件、overflow）。
+- `MobileKeyboard.vue`（1082 → 1065）：删除按钮的选区/路径/逻辑行删除范围提取为 `utils/shell.textDeletionRange`；新增 `shellTextDeletion.test.ts`。
+
+前端 319 文件（318 passed、1 skipped）、2943 条通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

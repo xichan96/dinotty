@@ -19,7 +19,7 @@ name: string, version?: string,
 /**
  * The app version the pack was written against, same key the manifest uses.
  */
-min_app_version?: string, 
+minAppVersion?: string, 
 /**
  * Where the pack file lives.
  */

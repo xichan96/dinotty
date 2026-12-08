@@ -1,13 +1,21 @@
-# Hand-written OpenAPI 3.1 description of Dinotty's public session API.
+# Hand-written OpenAPI 3.1 description of Dinotty's public API.
 #
-# Scope (roadmap D3): the endpoints external programs use to read and drive a
-# terminal, which is the `src/openapi.rs` domain. It mirrors the Rust response
-# structs exported to TypeScript, not the whole route table; the remaining
-# domains are documented in docs/zh/api/ for now.
+# Scope (roadmap D3): every public route the server serves - `/api/**`, `/ws*`,
+# `/mcp/**`, and the health/metrics probes. `tests/openapi_parity.rs` enforces
+# exact set equality with the route tables in the shared builders and both
+# hosts, so a new route cannot be added without an entry here and a removed
+# route cannot leave a stale entry.
+#
+# The session domain (src/openapi.rs) carries full request/response schemas.
+# Inventory entries for the other domains are path/method coverage only; their
+# request/response details still live in docs/zh/api/ until they are filled in.
 openapi: 3.1.0
 info:
   title: Dinotty session API
   version: 0.32.5
+  license:
+    name: MIT
+    identifier: MIT
   description: |
     Read the screen and scrollback of a pane, type into it and resize it.
     Disabled unless `open_api.enabled` is on in Settings.
@@ -109,6 +117,1509 @@ paths:
               schema: { $ref: "#/components/schemas/OkResponse" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/auth:
+    post:
+      operationId: post_api_auth
+      summary: "POST /api/auth"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/auth/check:
+    get:
+      operationId: get_api_auth_check
+      summary: "GET /api/auth/check"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/auth/logout:
+    post:
+      operationId: post_api_auth_logout
+      summary: "POST /api/auth/logout"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/auth/request-code:
+    post:
+      operationId: post_api_auth_request_code
+      summary: "POST /api/auth/request-code"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/auth/sessions:
+    delete:
+      operationId: delete_api_auth_sessions
+      summary: "DELETE /api/auth/sessions"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    get:
+      operationId: get_api_auth_sessions
+      summary: "GET /api/auth/sessions"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/auth/sessions/{id}:
+    delete:
+      operationId: delete_api_auth_sessions_id
+      summary: "DELETE /api/auth/sessions/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/auto-token:
+    get:
+      operationId: get_api_auto_token
+      summary: "GET /api/auto-token"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/clipboard:
+    get:
+      operationId: get_api_clipboard
+      summary: "GET /api/clipboard"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/events/emit:
+    post:
+      operationId: post_api_events_emit
+      summary: "POST /api/events/emit"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/history:
+    delete:
+      operationId: delete_api_history
+      summary: "DELETE /api/history"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    get:
+      operationId: get_api_history
+      summary: "GET /api/history"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/info:
+    get:
+      operationId: get_api_info
+      summary: "GET /api/info"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/input:
+    post:
+      operationId: post_api_input
+      summary: "POST /api/input"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/list-dirs:
+    get:
+      operationId: get_api_list_dirs
+      summary: "GET /api/list-dirs"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/locales:
+    get:
+      operationId: get_api_locales
+      summary: "GET /api/locales"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    post:
+      operationId: post_api_locales
+      summary: "POST /api/locales"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/locales/fetch:
+    post:
+      operationId: post_api_locales_fetch
+      summary: "POST /api/locales/fetch"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/locales/registry:
+    get:
+      operationId: get_api_locales_registry
+      summary: "GET /api/locales/registry"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/locales/{tag}:
+    delete:
+      operationId: delete_api_locales_tag
+      summary: "DELETE /api/locales/{tag}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: tag
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/log:
+    get:
+      operationId: get_api_log
+      summary: "GET /api/log"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/log/client:
+    post:
+      operationId: post_api_log_client
+      summary: "POST /api/log/client"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/notify:
+    post:
+      operationId: post_api_notify
+      summary: "POST /api/notify"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins:
+    get:
+      operationId: get_api_plugins
+      summary: "GET /api/plugins"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/dev-link:
+    post:
+      operationId: post_api_plugins_dev_link
+      summary: "POST /api/plugins/dev-link"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/events/has-subscriber:
+    get:
+      operationId: get_api_plugins_events_has_subscriber
+      summary: "GET /api/plugins/events/has-subscriber"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/install:
+    post:
+      operationId: post_api_plugins_install
+      summary: "POST /api/plugins/install"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/install-dir:
+    post:
+      operationId: post_api_plugins_install_dir
+      summary: "POST /api/plugins/install-dir"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/install-git:
+    post:
+      operationId: post_api_plugins_install_git
+      summary: "POST /api/plugins/install-git"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/market:
+    get:
+      operationId: get_api_plugins_market
+      summary: "GET /api/plugins/market"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/market/{id}/readme:
+    get:
+      operationId: get_api_plugins_market_id_readme
+      summary: "GET /api/plugins/market/{id}/readme"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}:
+    delete:
+      operationId: delete_api_plugins_id
+      summary: "DELETE /api/plugins/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    get:
+      operationId: get_api_plugins_id
+      summary: "GET /api/plugins/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/crypto/hash:
+    post:
+      operationId: post_api_plugins_id_crypto_hash
+      summary: "POST /api/plugins/{id}/crypto/hash"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/crypto/hmac:
+    post:
+      operationId: post_api_plugins_id_crypto_hmac
+      summary: "POST /api/plugins/{id}/crypto/hmac"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/events/subscribe:
+    post:
+      operationId: post_api_plugins_id_events_subscribe
+      summary: "POST /api/plugins/{id}/events/subscribe"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/events/unsubscribe:
+    post:
+      operationId: post_api_plugins_id_events_unsubscribe
+      summary: "POST /api/plugins/{id}/events/unsubscribe"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/exec:
+    post:
+      operationId: post_api_plugins_id_exec
+      summary: "POST /api/plugins/{id}/exec"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/process:
+    delete:
+      operationId: delete_api_plugins_id_process
+      summary: "DELETE /api/plugins/{id}/process"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    get:
+      operationId: get_api_plugins_id_process
+      summary: "GET /api/plugins/{id}/process"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/process/start:
+    post:
+      operationId: post_api_plugins_id_process_start
+      summary: "POST /api/plugins/{id}/process/start"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/process/{pid}:
+    delete:
+      operationId: delete_api_plugins_id_process_pid
+      summary: "DELETE /api/plugins/{id}/process/{pid}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: pid
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/spawn:
+    get:
+      operationId: get_api_plugins_id_spawn
+      summary: "GET /api/plugins/{id}/spawn"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/storage:
+    get:
+      operationId: get_api_plugins_id_storage
+      summary: "GET /api/plugins/{id}/storage"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/storage/{key}:
+    delete:
+      operationId: delete_api_plugins_id_storage_key
+      summary: "DELETE /api/plugins/{id}/storage/{key}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    get:
+      operationId: get_api_plugins_id_storage_key
+      summary: "GET /api/plugins/{id}/storage/{key}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    put:
+      operationId: put_api_plugins_id_storage_key
+      summary: "PUT /api/plugins/{id}/storage/{key}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/update:
+    post:
+      operationId: post_api_plugins_id_update
+      summary: "POST /api/plugins/{id}/update"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/workspace/delete:
+    delete:
+      operationId: delete_api_plugins_id_workspace_delete
+      summary: "DELETE /api/plugins/{id}/workspace/delete"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/workspace/file:
+    put:
+      operationId: put_api_plugins_id_workspace_file
+      summary: "PUT /api/plugins/{id}/workspace/file"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/workspace/mkdir:
+    post:
+      operationId: post_api_plugins_id_workspace_mkdir
+      summary: "POST /api/plugins/{id}/workspace/mkdir"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/workspace/move:
+    post:
+      operationId: post_api_plugins_id_workspace_move
+      summary: "POST /api/plugins/{id}/workspace/move"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/workspace/readDir:
+    get:
+      operationId: get_api_plugins_id_workspace_readdir
+      summary: "GET /api/plugins/{id}/workspace/readDir"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/workspace/readFile:
+    get:
+      operationId: get_api_plugins_id_workspace_readfile
+      summary: "GET /api/plugins/{id}/workspace/readFile"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/workspace/rename:
+    post:
+      operationId: post_api_plugins_id_workspace_rename
+      summary: "POST /api/plugins/{id}/workspace/rename"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/workspace/stat:
+    get:
+      operationId: get_api_plugins_id_workspace_stat
+      summary: "GET /api/plugins/{id}/workspace/stat"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/plugins/{id}/{path}:
+    get:
+      operationId: get_api_plugins_id_path
+      summary: "GET /api/plugins/{id}/{path}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: path
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/remote-servers:
+    get:
+      operationId: get_api_remote_servers
+      summary: "GET /api/remote-servers"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    put:
+      operationId: put_api_remote_servers
+      summary: "PUT /api/remote-servers"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/remote-servers/probe:
+    post:
+      operationId: post_api_remote_servers_probe
+      summary: "POST /api/remote-servers/probe"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/sessions/{pane_id}/read:
+    get:
+      operationId: get_api_sessions_pane_id_read
+      summary: "GET /api/sessions/{pane_id}/read"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: pane_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/sessions/{pane_id}/run:
+    post:
+      operationId: post_api_sessions_pane_id_run
+      summary: "POST /api/sessions/{pane_id}/run"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: pane_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/sessions/{pane_id}/send:
+    post:
+      operationId: post_api_sessions_pane_id_send
+      summary: "POST /api/sessions/{pane_id}/send"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: pane_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/sessions/{pane_id}/viewer:
+    post:
+      operationId: post_api_sessions_pane_id_viewer
+      summary: "POST /api/sessions/{pane_id}/viewer"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: pane_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/settings:
+    get:
+      operationId: get_api_settings
+      summary: "GET /api/settings"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    put:
+      operationId: put_api_settings
+      summary: "PUT /api/settings"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/settings/background:
+    get:
+      operationId: get_api_settings_background
+      summary: "GET /api/settings/background"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    post:
+      operationId: post_api_settings_background
+      summary: "POST /api/settings/background"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/shells:
+    get:
+      operationId: get_api_shells
+      summary: "GET /api/shells"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs:
+    get:
+      operationId: get_api_tabs
+      summary: "GET /api/tabs"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    post:
+      operationId: post_api_tabs
+      summary: "POST /api/tabs"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/extract:
+    post:
+      operationId: post_api_tabs_extract
+      summary: "POST /api/tabs/extract"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/plugin:
+    post:
+      operationId: post_api_tabs_plugin
+      summary: "POST /api/tabs/plugin"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/ssh:
+    post:
+      operationId: post_api_tabs_ssh
+      summary: "POST /api/tabs/ssh"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/ssh/quick:
+    post:
+      operationId: post_api_tabs_ssh_quick
+      summary: "POST /api/tabs/ssh/quick"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/{tab_id}:
+    delete:
+      operationId: delete_api_tabs_tab_id
+      summary: "DELETE /api/tabs/{tab_id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: tab_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/{tab_id}/layout:
+    put:
+      operationId: put_api_tabs_tab_id_layout
+      summary: "PUT /api/tabs/{tab_id}/layout"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: tab_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/{tab_id}/pane:
+    post:
+      operationId: post_api_tabs_tab_id_pane
+      summary: "POST /api/tabs/{tab_id}/pane"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: tab_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/{tab_id}/pane/files:
+    post:
+      operationId: post_api_tabs_tab_id_pane_files
+      summary: "POST /api/tabs/{tab_id}/pane/files"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: tab_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/{tab_id}/pane/move:
+    post:
+      operationId: post_api_tabs_tab_id_pane_move
+      summary: "POST /api/tabs/{tab_id}/pane/move"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: tab_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/{tab_id}/pane/plugin:
+    post:
+      operationId: post_api_tabs_tab_id_pane_plugin
+      summary: "POST /api/tabs/{tab_id}/pane/plugin"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: tab_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/{tab_id}/pane/web:
+    post:
+      operationId: post_api_tabs_tab_id_pane_web
+      summary: "POST /api/tabs/{tab_id}/pane/web"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: tab_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/{tab_id}/pane/{pane_id}:
+    delete:
+      operationId: delete_api_tabs_tab_id_pane_pane_id
+      summary: "DELETE /api/tabs/{tab_id}/pane/{pane_id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: tab_id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: pane_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/{tab_id}/pane/{pane_id}/activate:
+    put:
+      operationId: put_api_tabs_tab_id_pane_pane_id_activate
+      summary: "PUT /api/tabs/{tab_id}/pane/{pane_id}/activate"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: tab_id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: pane_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/{tab_id}/rename:
+    post:
+      operationId: post_api_tabs_tab_id_rename
+      summary: "POST /api/tabs/{tab_id}/rename"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: tab_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tabs/{tab_id}/workspace:
+    put:
+      operationId: put_api_tabs_tab_id_workspace
+      summary: "PUT /api/tabs/{tab_id}/workspace"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: tab_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/templates:
+    get:
+      operationId: get_api_templates
+      summary: "GET /api/templates"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    post:
+      operationId: post_api_templates
+      summary: "POST /api/templates"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/templates/apply:
+    post:
+      operationId: post_api_templates_apply
+      summary: "POST /api/templates/apply"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/templates/{id}:
+    delete:
+      operationId: delete_api_templates_id
+      summary: "DELETE /api/templates/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    get:
+      operationId: get_api_templates_id
+      summary: "GET /api/templates/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    put:
+      operationId: put_api_templates_id
+      summary: "PUT /api/templates/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/themes:
+    get:
+      operationId: get_api_themes
+      summary: "GET /api/themes"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    post:
+      operationId: post_api_themes
+      summary: "POST /api/themes"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/themes/install/{id}:
+    post:
+      operationId: post_api_themes_install_id
+      summary: "POST /api/themes/install/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/themes/registry:
+    get:
+      operationId: get_api_themes_registry
+      summary: "GET /api/themes/registry"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/themes/{id}:
+    delete:
+      operationId: delete_api_themes_id
+      summary: "DELETE /api/themes/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/token:
+    get:
+      operationId: get_api_token
+      summary: "GET /api/token"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    put:
+      operationId: put_api_token
+      summary: "PUT /api/token"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/token-configured:
+    get:
+      operationId: get_api_token_configured
+      summary: "GET /api/token-configured"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tokens:
+    get:
+      operationId: get_api_tokens
+      summary: "GET /api/tokens"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    post:
+      operationId: post_api_tokens
+      summary: "POST /api/tokens"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/tokens/{id}:
+    delete:
+      operationId: delete_api_tokens_id
+      summary: "DELETE /api/tokens/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    get:
+      operationId: get_api_tokens_id
+      summary: "GET /api/tokens/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    put:
+      operationId: put_api_tokens_id
+      summary: "PUT /api/tokens/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/update-check:
+    get:
+      operationId: get_api_update_check
+      summary: "GET /api/update-check"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/uploads:
+    get:
+      operationId: get_api_uploads
+      summary: "GET /api/uploads"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    post:
+      operationId: post_api_uploads
+      summary: "POST /api/uploads"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/uploads/adopt:
+    post:
+      operationId: post_api_uploads_adopt
+      summary: "POST /api/uploads/adopt"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/uploads/clear:
+    post:
+      operationId: post_api_uploads_clear
+      summary: "POST /api/uploads/clear"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/uploads/default-dir:
+    get:
+      operationId: get_api_uploads_default_dir
+      summary: "GET /api/uploads/default-dir"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/create:
+    post:
+      operationId: post_api_workspace_create
+      summary: "POST /api/workspace/create"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/cwd:
+    get:
+      operationId: get_api_workspace_cwd
+      summary: "GET /api/workspace/cwd"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/delete:
+    delete:
+      operationId: delete_api_workspace_delete
+      summary: "DELETE /api/workspace/delete"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/file:
+    put:
+      operationId: put_api_workspace_file
+      summary: "PUT /api/workspace/file"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/git-changes:
+    get:
+      operationId: get_api_workspace_git_changes
+      summary: "GET /api/workspace/git-changes"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/git-diff:
+    get:
+      operationId: get_api_workspace_git_diff
+      summary: "GET /api/workspace/git-diff"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/git-file-diff:
+    get:
+      operationId: get_api_workspace_git_file_diff
+      summary: "GET /api/workspace/git-file-diff"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/git-revert-lines:
+    post:
+      operationId: post_api_workspace_git_revert_lines
+      summary: "POST /api/workspace/git-revert-lines"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/git-stage-lines:
+    post:
+      operationId: post_api_workspace_git_stage_lines
+      summary: "POST /api/workspace/git-stage-lines"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/git-status:
+    get:
+      operationId: get_api_workspace_git_status
+      summary: "GET /api/workspace/git-status"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/list:
+    get:
+      operationId: get_api_workspace_list
+      summary: "GET /api/workspace/list"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/lsp/resolve:
+    get:
+      operationId: get_api_workspace_lsp_resolve
+      summary: "GET /api/workspace/lsp/resolve"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/lsp/ws:
+    get:
+      operationId: get_api_workspace_lsp_ws
+      summary: "GET /api/workspace/lsp/ws"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/meta:
+    get:
+      operationId: get_api_workspace_meta
+      summary: "GET /api/workspace/meta"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/move:
+    post:
+      operationId: post_api_workspace_move
+      summary: "POST /api/workspace/move"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/preview-token:
+    post:
+      operationId: post_api_workspace_preview_token
+      summary: "POST /api/workspace/preview-token"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/raw:
+    get:
+      operationId: get_api_workspace_raw
+      summary: "GET /api/workspace/raw"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/rename:
+    post:
+      operationId: post_api_workspace_rename
+      summary: "POST /api/workspace/rename"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/resolve:
+    get:
+      operationId: get_api_workspace_resolve
+      summary: "GET /api/workspace/resolve"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/resolve_abs:
+    get:
+      operationId: get_api_workspace_resolve_abs
+      summary: "GET /api/workspace/resolve_abs"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/reveal:
+    get:
+      operationId: get_api_workspace_reveal
+      summary: "GET /api/workspace/reveal"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/search:
+    post:
+      operationId: post_api_workspace_search
+      summary: "POST /api/workspace/search"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/syntax-check:
+    post:
+      operationId: post_api_workspace_syntax_check
+      summary: "POST /api/workspace/syntax-check"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspace/upload:
+    post:
+      operationId: post_api_workspace_upload
+      summary: "POST /api/workspace/upload"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspaces:
+    get:
+      operationId: get_api_workspaces
+      summary: "GET /api/workspaces"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    post:
+      operationId: post_api_workspaces
+      summary: "POST /api/workspaces"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspaces/active:
+    delete:
+      operationId: delete_api_workspaces_active
+      summary: "DELETE /api/workspaces/active"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspaces/reorder:
+    put:
+      operationId: put_api_workspaces_reorder
+      summary: "PUT /api/workspaces/reorder"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspaces/{id}:
+    delete:
+      operationId: delete_api_workspaces_id
+      summary: "DELETE /api/workspaces/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+    put:
+      operationId: put_api_workspaces_id
+      summary: "PUT /api/workspaces/{id}"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workspaces/{id}/activate:
+    put:
+      operationId: put_api_workspaces_id_activate
+      summary: "PUT /api/workspaces/{id}/activate"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /healthz:
+    get:
+      operationId: get_healthz
+      summary: "GET /healthz"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /mcp/message:
+    post:
+      operationId: post_mcp_message
+      summary: "POST /mcp/message"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /mcp/sse:
+    get:
+      operationId: get_mcp_sse
+      summary: "GET /mcp/sse"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /metrics:
+    get:
+      operationId: get_metrics
+      summary: "GET /metrics"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /readyz:
+    get:
+      operationId: get_readyz
+      summary: "GET /readyz"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /ws:
+    get:
+      operationId: get_ws
+      summary: "GET /ws"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /ws/events:
+    get:
+      operationId: get_ws_events
+      summary: "GET /ws/events"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /ws/plugins/{id}/workspace/watch:
+    get:
+      operationId: get_ws_plugins_id_workspace_watch
+      summary: "GET /ws/plugins/{id}/workspace/watch"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /ws/sync:
+    get:
+      operationId: get_ws_sync
+      summary: "GET /ws/sync"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /ws/watch:
+    get:
+      operationId: get_ws_watch
+      summary: "GET /ws/watch"
+      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+
 components:
   securitySchemes:
     bearerAuth:

@@ -1,6 +1,6 @@
 # Open API（终端会话读写）
 
-> 机器可读规范：[`openapi.yaml`](../openapi.yaml)（目前覆盖本文的 HTTP 接口；与 Rust 导出的响应类型保持一致）。
+> 机器可读规范：[`openapi.yaml`](../openapi.yaml)（覆盖全部公开路由，路径/方法集合由 `tests/openapi_parity.rs` 与路由表强制一致；本文对应的会话域带完整响应 schema）。
 
 
 Open API 是一组 HTTP / WebSocket 接口，让外部程序直接读取终端屏幕、scrollback，向指定 Pane 写入输入，调整 Pane 尺寸，以及同步执行命令、订阅事件。它不创建或销毁 Tab / Pane，那是 [Tabs & Panes API](./tabs-panes-api.md) 的职责。

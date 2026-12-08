@@ -649,6 +649,12 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 - **Windows CI**：`Windows tests (self-hosted)` 的 job 名与 required check 行为不变；新增第一步 `git diff` 路径门（`src/**`、`src-tauri/**`、`cli/**`、`tests/**`、`Cargo.toml`、`Cargo.lock`、`rust-toolchain*`、`scripts/**`、该 workflow 自身）。未触及时跳过 toolchain/安装/build/clippy/生成物/测试，job 仍成功秒过；触及才跑全量。取不到 base SHA 时 fail-safe 跑全量。删除与 Linux 重复的 `vue-tsc --noEmit` 与 `pnpm test`，保留 `pnpm install` 与 `pnpm run build`（Rust 测试需要 `frontend/dist`）。
 - **I3**：新增独立的 `docs-ci.yml`（仅 `docs/**` 与该 workflow 触发）运行 `docs/scripts/check-bilingual-docs.mjs`。`ci.yml` 本身用 paths-ignore 跳 docs-only 改动，所以放进 frontend job 覆盖不到这种情况。
 - **F6/F7**：曾按用户决定暂缓并关闭 #468，随后用户改主意恢复并合并（见上一节）；D3 完整 parity 与 sessions 私有化仍是主线优先项。
+### 2026-12-08 · D3 完整 parity：OpenAPI 覆盖全部公开路由
+
+`docs/openapi.yaml` 从会话域的 5 个接口扩到 **135 个路径 / 157 个操作**，覆盖 `/api/**`、`/ws*`、`/mcp/**` 以及 `/healthz`、`/readyz`、`/metrics`。外部代理网关 `/api/proxy` 是无形状的任意方法转发，按宿主管线排除；静态资源、relay、preview 也不在“公开 API”内。
+
+新增 `tests/openapi_parity.rs`：从 17 个共享 builder 与两个组合根的 `.route(...)` 提取路径/方法（去掉 `#[cfg(test)]`、解析同文件 `const` 路径、把 `:id`/`*rest` 归一为 `{id}`/`{rest}`），与 spec 做**双向集合相等**断言——路由新增必须补 spec，spec 残留会被测出来。文档仍按“会话域完整 schema + 其余域路径/方法清单”组织；清单条目带 200/4XX 响应占位，参数按路径模板生成。`npx @redocly/cli lint` 校验通过（0 warning）。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

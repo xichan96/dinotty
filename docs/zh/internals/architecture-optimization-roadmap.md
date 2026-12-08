@@ -381,7 +381,7 @@
 | --- | --- |
 | 包含 | A1、B1、B2、B3、C1、C4、F4 |
 | 目标 | 一个路由真相源、具名依赖注入、SessionManager 拆分、unwrap 收口 |
-| 退出条件 | 双 Router 合并；`build_router` 唯一；tuple extractor 为 0；SessionManager 拆为 4 个组件 |
+| 退出条件 | 双 Router 合并；`build_router` 唯一；tuple extractor 为 0；`SessionManager` 拆出 `LayoutRegistry` / `SyncFanout` / `SnapshotDebouncer`，`sessions` 与 `active_pane_id` 作为聚合根留在原处（见待办第 9 条） |
 | 依赖 | Phase 1 的强类型布局 |
 | 风险 | 最高。B1 与 C1 必须分 PR、分批迁移；每批保持测试全绿 |
 
@@ -606,6 +606,15 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 - **E4**：`docs/zh/getting-started/contributing.md` 增加「前端状态边界」：跨组件持久状态 → Pinia；组件生命周期内的行为/资源 → composable；服务端数据 → API 层 + 生成类型；展示派生 → computed。
 
 **E1 未包含在本批**：拆 `OutlinePanel.vue`（1618 行）/ `GeneralTab.vue`（1573 行）这类组件需要先补特征测试再移动，和本批的基础设施改动风险不同，另开一批处理。
+
+### 2026-12-08 · E1 第二刀：OutlinePanel 宽度与 GeneralTab 自动启动卡片
+
+两个大文件各拆出一块，先写特征测试、一文件一 commit：
+
+- `OutlinePanel.vue`（1618 → 1555）：可拖拽宽度（clamp、localStorage 持久化、指针跟踪、重置）移进 `useOutlineWidth`（`attach`/`detach` 管理 window 监听）；新增 `useOutlineWidth.test.ts` 覆盖默认值/越界值、重置持久化、拖动计算与 mobile 空操作。
+- `GeneralTab.vue`（1573 → 1544）：自动启动卡片的状态映射（哪些状态禁用开关、支持/错误文案、隐藏的良性 warning、便携版的确认流程）移进 `useAutostartCard`；新增 `useAutostartCard.test.ts` 覆盖禁用矩阵、文案翻译、warning 过滤、开关回写与 AppImage 确认。
+
+前端全量：309 文件（308 passed、1 skipped）、2885 条通过；vue-tsc 与 ESLint 干净。
 
 ### 2026-12-07 · REST 响应类型：settings
 
@@ -968,6 +977,7 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 6. 发 PATCH 版本：`dev` 上在 v0.32.4 之后累积了 SSH 冒烟测试、RSA 密钥登录的修复（v0.32.4 里就存在）、`known_hosts` 的三处修复、前端 62 条漏洞的清除、Tauri 2.13 与一批依赖升级，以及“终端 socket 的重复循环”和“前端的错误进了服务端日志”两节的改动。Tauri 升级之后，桌面应用在发版前要手动跑一遍。
 7. vitest 2 → 新的大版本，之后才能升 @vitejs/plugin-vue 6（见“处理 Dependabot 的 19 个 PR”一节）。
 8. portable-pty 0.9：先弄清 Windows 上 shell 退出为什么不再被检测到，再升级。
+9. **sessions 私有化 / 真封装（独立设计，不在 C1 内做）**：`sessions` 是聚合根（`src/` 约 103 处、`src-tauri/` 17 处引用），与 `active_pane_id`、spawn 预留、`unowned_since` 回收、每会话锁的协调必须在同一临界区。C1 只拆出了三个侧关注点；若要给会话表建立可强制执行的不变量（例如只能经注册表插入/移除，绕开 lifecycle 的路径归零），需要把 map 私有化并迁移约 120 处读取点，属独立设计，需单独评估与分批 PR。仅包一层 `Deref` 无收益：`DashMap` 的插入/删除仍然可达。
 
 ### 2026-12-04 · CI 回归修复
 

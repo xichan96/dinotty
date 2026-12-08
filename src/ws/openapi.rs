@@ -25,8 +25,8 @@ pub async fn post_input(
         Some(id) if manager.sessions.contains_key(&id) => id,
         _ => {
             // Fall back to first available session
-            match manager.sessions.iter().next() {
-                Some(entry) => entry.key().clone(),
+            match manager.sessions.ids().into_iter().next() {
+                Some(pane_id) => pane_id,
                 None => {
                     return AppError::bad_request("no_active_pane", "no active pane")
                         .into_response()

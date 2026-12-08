@@ -437,7 +437,7 @@ fn tab_list_restores_ssh_workspace_assignment_from_session() {
         workspace_id: Some("workspace-b".into()),
         initial_cwd: Some("/srv/b".into()),
     });
-    manager.sessions.insert("p1".into(), session);
+    manager.sessions.insert_for_test("p1".into(), session);
     manager
         .insert_tab("t1".into(), serde_json::json!({"layout": leaf("p1"), "active_pane_id": "p1"}));
 
@@ -523,7 +523,7 @@ fn tab_list_prefers_explicit_workspace_over_ssh_params() {
     let manager = SessionManager::new();
     manager
         .sessions
-        .insert("p1".into(), ssh_session_with_workspace("shared-profile", "workspace-b"));
+        .insert_for_test("p1".into(), ssh_session_with_workspace("shared-profile", "workspace-b"));
     manager
         .insert_tab("t1".into(), serde_json::json!({"layout": leaf("p1"), "active_pane_id": "p1"}));
 

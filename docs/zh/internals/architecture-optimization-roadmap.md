@@ -577,6 +577,12 @@ SessionManager 的三个标签页字段（`tab_layouts`、`tab_workspaces`、`ta
 
 这是 C1 拆分的第一步：只搬数据、不动行为，为后续把布局读写方法整体迁出做铺垫。Rust 1234 全绿、clippy、生成物校验通过。
 
+### 2026-12-08 · C1 第二批：布局只读访问器移入 LayoutRegistry
+
+`tab_layout_entry`、`has_tab`、`tab_count`、`tab_focus_pane`、`tab_title`、`tab_for_pane`、`tab_with_focus_pane` 与两个“任意 tab 含某 pane”的判断移进 `LayoutRegistry::*`；`SessionManager` 的同名方法保留为委托，公开 API 不变，锁序不变（`is_pane_in_any_tab` 仍在 manager 持 `lifecycle` 后调用 registry）。
+
+新增 `layout_registry_tests::the_accessors_read_the_maps_the_registry_owns` 直接对 registry 断言计数/存在性/反查 tab/聚焦 pane。Rust 1237、clippy、生成物校验通过。
+
 ### 2026-12-07 · REST 响应类型：settings
 
 `Settings` 及其 35 个嵌套类型改为导出到 TypeScript。处理了几个特殊形状：

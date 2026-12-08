@@ -571,6 +571,12 @@ wire 形状不变。
 
 新增两条测试：v1 文件经 `load()` 后版本为 2 且布局可解析；未来版本被隔离且原路径不复存在。两条都做过反向验证（去掉版本抬升 / 去掉未来版本检查会失败）。settings 侧已有 `migrate_settings`，无需改动。
 
+### 2026-12-08 · C1 第一批：抽出 LayoutRegistry
+
+SessionManager 的三个标签页字段（`tab_layouts`、`tab_workspaces`、`tab_order`）收进 `LayoutRegistry`，SessionManager 以 `tabs: LayoutRegistry` 持有；公开方法与锁序完全不变（`lifecycle` 仍在 SessionManager，所有方法仍是原来那些）。字段按无前缀命名（`layouts`/`workspaces`/`order`）以满足 clippy 的 `struct_field_names`。
+
+这是 C1 拆分的第一步：只搬数据、不动行为，为后续把布局读写方法整体迁出做铺垫。Rust 1234 全绿、clippy、生成物校验通过。
+
 ### 2026-12-07 · REST 响应类型：settings
 
 `Settings` 及其 35 个嵌套类型改为导出到 TypeScript。处理了几个特殊形状：

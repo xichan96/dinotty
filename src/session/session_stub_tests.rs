@@ -65,9 +65,10 @@ fn close_session_removes_singleton_tab_without_ghost() {
 
     assert!(manager.close_session(pane_id, CloseReason::NaturalExit, false, Some(0)));
     assert!(!manager.sessions.contains_key(pane_id));
-    assert!(!manager.tab_layouts.contains_key(pane_id));
+    assert!(!manager.tabs.layouts.contains_key(pane_id));
     assert!(!manager
-        .tab_order
+        .tabs
+        .order
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .iter()
@@ -133,7 +134,7 @@ fn layout_only_close_prunes_non_terminal_leaves_and_broadcasts() {
         serde_json::from_str(&rx.try_recv().expect("tab_closed must be broadcast")).unwrap();
     assert_eq!(closed["type"], "tab_closed");
     assert_eq!(closed["pane_id"], tab_id);
-    assert!(!manager.tab_layouts.contains_key(tab_id));
+    assert!(!manager.tabs.layouts.contains_key(tab_id));
 }
 
 #[test]

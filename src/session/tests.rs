@@ -160,11 +160,11 @@ fn insert_tab_and_list() {
         .insert_tab("t2".into(), serde_json::json!({"layout": leaf("p2"), "active_pane_id": "p2"}));
 
     // tab_layouts should have both
-    assert!(manager.tab_layouts.contains_key("t1"));
-    assert!(manager.tab_layouts.contains_key("t2"));
+    assert!(manager.tabs.layouts.contains_key("t1"));
+    assert!(manager.tabs.layouts.contains_key("t2"));
 
     // tab_order should have both in insertion order
-    let order = manager.tab_order.lock().unwrap();
+    let order = manager.tabs.order.lock().unwrap();
     assert_eq!(*order, vec!["t1", "t2"]);
     drop(order);
 }
@@ -176,7 +176,7 @@ fn insert_tab_idempotent() {
     manager.insert_tab("t1".into(), serde_json::json!({"layout": leaf("p1-updated")}));
 
     // Should not have duplicate entries in order
-    let order = manager.tab_order.lock().unwrap();
+    let order = manager.tabs.order.lock().unwrap();
     assert_eq!(order.len(), 1);
     drop(order);
 
@@ -192,8 +192,8 @@ fn remove_tab_cleans_up() {
     manager.insert_tab("t2".into(), serde_json::json!({"layout": leaf("p2")}));
     manager.remove_tab("t1");
 
-    assert!(!manager.tab_layouts.contains_key("t1"));
-    let order = manager.tab_order.lock().unwrap();
+    assert!(!manager.tabs.layouts.contains_key("t1"));
+    let order = manager.tabs.order.lock().unwrap();
     assert_eq!(*order, vec!["t2"]);
 }
 
@@ -237,7 +237,7 @@ fn purge_last_pane_marks_tab_empty() {
 
     let emptied = manager.purge_pane_from_layouts("p1");
     assert_eq!(emptied, vec!["t1"]);
-    assert!(!manager.tab_layouts.contains_key("t1"));
+    assert!(!manager.tabs.layouts.contains_key("t1"));
 }
 
 #[test]
@@ -312,7 +312,7 @@ fn on_pty_exited_single_pane_removes_tab() {
 
     let result = manager.on_pty_exited("p1");
     assert_eq!(result, Some("t1".into()));
-    assert!(!manager.tab_layouts.contains_key("t1"));
+    assert!(!manager.tabs.layouts.contains_key("t1"));
 }
 
 #[test]

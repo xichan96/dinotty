@@ -82,21 +82,35 @@ fn session_is_reap_eligible(since: Instant, now: Instant, status: &SessionStatus
         && !matches!(status, SessionStatus::Connected)
 }
 
+/// The tab-level persistence: each tab's layout, its explicit workspace
+/// assignment and the display order.
+///
+/// Extracted from [`SessionManager`] as the first C1 step so the layout data
+/// can be tested and later moved without touching the session table.
+#[derive(Default)]
+pub struct LayoutRegistry {
+    /// What each tab stores, keyed by tab id.
+    pub(crate) layouts: DashMap<String, TabLayoutEntry>,
+    /// Explicit tab→workspace assignments. A tab absent from this map has no
+    /// explicit assignment and falls back to SSH params / cwd attribution.
+    /// Kept out of `layouts` because layout JSON is rewritten wholesale by
+    /// `update_layout` and its siblings, which would erase the assignment.
+    pub(crate) workspaces: DashMap<String, Option<String>>,
+    pub(crate) order: Mutex<Vec<String>>,
+}
+
 pub struct SessionManager {
     pub sessions: DashMap<String, Arc<Session>>,
     pub sync_clients: Arc<Mutex<Vec<SyncClient>>>,
     pub active_pane_id: Arc<Mutex<Option<String>>>,
-    /// What each tab stores, keyed by tab id. Read it through
-    /// [`Self::tab_layout_entry`] and the accessors beside it rather than by
-    /// walking the map, so no guard is held across a write.
-    pub(crate) tab_layouts: DashMap<String, TabLayoutEntry>,
-    /// Explicit tab→workspace assignments. A tab absent from this map has no
-    /// explicit assignment and falls back to SSH params / cwd attribution.
-    /// Kept out of `tab_layouts` because layout JSON is rewritten wholesale by
-    /// `update_layout` and its siblings, which would erase the assignment.
-    pub tab_workspaces: DashMap<String, Option<String>>,
+    /// The tab layouts, their workspace assignments and their order.
+    ///
+    /// One value rather than three fields so the persistence split in C1 can
+    /// move a self-contained unit; read it through [`Self::tab_layout_entry`]
+    /// and the accessors beside it rather than by walking the maps, so no
+    /// guard is held across a write.
+    pub(crate) tabs: LayoutRegistry,
     pub pending_ssh_auth: DashMap<String, crate::session::backend::PendingSshAuth>,
-    pub tab_order: Mutex<Vec<String>>,
     pub event_bus: EventBus,
     /// Guards membership and all composite mutations of `sessions`,
     /// `tab_layouts`, `tab_workspaces`, `tab_order`, `active_pane_id`, spawn
@@ -185,9 +199,7 @@ impl SessionManager {
             sessions: DashMap::new(),
             sync_clients: Arc::new(Mutex::new(Vec::new())),
             active_pane_id: Arc::new(Mutex::new(None)),
-            tab_layouts: DashMap::new(),
-            tab_workspaces: DashMap::new(),
-            tab_order: Mutex::new(Vec::new()),
+            tabs: LayoutRegistry::default(),
             pending_ssh_auth: DashMap::new(),
             event_bus: EventBus::new(),
             lifecycle: Mutex::new(()),
@@ -234,7 +246,7 @@ impl SessionManager {
                 let manager_clone = Arc::clone(&manager);
                 let _ = tokio::task::spawn_blocking(move || {
                     let store = super::snapshot::SessionSnapshotStore::new();
-                    let tab_count = manager_clone.tab_layouts.len();
+                    let tab_count = manager_clone.tabs.layouts.len();
                     let session_count = manager_clone.sessions.len();
                     info!(tab_count, session_count, "debounce: writing session.json");
                     if let Err(e) = store.build_and_save(&manager_clone) {
@@ -281,12 +293,12 @@ impl SessionManager {
     }
 
     fn store_tab_locked(&self, tab_id: String, entry: TabLayoutEntry) {
-        let mut order = self.tab_order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut order = self.tabs.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if !order.contains(&tab_id) {
             order.push(tab_id.clone());
         }
         drop(order);
-        self.tab_layouts.insert(tab_id, entry);
+        self.tabs.layouts.insert(tab_id, entry);
         self.schedule_snapshot();
     }
 
@@ -351,9 +363,9 @@ impl SessionManager {
     }
 
     fn remove_tab_locked(&self, tab_id: &str) -> bool {
-        let removed = self.tab_layouts.remove(tab_id).is_some();
-        self.tab_workspaces.remove(tab_id);
-        let mut order = self.tab_order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let removed = self.tabs.layouts.remove(tab_id).is_some();
+        self.tabs.workspaces.remove(tab_id);
+        let mut order = self.tabs.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         order.retain(|id| id != tab_id);
         if removed {
             self.schedule_snapshot();
@@ -371,7 +383,7 @@ impl SessionManager {
     /// back to SSH params or cwd must treat `None` as "derive it".
     #[must_use]
     pub fn explicit_tab_workspace(&self, tab_id: &str) -> Option<String> {
-        self.tab_workspaces.get(tab_id).and_then(|entry| entry.value().clone())
+        self.tabs.workspaces.get(tab_id).and_then(|entry| entry.value().clone())
     }
 
     /// Set (`Some`) or clear (`None`) a tab's explicit workspace assignment.
@@ -380,15 +392,15 @@ impl SessionManager {
     /// entry so the tab falls back to derived attribution again.
     pub fn set_tab_workspace(&self, tab_id: &str, workspace_id: Option<String>) -> bool {
         let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !self.tab_layouts.contains_key(tab_id) {
+        if !self.tabs.layouts.contains_key(tab_id) {
             return false;
         }
         match workspace_id {
             Some(id) => {
-                self.tab_workspaces.insert(tab_id.to_string(), Some(id));
+                self.tabs.workspaces.insert(tab_id.to_string(), Some(id));
             }
             None => {
-                self.tab_workspaces.remove(tab_id);
+                self.tabs.workspaces.remove(tab_id);
             }
         }
         self.schedule_snapshot();
@@ -404,7 +416,7 @@ impl SessionManager {
         {
             let _lifecycle =
                 self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            self.tab_workspaces.retain(|tab_id, assigned| {
+            self.tabs.workspaces.retain(|tab_id, assigned| {
                 if assigned.as_deref() == Some(workspace_id) {
                     cleared.push(tab_id.clone());
                     false
@@ -446,7 +458,7 @@ impl SessionManager {
 
     pub fn rename_tab(&self, tab_id: &str, title: &str) -> bool {
         let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(mut entry) = self.tab_layouts.get_mut(tab_id) else {
+        let Some(mut entry) = self.tabs.layouts.get_mut(tab_id) else {
             return false;
         };
         entry.title = Some(title.to_owned());
@@ -464,14 +476,14 @@ impl SessionManager {
         let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
         let mut new_order: Vec<String> = Vec::new();
         for id in tab_ids {
-            if seen.insert(id.as_str()) && self.tab_layouts.contains_key(id.as_str()) {
+            if seen.insert(id.as_str()) && self.tabs.layouts.contains_key(id.as_str()) {
                 new_order.push(id.clone());
             }
         }
         if new_order.is_empty() {
             return None;
         }
-        let mut order = self.tab_order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut order = self.tabs.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         for id in order.iter() {
             if !seen.contains(id.as_str()) {
                 new_order.push(id.clone());
@@ -583,12 +595,13 @@ impl SessionManager {
     /// Used to prevent creating fallback PTY sessions for SSH panes.
     pub fn is_pane_in_any_tab(&self, pane_id: &str) -> bool {
         let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.tab_layouts.iter().any(|entry| entry.value().has_pane(pane_id))
+        self.tabs.layouts.iter().any(|entry| entry.value().has_pane(pane_id))
     }
 
     fn is_pane_referenced_by_terminal_leaf(&self, pane_id: &str) -> bool {
         let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.tab_layouts
+        self.tabs
+            .layouts
             .iter()
             .any(|entry| entry.value().terminal_leaf_ids().iter().any(|id| id == pane_id))
     }
@@ -600,19 +613,19 @@ impl SessionManager {
     /// cannot read is kept as it is instead of being lost.
     #[must_use]
     pub fn tab_layout_entry(&self, tab_id: &str) -> Option<TabLayoutEntry> {
-        self.tab_layouts.get(tab_id).map(|entry| entry.value().clone())
+        self.tabs.layouts.get(tab_id).map(|entry| entry.value().clone())
     }
 
     /// Whether `tab_id` names a stored tab.
     #[must_use]
     pub fn has_tab(&self, tab_id: &str) -> bool {
-        self.tab_layouts.contains_key(tab_id)
+        self.tabs.layouts.contains_key(tab_id)
     }
 
     /// How many tabs are stored.
     #[must_use]
     pub fn tab_count(&self) -> usize {
-        self.tab_layouts.len()
+        self.tabs.layouts.len()
     }
 
     /// The leaf `activate` should focus for `tab_id`: its active pane when it
@@ -632,7 +645,8 @@ impl SessionManager {
     /// The tab whose layout holds `pane_id`, if there is one.
     #[must_use]
     pub fn tab_for_pane(&self, pane_id: &str) -> Option<String> {
-        self.tab_layouts
+        self.tabs
+            .layouts
             .iter()
             .find(|entry| entry.value().has_pane(pane_id))
             .map(|entry| entry.key().clone())
@@ -641,7 +655,8 @@ impl SessionManager {
     /// The tab that focuses `pane_id`, or that is `pane_id` itself.
     #[must_use]
     pub fn tab_with_focus_pane(&self, pane_id: &str) -> Option<String> {
-        self.tab_layouts
+        self.tabs
+            .layouts
             .iter()
             .find(|entry| {
                 entry.key() == pane_id || entry.value().focus_pane().as_deref() == Some(pane_id)
@@ -799,7 +814,7 @@ impl SessionManager {
         let mut updates: Vec<(String, TabLayoutEntry)> = Vec::new();
         let mut emptied_tabs: Vec<String> = Vec::new();
 
-        for entry in &self.tab_layouts {
+        for entry in &self.tabs.layouts {
             let tab_pane_id = entry.key();
             if skip_matching_tab && tab_pane_id == pane_id {
                 continue;
@@ -855,7 +870,8 @@ impl SessionManager {
             let _lifecycle =
                 self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let stale = self
-                .tab_layouts
+                .tabs
+                .layouts
                 .iter()
                 .filter_map(|e| {
                     let tab = e.value();
@@ -875,13 +891,14 @@ impl SessionManager {
             }
         }
 
-        let order = self.tab_order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let order = self.tabs.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let order_index = |tab_id: &str| -> usize {
             order.iter().position(|id| id == tab_id).unwrap_or(usize::MAX)
         };
 
         let mut tabs: Vec<TabInfo> = self
-            .tab_layouts
+            .tabs
+            .layouts
             .iter()
             .map(|e| {
                 let tab_id = e.key().clone();
@@ -1196,11 +1213,12 @@ impl SessionManager {
     }
 
     fn referenced_pane_ids_locked(&self) -> HashSet<String> {
-        self.tab_layouts.iter().flat_map(|entry| entry.value().terminal_leaf_ids()).collect()
+        self.tabs.layouts.iter().flat_map(|entry| entry.value().terminal_leaf_ids()).collect()
     }
 
     fn pane_is_referenced_locked(&self, pane_id: &str) -> bool {
-        self.tab_layouts
+        self.tabs
+            .layouts
             .iter()
             .any(|entry| entry.value().terminal_leaf_ids().iter().any(|id| id == pane_id))
     }

@@ -189,7 +189,7 @@ pub async fn create_template(
         return err_response(status, &msg);
     }
 
-    // Pull the source tab's layout from SessionManager.tab_layouts.
+    // Pull the source tab's layout from SessionManager.tabs.layouts.
     let source_layout = match manager.tab_layout_entry(&req.source_tab_id) {
         Some(tab) => match tab.layout_json() {
             Some(layout) => layout,

@@ -439,6 +439,32 @@ pub fn create_session(
     // Same architecture as mainstream terminals (Alacritty, Kitty, iTerm2):
     // the reader thread parses directly into screen state. No intermediate channel.
     // The broadcast task reads the latest screen state at its own pace.
+    // ConPTY created with PSEUDOCONSOLE_INHERIT_CURSOR (portable-pty 0.9+)
+    // emits `CSI 6 n` at startup and refuses to process any input until the
+    // terminal answers with a cursor position report. The reader collects
+    // replies from the VT parser; a separate task writes them back so the
+    // reader never blocks on the backend lock.
+    let (reply_tx, mut reply_rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+    {
+        let reply_session = Arc::clone(&session);
+        tokio::spawn(async move {
+            while let Some(bytes) = reply_rx.recv().await {
+                if reply_session.is_exited() {
+                    break;
+                }
+                // Local PTY writes are blocking; keep them off the runtime worker.
+                let session = Arc::clone(&reply_session);
+                let result =
+                    tokio::task::spawn_blocking(move || session.write_input_blocking(&bytes))
+                        .await
+                        .unwrap_or_else(|e| Err(e.to_string()));
+                if result.is_err() {
+                    break;
+                }
+            }
+        });
+    }
+
     let reader_session = Arc::clone(&session);
     let reader_pane = pane_id.to_string();
     let reader_manager = Arc::clone(manager);
@@ -474,11 +500,17 @@ pub fn create_session(
                                 (0..results.len()).map(|_| screen.take_command_output()).collect();
                             let sync = screen.drain_sync_events();
                             let osc = screen.drain_osc_actions();
-                            (results.into_iter().zip(outputs).collect::<Vec<_>>(), sync, osc)
+                            let replies = screen.drain_terminal_replies();
+                            (
+                                results.into_iter().zip(outputs).collect::<Vec<_>>(),
+                                sync,
+                                osc,
+                                replies,
+                            )
                         }))
                     };
                     match feed_result {
-                        Ok((command_results, sync_events, osc_actions)) => {
+                        Ok((command_results, sync_events, osc_actions, replies)) => {
                             // Apply sync transitions before publishing this read to output_tx.
                             // The broadcast task cannot observe these bytes until send() below.
                             for event in sync_events {
@@ -510,6 +542,9 @@ pub fn create_session(
                             // screen lock is released above.
                             if !osc_actions.is_empty() {
                                 reader_manager.dispatch_osc_actions(&reader_pane, osc_actions);
+                            }
+                            for reply in replies {
+                                let _ = reply_tx.send(reply);
                             }
                         }
                         Err(e) => {

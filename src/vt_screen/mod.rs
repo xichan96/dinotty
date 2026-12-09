@@ -659,3 +659,49 @@ mod osc_notification_tests {
         assert_eq!(vs.drain_osc_actions(), [] as [crate::vt_screen::data::OscAction; 0]);
     }
 }
+
+#[cfg(test)]
+mod dsr_reply_tests {
+    use super::*;
+
+    #[test]
+    fn conpty_cursor_inheritance_query_is_answered() {
+        // portable-pty 0.9 creates ConPTY with PSEUDOCONSOLE_INHERIT_CURSOR,
+        // which emits `CSI 6 n` and blocks all input until the terminal
+        // replies with a cursor position report.
+        let mut vs = VirtualScreen::new(80, 24);
+        vs.feed(b"\x1b[6n");
+        assert_eq!(vs.drain_terminal_replies(), vec![b"\x1b[1;1R".to_vec()]);
+    }
+
+    #[test]
+    fn cursor_position_report_tracks_the_current_cursor() {
+        let mut vs = VirtualScreen::new(20, 10);
+        vs.feed(b"\x1b[5;10H\x1b[6n");
+        assert_eq!(vs.drain_terminal_replies(), vec![b"\x1b[5;10R".to_vec()]);
+    }
+
+    #[test]
+    fn status_report_is_answered() {
+        let mut vs = VirtualScreen::new(20, 5);
+        vs.feed(b"\x1b[5n");
+        assert_eq!(vs.drain_terminal_replies(), vec![b"\x1b[0n".to_vec()]);
+    }
+
+    #[test]
+    fn unknown_and_private_reports_do_not_reply() {
+        let mut vs = VirtualScreen::new(20, 5);
+        vs.feed(b"\x1b[0n\x1b[1n\x1b[?6n");
+        assert_eq!(vs.drain_terminal_replies(), Vec::<Vec<u8>>::new());
+    }
+
+    #[test]
+    fn cursor_query_split_across_reads_is_answered_once() {
+        let mut vs = VirtualScreen::new(20, 5);
+        vs.feed(b"\x1b[");
+        vs.feed(b"6n");
+        assert_eq!(vs.drain_terminal_replies(), vec![b"\x1b[1;1R".to_vec()]);
+        // Draining must clear the queue.
+        assert_eq!(vs.drain_terminal_replies(), Vec::<Vec<u8>>::new());
+    }
+}

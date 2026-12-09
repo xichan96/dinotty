@@ -33,6 +33,9 @@ pub(crate) struct ScreenPerformer<'a> {
     pub command_results: &'a mut Vec<CommandResult>,
     pub sync_events: &'a mut Vec<super::data::SyncEvent>,
     pub osc_actions: &'a mut Vec<OscAction>,
+    /// Replies that must be written back to the PTY (e.g. cursor position
+    /// reports). Collected while parsing and sent by the reader loop.
+    pub terminal_replies: &'a mut Vec<Vec<u8>>,
     pub private_modes: &'a mut PrivateModes,
 }
 
@@ -397,6 +400,23 @@ impl Perform for ScreenPerformer<'_> {
             'm' => {
                 // SGR - select graphic rendition
                 self.apply_sgr(params);
+            }
+            'n' => {
+                // DSR - Device Status Report. ConPTY created with
+                // PSEUDOCONSOLE_INHERIT_CURSOR (portable-pty 0.9+) emits
+                // `CSI 6 n` immediately and refuses to process any input until
+                // the terminal answers with a cursor position report. Without
+                // the reply the shell never sees keystrokes — including
+                // `exit` — so the pane never closes on Windows.
+                match p0 {
+                    5 => self.terminal_replies.push(b"\x1b[0n".to_vec()),
+                    6 => {
+                        let row = self.screen.cursor.row + 1;
+                        let col = self.screen.cursor.col + 1;
+                        self.terminal_replies.push(format!("\x1b[{row};{col}R").into_bytes());
+                    }
+                    _ => {}
+                }
             }
             _ => {}
         }

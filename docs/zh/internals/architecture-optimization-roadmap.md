@@ -1305,7 +1305,7 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 5. ✅ `plugin_storage_set` 的序列化失败路径已由 panic 改为返回 500 `storage_encode_failed`（`src/plugin/storage.rs`），属已接受的失败路径行为变化。
 6. **Tauri 2.13 桌面手工验收**：v0.32.5 已于 2026-12-09 发布（tag 与 GitHub release 均已存在），其余升级与修复均已包含；只剩 Tauri 2.13 的桌面手工验收待补。
 7. vitest 2 → 新的大版本，之后才能升 @vitejs/plugin-vue 6（见“处理 Dependabot 的 19 个 PR”一节）。
-8. portable-pty 0.9：先弄清 Windows 上 shell 退出为什么不再被检测到，再升级。
+8. ✅ portable-pty 0.9 已完成（2026-12-10）：0.9 给 `CreatePseudoConsole` 加了 `PSEUDOCONSOLE_INHERIT_CURSOR`，ConPTY 随即发出 DSR（`CSI 6 n`），在终端用 CPR（`CSI r;c R`）回应之前不处理任何输入。Dinotty 的 VT performer 原先不回应，Windows 上 shell 收不到键盘输入（包括 `exit`），所以退出永远不会被检测到。现在 performer 回应 DSR/CPR，reader 经 `drain_terminal_replies` 把结果写回 PTY；macOS/Linux 全部测试通过，Windows 由 CI 覆盖。
 9. ✅ sessions 私有化 / 真封装已完成（#472 设计，#473/#474 实现）：`src/session/registry.rs` 的 `SessionRegistry` 把 `DashMap` 私有化，写接口 `insert_vacant` / `remove_if` 为 `pub(crate)` 并 `debug_assert!` 调用方持有 `lifecycle` 锁；C1 的 `LayoutRegistry` / `SyncFanout` / 快照调度也已落地。`manager.rs` 剩余行数只属于文件规模指标，不再代表未完成的不变量任务。
 
 ### 2026-12-04 · CI 回归修复

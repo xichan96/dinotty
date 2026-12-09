@@ -344,7 +344,7 @@ describe('MobileKeyboard configurable send threshold', () => {
     }
     const transport = new TauriIpcTransport('p1')
     const terminal = new TerminalInstance('p1')
-    ;(terminal as any)._transport = transport
+    ;(terminal as any).conn.transport = transport
     setActivePaneId('p1')
     const appSendClosure = createFrozenSendFn([(data) => terminal.sendData(data)])
     const { wrapper: mounted } = mountKeyboard(() => appSendClosure)

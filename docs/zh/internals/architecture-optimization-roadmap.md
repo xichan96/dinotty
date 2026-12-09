@@ -760,6 +760,14 @@ xterm onData 处理（IME 救援、WKWebView 重放去重、shift-symbol 配对�
 
 `useTerminal.ts` 1383 → 1325。
 
+### 2026-12-09 · E1 第二季⑧：useTerminal 连接 / 键盘 / addons（达标）
+
+- 连接生命周期（transport/WS 选择、消息分发单一入口、重连退避、onData 注册、干净关闭）移进 `terminalConnection.ts`；组件保留 `_dispatchServerMsg` 统一处理 server 消息。
+- attach 的键盘/剪贴板处理（229 归属、原生粘贴透传、Ctrl+Shift+C/V、Windows/虚拟 Meta 复制粘贴、共享快捷键）移进 `terminalKeyboard.ts`。
+- OSC 52 与 Unicode11/WebGL/Search addons 移进 `terminalAddons.ts`；同时清理不再使用的导入。
+
+`useTerminal.ts` 1383 → 972（首次 <1000）；前端 327 文件（326 passed、1 skipped）、2987 条通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

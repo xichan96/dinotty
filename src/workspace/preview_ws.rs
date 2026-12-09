@@ -11,10 +11,11 @@
 //! Widening the sandbox would hand workspace HTML the app's origin and with it
 //! the user's authenticated API access, which is exactly what the sandbox is
 //! there to prevent. Instead the host page — which *is* authenticated — mints a
-//! short-lived token scoped to the HTML file's directory, and injects a
-//! `<base href="/preview-ws/<token>/">` into the framed document. Every relative
-//! URL inside the frame then resolves here, where the token in the path
-//! authenticates the request and the path is confined to the minted directory.
+//! short-lived token scoped to the document's parent directory, and injects a
+//! `<base href="/preview-ws/<token>/<document-dir>/">` into the framed document.
+//! The document's directory stays in the base path so `../assets/x.css` walks
+//! to a sibling inside the token instead of popping it off the URL. The path is
+//! still confined to the minted directory.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

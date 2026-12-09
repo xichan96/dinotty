@@ -330,8 +330,10 @@ import { isCsvPreviewFile } from '../../utils/csvPreview'
 import {
   injectBaseHref,
   injectFragmentNavigation,
+  previewReaderDir,
   rewriteHtmlPreview,
 } from '../../utils/htmlPreview'
+import type { PreviewTokenResponse } from '../../types/generated'
 import { renderMermaidBlocks } from '../../composables/mermaidPreview'
 import {
   enhanceMarkdownBlocks,
@@ -442,20 +444,28 @@ function htmlRawUrl(rel: string): string {
   return apiUrl(`/api/workspace/raw?${q}`)
 }
 
+interface HtmlPreviewGrant {
+  token: string
+  basePath: string
+}
+
 /**
- * Directory-scoped token for the current HTML file, so the sandboxed frame's
- * relative URLs (static *and* script-built) can read workspace assets.
- * Minted once per file and dropped when the file changes or the token expires.
+ * Token for the current HTML file, so the sandboxed frame's relative URLs
+ * (static *and* script-built) can read workspace assets. The server scopes it
+ * to the document's parent directory and reports the document's directory
+ * separately; both are kept together here and refreshed when the file changes
+ * or the token expires.
  */
 let htmlToken = ''
+let htmlTokenBasePath = ''
 let htmlTokenFile = ''
 let htmlTokenExpires = 0
 /** Server-side TTL is 2 h; refresh a little early so a long-open preview keeps working. */
 const HTML_TOKEN_TTL_MS = 90 * 60 * 1000
 
-async function mintPreviewToken(filePath: string): Promise<string> {
+async function mintPreviewToken(filePath: string): Promise<HtmlPreviewGrant | null> {
   if (htmlToken && htmlTokenFile === filePath && Date.now() < htmlTokenExpires) {
-    return htmlToken
+    return { token: htmlToken, basePath: htmlTokenBasePath }
   }
   try {
     const res = await authFetch(apiUrl('/api/workspace/preview-token'), {
@@ -463,15 +473,18 @@ async function mintPreviewToken(filePath: string): Promise<string> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pane_id: props.paneId ?? '', path: filePath }),
     })
-    if (!res.ok) return ''
-    const body = (await res.json()) as { token?: string }
-    if (!body.token) return ''
+    if (!res.ok) return null
+    // `base_path` is absent on older servers, which minted a directory-scoped
+    // token; an empty base reproduces their behavior.
+    const body = (await res.json()) as Partial<PreviewTokenResponse>
+    if (!body.token) return null
     htmlToken = body.token
+    htmlTokenBasePath = body.base_path ?? ''
     htmlTokenFile = filePath
     htmlTokenExpires = Date.now() + HTML_TOKEN_TTL_MS
-    return htmlToken
+    return { token: htmlToken, basePath: htmlTokenBasePath }
   } catch {
-    return ''
+    return null
   }
 }
 
@@ -481,10 +494,11 @@ async function mintPreviewToken(filePath: string): Promise<string> {
  * The frame is sandboxed, so it cannot authenticate its own asset requests: the
  * authenticated API answers 401 to every one of them, and script-built image
  * URLs cannot be rewritten in the source at all. The host page — which *is*
- * authenticated — mints a token scoped to the file's directory and the document
- * gets a `<base href>` pointing at the matching reader, so every relative URL
- * inside the frame resolves there. Falls back to raw-URL rewriting when no token
- * is available (SSH pane, older server).
+ * authenticated — mints a token scoped to the document's parent directory and
+ * the document gets a `<base href>` pointing at the matching reader *with the
+ * document's directory in the path*, so even `../assets/x.css` stays under the
+ * token. Falls back to raw-URL rewriting when no token is available (SSH pane,
+ * older server).
  */
 const htmlPreviewSrcdoc = ref('')
 let htmlPreviewGeneration = 0
@@ -502,9 +516,9 @@ async function rebuildHtmlPreview() {
     htmlPreviewSrcdoc.value = injectFragmentNavigation(html)
     return
   }
-  const token = await mintPreviewToken(filePath)
+  const grant = await mintPreviewToken(filePath)
   if (generation !== htmlPreviewGeneration) return
-  if (!token) {
+  if (!grant) {
     htmlPreviewSrcdoc.value = injectFragmentNavigation(
       rewriteHtmlPreview(html, filePath, htmlRawUrl)
     )
@@ -512,8 +526,10 @@ async function rebuildHtmlPreview() {
   }
   // Absolute (not root-relative): an `about:srcdoc` document inherits the
   // parent's base URL, and relying on that inheritance to resolve the preview
-  // reader would be a subtle thing to break.
-  const base = new URL(apiUrl(`/preview-ws/${token}/`), window.location.href).href
+  // reader would be a subtle thing to break. The document's directory goes
+  // after the token so `../` cannot strip it from the URL.
+  const reader = `/preview-ws/${grant.token}/${previewReaderDir(grant.basePath)}`
+  const base = new URL(apiUrl(reader), window.location.href).href
   htmlPreviewSrcdoc.value = injectFragmentNavigation(injectBaseHref(html, base))
 }
 

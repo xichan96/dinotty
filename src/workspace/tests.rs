@@ -171,6 +171,45 @@ async fn workspace_resolve_rejects_parent_dir() {
     assert_eq!(json["error"]["code"], "invalid_path");
 }
 
+#[tokio::test]
+async fn preview_token_covers_the_parent_directory_only() {
+    // A page in `docs/prototype/` links `../assets/app.css`. The token covers
+    // `docs/` (the parent), so the `../` stays inside it, while a file at the
+    // workspace root stays out of reach.
+    let root = TempDir::new().unwrap();
+    let proto = root.path().join("docs").join("prototype");
+    let assets = root.path().join("docs").join("assets");
+    fs::create_dir_all(&proto).unwrap();
+    fs::create_dir_all(&assets).unwrap();
+    fs::write(proto.join("index.html"), b"<link href=\"../assets/app.css\">").unwrap();
+    fs::write(assets.join("app.css"), b"body{color:red}").unwrap();
+    fs::write(root.path().join("secret.txt"), b"top secret").unwrap();
+
+    let manager = Arc::new(SessionManager::new());
+    manager.insert_session("p1", workspace_session(root.path().to_path_buf()));
+
+    let response = workspace_preview_token(
+        State(Arc::clone(&manager)),
+        axum::Json(PreviewTokenBody {
+            pane_id: "p1".into(),
+            path: "docs/prototype/index.html".into(),
+        }),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = response_json(response).await;
+    assert_eq!(json["base_path"].as_str(), Some("prototype"));
+    let token = json["token"].as_str().unwrap().to_string();
+
+    let asset =
+        serve_preview_asset(axum::extract::Path((token.clone(), "assets/app.css".to_string())))
+            .await;
+    assert_eq!(asset.status(), StatusCode::OK);
+
+    let outside = serve_preview_asset(axum::extract::Path((token, "secret.txt".to_string()))).await;
+    assert_eq!(outside.status(), StatusCode::NOT_FOUND);
+}
+
 #[test]
 fn path_must_be_under_accepts_child() {
     let tmp = TempDir::new().unwrap();

@@ -407,9 +407,15 @@ pub async fn workspace_meta(
 /// Mint the token the sandboxed HTML preview uses to read its own assets.
 ///
 /// The frame cannot authenticate (opaque origin, no cookie), so the host page
-/// asks for a capability scoped to the HTML file's directory and injects it as
-/// a `<base href>`. See [`super::preview_ws`] for why the sandbox is not widened
-/// instead.
+/// asks for a capability and injects it as a `<base href>`. See
+/// [`super::preview_ws`] for why the sandbox is not widened instead.
+///
+/// The capability covers the *parent* of the document's directory, and the
+/// response returns the document's directory relative to it. A page in
+/// `prototype/` that links `../assets/app.css` therefore stays inside the
+/// token: the base is `/preview-ws/<token>/prototype/`, and `..` walks to
+/// `/preview-ws/<token>/assets/app.css`. A document at the workspace root has
+/// no parent to widen to, so its own directory is the scope.
 #[allow(clippy::unused_async)]
 pub async fn workspace_preview_token(
     State(manager): State<Arc<SessionManager>>,
@@ -423,9 +429,8 @@ pub async fn workspace_preview_token(
         );
     }
     let root = try_res!(get_root(&manager, &body.pane_id));
+    let root = root.canonicalize().unwrap_or(root);
     let joined = try_res!(normalize_join(&root, &body.path));
-    // The token covers the directory holding the document, so sibling `css/`,
-    // `js/` and `assets/` trees resolve no matter how the page spells them.
     let dir = if joined.is_dir() {
         joined
     } else {
@@ -438,7 +443,17 @@ pub async fn workspace_preview_token(
     if !dir.is_dir() {
         return ws_err(StatusCode::BAD_REQUEST, "not_a_directory", "not a directory");
     }
-    Json(PreviewTokenResponse { token: super::preview_ws::mint(&dir) }).into_response()
+    // One level up is what `../assets/...` needs while keeping the token to a
+    // single directory. At the workspace root there is no parent to use.
+    let scope = if dir == root {
+        root.clone()
+    } else {
+        dir.parent().map_or_else(|| root.clone(), Path::to_path_buf)
+    };
+    let scope = scope.canonicalize().unwrap_or(scope);
+    try_res!(path_must_be_under(&root, &scope));
+    let base_path = rel_from_root(&scope, &dir).unwrap_or_default();
+    Json(PreviewTokenResponse { token: super::preview_ws::mint(&scope), base_path }).into_response()
 }
 
 pub async fn workspace_raw(

@@ -73,6 +73,21 @@ function escapeAttribute(value: string): string {
 }
 
 /**
+ * Directory part of a preview `<base href>`, built from the server's
+ * scope-relative path. The trailing slash is load-bearing: without it the
+ * browser treats the last segment as a file name, so `../assets/x.css` pops the
+ * token off the URL instead of walking to a sibling directory.
+ */
+export function previewReaderDir(basePath: string): string {
+  const dir = basePath
+    .split('/')
+    .filter(Boolean)
+    .map(encodeURIComponent)
+    .join('/')
+  return dir ? `${dir}/` : ''
+}
+
+/**
  * Point the framed document at `baseHref` so its relative URLs resolve there.
  *
  * A page-supplied `<base href>` would win if ours came later, so an existing one

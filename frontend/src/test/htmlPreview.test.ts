@@ -4,6 +4,7 @@ import {
   injectBaseHref,
   injectFragmentNavigation,
   isWorkspaceRelativeRef,
+  previewReaderDir,
   resolveRelativePath,
   rewriteHtmlPreview,
 } from '../utils/htmlPreview'
@@ -106,6 +107,20 @@ describe('rewriteHtmlPreview', function rewriteHtmlPreviewSuite() {
   it('空内容或缺少文件路径时应原样返回', function handlesEmptyInput() {
     expect(rewriteHtmlPreview('', 'index.html', toRaw)).toBe('')
     expect(rewriteHtmlPreview('<img src="a.png">', '', toRaw)).toBe('<img src="a.png">')
+  })
+})
+
+describe('previewReaderDir', function previewReaderDirSuite() {
+  it('应保留尾斜杠，并逐段转义路径', function encodesSegments() {
+    expect(previewReaderDir('prototype')).toBe('prototype/')
+    expect(previewReaderDir('a b/原型')).toBe('a%20b/%E5%8E%9F%E5%9E%8B/')
+    expect(previewReaderDir('/prototype/')).toBe('prototype/')
+    expect(previewReaderDir('')).toBe('')
+  })
+
+  it('带目录的 base 应让 ../assets 仍留在令牌内', function keepsParentRefsInScope() {
+    const base = `http://localhost:8999/preview-ws/tok/${previewReaderDir('site/docs')}`
+    expect(new URL('../assets/app.css', base).pathname).toBe('/preview-ws/tok/site/assets/app.css')
   })
 })
 
@@ -267,6 +282,23 @@ describe('FilePreviewContent HTML integration', function htmlIntegrationSuite() 
     // The document keeps its own relative references: the browser resolves them
     // against the base, which is what makes script-built URLs work too.
     expect(srcdoc).toContain('src="logo.png"')
+  })
+
+  it('返回 base_path 时应把它放进 base，避免 ../ 丢掉令牌', async function keepsParentAssetsInScope() {
+    authFetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ token: 'tok123', base_path: 'prototype' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+    const wrapper = await mountAndSettle(true)
+    const srcdoc = unescapeHtml(wrapper.find('iframe').attributes('srcdoc'))
+    const base = /<base href="([^"]+)">/.exec(srcdoc)?.[1]
+    expect(base).toMatch(/\/preview-ws\/tok123\/prototype\/$/)
+    // The exact bug: this used to resolve to /assets/app.css with no token.
+    expect(new URL('../assets/app.css', base).pathname).toBe(
+      '/preview-ws/tok123/assets/app.css'
+    )
   })
 
   it('拿不到令牌时应回退到 raw 端点改写', async function fallsBackToRawUrls() {

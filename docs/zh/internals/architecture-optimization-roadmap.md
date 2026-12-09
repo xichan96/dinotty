@@ -3,13 +3,13 @@
 | 项 | 内容 |
 | --- | --- |
 | 状态 | Draft（待评审） |
-| 版本 | v0.12 |
+| 版本 | v0.15 |
 | 更新日期 | 2026-12-09 |
 | 适用版本 | 0.32.x |
 | 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
 | 目标读者 | 维护者、贡献者、后续接手的 agent |
 | 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
-| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。<br>v0.11（2026-12-06）：记录 B1 收尾（共享 builder 全部就位）与 D1 / D4 落地（前端改用生成类型），并更新待办 2、4。<br>v0.12（2026-12-09）：E1 第二季收尾（12 个目标文件全部 <1000，11 个 ≤800；useTerminal 972）；新增 C5 / E5，登记前端剩余 2 个、后端 3 个生产代码 >1000 的文件及收尾验收，并统一第 5 节的行数统计口径。<br>v0.13（2026-12-09）：E5 完成 #511–本批（StatusBar、ServerManagerDialog、EditorPane、TreeRows 等），前端 >1000 行文件清零，按实测刷新 E5 证据与第 5 节两行基线。<br>v0.14（2026-12-09）：E5 收尾——useTerminal、SshHostsPanel、ThemeManager、useSettings、useSplitPane、WorkspaceOverview 六个文件全部拆到 ≤800；实测前端非测试/非词条文件 >800 行为 0。并关闭待办第 9 条（sessions 私有化已由 #472 设计、#473/#474 落地）。 |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。<br>v0.11（2026-12-06）：记录 B1 收尾（共享 builder 全部就位）与 D1 / D4 落地（前端改用生成类型），并更新待办 2、4。<br>v0.12（2026-12-09）：E1 第二季收尾（12 个目标文件全部 <1000，11 个 ≤800；useTerminal 972）；新增 C5 / E5，登记前端剩余 2 个、后端 3 个生产代码 >1000 的文件及收尾验收，并统一第 5 节的行数统计口径。<br>v0.13（2026-12-09）：E5 完成 #511–本批（StatusBar、ServerManagerDialog、EditorPane、TreeRows 等），前端 >1000 行文件清零，按实测刷新 E5 证据与第 5 节两行基线。<br>v0.14（2026-12-09）：E5 收尾——useTerminal、SshHostsPanel、ThemeManager、useSettings、useSplitPane、WorkspaceOverview 六个文件全部拆到 ≤800；实测前端非测试/非词条文件 >800 行为 0。并关闭待办第 9 条（sessions 私有化已由 #472 设计、#473/#474 落地）。<br>v0.15（2026-12-09）：C5 收尾——`session/manager.rs` 1676 → 95 行，Rust 生产代码 >1000 行文件清零；第 5 节与 C5 证据按实测刷新，关闭待办第 7 条（vitest 4 / plugin-vue 6，#519）。 |
 
 ---
 
@@ -184,6 +184,7 @@
 #### C5 · 拆分其余后端大文件（P2 / M）
 
 - **证据（2026-12-09，`main` 8ed0142e）**：Rust 共 9 个文件总行数 >1000——`src/session/manager.rs` 1676、`src/ws/sync.rs` 1223、`src-tauri/src/autostart.rs` 1195、`src/update_check.rs` 1177、`src/session/mod.rs` 1177、`src/proxy/relay.rs` 1169、`src-tauri/src/main.rs` 1102、`src/settings/themes.rs` 1085、`src/settings/locales.rs` 1059。按生产代码（首个 `#[cfg(test)] mod tests` 之前）计算，仍 >1000 的只有 3 个：`session/manager.rs` 1676、`session/mod.rs` 1177、`src-tauri/src/main.rs` 约 1047；其余文件的总行数主要由内联测试贡献（生产部分约 542–824 行）。
+- **证据（2026-12-09，C5 收尾）**：`src/session/manager.rs` 1676 → 95 行，剩余职责拆到 `session/layout_registry.rs`（195）、`session/sync_fanout.rs`（127）、`session/snapshot_debouncer.rs`（46）与 `session/manager/{tabs,sessions,notify,lock_order,snapshot,sync}.rs`（435 / 360 / 299 / 87 / 76 / 81）；`session/mod.rs` 与 `src-tauri/src/main.rs` 已由 #515 / #516 拆到 236 / 396 行。按同一口径实测，Rust 生产代码 >1000 行为 **0**；>800 行的生产文件剩 4 个：`plugin/manager.rs` 830、`ws/sync.rs` 824、`workspace/handlers.rs` 811、`auth/mod.rs` 808，另有 4 个纯测试文件按口径计入（`auth/tests.rs` 901、`settings/tests/themes.rs` 833、`workspace/tests.rs` 821、`settings/tests/remote_servers.rs` 803）。总行数 >1000 的文件从 9 个降到 6 个，均为测试占比高的文件。
 - **影响**：`session/mod.rs` 的 1177 行里约 950 行是单个 `impl Session` 块（`mod.rs:202-1151`），客户端接入、命令循环、生命周期与恢复都在其中；`src-tauri/main.rs` 主要是 Tauri command 层（PTY spawn/write/resize/claim/snapshot/kill、`tauri_fetch`、上传下载与文件选择、拖拽剪贴板）叠加启动装配。两者都是改动必经点，单文件过大让锁序与平台差异更难审查；`manager.rs` 的拆分已由 C1 跟踪。
 - **方案**：
   1. C1 仍优先；`manager.rs` 的拆分按 C1 的方案与依赖执行，不重复开项。
@@ -456,8 +457,8 @@
 | 整文件 `unwrap` allow | 35 个（33 个非测试；v0.3 修正，v0.2 漏计 9 个多行写法） | 0（测试除外；`opt/f4-proxy` 已达成） | `grep` + CI `-D warnings` |
 | > 1000 行前端文件（不含词条与测试） | 0 个（E5 #511–本批已清零；E1 前为 7 个 / 最大 2552） | 0 | 脚本统计（口径见下） |
 | > 800 行前端文件（不含词条与测试） | 0 个（2026-12-09 实测；最大 `App.vue` 800） | 0 | 脚本统计（口径见下） |
-| > 1000 行 Rust 生产文件 | 3 个（manager 1676、session/mod 1177、src-tauri/main 约 1047） | 0（目标 ≤800） | 脚本统计（口径见下） |
-| > 1000 行 Rust 文件（含内联测试） | 9 个 | 登记生产部分；不为指标外移测试 | 脚本统计（口径见下） |
+| > 1000 行 Rust 生产文件 | 0 个（2026-12-09 实测；C5 拆分前为 3 个，manager 1676 / session/mod 1177 / src-tauri/main 约 1047） | 0（生产 >1000 已清零；≤800 的收尾清单见 C5 证据） | 脚本统计（口径见下） |
+| > 1000 行 Rust 文件（含内联测试） | 6 个（均为测试占比高的文件；C5 前为 9 个） | 登记生产部分；不为指标外移测试 | 脚本统计（口径见下） |
 | 依赖安全扫描 | 无 | `cargo-deny` + Dependabot | CI |
 | 请求可追踪 | 无 request id | 全链路 `request_id` | 日志抽查 |
 
@@ -912,6 +913,16 @@ scoped 样式（964 行）移出组件：`SettingsPanel.css`（451 行）+ `Sett
 - 候选/历史/光标区间命令（清行、插入、删除逻辑行、文件选择）→ `useMobileKeyboardCommands.ts`。
 - `MobileKeyboard.vue` 964 → 753（≤800）；新增视口状态机与命令特征测试（15 tests），全量 3002 tests 与生产构建通过。
 
+### 2026-12-09 · C5：SessionManager 按职责拆分
+
+`src/session/manager.rs` 1676 → 95 行，只保留 `SessionManager` 结构、字段、构造与子模块声明；其余按职责搬出，行为、公开 API、日志与锁序均未变，生命周期锁与 per-session 锁永不同时持有的约束保持不变。
+
+- 既有 C1 抽出的自包含单元独立成文件：`session/layout_registry.rs`（195）、`session/sync_fanout.rs`（127）、`session/snapshot_debouncer.rs`（46）。
+- 管理器方法按职责分片：`session/manager/tabs.rs`（435，tab/workspace/layout 与 `tab_list`）、`sessions.rs`（360，成员、`SessionReservation`、关闭与回收计划执行）、`notify.rs`（299，notifier/OSC、事件桥、unowned 回收）、`sync.rs`（81，`broadcast_sync*` 与布局变更广播）、`snapshot.rs`（76，防抖任务与 flush）、`lock_order.rs`（87，lifecycle 锁与线程标记，路径经 `manager::lifecycle_is_held` 原样 re-export）。
+- 原 `manager.rs` 内联测试随被测代码移动到对应文件；`reap_tests` 进 `notify.rs`，lifecycle 断言进 `lock_order.rs`，debouncer 与 registry 访问器测试各自落位，没有删改断言。
+- 验证：`cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace --all-targets` 全部通过（lib 1106 通过 / 1 ignored，其余测试二进制全绿）；前端未改动。
+- 实测行数：Rust 生产代码 >1000 行为 0，详见第 5 节与 C5 证据。
+
 ### 2026-12-09 · E5 收尾：六个 800–1000 行前端文件
 
 - `useTerminal.ts` 972 → 794：textarea 组合/IME 与替换文本处理 → `terminalTextareaHandlers.ts`，服务端消息分发 → `terminalServerMsg.ts`，xterm 鼠标模式探测 → `terminalMouseMode.ts`。
@@ -1304,7 +1315,7 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 4. ✅ D1 / D4 已完成（2026-12-06）：两个 socket 的上、下行消息都由生成物定义，`ServerMsg<'a>` 的 spike 通过；前端 `protocol.ts` 以及第二批里已有生成类型的镜像（attention、notification、workspace、tabs 列表）都已切换并通过 `vue-tsc`；`frontend/src/types/pane.ts` 的客户端模型已随 C2 完成。其余 REST 请求与响应体、设置、模板的类型化（见[类型生成设计](./type-generation-design.md) 5.2）不在 D1 / D4 的验收范围内，如需推进另立条目。
 5. ✅ `plugin_storage_set` 的序列化失败路径已由 panic 改为返回 500 `storage_encode_failed`（`src/plugin/storage.rs`），属已接受的失败路径行为变化。
 6. **Tauri 2.13 桌面手工验收**：v0.32.5 已于 2026-12-09 发布（tag 与 GitHub release 均已存在），其余升级与修复均已包含；只剩 Tauri 2.13 的桌面手工验收待补。
-7. vitest 2 → 新的大版本，之后才能升 @vitejs/plugin-vue 6（见“处理 Dependabot 的 19 个 PR”一节）。
+7. ✅ vitest 已升到 4、`@vitejs/plugin-vue` 已升到 6（#519），前端全量测试与生产构建通过。
 8. ✅ portable-pty 0.9 已完成（2026-12-10）：0.9 给 `CreatePseudoConsole` 加了 `PSEUDOCONSOLE_INHERIT_CURSOR`，ConPTY 随即发出 DSR（`CSI 6 n`），在终端用 CPR（`CSI r;c R`）回应之前不处理任何输入。Dinotty 的 VT performer 原先不回应，Windows 上 shell 收不到键盘输入（包括 `exit`），所以退出永远不会被检测到。现在 performer 回应 DSR/CPR，reader 经 `drain_terminal_replies` 把结果写回 PTY；macOS/Linux 全部测试通过，Windows 由 CI 覆盖。
 9. ✅ sessions 私有化 / 真封装已完成（#472 设计，#473/#474 实现）：`src/session/registry.rs` 的 `SessionRegistry` 把 `DashMap` 私有化，写接口 `insert_vacant` / `remove_if` 为 `pub(crate)` 并 `debug_assert!` 调用方持有 `lifecycle` 锁；C1 的 `LayoutRegistry` / `SyncFanout` / 快照调度也已落地。`manager.rs` 剩余行数只属于文件规模指标，不再代表未完成的不变量任务。
 

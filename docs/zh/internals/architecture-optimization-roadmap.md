@@ -754,6 +754,12 @@ PTY 尺寸所有权状态机（手势触发安装、claim 去抖/排队、native
 
 `useTerminal.ts` 1685 → 1383。
 
+### 2026-12-09 · E1 第二季⑦：useTerminal 输入管线
+
+xterm onData 处理（IME 救援、WKWebView 重放去重、shift-symbol 配对）、mobile modifier 应用、以及“claim 随输入发送”的发送路径移进 `terminalInput.ts`；host 注入 IME 状态/wheel bypass/claim 消费/传输发送。`sendData` 保留原 `void | Promise<void>` 返回语义（键盘发送阈值依赖它）。
+
+`useTerminal.ts` 1383 → 1325。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

@@ -27,7 +27,7 @@ describe('tree-row drop into terminal (active-pane guard regression)', () => {
   it('drops the path when active pane is the file-workspace pane (regression)', () => {
     const term = new TerminalInstance('term-pane')
     const sendMock = vi.fn()
-    ;(term as unknown as { _transport: unknown })._transport = { send: sendMock }
+    ;(term as any).conn.transport = { send: sendMock }
 
     // Simulate user mousedown on the file-workspace pane before dragging:
     // focusPane() sets _activePaneId to the file-workspace pane id.

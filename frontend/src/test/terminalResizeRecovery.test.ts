@@ -92,7 +92,7 @@ function makeTerm(localCols = 120, localRows = 40, visible = true): FakeTerm {
   term.own.isOwner = true
   term._sendResize = vi.fn(() => true)
   term._scheduleSettleResize = vi.fn()
-  term.ws = { send, readyState: 1, close: vi.fn() }
+  term.conn.ws = { send, readyState: 1, close: vi.fn() }
   return { term, xterm, fit, send }
 }
 

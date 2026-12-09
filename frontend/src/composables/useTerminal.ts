@@ -1,12 +1,10 @@
 import { Terminal as XTerm } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
-import { Unicode11Addon } from '@xterm/addon-unicode11'
-import { WebglAddon } from '@xterm/addon-webgl'
-import { SearchAddon } from '@xterm/addon-search'
+import type { SearchAddon } from '@xterm/addon-search'
 import type { ClientMsg, ServerMsg, SizeClaim } from '../types/protocol'
-import { isTauri, createTransport, type Transport, type TransportOptions } from './useTransport'
-import { isWebglDisabled, markOp, recordEvent, recordThrottled } from './useDebugRecorder'
-import { onThemeChange, settings, type MobileInputMode } from './useSettings'
+import { isTauri, type TransportOptions } from './useTransport'
+import { markOp, recordThrottled } from './useDebugRecorder'
+import { onThemeChange, settings } from './useSettings'
 import {
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
@@ -15,34 +13,20 @@ import {
   resetOverride,
   setOverride,
 } from './useDeviceTextSettings'
-import { wsUrl } from './apiBase'
-import { useKeybindings } from './useKeybindings'
-import { isWindowsClient } from '../utils/clientPlatform'
-import { copyToClipboard, readClipboardText } from '../utils/clipboard'
+import { copyToClipboard } from '../utils/clipboard'
 import { setupTouchScroll } from '../utils/touchScroll'
 import {
-  DEDUP_WINDOW_MS,
-  IME_SYM_PAIR_MS,
-  applyMobileTerminalModifiers,
-  emptyMobileTerminalModifiers,
-  handleTerminalShortcutKeydown,
   hasTouchHardware,
-  isDuplicateOnData,
   isShiftSymbolChar,
   isTerminalEditWithoutText,
   isTouchDevice,
-  mobileTerminalModifierActive,
-  normalizeTerminalTextareaSelection,
   stripImeConfirmSpace,
-  terminalTextareaEdit,
-  type TerminalTextareaSnapshot,
   type MobileTerminalModifiers,
 } from '../utils/terminalInput'
 import {
   installTrustedActivityTracker,
   hasRecentTrustedActivity,
   setActivePaneId,
-  getActivePaneId,
   setSystemImeAuthorized,
   setKbTypingLock,
   isKbTypingLocked,
@@ -65,8 +49,10 @@ import { TerminalWritePump } from './terminalWritePump'
 import { TerminalOwnership } from './terminalOwnership'
 import { TerminalGrid } from './terminalGrid'
 import { TerminalInput } from './terminalInput'
+import { TerminalConnection } from './terminalConnection'
+import { installTerminalKeyHandler } from './terminalKeyboard'
+import { installTerminalAddons, registerOsc52Clipboard } from './terminalAddons'
 import { attachImeHeuristic } from '../utils/imeAnchor'
-import { recordImeInput } from '../utils/imeDiagnostics'
 import { setupTerminalDrop } from './useTerminalDrop'
 import type { TerminalFileTarget } from '../utils/terminalFileLink'
 import { createFilePathLinkProvider, createUrlLinkProvider } from './terminalLinkProviders'
@@ -101,26 +87,15 @@ export {
   type UrlLinkProviderCallbacks,
 } from './terminalLinkProviders'
 
-interface TerminalFit {
-  cols: number
-  rows: number
-  /** The grid actually moved from the previous cols/rows. */
-  changed: boolean
-}
-
 export class TerminalInstance {
   paneId: string
   xterm: XTerm | null = null
   fitAddon: FitAddon | null = null
   searchAddon: SearchAddon | null = null
   ws: WebSocket | null = null
-  private _transport: Transport | null = null
 
   private _wrapper: HTMLElement | null = null
   private _destroyed = false
-  private _reconnectAttempts = 0
-  private _reconnectTimer: ReturnType<typeof setTimeout> | null = null
-  private _onDataRegistered = false
   private _sessionExited = false
   private _shellType: string | null = null
   sshHost: string | null = null // "user@host:port" for SSH tabs
@@ -141,7 +116,6 @@ export class TerminalInstance {
   selStartRow = 0
   selStartCol = 0
   private _visibilityHandler: (() => void) | null = null
-  private _transportConnected = false
   private _forceWebSocket = false
   private _wheel: TerminalWheel | null = null
   private _dropCleanup: (() => void) | null = null
@@ -224,24 +198,12 @@ export class TerminalInstance {
           return cols < 2 || rows < 2 ? null : { cols, rows }
         },
         sendSnapshot: (cols, rows, claim) => {
-          const msg: ClientMsg = { type: 'snapshot_request', cols, rows, claim }
-          if (this.ws) {
-            try {
-              this.ws.send(JSON.stringify(msg))
-              return true
-            } catch {
-              return false
-            }
+          try {
+            void this.conn.send({ type: 'snapshot_request', cols, rows, claim })
+            return true
+          } catch {
+            return false
           }
-          if (this._transport) {
-            try {
-              this._transport.send(msg)
-              return true
-            } catch {
-              return false
-            }
-          }
-          return false
         },
         markOp,
         isDestroyed: () => this._destroyed,
@@ -291,23 +253,12 @@ export class TerminalInstance {
     if (!this._own) {
       this._own = new TerminalOwnership({
         send: (msg) => {
-          if (this.ws) {
-            try {
-              this.ws.send(JSON.stringify(msg))
-              return true
-            } catch {
-              return false
-            }
+          try {
+            void this.conn.send(msg)
+            return true
+          } catch {
+            return false
           }
-          if (this._transport) {
-            try {
-              this._transport.send(msg)
-              return true
-            } catch {
-              return false
-            }
-          }
-          return false
         },
         scheduleSettleResize: () => this._scheduleSettleResize(),
         transactionBusy: () => this.tx.snapshotPending || this.tx.active,
@@ -319,6 +270,39 @@ export class TerminalInstance {
       })
     }
     return this._own
+  }
+
+  private _conn: TerminalConnection | null = null
+  private _onDataRegistered = false
+
+  private get conn(): TerminalConnection {
+    if (!this._conn) {
+      this._conn = new TerminalConnection({
+        paneId: () => this.paneId,
+        forceWebSocket: () => this._forceWebSocket,
+        useTransport: () => isTauri(),
+        isDestroyed: () => this._destroyed,
+        hasTerminal: () => this.xterm != null,
+        onConnected: () => {
+          this.onConnect?.()
+          this.own.resetForConnect()
+          this.grid.doFitAndResize(true)
+          this.grid.scheduleSettleResize()
+        },
+        onDisconnected: () => this.onDisconnect?.(),
+        onServerMsg: (msg) => this._dispatchServerMsg(msg),
+        ensureOnData: () => {
+          if (this._onDataRegistered || !this.xterm) return
+          this._onDataRegistered = true
+          this.xterm.onData((d) => this._handleXtermData(d))
+        },
+        onCleanClose: () => this.xterm?.write('\r\n\x1b[2m[session ended]\x1b[0m\r\n'),
+        showReconnect: () => this._overlayCtl?.showReconnect(),
+        hideOverlay: () => this._overlayCtl?.hide(),
+        logError: (message, cause) => console.error(`[TerminalInstance] ${message}`, cause),
+      })
+    }
+    return this._conn
   }
 
   private _input: TerminalInput | null = null
@@ -335,10 +319,7 @@ export class TerminalInstance {
         sessionExited: () => this._sessionExited,
         paneId: () => this.paneId,
         sendMsg: (msg) => {
-          if (this._transport) return this._transport.send(msg)
-          if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-            this.ws.send(JSON.stringify(msg))
-          }
+          return this.conn.send(msg)
         },
         consumeClaim: () => this.own.consumeForInput(),
         onInput: (data) => this.onInput?.(data),
@@ -428,179 +409,18 @@ export class TerminalInstance {
 
     // Ctrl+Shift+C/V: Linux-style copy/paste (macOS uses Cmd+C/V natively)
     const xt = this.xterm
-    // Paste goes through the same fallback chain as the context menu. A raw
-    // `navigator.clipboard.readText()` throws synchronously where the Clipboard
-    // API is unavailable (plain-http origin), which killed the keydown handler
-    // before paste — and before preventDefault — so Ctrl+Shift+V did nothing.
-    const pasteFromClipboard = () => {
-      void readClipboardText().then((text) => {
-        if (text && this.xterm) this.xterm.paste(text)
+    xt.attachCustomKeyEventHandler(
+      installTerminalKeyHandler(xt, {
+        ime229: () => this.ime229,
+        isComposing: () => this._composing,
+        xterm: () => this.xterm,
+        sendData: (data, force) => this.sendData(data, force),
       })
-    }
-    const { isAppShortcut } = useKeybindings()
-    xt.attachCustomKeyEventHandler((e: KeyboardEvent) => {
-      // maxTouchPoints, not isTouchDevice(): desktop Safari/WKWebView exposes
-      // `ontouchstart` without touch hardware, and arming the 229 snapshot
-      // machinery there eats desktop IME commits (#256 regression). The
-      // machinery stays scoped to system-mode touch input (and Tauri touch,
-      // e.g. Windows tablets); iPhone builtin mode never had it armed and
-      // arming it there breaks the builtin keyboard's own input path.
-      const acceptsTextarea229 =
-        hasTouchHardware() && (settings.mobile_input_mode === 'system' || isTauri())
-      const isTextarea229 =
-        acceptsTextarea229 &&
-        !e.isComposing &&
-        !this._composing &&
-        (e.keyCode === 229 || e.key === 'Process')
-      const ownsTextarea229 =
-        isTextarea229 ||
-        (acceptsTextarea229 &&
-          this.ime229.owner === 'key' &&
-          this.ime229.baselineActive &&
-          e.type === 'keyup')
-      if (ownsTextarea229) {
-        if (e.type === 'keydown' && !this._composing) this.ime229.start()
-        else if (e.type === 'keyup') this.ime229.flush(false)
-        return false
-      }
-      if (e.type === 'keydown' && this.ime229.baselineActive) this.ime229.flush(true)
-      if (e.type === 'keydown') {
-        if (e.isComposing || (e as any).keyCode === 229 || e.key === 'Process') return true
+    )
 
-        // Web only: let the OS-native Ctrl+V fire so the capture-phase paste listener
-        // (setupTerminalDrop) receives clipboardData files/images for upload; plain text
-        // still pastes via xterm's own paste handler. Returning false makes xterm skip
-        // sending the control char and skip preventDefault, so the browser dispatches the native paste
-        // event. The native (Tauri) build has its own clipboard path and is excluded.
-        if (
-          !isTauri() &&
-          e.ctrlKey &&
-          !e.shiftKey &&
-          !e.altKey &&
-          !e.metaKey &&
-          e.code === 'KeyV'
-        ) {
-          return false
-        }
+    registerOsc52Clipboard(this.xterm)
 
-        if (e.ctrlKey && e.shiftKey) {
-          if (e.key === 'C' && xt.hasSelection()) {
-            void copyToClipboard(xt.getSelection()).catch(() => {})
-            e.preventDefault()
-            return false
-          }
-          if (e.key === 'V') {
-            pasteFromClipboard()
-            e.preventDefault()
-            return false
-          }
-        }
-
-        // Windows: Ctrl+C with an active selection copies (cmd.exe behavior);
-        // without a selection it falls through and xterm sends SIGINT (\x03).
-        // Matches the Ctrl+C hint shown in the terminal context menu.
-        // Use the shared helper (async Clipboard API + execCommand fallback), the
-        // same path as the context menu: a raw `navigator.clipboard.writeText`
-        // silently writes nothing on insecure origins and in webviews that report
-        // "Document is not focused", while preventDefault below has already
-        // blocked the browser's own copy — leaving the old clipboard content.
-        if (
-          isWindowsClient &&
-          e.ctrlKey &&
-          !e.shiftKey &&
-          !e.altKey &&
-          !e.metaKey &&
-          e.code === 'KeyC' &&
-          xt.hasSelection()
-        ) {
-          void copyToClipboard(xt.getSelection()).catch(() => {})
-          e.preventDefault()
-          return false
-        }
-
-        const virtualMeta = settings.windowsAltAsCmd && isWindowsClient && e.altKey && !e.ctrlKey
-        if (virtualMeta && !e.shiftKey) {
-          if (e.code === 'KeyC' && xt.hasSelection()) {
-            void copyToClipboard(xt.getSelection()).catch(() => {})
-            e.preventDefault()
-            e.stopPropagation()
-            return false
-          }
-          if (e.code === 'KeyV') {
-            pasteFromClipboard()
-            e.preventDefault()
-            e.stopPropagation()
-            return false
-          }
-        }
-
-        if (
-          handleTerminalShortcutKeydown(
-            e,
-            (data) => this.sendData(data),
-            virtualMeta,
-            () => {
-              const xt = this.xterm
-              if (!xt) return null
-              const buf = xt.buffer.active
-              const line = buf.getLine(buf.cursorY)
-              if (!line) return null
-              return line.translateToString(true).slice(0, buf.cursorX)
-            }
-          )
-        )
-          return false
-
-        if (virtualMeta && isAppShortcut(e)) return false
-      }
-      return true
-    })
-
-    // OSC 52: clipboard write — enables copy from inside mouse-tracking apps (tmux/zellij/etc.)
-    this.xterm.parser.registerOscHandler(52, (data: string) => {
-      const sep = data.indexOf(';')
-      if (sep === -1) return true
-      const payload = data.slice(sep + 1)
-      if (payload === '?') return true // read request — not supported
-      try {
-        const bytes = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0))
-        const text = new TextDecoder('utf-8').decode(bytes)
-        // Same fallback chain as keyboard copy: OSC 52 is how tmux/zellij/Claude
-        // copy from inside mouse-tracking apps, so dropping it silently on an
-        // insecure origin would make those copies look like they did nothing.
-        if (text) void copyToClipboard(text).catch(() => {})
-      } catch {
-        /* ignore malformed payload */
-      }
-      return true
-    })
-
-    const unicode11 = new Unicode11Addon()
-    this.xterm.loadAddon(unicode11)
-    this.xterm.unicode.activeVersion = '11'
-
-    if (!isWebglDisabled()) {
-      try {
-        const webgl = new WebglAddon()
-        webgl.onContextLoss(() => {
-          recordEvent('gl-lost')
-          webgl.dispose()
-          // Disposing restores the canvas renderer but doesn't trigger a
-          // redraw. Without refresh, the terminal appears frozen until the
-          // next resize (e.g. dragging the window) kicks the render service.
-          const rows = this.xterm?.rows ?? 1
-          this.xterm?.refresh(0, Math.max(0, rows - 1))
-        })
-        this.xterm.loadAddon(webgl)
-        recordEvent('gl-ok')
-      } catch {
-        /* DOM renderer fallback */
-        recordEvent('gl-fail')
-      }
-    }
-
-    this.searchAddon = new SearchAddon()
-    this.xterm.loadAddon(this.searchAddon)
+    this.searchAddon = installTerminalAddons(this.xterm).searchAddon
 
     const textarea = wrapper.querySelector('.xterm-helper-textarea') as HTMLTextAreaElement | null
     this._inputTextarea = textarea
@@ -798,11 +618,7 @@ export class TerminalInstance {
       this.onTitleChange?.(title)
     })
 
-    if (isTauri()) {
-      this._connectViaTransport()
-    } else {
-      this._connectWS()
-    }
+    this.conn.connect()
     this._dropCleanup = setupTerminalDrop(wrapper, {
       sendData: (d, force) => this.sendData(d, force),
       onFileUpload: (files) => this.onFileUpload?.(files),
@@ -985,7 +801,7 @@ export class TerminalInstance {
   destroy() {
     if (this._destroyed) return
     this._destroyed = true
-    if (this._reconnectTimer) clearTimeout(this._reconnectTimer)
+    this.conn.dispose()
     this.tx.clearSnapshotRetry()
     this.tx.reset()
     this.own.dispose()
@@ -1010,14 +826,6 @@ export class TerminalInstance {
     this._textUnsub?.()
     this.pump.reset()
     this.tx.reset()
-    if (this._transport) {
-      this._transport.disconnect()
-      this._transport = null
-    }
-    if (this.ws) {
-      this.ws.close(1000)
-      this.ws = null
-    }
     if (this.xterm) {
       const xt = this.xterm
       this.xterm = null
@@ -1030,206 +838,52 @@ export class TerminalInstance {
     }
   }
 
-  private _connectViaTransport() {
-    this._transportConnected = false
-    this._transport = createTransport(this.paneId, undefined, {
-      forceWebSocket: this._forceWebSocket,
-    })
-
-    this._transport.onConnect(() => {
-      this._transportConnected = true
-      this.onConnect?.()
-      this.own.resetForConnect()
-      this.grid.doFitAndResize(true)
-      this.grid.scheduleSettleResize()
-    })
-
-    this._transport.onMessage((msg) => {
-      if (this._destroyed || !this.xterm) return
-      if (msg.type === 'output') {
-        if (this.tx.active) {
-          this.tx.append(msg.data)
-        } else {
-          this.pump.enqueue(msg.data)
-        }
-        this.onRawOutput?.(msg.data)
-      } else if (msg.type === 'shell_info') {
-        this._shellType = msg.shell_type
-        this.onShellInfo?.(msg.shell_type)
-      } else if (msg.type === 'session_error') {
-        this._handleSessionError(msg.code)
-      } else if (msg.type === 'reconnected') {
-        this._suppressTitleChange = true
-        this.xterm.reset()
-        this._suppressTitleChange = false
-        this.pump.reset()
-        // Reset sync transaction: the server's sync_active state is not
-        // replayed across reconnect — any in-flight SyncBegin is lost.
-        // Without this, a post-reconnect SyncEnd would flush a stale buffer.
-        this.tx.reset()
-        // Mark that we owe the server a snapshot_request. Suppresses _sendResize
-        // until replay_end lands — the server's atomic_resize_and_snapshot
-        // owns the PTY resize during this window.
-        this.tx.expectSnapshot()
-        // Re-resolve ownership on every reconnect: only a visible AND focused
-        // attach claims. A hidden background reconnect follows the owner.
-        this.own.setReconnected(this.own.shouldClaimOnAttach(), msg.cols, msg.rows)
-        this.pump.pin()
-        if (this.own.isOwner) this.grid.doFitAndResize(true)
-        else this.grid.applyOwnerGrid()
-        // Kick off the fit-then-snapshot handshake: the zero-size retry
-        // path or settle-ladder will call _maybeSendSnapshotRequest once the
-        // wrapper converges to a stable non-zero size.
-        this.tx.maybeSendSnapshotRequest()
-        this.grid.scheduleSettleResize()
-      } else if (msg.type === 'resize') {
-        // Server breaks sync mode before broadcasting Resize (see
-        // apply_and_broadcast_resize), so SyncEnd lands before Resize in the
-        // FIFO channel. If a Resize arrives while a transaction is somehow
-        // still active (race), flush first so buffered bytes land before the
-        // resize changes xterm geometry.
-        if (this.tx.active) {
-          this.tx.abort()
-        }
-        this.grid.followPeerResize(msg.cols, msg.rows)
-      } else if (msg.type === 'session_exit') {
-        this._handleSessionExit()
-      } else if (msg.type === 'sync_begin') {
-        this.tx.handleSyncBegin()
-      } else if (msg.type === 'sync_end') {
-        this.tx.handleSyncEnd()
-      } else if (msg.type === 'replay_begin') {
-        this.tx.handleReplayBegin(msg.cols, msg.rows)
-      } else if (msg.type === 'replay_end') {
-        this.tx.handleReplayEnd()
-      }
-    })
-
-    this._transport.onDisconnect(() => {
-      this._transportConnected = false
-      this.onDisconnect?.()
-    })
-
-    if (!this._onDataRegistered) {
-      this._onDataRegistered = true
-      this.xterm!.onData((d) => this._handleXtermData(d))
-    }
-  }
-
-  // ── Private ──────────────────────────────────────────────
-
-  private _connectWS() {
-    // `wsUrl` resolves the hub origin and the relay prefix for the active
-    // server. Tauri never reaches this path (see `createTransport`), and the
-    // browser is same-origin, so no await is needed to prime it.
-    const url = wsUrl(`/ws?paneId=${encodeURIComponent(this.paneId)}`)
-    this.ws = new WebSocket(url)
-
-    this.ws.onopen = () => {
-      this._reconnectAttempts = 0
-      this._overlayCtl?.hide()
-      this.onConnect?.()
-      this.own.resetForConnect()
-      this.grid.doFitAndResize(true)
-      this.grid.scheduleSettleResize()
-    }
-
-    this.ws.onmessage = (e) => {
-      if (this._destroyed) return
-      let msg: ServerMsg
-      try {
-        msg = JSON.parse(e.data)
-      } catch {
-        return
-      }
-      if (!this.xterm) return
-      if (msg.type === 'reconnected') {
-        this._suppressTitleChange = true
-        this.xterm.reset()
-        this._suppressTitleChange = false
-        this._reconnectAttempts = 0
-        this._overlayCtl?.hide()
-        // Reset the write pump: a prior stall may have stranded _writing=true,
-        // and xterm.reset() invalidated the old buffer. Without this, output
-        // after reconnect queues forever and the terminal stays dead until a
-        // full page reload.
-        this.pump.reset()
-        // Reset transaction: server's sync_active state is not replayed
-        // across reconnect — any in-flight SyncBegin is lost.
-        this.tx.reset()
-        // Owe the server a snapshot_request; suppress _sendResize until
-        // replay_end (see _snapshotPending doc comment).
-        this.tx.expectSnapshot()
-        // Re-resolve ownership on every reconnect: only a visible AND focused
-        // attach claims. A hidden background reconnect follows the owner.
-        this.own.setReconnected(this.own.shouldClaimOnAttach(), msg.cols, msg.rows)
-        this.pump.pin()
-        if (this.own.isOwner) this.grid.doFitAndResize(true)
-        else this.grid.applyOwnerGrid()
-        // Kick off fit-then-snapshot handshake — settle-ladder / zero-size
-        // retry will fire _maybeSendSnapshotRequest when the wrapper converges.
-        this.tx.maybeSendSnapshotRequest()
-        this.grid.scheduleSettleResize()
-      } else if (msg.type === 'output') {
-        if (this.tx.active) {
-          this.tx.append(msg.data)
-        } else {
-          this.pump.enqueue(msg.data)
-        }
-        this.onRawOutput?.(msg.data)
-      } else if (msg.type === 'shell_info') {
-        this._shellType = msg.shell_type
-        this.onShellInfo?.(msg.shell_type)
-      } else if (msg.type === 'session_error') {
-        this._handleSessionError(msg.code)
-      } else if (msg.type === 'resize') {
-        // Server breaks sync mode before broadcasting Resize (see
-        // apply_and_broadcast_resize), so SyncEnd lands before Resize. Flush
-        // any residual transaction first to keep buffered bytes ahead of the
-        // resize geometry change.
-        if (this.tx.active) {
-          this.tx.abort()
-        }
-        this.grid.followPeerResize(msg.cols, msg.rows)
-      } else if (msg.type === 'session_exit') {
-        this._handleSessionExit()
-      } else if (msg.type === 'sync_begin') {
-        this.tx.handleSyncBegin()
-      } else if (msg.type === 'sync_end') {
-        this.tx.handleSyncEnd()
-      } else if (msg.type === 'replay_begin') {
-        this.tx.handleReplayBegin(msg.cols, msg.rows)
-      } else if (msg.type === 'replay_end') {
-        this.tx.handleReplayEnd()
-      }
-    }
-
-    this.ws.onclose = (e) => {
-      if (this._destroyed) return
-      this.onDisconnect?.()
-      if (e.code === 1000) {
-        this.xterm?.write('\r\n\x1b[2m[session ended]\x1b[0m\r\n')
+  private _dispatchServerMsg(msg: ServerMsg) {
+    if (msg.type === 'output') {
+      if (this.tx.active) {
+        this.tx.append(msg.data)
       } else {
-        this._scheduleReconnect()
+        this.pump.enqueue(msg.data)
       }
+      this.onRawOutput?.(msg.data)
+    } else if (msg.type === 'shell_info') {
+      this._shellType = msg.shell_type
+      this.onShellInfo?.(msg.shell_type)
+    } else if (msg.type === 'session_error') {
+      this._handleSessionError(msg.code)
+    } else if (msg.type === 'reconnected') {
+      this._suppressTitleChange = true
+      this.xterm?.reset()
+      this._suppressTitleChange = false
+      // Reset the pump and transaction: a prior stall may have stranded the
+      // pump, and the server does not replay sync_active across reconnect.
+      this.pump.reset()
+      this.tx.reset()
+      // Owe a snapshot_request; suppress resizes until replay_end lands.
+      this.tx.expectSnapshot()
+      // Re-resolve ownership: only a visible AND focused attach claims.
+      this.own.setReconnected(this.own.shouldClaimOnAttach(), msg.cols, msg.rows)
+      this.pump.pin()
+      if (this.own.isOwner) this.grid.doFitAndResize(true)
+      else this.grid.applyOwnerGrid()
+      this.tx.maybeSendSnapshotRequest()
+      this.grid.scheduleSettleResize()
+    } else if (msg.type === 'resize') {
+      // Server breaks sync before broadcasting Resize; flush any residual
+      // transaction so buffered bytes land before the geometry change.
+      if (this.tx.active) this.tx.abort()
+      this.grid.followPeerResize(msg.cols, msg.rows)
+    } else if (msg.type === 'session_exit') {
+      this._handleSessionExit()
+    } else if (msg.type === 'sync_begin') {
+      this.tx.handleSyncBegin()
+    } else if (msg.type === 'sync_end') {
+      this.tx.handleSyncEnd()
+    } else if (msg.type === 'replay_begin') {
+      this.tx.handleReplayBegin(msg.cols, msg.rows)
+    } else if (msg.type === 'replay_end') {
+      this.tx.handleReplayEnd()
     }
-
-    this.ws.onerror = (e) => {
-      console.error(`[TerminalInstance] WS error: pane=${this.paneId}`, e)
-    }
-
-    if (!this._onDataRegistered) {
-      this._onDataRegistered = true
-      this.xterm!.onData((d) => this._handleXtermData(d))
-    }
-  }
-
-  private _scheduleReconnect() {
-    if (this._destroyed) return
-    const delay = Math.min(1000 * Math.pow(2, this._reconnectAttempts), 30000)
-    this._reconnectAttempts++
-    this._overlayCtl?.showReconnect()
-    this._reconnectTimer = setTimeout(() => this._connectWS(), delay)
   }
 
   private _handleSessionExit() {
@@ -1244,8 +898,7 @@ export class TerminalInstance {
     const key = `terminal.sessionError.${code}`
     const translated = t(key)
     this._overlayCtl?.showError(translated === key ? code : translated)
-    this._transport?.disconnect()
-    this.ws?.close(1000)
+    this.conn.disconnect()
     this.onDisconnect?.()
   }
 
@@ -1288,14 +941,8 @@ export class TerminalInstance {
     // the refresh-misalign the handshake is meant to fix.
     if (this.tx.snapshotPending) return false
     const resizeMsg: ClientMsg = { type: 'resize', cols, rows }
-    if (this._transport) {
-      if (!this._transportConnected) return false
-      this._transport.send(resizeMsg)
-    } else if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(resizeMsg))
-    } else {
-      return false
-    }
+    if (this.conn.usesTransport && !this.conn.isTransportConnected) return false
+    this.conn.send(resizeMsg)
     this.own.setKnownGrid(cols, rows)
     recordThrottled('term.resize.send', { cols, rows }, 250)
     return true

@@ -9,7 +9,7 @@
 | 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
 | 目标读者 | 维护者、贡献者、后续接手的 agent |
 | 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
-| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。<br>v0.11（2026-12-06）：记录 B1 收尾（共享 builder 全部就位）与 D1 / D4 落地（前端改用生成类型），并更新待办 2、4。<br>v0.12（2026-12-09）：E1 第二季收尾（12 个目标文件全部 <1000，11 个 ≤800；useTerminal 972）；新增 C5 / E5，登记前端剩余 2 个、后端 3 个生产代码 >1000 的文件及收尾验收，并统一第 5 节的行数统计口径。<br>v0.13（2026-12-09）：E5 完成 #511–本批（StatusBar、ServerManagerDialog、EditorPane、TreeRows 等），前端 >1000 行文件清零，按实测刷新 E5 证据与第 5 节两行基线。 |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。<br>v0.11（2026-12-06）：记录 B1 收尾（共享 builder 全部就位）与 D1 / D4 落地（前端改用生成类型），并更新待办 2、4。<br>v0.12（2026-12-09）：E1 第二季收尾（12 个目标文件全部 <1000，11 个 ≤800；useTerminal 972）；新增 C5 / E5，登记前端剩余 2 个、后端 3 个生产代码 >1000 的文件及收尾验收，并统一第 5 节的行数统计口径。<br>v0.13（2026-12-09）：E5 完成 #511–本批（StatusBar、ServerManagerDialog、EditorPane、TreeRows 等），前端 >1000 行文件清零，按实测刷新 E5 证据与第 5 节两行基线。<br>v0.14（2026-12-09）：E5 收尾——useTerminal、SshHostsPanel、ThemeManager、useSettings、useSplitPane、WorkspaceOverview 六个文件全部拆到 ≤800；实测前端非测试/非词条文件 >800 行为 0。并关闭待办第 9 条（sessions 私有化已由 #472 设计、#473/#474 落地）。 |
 
 ---
 
@@ -252,13 +252,13 @@
 
 #### E5 · 前端大文件收尾（P2 / M）
 
-- **证据（2026-12-09）**：E5 已完成 #511–本批（EditorPane / TreeRows）：`StatusBar.vue` 1012 → 296、`ServerManagerDialog.vue` 1007 → 474，`EditorPane.vue` 911 → 756、`TreeRows.ts` 892 → 711，`useNotification`、`CsvPreview`、`usePluginLoader`、`useSyncWebSocket`、`useDebugRecorder` 等 800–1000 行文件也已拆分。当前前端非测试、非词条文件 >1000 行为 0；仍 >800 的只剩 6 个：`useTerminal.ts` 972、`SshHostsPanel.vue` 891、`ThemeManager.vue` 874、`useSettings.ts` 863、`useSplitPane.ts` 854、`WorkspaceOverview.vue` 816。`i18n/en.ts` / `i18n/zh.ts` 是词条字典，`*.test.ts` / `*.spec.ts` / `__tests__/**` 是测试，均不计入。
+- **证据（2026-12-09，已完成）**：E5 覆盖 #511–本批。前两批拆完 `StatusBar.vue` 1012 → 296、`ServerManagerDialog.vue` 1007 → 474、`EditorPane.vue` 911 → 756、`TreeRows.ts` 892 → 711，以及 `useNotification`、`CsvPreview`、`usePluginLoader`、`useSyncWebSocket`、`useDebugRecorder` 等 800–1000 行文件。本批收尾六个文件：`useTerminal.ts` 972 → 794（textarea/IME 处理、服务端消息分发、鼠标模式探测移到 `terminalTextareaHandlers.ts` / `terminalServerMsg.ts` / `terminalMouseMode.ts`）、`SshHostsPanel.vue` 891 → 552（样式移到 `SshHostsPanel.css`）、`ThemeManager.vue` 874 → 666（样式移到 `ThemeManager.css`）、`useSettings.ts` 863 → 635（类型与键盘默认值移到 `settingsTypes.ts`）、`useSplitPane.ts` 854 → 705（拖拽重排移到 `splitPaneReorder.ts`）、`WorkspaceOverview.vue` 816 → 697（resizer 移到 `useWorkspacePaneResizer.ts`）。脚本实测（排除 `__tests__`、`*.test.ts`、`*.spec.ts` 与 `composables/i18n/*`）前端 >800 行文件为 **0**，最大 `App.vue` 800。`i18n/en.ts` / `i18n/zh.ts` 是词条字典，不计入。
 - **影响**：`StatusBar` 同时承担状态派生、通知角标与菜单；`ServerManagerDialog` 同时承担服务器增删改、凭据与中继配置。两处都是多特性交汇点，改动冲突概率高；800–1000 行区间里的 `useNotification`、`useSyncWebSocket`、`usePluginLoader` 也承担跨面板职责，值得优先观察。
 - **方案**：
   1. 先把 `StatusBar.vue` 的状态派生/通知角标/菜单拆分，补齐现有外观与交互测试。
   2. 再拆 `ServerManagerDialog.vue` 的列表、表单、凭据与中继配置区块。
   3. 800–1000 行文件不批量处理，按改动频率与职责混杂度逐个拆；每次一个 PR，先补特征测试，新增文件 ≤800 行。
-- **验收**：前端非测试、非词条文件 >1000 行为 0；800–1000 行清单每季度下降；新增文件 ≤800 行；全量 vitest 与生产构建通过。
+- **验收**：前端非测试、非词条文件 >800 行为 0；新增文件 ≤800 行；全量 vitest 与生产构建通过。
 
 ### F. 质量门
 
@@ -455,13 +455,13 @@
 | Rust workspace 检查 | Linux 仅根包 | `--workspace --all-targets` | CI 配置 |
 | 整文件 `unwrap` allow | 35 个（33 个非测试；v0.3 修正，v0.2 漏计 9 个多行写法） | 0（测试除外；`opt/f4-proxy` 已达成） | `grep` + CI `-D warnings` |
 | > 1000 行前端文件（不含词条与测试） | 0 个（E5 #511–本批已清零；E1 前为 7 个 / 最大 2552） | 0 | 脚本统计（口径见下） |
-| 800–1000 行前端文件 | 6 个（useTerminal 972、SshHostsPanel 891、ThemeManager 874、useSettings 863、useSplitPane 854、WorkspaceOverview 816） | 每季度下降 | 脚本统计（口径见下） |
+| > 800 行前端文件（不含词条与测试） | 0 个（2026-12-09 实测；最大 `App.vue` 800） | 0 | 脚本统计（口径见下） |
 | > 1000 行 Rust 生产文件 | 3 个（manager 1676、session/mod 1177、src-tauri/main 约 1047） | 0（目标 ≤800） | 脚本统计（口径见下） |
 | > 1000 行 Rust 文件（含内联测试） | 9 个 | 登记生产部分；不为指标外移测试 | 脚本统计（口径见下） |
 | 依赖安全扫描 | 无 | `cargo-deny` + Dependabot | CI |
 | 请求可追踪 | 无 request id | 全链路 `request_id` | 日志抽查 |
 
-**文件行数统计口径**（2026-12-09，`main` 8ed0142e）：
+**文件行数统计口径**（2026-12-09，E5 收尾批实测）：
 
 - Rust：`find src src-tauri cli -name '*.rs' -exec wc -l {} +`；生产行数取首个 `#[cfg(test)] mod tests` 之前，没有测试模块的文件按总行数计。
 - 前端：`find frontend/src -type f \( -name '*.ts' -o -name '*.vue' \) -exec wc -l {} +`，排除 `src/test/**`、`__tests__/**`、`*.test.ts`、`*.spec.ts` 与 `composables/i18n/*.ts`。
@@ -912,6 +912,15 @@ scoped 样式（964 行）移出组件：`SettingsPanel.css`（451 行）+ `Sett
 - 候选/历史/光标区间命令（清行、插入、删除逻辑行、文件选择）→ `useMobileKeyboardCommands.ts`。
 - `MobileKeyboard.vue` 964 → 753（≤800）；新增视口状态机与命令特征测试（15 tests），全量 3002 tests 与生产构建通过。
 
+### 2026-12-09 · E5 收尾：六个 800–1000 行前端文件
+
+- `useTerminal.ts` 972 → 794：textarea 组合/IME 与替换文本处理 → `terminalTextareaHandlers.ts`，服务端消息分发 → `terminalServerMsg.ts`，xterm 鼠标模式探测 → `terminalMouseMode.ts`。
+- 样式外移（沿用既有 `<style scoped src>` 约定）：`SshHostsPanel.vue` 891 → 552（`SshHostsPanel.css`）、`ThemeManager.vue` 874 → 666（`ThemeManager.css`）。
+- `useSettings.ts` 863 → 635：设置形状与键盘默认值 → `settingsTypes.ts`，并从原路径 re-export，调用方无需改 import。
+- `useSplitPane.ts` 854 → 705：拖拽重排的树操作 → `splitPaneReorder.ts`。
+- `WorkspaceOverview.vue` 816 → 697：分栏宽度状态与指针/键盘处理 → `useWorkspacePaneResizer.ts`。
+- 脚本实测（排除 `__tests__`、`*.test.ts`、`*.spec.ts`、`composables/i18n/*`）前端 >800 行文件为 0，最大 `App.vue` 800；全量 3073 tests（336 文件）与生产构建通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。
@@ -1294,10 +1303,10 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 3. ✅ C2 已完成（2026-12-09）：`src/ws/types.rs` 的 `layout` 改用 `PaneLayout`，snapshot 用 `StoredTabLayout`，`frontend/src/types/pane.ts` 已派生自 `types/generated`；第 5、6 步的强类型化与清理均已落地。设计见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
 4. ✅ D1 / D4 已完成（2026-12-06）：两个 socket 的上、下行消息都由生成物定义，`ServerMsg<'a>` 的 spike 通过；前端 `protocol.ts` 以及第二批里已有生成类型的镜像（attention、notification、workspace、tabs 列表）都已切换并通过 `vue-tsc`；`frontend/src/types/pane.ts` 的客户端模型已随 C2 完成。其余 REST 请求与响应体、设置、模板的类型化（见[类型生成设计](./type-generation-design.md) 5.2）不在 D1 / D4 的验收范围内，如需推进另立条目。
 5. ✅ `plugin_storage_set` 的序列化失败路径已由 panic 改为返回 500 `storage_encode_failed`（`src/plugin/storage.rs`），属已接受的失败路径行为变化。
-6. ✅ v0.32.5 已于 2026-12-09 发布（tag 与 GitHub release 均已存在）。`dev` 上自 v0.32.4 之后累积的 SSH 冒烟测试、RSA 密钥登录修复、`known_hosts` 三处修复、前端 62 条漏洞清除、Tauri 2.13 与一批依赖升级，以及“终端 socket 的重复循环”和“前端的错误进了服务端日志”两节的改动均已包含。唯一未完成的是 **Tauri 2.13 桌面手工验收**，待补。
+6. **Tauri 2.13 桌面手工验收**：v0.32.5 已于 2026-12-09 发布（tag 与 GitHub release 均已存在），其余升级与修复均已包含；只剩 Tauri 2.13 的桌面手工验收待补。
 7. vitest 2 → 新的大版本，之后才能升 @vitejs/plugin-vue 6（见“处理 Dependabot 的 19 个 PR”一节）。
 8. portable-pty 0.9：先弄清 Windows 上 shell 退出为什么不再被检测到，再升级。
-9. **sessions 私有化 / 真封装（独立设计，不在 C1 内做）**：`sessions` 是聚合根（`src/` 约 103 处、`src-tauri/` 17 处引用），与 `active_pane_id`、spawn 预留、`unowned_since` 回收、每会话锁的协调必须在同一临界区。C1 只拆出了三个侧关注点；若要给会话表建立可强制执行的不变量（例如只能经注册表插入/移除，绕开 lifecycle 的路径归零），需要把 map 私有化并迁移约 120 处读取点，属独立设计，需单独评估与分批 PR。仅包一层 `Deref` 无收益：`DashMap` 的插入/删除仍然可达。
+9. ✅ sessions 私有化 / 真封装已完成（#472 设计，#473/#474 实现）：`src/session/registry.rs` 的 `SessionRegistry` 把 `DashMap` 私有化，写接口 `insert_vacant` / `remove_if` 为 `pub(crate)` 并 `debug_assert!` 调用方持有 `lifecycle` 锁；C1 的 `LayoutRegistry` / `SyncFanout` / 快照调度也已落地。`manager.rs` 剩余行数只属于文件规模指标，不再代表未完成的不变量任务。
 
 ### 2026-12-04 · CI 回归修复
 

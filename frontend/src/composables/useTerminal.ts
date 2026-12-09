@@ -1,10 +1,10 @@
 import { Terminal as XTerm } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import type { SearchAddon } from '@xterm/addon-search'
-import type { ClientMsg, ServerMsg, SizeClaim } from '../types/protocol'
+import type { ClientMsg, SizeClaim } from '../types/protocol'
 import { isTauri, type TransportOptions } from './useTransport'
 import { markOp, recordThrottled } from './useDebugRecorder'
-import { onThemeChange, settings } from './useSettings'
+import { onThemeChange } from './useSettings'
 import {
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
@@ -17,10 +17,7 @@ import { copyToClipboard } from '../utils/clipboard'
 import { setupTouchScroll } from '../utils/touchScroll'
 import {
   hasTouchHardware,
-  isShiftSymbolChar,
   isTerminalEditWithoutText,
-  isTouchDevice,
-  stripImeConfirmSpace,
   type MobileTerminalModifiers,
 } from '../utils/terminalInput'
 import {
@@ -58,7 +55,9 @@ import type { TerminalFileTarget } from '../utils/terminalFileLink'
 import { createFilePathLinkProvider, createUrlLinkProvider } from './terminalLinkProviders'
 import { readLogicalTerminalLine } from '../utils/terminalLogicalLine'
 import { createTerminalOverlay } from './useTerminalOverlay'
-import { t } from './useI18n'
+import { installTerminalTextareaHandlers } from './terminalTextareaHandlers'
+import { dispatchTerminalServerMsg, type TerminalServerMsgDeps } from './terminalServerMsg'
+import { isXtermMouseModeEnabled } from './terminalMouseMode'
 
 // Re-export pure helpers so existing callers (App.vue, useTabLifecycle,
 // useSplitPane, tests) don't need to update their import paths.
@@ -290,7 +289,7 @@ export class TerminalInstance {
           this.grid.scheduleSettleResize()
         },
         onDisconnected: () => this.onDisconnect?.(),
-        onServerMsg: (msg) => this._dispatchServerMsg(msg),
+        onServerMsg: (msg) => dispatchTerminalServerMsg(msg, this.msgDeps),
         ensureOnData: () => {
           if (this._onDataRegistered || !this.xterm) return
           this._onDataRegistered = true
@@ -424,149 +423,22 @@ export class TerminalInstance {
 
     const textarea = wrapper.querySelector('.xterm-helper-textarea') as HTMLTextAreaElement | null
     this._inputTextarea = textarea
-    if (textarea && isTouchDevice()) configureMobileInputTextarea(textarea)
-    // Track IME composition state on all platforms so focusActive() can
-    // defer .focus()/.blur()/.fit() during composition. Interrupting an
-    // in-flight composition causes xterm's diff-fallback to leak preedit
-    // text as raw input (P3).
     if (textarea) {
-      const onStart = () => {
-        this.ime229.clear()
-        this._composing = true
-        textarea.dataset.dinottyComposing = 'true'
-      }
-      const onEnd = () => {
-        this._composing = false
-        textarea.dataset.dinottyComposing = 'false'
-      }
-      textarea.addEventListener('compositionstart', onStart)
-      textarea.addEventListener('compositionend', onEnd)
+      const cleanup = installTerminalTextareaHandlers(textarea, {
+        ime: () => this.ime229,
+        xterm: () => this.xterm,
+        isComposing: () => this._composing,
+        setComposing: (value) => {
+          this._composing = value
+        },
+        sendData: (data) => this.sendData(data),
+        resolveSym: (data, src, now) => this._resolveSym(data, src, now),
+        emitInput: (data) => this._emitInput(data),
+        clearSymCredits: () => this.input.clearSymCredits(),
+      })
       const prevCleanup = this._compositionCleanup
       this._compositionCleanup = () => {
-        textarea.removeEventListener('compositionstart', onStart)
-        textarea.removeEventListener('compositionend', onEnd)
-        delete textarea.dataset.dinottyComposing
-        this._composing = false
-        prevCleanup?.()
-      }
-    }
-    // FIX: intercept macOS input method text replacement (e.g. Raycast snippets).
-    // xterm.js accumulates typed chars in the textarea. When a snippet expands,
-    // the OS replaces the trigger text via insertText:replacementRange:. We track
-    // the textarea value via `input` events, then on `beforeinput` send backspaces
-    // for the old value before xterm.js forwards the new text to the PTY.
-    if (textarea) {
-      let _trackedTextareaValue = ''
-      textarea.addEventListener('input', ((e: Event) => {
-        const ie = e as InputEvent
-        const tailReplacement = this.ime229.tailReplacement
-        if (tailReplacement) {
-          const matches =
-            !ie.isComposing &&
-            ie.inputType === 'insertText' &&
-            ie.data === tailReplacement.data &&
-            textarea.value === tailReplacement.value
-          this.ime229.tailReplacement = null
-          if (tailReplacement.sawRaw && matches) {
-            this.ime229.inputData = ie.data
-            this.ime229.armFallback()
-            return
-          }
-          if (tailReplacement.sawRaw) {
-            // The DOM is the authoritative result. Reconcile from the original
-            // chain baseline so a later prediction mismatch cannot discard the
-            // earlier raw candidates that were already suppressed.
-            this.ime229.inputData = ie.data
-            this.ime229.flush(true)
-            return
-          }
-          this.ime229.clear()
-        }
-        if (this.ime229.baselineActive && !ie.isComposing) {
-          this.ime229.inputData = ie.data
-          this.ime229.armFallback()
-          return
-        }
-        if (ie.isComposing) return
-        _trackedTextareaValue = textarea.value
-      }) as EventListener)
-      textarea.addEventListener('beforeinput', ((e: Event) => {
-        const ie = e as InputEvent
-        // iOS dictation revises its current hypothesis by selecting a textarea
-        // tail and emitting the whole replacement as insertText. xterm treats
-        // that data as a fresh append, so arm our existing snapshot/diff path
-        // before xterm's input listener sees it. All unmatched events continue
-        // through the existing replacement-text handling below.
-        if (
-          hasTouchHardware() &&
-          !isTauri() &&
-          settings.mobile_input_mode === 'system' &&
-          !this._composing &&
-          !ie.isComposing &&
-          !this.xterm?.options.screenReaderMode &&
-          ie.inputType === 'insertText' &&
-          typeof ie.data === 'string' &&
-          ie.data
-        ) {
-          const start = textarea.selectionStart
-          const end = textarea.selectionEnd
-          if (
-            start != null &&
-            end != null &&
-            start !== end &&
-            end === textarea.value.length &&
-            this.ime229.owner !== 'key'
-          ) {
-            if (!this.ime229.baselineActive) this.ime229.start('tail-replacement')
-            if (this.ime229.owner === 'tail-replacement') {
-              this.ime229.tailReplacement = {
-                data: ie.data,
-                value: `${textarea.value.slice(0, start)}${ie.data}`,
-                sawRaw: false,
-              }
-              return
-            }
-          }
-        }
-        if (this._composing) return
-        if (ie.inputType !== 'insertReplacementText') return
-        // iPadOS autocapitalisation and autocorrect also arrive as
-        // insertReplacementText. The snippet workaround below cannot help there:
-        // it deletes the whole accumulated textarea (one backspace per character
-        // ever typed) because xterm never clears that helper. Arm the snapshot
-        // instead and let the DOM diff turn the replacement into the minimal
-        // edit, so a casing fix cannot take a bite out of the line.
-        if (hasTouchHardware() && !isTauri()) {
-          if (this.ime229.owner == null) this.ime229.start('key')
-          return
-        }
-        // Only intercept insertReplacementText (macOS text replacement);
-        // insertText is normal typing and must not send backspaces.
-        const ranges = typeof ie.getTargetRanges === 'function' ? ie.getTargetRanges() : []
-        const rangeLen =
-          ranges.length > 0
-            ? (ranges[0] as StaticRange).endOffset - (ranges[0] as StaticRange).startOffset
-            : 0
-        const deleteLen = Math.max(rangeLen, _trackedTextareaValue.length)
-        if (deleteLen > 0) {
-          this.sendData('\x7f'.repeat(deleteLen))
-          _trackedTextareaValue = ''
-        }
-      }) as EventListener)
-    }
-    if (textarea && (isTauri() || isTouchDevice())) {
-      const onImeInput = (e: InputEvent) => {
-        if (this.ime229.baselineActive) return
-        if (e.inputType !== 'insertText') return
-        const data = stripImeConfirmSpace(e.data || '')
-        if (!isShiftSymbolChar(data)) return
-        if (this._resolveSym(data, 0, performance.now())) this._emitInput(data)
-      }
-      textarea.addEventListener('input', onImeInput as EventListener)
-      const prevCleanup = this._compositionCleanup
-      this._compositionCleanup = () => {
-        textarea.removeEventListener('input', onImeInput as EventListener)
-        this.input.clearSymCredits()
+        cleanup()
         prevCleanup?.()
       }
     }
@@ -838,68 +710,36 @@ export class TerminalInstance {
     }
   }
 
-  private _dispatchServerMsg(msg: ServerMsg) {
-    if (msg.type === 'output') {
-      if (this.tx.active) {
-        this.tx.append(msg.data)
-      } else {
-        this.pump.enqueue(msg.data)
+  private _msgDeps: TerminalServerMsgDeps | null = null
+
+  private get msgDeps(): TerminalServerMsgDeps {
+    if (!this._msgDeps) {
+      this._msgDeps = {
+        tx: () => this.tx,
+        pump: () => this.pump,
+        grid: () => this.grid,
+        own: () => this.own,
+        xterm: () => this.xterm,
+        disconnect: () => this.conn.disconnect(),
+        showExit: () => this._overlayCtl?.showExit(),
+        showError: (message) => this._overlayCtl?.showError(message),
+        onRawOutput: (data) => this.onRawOutput?.(data),
+        onShellInfo: (shell) => this.onShellInfo?.(shell),
+        onSessionExit: () => this.onSessionExit?.(),
+        onDisconnect: () => this.onDisconnect?.(),
+        setShellType: (shell) => {
+          this._shellType = shell
+        },
+        setSuppressTitleChange: (value) => {
+          this._suppressTitleChange = value
+        },
+        isSessionExited: () => this._sessionExited,
+        setSessionExited: (value) => {
+          this._sessionExited = value
+        },
       }
-      this.onRawOutput?.(msg.data)
-    } else if (msg.type === 'shell_info') {
-      this._shellType = msg.shell_type
-      this.onShellInfo?.(msg.shell_type)
-    } else if (msg.type === 'session_error') {
-      this._handleSessionError(msg.code)
-    } else if (msg.type === 'reconnected') {
-      this._suppressTitleChange = true
-      this.xterm?.reset()
-      this._suppressTitleChange = false
-      // Reset the pump and transaction: a prior stall may have stranded the
-      // pump, and the server does not replay sync_active across reconnect.
-      this.pump.reset()
-      this.tx.reset()
-      // Owe a snapshot_request; suppress resizes until replay_end lands.
-      this.tx.expectSnapshot()
-      // Re-resolve ownership: only a visible AND focused attach claims.
-      this.own.setReconnected(this.own.shouldClaimOnAttach(), msg.cols, msg.rows)
-      this.pump.pin()
-      if (this.own.isOwner) this.grid.doFitAndResize(true)
-      else this.grid.applyOwnerGrid()
-      this.tx.maybeSendSnapshotRequest()
-      this.grid.scheduleSettleResize()
-    } else if (msg.type === 'resize') {
-      // Server breaks sync before broadcasting Resize; flush any residual
-      // transaction so buffered bytes land before the geometry change.
-      if (this.tx.active) this.tx.abort()
-      this.grid.followPeerResize(msg.cols, msg.rows)
-    } else if (msg.type === 'session_exit') {
-      this._handleSessionExit()
-    } else if (msg.type === 'sync_begin') {
-      this.tx.handleSyncBegin()
-    } else if (msg.type === 'sync_end') {
-      this.tx.handleSyncEnd()
-    } else if (msg.type === 'replay_begin') {
-      this.tx.handleReplayBegin(msg.cols, msg.rows)
-    } else if (msg.type === 'replay_end') {
-      this.tx.handleReplayEnd()
     }
-  }
-
-  private _handleSessionExit() {
-    if (this._sessionExited) return
-    this._sessionExited = true
-    this._overlayCtl?.showExit()
-    this.onSessionExit?.()
-  }
-
-  private _handleSessionError(code: string) {
-    this._sessionExited = true
-    const key = `terminal.sessionError.${code}`
-    const translated = t(key)
-    this._overlayCtl?.showError(translated === key ? code : translated)
-    this.conn.disconnect()
-    this.onDisconnect?.()
+    return this._msgDeps
   }
 
   _refit() {
@@ -949,24 +789,6 @@ export class TerminalInstance {
   }
 
   isMouseModeEnabled(): boolean {
-    // Detects DECSET mouse tracking modes (1000/1002/1003/...) via xterm.js internal API.
-    // Tolerates both property and method shapes for areMouseEventsActive across xterm.js versions.
-    if (!this.xterm) return false
-    try {
-      const core = (this.xterm as any)._core
-      const svc = core?.coreMouseService ?? core?.mouseService
-      if (svc) {
-        const active = svc.areMouseEventsActive
-        // xterm 5.5: boolean getter; tolerate older method shape
-        return typeof active === 'function' ? (active.call(svc) ?? false) : !!active
-      }
-      const modes = core?.services?.coreMouseService?._activeProtocol
-      if (modes !== undefined) {
-        return modes !== 'NONE'
-      }
-      return false
-    } catch {
-      return false
-    }
+    return isXtermMouseModeEnabled(this.xterm)
   }
 }

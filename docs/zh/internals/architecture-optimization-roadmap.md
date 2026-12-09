@@ -742,6 +742,12 @@ xterm 写队列（64 块/4 MiB 上限、每帧 4 块、32 KiB 分片、1s watchd
 
 `useTerminal.ts` 2010 → 1883。
 
+### 2026-12-09 · E1 第二季⑤：useTerminal 尺寸所有权
+
+PTY 尺寸所有权状态机（手势触发安装、claim 去抖/排队、native 尺寸、owner/known grid、Reconnected 解析、peer 跟随）移进 `terminalOwnership.ts`；host 注入发送、settle 调度、事务忙检查、尺寸探针与可见性。测试改走 `term.own` API；队列化 claim 用 `maybeSendQueued` 保持 replay 后行为。
+
+`useTerminal.ts` 1883 → 1685。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

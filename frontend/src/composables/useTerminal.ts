@@ -62,6 +62,7 @@ import { buildTerminalAppearance, resolveTerminalFontFamily } from './terminalAp
 import { TerminalIme229 } from './terminalIme229'
 import { TerminalTransactions } from './terminalTransactions'
 import { TerminalWritePump } from './terminalWritePump'
+import { TerminalOwnership } from './terminalOwnership'
 import { attachImeHeuristic } from '../utils/imeAnchor'
 import { recordImeInput } from '../utils/imeDiagnostics'
 import { setupTerminalDrop } from './useTerminalDrop'
@@ -167,25 +168,6 @@ export class TerminalInstance {
   private static readonly ZERO_SIZE_MAX_RETRIES = 120
   private _transportConnected = false
   private _forceWebSocket = false
-  // Size we currently believe the PTY has. Updated on every successful send
-  // and on every peer `Resize`/`Reconnected`. It is intentionally the PTY's
-  // known size, not "what this client last sent": a follower that adopts a
-  // peer size must still be able to re-assert its local size later.
-  private _knownPtyCols = 0
-  private _knownPtyRows = 0
-  // True while this device owns the PTY size. Set optimistically after a claim
-  // (standalone or attached to input) and cleared by any peer `Resize`.
-  private _isOwner = false
-  // A trusted user gesture/focus occurred after ownership was lost; the next
-  // input carries a claim, or the timer sends a standalone one.
-  private _claimNeeded = false
-  // A claim arrived while a replay/sync transaction was open; send it once the
-  // transaction closes instead of racing the snapshot.
-  private _claimQueued = false
-  private _claimTimer: ReturnType<typeof setTimeout> | null = null
-  private _claimCleanup: (() => void) | null = null
-  private _lastClaim: { cols: number; rows: number; at: number } | null = null
-  private static readonly CLAIM_DEDUP_MS = 2000
   // Resize reentrancy guard. xterm's WebGL renderer must not be resized
   // re-entrantly; queue the latest request and apply it after the current one
   // returns. Also used to keep hidden (display:none) panes untouched.
@@ -305,15 +287,10 @@ export class TerminalInstance {
         },
         markOp,
         isDestroyed: () => this._destroyed,
-        isOwner: () => this._isOwner,
-        knownOwnerGrid: () => ({ cols: this._knownPtyCols, rows: this._knownPtyRows }),
-        setKnownOwnerGrid: (cols, rows) => {
-          this._knownPtyCols = cols
-          this._knownPtyRows = rows
-        },
-        maybeSendClaim: () => {
-          if (this._claimQueued) this._maybeSendClaim()
-        },
+        isOwner: () => this.own.isOwner,
+        knownOwnerGrid: () => this.own.knownGrid,
+        setKnownOwnerGrid: (cols, rows) => this.own.setKnownGrid(cols, rows),
+        maybeSendClaim: () => this.own.maybeSend(),
       })
     }
     return this._tx
@@ -350,6 +327,59 @@ export class TerminalInstance {
     this.pump.enqueue(data)
   }
 
+  private _own: TerminalOwnership | null = null
+
+  private get own(): TerminalOwnership {
+    if (!this._own) {
+      this._own = new TerminalOwnership({
+        send: (msg) => {
+          if (this.ws) {
+            try {
+              this.ws.send(JSON.stringify(msg))
+              return true
+            } catch {
+              return false
+            }
+          }
+          if (this._transport) {
+            try {
+              this._transport.send(msg)
+              return true
+            } catch {
+              return false
+            }
+          }
+          return false
+        },
+        scheduleSettleResize: () => this._scheduleSettleResize(),
+        transactionBusy: () => this.tx.snapshotPending || this.tx.active,
+        claimDims: () => this._claimDims(),
+        paneVisible: () => this._paneVisible(),
+        isDestroyed: () => this._destroyed,
+        sessionExited: () => this._sessionExited,
+        paneId: () => this.paneId,
+      })
+    }
+    return this._own
+  }
+
+  /** False for panes in an inactive tab (display:none) or a collapsed flex. */
+  private _paneVisible(): boolean {
+    if (!this._wrapper) return false
+    const rect = this._wrapper.getBoundingClientRect()
+    return rect.width > 0 && rect.height > 0
+  }
+
+  /** Native dimensions of this device, independent of the current xterm grid. */
+  private _claimDims(): SizeClaim | null {
+    if (!this.xterm || !this._paneVisible()) return null
+    const proposed = this.fitAddon?.proposeDimensions?.()
+    const cols = proposed?.cols ?? this.xterm.cols
+    const rows = proposed?.rows ?? this.xterm.rows
+    if (cols < 2 || rows < 2) return null
+    return { cols, rows }
+  }
+
   attach(wrapper: HTMLElement) {
     this._wrapper = wrapper
 
@@ -384,7 +414,7 @@ export class TerminalInstance {
 
     this.xterm.open(wrapper)
     installTrustedActivityTracker()
-    this._installClaimTriggers(wrapper)
+    this.own.installTriggers(wrapper)
 
     // Anchor the IME preedit/candidate window to Ink's fake caret (a lone
     // inverse cell) instead of the hardware cursor, which Claude Code on
@@ -872,7 +902,7 @@ export class TerminalInstance {
       document.hasFocus() &&
       this._paneVisible()
     ) {
-      this._markClaimNeeded()
+      this.own.markNeeded()
     }
   }
 
@@ -919,221 +949,13 @@ export class TerminalInstance {
     if (this._sessionExited) return
     // Guard: only the active pane sends input (prevents WKWebView multi-focus duplication)
     if (!force && getActivePaneId() !== null && getActivePaneId() !== this.paneId) return
-    const claim = force ? undefined : this._consumeClaimForInput()
+    const claim = force ? undefined : this.own.consumeForInput()
     const msg: ClientMsg = claim ? { type: 'input', data, claim } : { type: 'input', data }
     if (this._transport) {
       return this._transport.send(msg)
     } else if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(msg))
     }
-  }
-
-  /** Install the user-gesture triggers that claim PTY-size ownership. */
-  private _installClaimTriggers(wrapper: HTMLElement) {
-    const mark = (event: Event) => {
-      if (!event.isTrusted) return
-      this._markClaimNeeded()
-    }
-    const onFocus = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        this._markClaimNeeded()
-      }
-    }
-    let resizeTimer: ReturnType<typeof setTimeout> | null = null
-    const onResize = () => {
-      if (typeof document === 'undefined') return
-      if (document.visibilityState !== 'visible' || !document.hasFocus()) return
-      // A user resizing the window while this device is focused is a strong
-      // "I'm using this device" signal. Debounce so a drag claims once, and
-      // skip if the native grid already matches the PTY.
-      if (resizeTimer) clearTimeout(resizeTimer)
-      resizeTimer = setTimeout(() => {
-        resizeTimer = null
-        if (this._isOwner) return
-        const dims = this._claimDims()
-        if (!dims) return
-        if (dims.cols === this._knownPtyCols && dims.rows === this._knownPtyRows) return
-        this._markClaimNeeded()
-      }, 300)
-    }
-    wrapper.addEventListener('pointerdown', mark, true)
-    wrapper.addEventListener('touchstart', mark, true)
-    wrapper.addEventListener('keydown', mark, true)
-    window.addEventListener('focus', onFocus)
-    // Window resize is a clear intent on desktop, but on touch devices Safari
-    // fires it for address-bar/visual-viewport churn; those must not steal the
-    // PTY. Touch devices use pointer/key/focus claims instead.
-    if (!isTouchDevice()) window.addEventListener('resize', onResize)
-    this._claimCleanup = () => {
-      wrapper.removeEventListener('pointerdown', mark, true)
-      wrapper.removeEventListener('touchstart', mark, true)
-      wrapper.removeEventListener('keydown', mark, true)
-      window.removeEventListener('focus', onFocus)
-      if (!isTouchDevice()) window.removeEventListener('resize', onResize)
-      if (resizeTimer) clearTimeout(resizeTimer)
-    }
-  }
-
-  /**
-   * A trusted gesture happened. Give the input path ~200ms to carry the claim
-   * on its `input` message (which guarantees resize-before-write ordering on
-   * both transports); if no input follows, send a standalone claim so a tap or
-   * focus still converges the PTY to this device.
-   */
-  private _markClaimNeeded() {
-    if (this._destroyed || this._sessionExited) return
-    // Already the owner: local layout changes are handled by
-    // _fitLocal/_sendResize, and a peer claim arrives as Resize ->
-    // _followPeerResize. Do not run a forced layout read on every keystroke.
-    if (this._isOwner) return
-    if (!this._paneVisible()) return
-    this._claimNeeded = true
-    if (this._claimTimer) clearTimeout(this._claimTimer)
-    this._claimTimer = setTimeout(() => {
-      this._claimTimer = null
-      this._maybeSendClaim()
-    }, 200)
-  }
-
-  /** False for panes in an inactive tab (`display: none`) or a collapsed flex. */
-  private _paneVisible(): boolean {
-    if (!this._wrapper) return false
-    const rect = this._wrapper.getBoundingClientRect()
-    return rect.width > 0 && rect.height > 0
-  }
-
-  /** True when this device should claim on attach (visible AND focused). */
-  private _shouldClaimOnAttach(): boolean {
-    if (typeof document === 'undefined') return false
-    if (document.visibilityState !== 'visible' || !document.hasFocus()) return false
-    // A visible wrapper means this pane belongs to the active DinoTTY tab.
-    // The active-pane fallback covers the transient 0×0 window before layout
-    // settles; an inactive tab's display:none panes match neither.
-    return this._paneVisible() || getActivePaneId() === this.paneId
-  }
-
-  /**
-   * Ownership is re-resolved on every reconnect; do not let a stale `_isOwner`
-   * send a resize before the server's `Reconnected` tells us the current size.
-   */
-  private _resetOwnershipForConnect() {
-    this._isOwner = false
-    this._claimNeeded = false
-    this._claimQueued = false
-    this._knownPtyCols = 0
-    this._knownPtyRows = 0
-    this._lastClaim = null
-    if (this._claimTimer) {
-      clearTimeout(this._claimTimer)
-      this._claimTimer = null
-    }
-  }
-
-  /** Native dimensions of this device, independent of the current xterm grid. */
-  private _claimDims(): SizeClaim | null {
-    if (!this.xterm || !this._paneVisible()) return null
-    const proposed = this.fitAddon?.proposeDimensions?.()
-    const cols = proposed?.cols ?? this.xterm.cols
-    const rows = proposed?.rows ?? this.xterm.rows
-    if (cols < 2 || rows < 2) return null
-    return { cols, rows }
-  }
-
-  private _takeOwnership(dims: SizeClaim) {
-    this._isOwner = true
-    this._claimNeeded = false
-    this._claimQueued = false
-    this._knownPtyCols = dims.cols
-    this._knownPtyRows = dims.rows
-    this._lastClaim = { cols: dims.cols, rows: dims.rows, at: Date.now() }
-    if (this._claimTimer) {
-      clearTimeout(this._claimTimer)
-      this._claimTimer = null
-    }
-    // Fit to the claimed native size now that we own the PTY.
-    this._scheduleSettleResize()
-  }
-
-  /** True when this exact size was already claimed inside the dedup window. */
-  private _isDuplicateClaim(dims: SizeClaim): boolean {
-    const last = this._lastClaim
-    if (!last) return false
-    if (last.cols !== dims.cols || last.rows !== dims.rows) return false
-    return Date.now() - last.at < TerminalInstance.CLAIM_DEDUP_MS
-  }
-
-  private _maybeSendClaim() {
-    if (this._destroyed || !this.xterm || this._sessionExited) return
-    if (!this._claimNeeded) {
-      this._claimQueued = false
-      return
-    }
-    if (this.tx.snapshotPending || this.tx.active) {
-      this._claimQueued = true
-      return
-    }
-    const dims = this._claimDims()
-    if (!dims) return
-    // If the PTY already has this device's native size, a claim would only
-    // generate a no-op Resize broadcast and risk a feedback loop.
-    if (dims.cols === this._knownPtyCols && dims.rows === this._knownPtyRows) {
-      this._claimNeeded = false
-      this._claimQueued = false
-      return
-    }
-    if (this._isDuplicateClaim(dims)) {
-      this._claimNeeded = false
-      this._claimQueued = false
-      return
-    }
-    const msg: ClientMsg = { type: 'claim', cols: dims.cols, rows: dims.rows }
-    recordThrottled('term.claim.send', { cols: dims.cols, rows: dims.rows }, 250)
-    let sent = false
-    if (this.ws) {
-      try {
-        this.ws.send(JSON.stringify(msg))
-        sent = true
-      } catch {
-        sent = false
-      }
-    } else if (this._transport) {
-      try {
-        this._transport.send(msg)
-        sent = true
-      } catch {
-        sent = false
-      }
-    }
-    if (sent) this._takeOwnership(dims)
-    else this._claimQueued = true
-  }
-
-  /**
-   * Return a claim for the input message about to be sent. Attaching it to the
-   * same message is what guarantees the server resizes before processing the
-   * keystroke on the Tauri IPC path as well as over WebSocket.
-   */
-  private _consumeClaimForInput(): SizeClaim | undefined {
-    if (!this._claimNeeded && !this._claimQueued) return undefined
-    if (this.tx.snapshotPending || this.tx.active) {
-      this._claimQueued = true
-      return undefined
-    }
-    const dims = this._claimDims()
-    if (!dims) return undefined
-    if (dims.cols === this._knownPtyCols && dims.rows === this._knownPtyRows) {
-      this._claimNeeded = false
-      this._claimQueued = false
-      return undefined
-    }
-    if (this._isDuplicateClaim(dims)) {
-      this._claimNeeded = false
-      this._claimQueued = false
-      return undefined
-    }
-    recordThrottled('term.claim.input', { cols: dims.cols, rows: dims.rows }, 250)
-    this._takeOwnership(dims)
-    return dims
   }
 
   private _resolveSym(data: string, src: 0 | 1, now: number): boolean {
@@ -1253,12 +1075,7 @@ export class TerminalInstance {
     this._settleGeneration++
     this._peerFollowGen++
     this._followingPeer = false
-    this._claimCleanup?.()
-    this._claimCleanup = null
-    if (this._claimTimer) {
-      clearTimeout(this._claimTimer)
-      this._claimTimer = null
-    }
+    this.own.dispose()
     if (this._refitRaf) cancelAnimationFrame(this._refitRaf)
     this._resizeObserver?.disconnect()
     if (this._visibilityHandler) {
@@ -1309,7 +1126,7 @@ export class TerminalInstance {
     this._transport.onConnect(() => {
       this._transportConnected = true
       this.onConnect?.()
-      this._resetOwnershipForConnect()
+      this.own.resetForConnect()
       this._doFitAndResize(true)
       this._scheduleSettleResize()
     })
@@ -1343,13 +1160,9 @@ export class TerminalInstance {
         this.tx.expectSnapshot()
         // Re-resolve ownership on every reconnect: only a visible AND focused
         // attach claims. A hidden background reconnect follows the owner.
-        this._isOwner = this._shouldClaimOnAttach()
-        this._claimNeeded = !this._isOwner
-        this._claimQueued = false
-        this._knownPtyCols = msg.cols
-        this._knownPtyRows = msg.rows
+        this.own.setReconnected(this.own.shouldClaimOnAttach(), msg.cols, msg.rows)
         this.pump.pin()
-        if (this._isOwner) this._doFitAndResize(true)
+        if (this.own.isOwner) this._doFitAndResize(true)
         else this._applyOwnerGrid()
         // Kick off the fit-then-snapshot handshake: the zero-size retry
         // path or settle-ladder will call _maybeSendSnapshotRequest once the
@@ -1403,7 +1216,7 @@ export class TerminalInstance {
       this._reconnectAttempts = 0
       this._overlayCtl?.hide()
       this.onConnect?.()
-      this._resetOwnershipForConnect()
+      this.own.resetForConnect()
       this._doFitAndResize(true)
       this._scheduleSettleResize()
     }
@@ -1436,13 +1249,9 @@ export class TerminalInstance {
         this.tx.expectSnapshot()
         // Re-resolve ownership on every reconnect: only a visible AND focused
         // attach claims. A hidden background reconnect follows the owner.
-        this._isOwner = this._shouldClaimOnAttach()
-        this._claimNeeded = !this._isOwner
-        this._claimQueued = false
-        this._knownPtyCols = msg.cols
-        this._knownPtyRows = msg.rows
+        this.own.setReconnected(this.own.shouldClaimOnAttach(), msg.cols, msg.rows)
         this.pump.pin()
-        if (this._isOwner) this._doFitAndResize(true)
+        if (this.own.isOwner) this._doFitAndResize(true)
         else this._applyOwnerGrid()
         // Kick off fit-then-snapshot handshake — settle-ladder / zero-size
         // retry will fire _maybeSendSnapshotRequest when the wrapper converges.
@@ -1539,7 +1348,7 @@ export class TerminalInstance {
   private _sendResize(cols: number, rows: number): boolean {
     // Only the size owner may resize the PTY. A non-owner's job is to follow
     // the owner's grid; its claim path sends `type: 'claim'` instead.
-    if (!this._isOwner) return false
+    if (!this.own.isOwner) return false
     // Suppress during the snapshot window: the server's
     // atomic_resize_and_snapshot does the PTY resize in lockstep with the
     // snapshot encode. A client resize here would race it and re-introduce
@@ -1554,8 +1363,7 @@ export class TerminalInstance {
     } else {
       return false
     }
-    this._knownPtyCols = cols
-    this._knownPtyRows = rows
+    this.own.setKnownGrid(cols, rows)
     recordThrottled('term.resize.send', { cols, rows }, 250)
     return true
   }
@@ -1566,19 +1374,10 @@ export class TerminalInstance {
     // The peer claimed ownership. Follow its grid; the next trusted input on
     // this device reclaims. Cancel any pending claim from a previous gesture so
     // it cannot fire after the peer's claim and start a reclaim race.
-    this._isOwner = false
-    this._claimNeeded = true
-    this._claimQueued = false
-    this._lastClaim = null
-    if (this._claimTimer) {
-      clearTimeout(this._claimTimer)
-      this._claimTimer = null
-    }
-    this._knownPtyCols = cols
-    this._knownPtyRows = rows
+    this.own.setPeerGrid(cols, rows)
     recordThrottled(
       'term.resize.peer',
-      { cols, rows, visible: this._paneVisible(), owner: this._isOwner },
+      { cols, rows, visible: this._paneVisible(), owner: this.own.isOwner },
       250
     )
     // Do not resize a display:none xterm. The grid is applied when the pane
@@ -1638,16 +1437,19 @@ export class TerminalInstance {
     if (this.tx.active) return null
     // A non-owner with a known owner grid must never fall back to fitting the
     // local wrapper (that flickers between local and owner size).
-    const hasOwnerGrid = this._knownPtyCols >= 2 && this._knownPtyRows >= 2
-    const dims = this._isOwner
+    const hasOwnerGrid = this.own.knownCols >= 2 && this.own.knownRows >= 2
+    const dims = this.own.isOwner
       ? this._fitLocal()
       : hasOwnerGrid
         ? this._applyOwnerGrid()
         : this._fitLocal()
     if (!dims) return null
     if (this.tx.snapshotPending) this.tx.maybeSendSnapshotRequest()
-    if (this._claimQueued) this._maybeSendClaim()
-    if (this._isOwner && (dims.cols !== this._knownPtyCols || dims.rows !== this._knownPtyRows)) {
+    this.own.maybeSendQueued()
+    if (
+      this.own.isOwner &&
+      (dims.cols !== this.own.knownCols || dims.rows !== this.own.knownRows)
+    ) {
       this._sendResize(dims.cols, dims.rows)
     }
     return dims
@@ -1755,12 +1557,12 @@ export class TerminalInstance {
   /** Apply the owner's grid to a non-owner pane (letterbox / follow). */
   private _applyOwnerGrid(): TerminalFit | null {
     if (!this.xterm) return null
-    if (this._knownPtyCols < 2 || this._knownPtyRows < 2) return null
+    if (this.own.knownCols < 2 || this.own.knownRows < 2) return null
     // Never resize a display:none pane. The hidden WebGL canvas is the
     // suspected freeze trigger; apply the grid when the pane becomes visible.
     if (!this._paneVisible()) return null
-    const cols = this._knownPtyCols
-    const rows = this._knownPtyRows
+    const cols = this.own.knownCols
+    const rows = this.own.knownRows
     const changed = cols !== this._lastCols || rows !== this._lastRows
     if (this.xterm.cols === cols && this.xterm.rows === rows) {
       this._lastCols = cols
@@ -1835,8 +1637,8 @@ export class TerminalInstance {
     // re-arm the settle-ladder so the wrapper's post-transaction size is
     // applied as soon as the transaction closes.
     if (this.tx.active) return
-    const hasOwnerGrid = this._knownPtyCols >= 2 && this._knownPtyRows >= 2
-    const dims = this._isOwner
+    const hasOwnerGrid = this.own.knownCols >= 2 && this.own.knownRows >= 2
+    const dims = this.own.isOwner
       ? this._fitLocal()
       : hasOwnerGrid
         ? this._applyOwnerGrid()
@@ -1848,9 +1650,9 @@ export class TerminalInstance {
     // geometry did not change: a recovered 0×0 wrapper often lands back on the
     // previous size, and the old early return here stranded the pane blank.
     if (this.tx.snapshotPending) this.tx.maybeSendSnapshotRequest()
-    if (this._claimQueued) this._maybeSendClaim()
+    this.own.maybeSendQueued()
     // A non-owner only follows; it never resizes the PTY.
-    if (!this._isOwner) return
+    if (!this.own.isOwner) return
     if (!force && !dims.changed) return
     // No frontend debounce: rAF coalesces frame-rate (in _refit), the
     // geometry guard above skips no-op frames, and the server's 25ms debounce

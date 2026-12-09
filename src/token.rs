@@ -31,10 +31,12 @@ use crate::session::SessionManager;
 use crate::settings::{config_dir, SettingsState};
 use crate::workspace;
 
-/// An agent token with capabilities and scopes.
-#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
-#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
-#[derive(Clone, Serialize, Deserialize, Debug)]
+/// An agent token with capabilities and scopes, as persisted in `tokens.json`.
+///
+/// This is the on-disk record: it keeps the hash that authentication compares
+/// against, so it must never be serialized into an HTTP response or a log.
+/// [`AgentTokenView`] is the wire shape the token API returns.
+#[derive(Clone, Serialize, Deserialize)]
 pub struct AgentToken {
     pub id: String,
     pub name: String,
@@ -43,16 +45,73 @@ pub struct AgentToken {
     pub capabilities: HashSet<String>,
     #[serde(default)]
     pub scopes: HashMap<String, Vec<String>>,
-    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub created_at: u64,
     #[serde(default)]
-    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
     pub expires_at: Option<u64>,
     #[serde(default)]
-    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
     pub last_used_at: Option<u64>,
     #[serde(default)]
     pub description: String,
+}
+
+/// The on-disk record keeps the hash, but a `{:?}` of it must not.
+impl std::fmt::Debug for AgentToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgentToken")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("token_hash", &"<redacted>")
+            .field("token_prefix", &self.token_prefix)
+            .field("capabilities", &self.capabilities)
+            .field("scopes", &self.scopes)
+            .field("created_at", &self.created_at)
+            .field("expires_at", &self.expires_at)
+            .field("last_used_at", &self.last_used_at)
+            .field("description", &self.description)
+            .finish()
+    }
+}
+
+/// An [`AgentToken`] as the token API returns it: the metadata only, never the
+/// `token_hash` that stays in `tokens.json`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Clone, Debug, Serialize)]
+pub struct AgentTokenView {
+    pub id: String,
+    pub name: String,
+    pub token_prefix: String,
+    pub capabilities: HashSet<String>,
+    pub scopes: HashMap<String, Vec<String>>,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
+    pub created_at: u64,
+    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
+    pub expires_at: Option<u64>,
+    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
+    pub last_used_at: Option<u64>,
+    pub description: String,
+}
+
+impl From<&AgentToken> for AgentTokenView {
+    fn from(token: &AgentToken) -> Self {
+        Self {
+            id: token.id.clone(),
+            name: token.name.clone(),
+            token_prefix: token.token_prefix.clone(),
+            capabilities: token.capabilities.clone(),
+            scopes: token.scopes.clone(),
+            created_at: token.created_at,
+            expires_at: token.expires_at,
+            last_used_at: token.last_used_at,
+            description: token.description.clone(),
+        }
+    }
+}
+
+impl From<AgentToken> for AgentTokenView {
+    fn from(token: AgentToken) -> Self {
+        Self::from(&token)
+    }
 }
 
 /// Response of `POST /api/tokens`: the raw token is shown once.
@@ -61,7 +120,7 @@ pub struct AgentToken {
 #[derive(Serialize)]
 pub struct CreateTokenResponse {
     pub token: String,
-    pub token_info: AgentToken,
+    pub token_info: AgentTokenView,
 }
 
 /// Response of `GET /api/tokens`.
@@ -69,7 +128,7 @@ pub struct CreateTokenResponse {
 #[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct TokenListResponse {
-    pub tokens: Vec<AgentToken>,
+    pub tokens: Vec<AgentTokenView>,
 }
 
 /// Minimal token info stored in request extensions for handler extraction.
@@ -541,10 +600,11 @@ pub async fn create_token(
     }
 
     match state.create(req.name, req.description, req.capabilities, req.scopes, req.expires_in) {
-        Ok((raw, token)) => {
-            (StatusCode::CREATED, Json(CreateTokenResponse { token: raw, token_info: token }))
-                .into_response()
-        }
+        Ok((raw, token)) => (
+            StatusCode::CREATED,
+            Json(CreateTokenResponse { token: raw, token_info: AgentTokenView::from(token) }),
+        )
+            .into_response(),
         Err(e) => {
             AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", e).into_response()
         }
@@ -563,7 +623,8 @@ pub async fn list_tokens(
         )
         .into_response();
     }
-    Json(TokenListResponse { tokens: state.list() }).into_response()
+    let tokens: Vec<AgentTokenView> = state.list().iter().map(AgentTokenView::from).collect();
+    Json(TokenListResponse { tokens }).into_response()
 }
 
 pub async fn get_token_detail(
@@ -580,7 +641,7 @@ pub async fn get_token_detail(
         .into_response();
     }
     match state.get(&id) {
-        Some(t) => Json(t).into_response(),
+        Some(t) => Json(AgentTokenView::from(t)).into_response(),
         None => AppError::not_found("NOT_FOUND", "token not found").into_response(),
     }
 }
@@ -600,7 +661,7 @@ pub async fn update_token(
         .into_response();
     }
     match state.update(&id, req.name, req.capabilities, req.scopes) {
-        Ok(t) => Json(t).into_response(),
+        Ok(t) => Json(AgentTokenView::from(t)).into_response(),
         Err(e) => AppError::not_found("NOT_FOUND", e).into_response(),
     }
 }
@@ -671,6 +732,43 @@ mod tests {
 
     fn make_manager() -> Arc<TokenManager> {
         Arc::new(TokenManager::new(Arc::new(RwLock::new("test-global-token".into()))))
+    }
+
+    fn sample_token() -> AgentToken {
+        AgentToken {
+            id: "token-id".into(),
+            name: "sample".into(),
+            token_hash: "deadbeef".into(),
+            token_prefix: "dnt_1234...".into(),
+            capabilities: ["terminal:read".to_string()].into_iter().collect(),
+            scopes: HashMap::new(),
+            created_at: 1,
+            expires_at: None,
+            last_used_at: None,
+            description: String::new(),
+        }
+    }
+
+    #[test]
+    fn test_debug_redacts_token_hash() {
+        let rendered = format!("{:?}", sample_token());
+        assert!(!rendered.contains("deadbeef"), "debug output leaked the hash: {rendered}");
+        assert!(rendered.contains("<redacted>"), "debug output should mark the hash: {rendered}");
+    }
+
+    #[test]
+    fn test_view_omits_token_hash_but_persisted_record_keeps_it() {
+        let token = sample_token();
+
+        // The on-disk record keeps the hash used for authentication.
+        let persisted = serde_json::to_value(&token).unwrap();
+        assert_eq!(persisted["token_hash"], "deadbeef");
+
+        // The wire view does not.
+        let view = serde_json::to_value(AgentTokenView::from(&token)).unwrap();
+        assert!(view.get("token_hash").is_none(), "the token view serialized the hash: {view}");
+        assert_eq!(view["id"], "token-id");
+        assert_eq!(view["token_prefix"], "dnt_1234...");
     }
 
     #[test]

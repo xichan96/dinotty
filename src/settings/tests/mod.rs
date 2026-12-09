@@ -1,4 +1,5 @@
 mod action_keyboard;
+mod config_dir;
 mod ime_keyboard_overlap;
 mod locales;
 mod migrations;

@@ -12,6 +12,23 @@ This page records how the test suite is split, where coverage baselines live, an
 
 The frontend suite is component/composable level and runs as part of the integration layer; `pnpm --dir frontend test` stays the single entry point so there is no second config to drift.
 
+## Test file placement
+
+Rust unit tests live next to the code they test, in a sibling file rather than a
+large inline `#[cfg(test)] mod tests` block:
+
+- Module-level tests: `src/<module>/tests.rs`.
+- Per-file tests: `src/<module>/<file>_tests.rs`, declared from `<file>.rs` with
+  `#[cfg(test)] #[path = "<file>_tests.rs"] mod tests;` (or an equivalent
+  module path).
+- Tests that span a module's public seams (router parity, token scope, SSH
+  smoke, OpenAPI parity) stay in `tests/`.
+
+Keeping tests in sibling files keeps the production line count meaningful and
+makes a production file's size reviewable. Moving a test module must not change
+assertions; run the affected suite before and after. Inline test modules that
+are still small may remain until the file is next touched.
+
 ## Coverage
 
 Coverage is reported, not gated. Both commands produce a local report; a PR author should note the delta in the description (automation can come once it is wired into CI).

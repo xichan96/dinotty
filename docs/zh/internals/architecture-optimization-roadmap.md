@@ -190,7 +190,7 @@
   1. C1 仍优先；`manager.rs` 的拆分按 C1 的方案与依赖执行，不重复开项。
   2. `session/mod.rs`：补特征测试后，把 `impl Session` 按客户端接入/命令处理、生命周期与关闭、恢复与快照拆成子模块，`mod.rs` 保留类型定义与 re-export。
   3. `src-tauri/src/main.rs`：把 Tauri command 层按 PTY、文件/上传、网络与窗口命令拆成 `commands/*` 子模块，`main.rs` 只保留启动装配；平台专用代码以 CI 的 Windows/Linux job 为准。
-  4. 总行数靠内联测试越线的文件（`ws/sync.rs`、`autostart.rs`、`update_check.rs`、`relay.rs`、`themes.rs`、`locales.rs`）不为了凑指标而拆；测试模块外移只降低总行数，不算完成拆分，验收以生产代码行数为准。
+  4. 大内联测试块（≥约 120 行）应移入同目录独立测试文件；生产行数验收不变，外移不改变生产规模，但改善可维护性。总行数靠内联测试越线的文件（`ws/sync.rs`、`autostart.rs`、`update_check.rs`、`relay.rs`、`themes.rs`、`locales.rs`）仍不为了凑指标而拆生产代码。
   5. 每个文件一个 PR，先补特征测试再移动，行为零变化；`manager.rs` 必须等 C2 与 C3 的并发测试就位。
 - **验收**：Rust 生产代码 >1000 行的文件为 0（目标 ≤800）；总行数 >1000 但生产部分 ≤800 的文件在文档中显式登记；`cargo clippy --workspace --all-targets` 与全量测试通过。
 - **风险**：中高。`session/mod.rs` 触及锁序与恢复路径，`src-tauri/main.rs` 的平台分支在本机只编译一个平台，必须依赖 CI 的 Windows job；按文件分批，不做一次性搬迁。
@@ -931,6 +931,27 @@ scoped 样式（964 行）移出组件：`SettingsPanel.css`（451 行）+ `Sett
 - `useSplitPane.ts` 854 → 705：拖拽重排的树操作 → `splitPaneReorder.ts`。
 - `WorkspaceOverview.vue` 816 → 697：分栏宽度状态与指针/键盘处理 → `useWorkspacePaneResizer.ts`。
 - 脚本实测（排除 `__tests__`、`*.test.ts`、`*.spec.ts`、`composables/i18n/*`）前端 >800 行文件为 0，最大 `App.vue` 800；全量 3073 tests（336 文件）与生产构建通过。
+
+### 2026-12-10 · 大内联测试块外移（C5）
+
+把 10 个文件的内联 `#[cfg(test)] mod tests` 逐字移到同目录测试文件，生产代码不变：
+
+| 生产文件 | 测试文件 | 测试行数 |
+| --- | --- | --- |
+| `src/workspace_mgmt/mod.rs` | `sensitive_tests.rs` | 27 |
+| `src/proxy/relay.rs` | `relay_tests.rs` | 624 |
+| `src/update_check.rs` | `update_check_tests.rs` | 574 |
+| `src-tauri/src/autostart.rs` | `autostart_tests.rs` + `autostart/platform/{windows,macos,linux}_tests.rs` | 149 |
+| `src/ws/sync.rs` | `sync_tests.rs` | 396 |
+| `src/templates/apply.rs` | `apply_tests.rs` | 384 |
+| `cli/src/args.rs` | `args_tests.rs` | 315 |
+| `src/settings/themes.rs` | `themes_tests.rs` | 310 |
+| `src/proxy/mod.rs` | `tests.rs` | 303 |
+| `src/settings/locales.rs` | `locales_tests.rs` | 299 |
+
+`autostart.rs` 的四个嵌套测试模块（windows / macos / linux platform 与根模块）各自保留 `cfg`，测试文件放在对应模块路径下。测试与断言数量迁移前后一致；生产行数不变，外移只改善可维护性与文件规模指标。
+
+验证：`frontend build`、`cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace --all-targets`（macOS 本机全部通过，Windows / Linux 由 CI 覆盖）。
 
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 

@@ -19,13 +19,6 @@ updates:
     groups:
       cargo-minor-and-patch:
         update-types: ["minor", "patch"]
-    ignore:
-      # portable-pty 0.9 compiles everywhere, but on Windows a shell that
-      # exits is no longer noticed: the pane never closes. It is the layer
-      # every local terminal stands on, so it stays on 0.8 until that is
-      # understood and fixed with the Windows runner in reach.
-      - dependency: "portable-pty"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: "/frontend"

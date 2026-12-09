@@ -439,6 +439,32 @@ pub fn create_session(
     // Same architecture as mainstream terminals (Alacritty, Kitty, iTerm2):
     // the reader thread parses directly into screen state. No intermediate channel.
     // The broadcast task reads the latest screen state at its own pace.
+    // ConPTY created with PSEUDOCONSOLE_INHERIT_CURSOR (portable-pty 0.9+)
+    // emits `CSI 6 n` at startup and refuses to process any input until the
+    // terminal answers with a cursor position report. The reader collects
+    // replies from the VT parser; a separate task writes them back so the
+    // reader never blocks on the backend lock.
+    let (reply_tx, mut reply_rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+    {
+        let reply_session = Arc::clone(&session);
+        tokio::spawn(async move {
+            while let Some(bytes) = reply_rx.recv().await {
+                if reply_session.is_exited() {
+                    break;
+                }
+                // Local PTY writes are blocking; keep them off the runtime worker.
+                let session = Arc::clone(&reply_session);
+                let result =
+                    tokio::task::spawn_blocking(move || session.write_input_blocking(&bytes))
+                        .await
+                        .unwrap_or_else(|e| Err(e.to_string()));
+                if result.is_err() {
+                    break;
+                }
+            }
+        });
+    }
+
     let reader_session = Arc::clone(&session);
     let reader_pane = pane_id.to_string();
     let reader_manager = Arc::clone(manager);
@@ -474,11 +500,17 @@ pub fn create_session(
                                 (0..results.len()).map(|_| screen.take_command_output()).collect();
                             let sync = screen.drain_sync_events();
                             let osc = screen.drain_osc_actions();
-                            (results.into_iter().zip(outputs).collect::<Vec<_>>(), sync, osc)
+                            let replies = screen.drain_terminal_replies();
+                            (
+                                results.into_iter().zip(outputs).collect::<Vec<_>>(),
+                                sync,
+                                osc,
+                                replies,
+                            )
                         }))
                     };
                     match feed_result {
-                        Ok((command_results, sync_events, osc_actions)) => {
+                        Ok((command_results, sync_events, osc_actions, replies)) => {
                             // Apply sync transitions before publishing this read to output_tx.
                             // The broadcast task cannot observe these bytes until send() below.
                             for event in sync_events {
@@ -510,6 +542,9 @@ pub fn create_session(
                             // screen lock is released above.
                             if !osc_actions.is_empty() {
                                 reader_manager.dispatch_osc_actions(&reader_pane, osc_actions);
+                            }
+                            for reply in replies {
+                                let _ = reply_tx.send(reply);
                             }
                         }
                         Err(e) => {
@@ -910,5 +945,50 @@ print -r -- "incappendhistorytime=${options[incappendhistorytime]}"
         assert!(output.contains(&format!("user_histfile={}", custom_history.display())));
         assert!(output.contains(&format!("after_histfile={}", custom_history.display())));
         assert!(output.contains("user_zdotdir=unset"));
+    }
+
+    /// End-to-end check of the DSR/CPR path: the child asks for the cursor
+    /// position and must receive the terminal's reply through the PTY.
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn dsr_query_is_answered_on_the_pty_input() {
+        if !std::path::Path::new("/bin/sh").is_file() {
+            return;
+        }
+        let manager = std::sync::Arc::new(crate::session::SessionManager::new());
+        let script = r#"stty raw -echo
+printf '\033[6n'
+reply=$(dd bs=1 count=6 2>/dev/null)
+stty sane
+if [ "$reply" = "$(printf '\033[1;1R')" ]; then printf 'CPR_OK\n'; else printf 'CPR_BAD\n'; fi
+exit 0"#;
+        let (session, _) = super::create_session(
+            &manager,
+            "dsr-reply-pane",
+            None,
+            None,
+            None,
+            Some(vec!["/bin/sh".to_string(), "-c".to_string(), script.to_string()]),
+            None,
+        )
+        .expect("create session");
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            let screen =
+                session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner).snapshot();
+            if screen.contains("CPR_OK") {
+                break;
+            }
+            assert!(
+                !screen.contains("CPR_BAD"),
+                "child received a malformed cursor position report: {screen:?}"
+            );
+            assert!(
+                std::time::Instant::now() < deadline,
+                "child never received a cursor position report: {screen:?}"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
     }
 }

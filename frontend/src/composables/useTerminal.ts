@@ -61,6 +61,7 @@ import { createTerminalWheel, type TerminalWheel } from './useTerminalWheel'
 import { buildTerminalAppearance, resolveTerminalFontFamily } from './terminalAppearance'
 import { TerminalIme229 } from './terminalIme229'
 import { TerminalTransactions } from './terminalTransactions'
+import { TerminalWritePump } from './terminalWritePump'
 import { attachImeHeuristic } from '../utils/imeAnchor'
 import { recordImeInput } from '../utils/imeDiagnostics'
 import { setupTerminalDrop } from './useTerminalDrop'
@@ -143,20 +144,6 @@ export class TerminalInstance {
   // diff-fallback to leak preedit text as raw input.
   private _composing = false
   private _mobileModifiers: MobileTerminalModifiers = emptyMobileTerminalModifiers()
-  private _writeQueue: string[] = []
-  private _writing = false
-  // Watchdog for silent xterm.write() callback loss. xterm.js can drop the
-  // write callback without throwing (observed when resize interleaves with a
-  // pending write under high output), which strands _writing=true forever.
-  // The watchdog force-advances the pump if the callback hasn't fired within
-  // WRITE_WATCHDOG_MS, recovering output without a full page reload.
-  private _writeWatchdog: ReturnType<typeof setTimeout> | null = null
-  private _writeWatchdogFires = 0
-  // Cross-batch viewport pin: survives rAF yields between write batches so
-  // trackpad inertia / sub-pixel wheel noise doesn't flip isUserScrolling and
-  // drop the viewport above ybase mid-stream. Only a deliberate upward scroll
-  // (accumulated |deltaY| past NOISE_THRESHOLD within ACCUM_RESET_MS) un-pins.
-  private _writePinnedToBottom = true
   touchMoved = false
   inTouchSelection = false
   selStartRow = 0
@@ -330,6 +317,37 @@ export class TerminalInstance {
       })
     }
     return this._tx
+  }
+
+  private _pump: TerminalWritePump | null = null
+
+  private get pump(): TerminalWritePump {
+    if (!this._pump) {
+      this._pump = new TerminalWritePump({
+        write: (data, done) => {
+          try {
+            this.xterm?.write(data, done)
+          } catch (e) {
+            console.error('[dinotty] xterm.write threw:', e)
+            done()
+          }
+        },
+        canWrite: () => this.xterm != null,
+        atBottom: () => {
+          const buf = this.xterm?.buffer.active
+          return buf ? buf.viewportY >= buf.baseY : false
+        },
+        scrollToBottom: () => this.xterm?.scrollToBottom(),
+        requestFrame: (cb) => requestAnimationFrame(cb),
+        markOp,
+      })
+    }
+    return this._pump
+  }
+
+  /** Compatibility shim for existing internal callers and tests. */
+  private _enqueueWrite(data: string) {
+    this.pump.enqueue(data)
   }
 
   attach(wrapper: HTMLElement) {
@@ -757,9 +775,10 @@ export class TerminalInstance {
     this._wheel = createTerminalWheel({
       getXterm: () => this.xterm,
       isMouseModeEnabled: () => this.isMouseModeEnabled(),
-      getWritePinnedToBottom: () => this._writePinnedToBottom,
+      getWritePinnedToBottom: () => this.pump.pinnedToBottom,
       setWritePinnedToBottom: (v) => {
-        this._writePinnedToBottom = v
+        if (v) this.pump.pin()
+        else this.pump.unpin()
       },
     })
     this._overlayCtl = createTerminalOverlay({
@@ -1259,13 +1278,8 @@ export class TerminalInstance {
     this._overlayCtl = null
     this._themeUnsub?.()
     this._textUnsub?.()
-    this._writeQueue = []
-    this._writing = false
+    this.pump.reset()
     this.tx.reset()
-    if (this._writeWatchdog) {
-      clearTimeout(this._writeWatchdog)
-      this._writeWatchdog = null
-    }
     if (this._transport) {
       this._transport.disconnect()
       this._transport = null
@@ -1306,7 +1320,7 @@ export class TerminalInstance {
         if (this.tx.active) {
           this.tx.append(msg.data)
         } else {
-          this._enqueueWrite(msg.data)
+          this.pump.enqueue(msg.data)
         }
         this.onRawOutput?.(msg.data)
       } else if (msg.type === 'shell_info') {
@@ -1318,8 +1332,7 @@ export class TerminalInstance {
         this._suppressTitleChange = true
         this.xterm.reset()
         this._suppressTitleChange = false
-        this._writeQueue = []
-        this._writing = false
+        this.pump.reset()
         // Reset sync transaction: the server's sync_active state is not
         // replayed across reconnect — any in-flight SyncBegin is lost.
         // Without this, a post-reconnect SyncEnd would flush a stale buffer.
@@ -1335,11 +1348,7 @@ export class TerminalInstance {
         this._claimQueued = false
         this._knownPtyCols = msg.cols
         this._knownPtyRows = msg.rows
-        if (this._writeWatchdog) {
-          clearTimeout(this._writeWatchdog)
-          this._writeWatchdog = null
-        }
-        this._writePinnedToBottom = true
+        this.pump.pin()
         if (this._isOwner) this._doFitAndResize(true)
         else this._applyOwnerGrid()
         // Kick off the fit-then-snapshot handshake: the zero-size retry
@@ -1418,8 +1427,7 @@ export class TerminalInstance {
         // and xterm.reset() invalidated the old buffer. Without this, output
         // after reconnect queues forever and the terminal stays dead until a
         // full page reload.
-        this._writeQueue = []
-        this._writing = false
+        this.pump.reset()
         // Reset transaction: server's sync_active state is not replayed
         // across reconnect — any in-flight SyncBegin is lost.
         this.tx.reset()
@@ -1433,11 +1441,7 @@ export class TerminalInstance {
         this._claimQueued = false
         this._knownPtyCols = msg.cols
         this._knownPtyRows = msg.rows
-        if (this._writeWatchdog) {
-          clearTimeout(this._writeWatchdog)
-          this._writeWatchdog = null
-        }
-        this._writePinnedToBottom = true
+        this.pump.pin()
         if (this._isOwner) this._doFitAndResize(true)
         else this._applyOwnerGrid()
         // Kick off fit-then-snapshot handshake — settle-ladder / zero-size
@@ -1448,7 +1452,7 @@ export class TerminalInstance {
         if (this.tx.active) {
           this.tx.append(msg.data)
         } else {
-          this._enqueueWrite(msg.data)
+          this.pump.enqueue(msg.data)
         }
         this.onRawOutput?.(msg.data)
       } else if (msg.type === 'shell_info') {
@@ -1496,137 +1500,6 @@ export class TerminalInstance {
       this._onDataRegistered = true
       this.xterm!.onData((d) => this._handleXtermData(d))
     }
-  }
-
-  private _enqueueWrite(data: string) {
-    if (!this.xterm) return
-    // Cap queue depth to prevent UI thread starvation on desktop (Tauri)
-    // where app.emit() has no backpressure. If the queue grows unbounded,
-    // xterm.write() callbacks monopolize the event loop and keyboard input
-    // is starved — the terminal appears frozen while output keeps flowing.
-    // Dropping intermediate chunks is safe: the terminal state is determined
-    // by the latest output.
-    const MAX_WRITE_QUEUE = 64
-    const MAX_QUEUE_BYTES = 4 * 1024 * 1024
-    if (this._writeQueue.length >= MAX_WRITE_QUEUE) {
-      this._writeQueue = [this._writeQueue.join('') + data]
-    } else {
-      this._writeQueue.push(data)
-    }
-    let totalBytes = 0
-    for (const chunk of this._writeQueue) totalBytes += chunk.length
-    while (totalBytes > MAX_QUEUE_BYTES && this._writeQueue.length > 1) {
-      const dropped = this._writeQueue.shift()!
-      totalBytes -= dropped.length
-    }
-    if (!this._writing) this._processWriteQueue()
-  }
-
-  // ── Output transaction handling ─────────────────────────────
-  //
-  // Two protocols share this buffer:
-  //  - DEC mode 2026 (sync_begin/sync_end): server buffers live Output
-  //    during synchronized redraw and flushes as ≤64 KiB chunks; without
-  //    batching here, xterm repaints each chunk as a separate rAF tick,
-  //    producing the intermediate frames 2026 is designed to suppress.
-  //  - Fit-then-snapshot replay (replay_begin/replay_end): server pushes
-  //    scrollback+snapshot at the client's requested size; without batching,
-  //    settle-ladder / ResizeObserver can interrupt mid-write and the
-  //    snapshot's absolute-row addressing clamps/wraps to wrong dimensions
-  //    (refresh-misalign P2 root cause).
-  //
-  // A depth counter supports nesting: a sync_end arriving mid-replay defers
-  // the flush until replay_end closes the outer transaction. Stray end
-  // events with depth == 0 are no-ops.
-
-  private _processWriteQueue() {
-    if (!this.xterm || this._writeQueue.length === 0) {
-      this._writing = false
-      return
-    }
-    this._writing = true
-
-    // Process up to SYNC_BATCH_LIMIT chunks per frame, then yield.
-    // This prevents the xterm.write() callback chain from monopolizing
-    // the main thread and starving keyboard input events.
-    const SYNC_BATCH_LIMIT = 4
-    let processed = 0
-    const MAX_CHUNK = 32 * 1024
-
-    const processNext = () => {
-      if (!this.xterm || this._writeQueue.length === 0 || processed >= SYNC_BATCH_LIMIT) {
-        // Self-heal: an un-pinned viewport that has returned to ybase (user
-        // scrolled back down, or the un-pin never actually moved the view)
-        // must resume following the tail. Without this, one un-pin event
-        // detaches the viewport for the rest of the stream (issue #268).
-        if (!this._writePinnedToBottom && this.xterm) {
-          const buf = this.xterm.buffer.active
-          if (buf.viewportY >= buf.baseY) {
-            this._writePinnedToBottom = true
-          }
-        }
-        // Read _writePinnedToBottom fresh here, not at batch entry. A
-        // wheel-up mid-batch flips the flag to false; using a batch-entry
-        // snapshot would override the user's scroll with scrollToBottom.
-        if (this._writePinnedToBottom && this.xterm) {
-          this.xterm.scrollToBottom()
-        }
-        if (this._writeQueue.length > 0) {
-          // More data to process — yield to the browser, then continue
-          requestAnimationFrame(() => this._processWriteQueue())
-        } else {
-          this._writing = false
-        }
-        return
-      }
-      processed++
-      const chunk = this._writeQueue.shift()!
-      // Split large writes to prevent UI thread blocking.
-      // A single xterm.write() with hundreds of KB synchronously blocks rendering.
-      // Wrap in try/catch: xterm.write() can throw synchronously (e.g. its
-      // WriteBuffer "data discarded" above the 50MB watermark). Without this,
-      // the callback never fires, _writing stays true, and the write pump is
-      // stranded permanently - all subsequent output (including key echo)
-      // queues forever and the terminal appears dead until a full page reload.
-      let advanced = false
-      const advance = () => {
-        if (advanced) return
-        advanced = true
-        if (this._writeWatchdog) {
-          clearTimeout(this._writeWatchdog)
-          this._writeWatchdog = null
-        }
-        markOp('term.write.done')
-        processNext()
-      }
-      // Watchdog: xterm.write() can silently drop the callback (no throw,
-      // no invocation) when resize interleaves with a pending write under
-      // high output. Without this, _writing stays true and the pump is dead.
-      // 1s is well above any legitimate write latency but short enough that
-      // users don't notice the stall before recovery.
-      this._writeWatchdog = setTimeout(() => {
-        this._writeWatchdog = null
-        this._writeWatchdogFires++
-        console.warn(
-          `[dinotty] write pump watchdog fired (${this._writeWatchdogFires}); xterm.write callback lost, force-advancing`
-        )
-        advance()
-      }, 1000)
-      try {
-        markOp('term.write')
-        if (chunk.length > MAX_CHUNK) {
-          this._writeQueue.unshift(chunk.slice(MAX_CHUNK))
-          this.xterm.write(chunk.slice(0, MAX_CHUNK), advance)
-        } else {
-          this.xterm.write(chunk, advance)
-        }
-      } catch (e) {
-        console.error('[dinotty] xterm.write threw:', e)
-        advance()
-      }
-    }
-
-    processNext()
   }
 
   private _scheduleReconnect() {
@@ -1738,7 +1611,7 @@ export class TerminalInstance {
       markOp('term.scroll')
       this.xterm.scrollToBottom()
       markOp('term.scroll.done')
-      this._writePinnedToBottom = true
+      this.pump.pin()
     }
     const gen = ++this._peerFollowGen
     this._followingPeer = true
@@ -1831,7 +1704,7 @@ export class TerminalInstance {
       markOp('term.scroll')
       this.xterm.scrollToBottom()
       markOp('term.scroll.done')
-      this._writePinnedToBottom = true
+      this.pump.pin()
     }
     if (this._fitQueued) {
       this._fitQueued = false
@@ -1900,7 +1773,7 @@ export class TerminalInstance {
     this._lastRows = rows
     if (heightChanged && !this.isMouseModeEnabled()) {
       this.xterm.scrollToBottom()
-      this._writePinnedToBottom = true
+      this.pump.pin()
     }
     return { cols, rows, changed }
   }

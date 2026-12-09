@@ -389,7 +389,10 @@ describe('GeneralTab - confirm-before-close-tab toggle', () => {
       state: 'off',
       warnings: ['pathMoveBreaksRegistration'],
     })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const confirm = vi.fn().mockReturnValue(false)
+    // happy-dom does not implement window.confirm; vitest 4 refuses to spy on
+    // the missing method, so define it for the duration of the test.
+    vi.stubGlobal('confirm', confirm)
     const wrapper = mount(GeneralTab)
     await flush()
 
@@ -417,7 +420,10 @@ describe('GeneralTab - confirm-before-close-tab toggle', () => {
       state: 'off',
       warnings: ['pathMoveBreaksRegistration'],
     })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const confirm = vi.fn().mockReturnValue(false)
+    // happy-dom does not implement window.confirm; vitest 4 refuses to spy on
+    // the missing method, so define it for the duration of the test.
+    vi.stubGlobal('confirm', confirm)
     const wrapper = mount(GeneralTab)
     await flush()
 

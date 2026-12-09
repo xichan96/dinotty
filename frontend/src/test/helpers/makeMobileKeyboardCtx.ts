@@ -1,5 +1,5 @@
 import { ref, type Ref } from 'vue'
-import { vi } from 'vitest'
+import { vi, type Mock } from 'vitest'
 import { createKeyboardContext } from '../../keyboard/createKeyboardContext'
 import type { KeyboardHostDeps } from '../../keyboard/createKeyboardContext'
 
@@ -11,7 +11,7 @@ export interface MakeMobileKeyboardCtxOptions {
   sendToPane?: KeyboardHostDeps['sendToPane']
   nativeImeOpen?: boolean | Ref<boolean>
   setNativeImeOpen?: KeyboardHostDeps['setNativeImeOpen']
-  onHostEvent?: ReturnType<typeof vi.fn>
+  onHostEvent?: Mock<(event: string, data: unknown) => void>
 }
 
 export interface MobileKeyboardCtxHarness {
@@ -19,7 +19,7 @@ export interface MobileKeyboardCtxHarness {
   visible: Ref<boolean>
   activePaneId: Ref<string | null>
   sendActive: KeyboardHostDeps['sendActive']
-  onHostEvent: ReturnType<typeof vi.fn>
+  onHostEvent: Mock<(event: string, data: unknown) => void>
 }
 
 /**

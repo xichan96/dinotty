@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /* eslint-disable vue/one-component-per-file -- test-only stubs */
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'

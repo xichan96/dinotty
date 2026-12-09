@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * The two places that read Office documents, against the real parser and real
  * files. The other tests of these paths mock the parser, so they say nothing

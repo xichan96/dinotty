@@ -1,5 +1,7 @@
+use super::origin::{is_ip_whitelisted, matches_cidr, matches_wildcard, FORWARDING_HEADERS};
 use super::*;
 use axum::body::Body;
+use axum::http::HeaderMap;
 
 // ── constant_time_eq ────────────────────────────────────────────
 

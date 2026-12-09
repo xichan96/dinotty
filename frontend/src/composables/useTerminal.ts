@@ -64,6 +64,7 @@ import { TerminalTransactions } from './terminalTransactions'
 import { TerminalWritePump } from './terminalWritePump'
 import { TerminalOwnership } from './terminalOwnership'
 import { TerminalGrid } from './terminalGrid'
+import { TerminalInput } from './terminalInput'
 import { attachImeHeuristic } from '../utils/imeAnchor'
 import { recordImeInput } from '../utils/imeDiagnostics'
 import { setupTerminalDrop } from './useTerminalDrop'
@@ -132,9 +133,6 @@ export class TerminalInstance {
   private _resizeObserver: ResizeObserver | null = null
   private _themeUnsub: (() => void) | null = null
   private _textUnsub: (() => void) | null = null
-  private _lastInputData = ''
-  private _lastInputTime = 0
-  private _symCredits: Array<{ data: string; src: 0 | 1; at: number }> = []
   private _inputTextarea: HTMLTextAreaElement | null = null
   private _composing = false
   private _ime229: TerminalIme229 | null = null
@@ -142,7 +140,6 @@ export class TerminalInstance {
   inTouchSelection = false
   selStartRow = 0
   selStartCol = 0
-  private _mobileModifiers: MobileTerminalModifiers = emptyMobileTerminalModifiers()
   private _visibilityHandler: (() => void) | null = null
   private _transportConnected = false
   private _forceWebSocket = false
@@ -322,6 +319,32 @@ export class TerminalInstance {
       })
     }
     return this._own
+  }
+
+  private _input: TerminalInput | null = null
+
+  private get input(): TerminalInput {
+    if (!this._input) {
+      this._input = new TerminalInput({
+        imeState: () => ({
+          baselineActive: this.ime229.baselineActive,
+          owner: this.ime229.owner,
+          tailReplacement: this.ime229.tailReplacement,
+        }),
+        wheelBypassActive: () => this._wheel?.isBypassActive() ?? false,
+        sessionExited: () => this._sessionExited,
+        paneId: () => this.paneId,
+        sendMsg: (msg) => {
+          if (this._transport) return this._transport.send(msg)
+          if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify(msg))
+          }
+        },
+        consumeClaim: () => this.own.consumeForInput(),
+        onInput: (data) => this.onInput?.(data),
+      })
+    }
+    return this._input
   }
 
   private _grid: TerminalGrid | null = null
@@ -723,7 +746,7 @@ export class TerminalInstance {
       const prevCleanup = this._compositionCleanup
       this._compositionCleanup = () => {
         textarea.removeEventListener('input', onImeInput as EventListener)
-        this._symCredits = []
+        this.input.clearSymCredits()
         prevCleanup?.()
       }
     }
@@ -894,19 +917,11 @@ export class TerminalInstance {
   }
 
   setVirtualModifiers(modifiers: MobileTerminalModifiers) {
-    this._mobileModifiers = { ...modifiers }
+    this.input.setVirtualModifiers(modifiers)
   }
 
   clearVirtualModifiers(notify = true) {
-    const hadModifiers = Object.values(this._mobileModifiers).some(mobileTerminalModifierActive)
-    this._mobileModifiers = emptyMobileTerminalModifiers()
-    if (notify && hadModifiers && typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('dinotty-mobile-modifiers-consumed', {
-          detail: { paneId: this.paneId, modifiers: { ...this._mobileModifiers } },
-        })
-      )
-    }
+    this.input.clearVirtualModifiers(notify)
   }
 
   fit() {
@@ -928,92 +943,19 @@ export class TerminalInstance {
   }
 
   sendData(data: string, force = false) {
-    if (this._sessionExited) return
-    // Guard: only the active pane sends input (prevents WKWebView multi-focus duplication)
-    if (!force && getActivePaneId() !== null && getActivePaneId() !== this.paneId) return
-    const claim = force ? undefined : this.own.consumeForInput()
-    const msg: ClientMsg = claim ? { type: 'input', data, claim } : { type: 'input', data }
-    if (this._transport) {
-      return this._transport.send(msg)
-    } else if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(msg))
-    }
+    return this.input.sendData(data, force)
   }
 
   private _resolveSym(data: string, src: 0 | 1, now: number): boolean {
-    if (this._symCredits.length)
-      this._symCredits = this._symCredits.filter((c) => now - c.at < IME_SYM_PAIR_MS)
-    const i = this._symCredits.findIndex((c) => c.data === data && c.src !== src)
-    if (i >= 0) {
-      this._symCredits.splice(i, 1)
-      return false
-    }
-    this._symCredits.push({ data, src, at: now })
-    return true
+    return this.input.resolveSym(data, src, now)
   }
 
   private _handleXtermData(rawData: string, fromIme229 = false) {
-    recordImeInput(fromIme229 ? 'ime229' : 'onData', rawData)
-    // Mouse reports produced synchronously by our synthetic wheel dispatches
-    // (wheel.sendWheelEvent) are legitimate identical repeats; the WKWebView
-    // key-replay dedup below must not eat them.
-    if (this._wheel?.isBypassActive()) {
-      this._emitInput(rawData)
-      return
-    }
-    const tailReplacement = this.ime229.tailReplacement
-    if (
-      !fromIme229 &&
-      this.ime229.owner === 'tail-replacement' &&
-      tailReplacement &&
-      rawData === tailReplacement.data
-    ) {
-      tailReplacement.sawRaw = true
-      return
-    }
-    // The non-composition 229 cycle owns the final textarea diff. xterm can
-    // also surface the same input through onData; accepting both duplicates it.
-    if (this.ime229.baselineActive) return
-    const tauri = isTauri()
-    const rescueImeSymbols = tauri || isTouchDevice()
-    let data = rescueImeSymbols ? stripImeConfirmSpace(rawData) : rawData
-    if (!data) return
-    const now = performance.now()
-    // Gate the WKWebView replay dedup to Tauri only. On web, browsers don't
-    // multi-fire onData for one key, so the 2ms same-char window only
-    // corrupts legitimate fast repeats (e.g. `3000000` -> `30`, held arrow
-    // keys, fast paste of repeated chars). On Tauri/WKWebView, keep the
-    // dedup to absorb the multi-focus replay (P4).
-    if (tauri && isDuplicateOnData(data, this._lastInputData, this._lastInputTime, now)) return
-    this._lastInputData = data
-    this._lastInputTime = now
-    if (rescueImeSymbols && isShiftSymbolChar(data)) {
-      if (!this._resolveSym(data, 1, now)) return
-    }
-    if (fromIme229 && (data.includes('\x1b') || data.includes('\x7f'))) {
-      this._emitInput(data)
-      return
-    }
-    const modified = applyMobileTerminalModifiers(data, this._mobileModifiers)
-    data = modified.data
-    this._mobileModifiers = modified.modifiers
-    if (modified.consumed && typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('dinotty-mobile-modifiers-consumed', {
-          detail: { paneId: this.paneId, modifiers: { ...this._mobileModifiers } },
-        })
-      )
-    }
-    this._emitInput(data)
+    this.input.handleXtermData(rawData, fromIme229)
   }
 
   private _emitInput(data: string): boolean {
-    if (this._sessionExited) return false
-    if (getActivePaneId() !== null && getActivePaneId() !== this.paneId) return false
-    recordImeInput('emit', data)
-    this.onInput?.(data)
-    this.sendData(data)
-    return true
+    return this.input.emitInput(data)
   }
 
   getSelection(): string {

@@ -336,6 +336,18 @@ describe('installLocalePack', () => {
     expect(result.ok === false && result.error).toBe('invalid locale tag `..`')
   })
 
+  it('reads the reason from the shared error envelope', async () => {
+    stubInstall({
+      status: 400,
+      body: { error: { code: 'invalid_locale_tag', message: 'invalid locale tag' } },
+    })
+
+    const result = await installLocalePack(packBody('ja', { 'a.b': 'x' }), 'ja.json')
+
+    expect(result.ok).toBe(false)
+    expect(result.ok === false && result.error).toBe('invalid locale tag')
+  })
+
   it('falls back to a readable message when the server sends no error field', async () => {
     stubInstall({ status: 500 })
 
@@ -401,6 +413,23 @@ describe('loadRegistry', () => {
 
     expect(localePacks.registryError).toContain('no language pack registry is configured')
     expect(localePacks.registryEntries).toEqual([])
+    expect(localePacks.registryLoaded).toBe(true)
+  })
+
+  it('reads the registry reason from the shared error envelope', async () => {
+    registryStub(
+      {
+        error: {
+          code: 'registry_not_configured',
+          message: 'no language pack registry is configured; set X',
+        },
+      },
+      503
+    )
+
+    await loadRegistry()
+
+    expect(localePacks.registryError).toContain('no language pack registry is configured')
     expect(localePacks.registryLoaded).toBe(true)
   })
 

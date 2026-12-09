@@ -2,9 +2,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::attention::ProducerOutcome;
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, Deserialize, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkReadRequest {
+    /// Serialized as a JSON number, so it is `number` on the wire.
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub v: u64,
     pub epoch: String,
     pub client_id: String,
@@ -16,6 +20,8 @@ pub struct MarkReadRequest {
     pub notifs: Vec<MarkReadNotif>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Copy, Debug, Deserialize, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MarkReadReason {
@@ -30,6 +36,8 @@ pub enum MarkReadReason {
     ClearAll,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, Deserialize, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkReadPane {
@@ -37,6 +45,8 @@ pub struct MarkReadPane {
     pub through_event_seq: String,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, Deserialize, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkReadNotif {
@@ -79,4 +89,39 @@ pub(crate) enum ProducerProcessResult {
     /// as a payload conflict.
     Retry,
     Malformed(String),
+}
+
+/// Accepted answer for a notification addressed to one pane.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotifyAcceptedPaneResponse {
+    pub pane_id: String,
+    pub event_seq: String,
+    pub revision: String,
+}
+
+/// Accepted answer for a notification with its own id.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotifyAcceptedNotifResponse {
+    pub notif_id: String,
+    pub event_seq: String,
+    pub revision: String,
+}
+
+/// The non-accepted answers: a busy ledger, an unrelated conflict, or a
+/// notification that was suppressed by policy.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum NotifyStatusResponse {
+    Conflict,
+    Retry,
+    NotFound,
+    Suppressed { reason: String },
 }

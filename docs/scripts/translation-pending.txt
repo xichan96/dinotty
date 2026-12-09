@@ -1,0 +1,12 @@
+# Pages whose translation is known to be missing. One path per line, relative
+# to docs/; remove the line once the counterpart exists.
+zh/internals/architecture-optimization-roadmap.md
+zh/internals/detached-terminal-window.md
+zh/internals/lsp-code-navigation.md
+zh/internals/outline-panel-design.md
+zh/internals/standalone-file-viewer.md
+zh/internals/type-generation-design.md
+zh/internals/typed-pane-layout-design.md
+en/internals/dev-map.md
+en/internals/float-previews.md
+en/internals/notification-driven-supervision.md

@@ -22,6 +22,31 @@ const paneStates = shallowReactive(new Map<string, EditorPaneState>())
 const pending = new Map<string, Array<(e: monaco.editor.IStandaloneCodeEditor) => void>>()
 let activeLeaf: string | null = null
 
+export interface EditorContext {
+  paneId: string
+  leafId: string
+}
+
+const editorContexts = new WeakMap<monaco.editor.IStandaloneCodeEditor, EditorContext>()
+
+/** Which files pane owns this editor; used by the LSP editor opener. */
+export function registerEditorContext(
+  editor: monaco.editor.IStandaloneCodeEditor,
+  context: EditorContext
+): void {
+  editorContexts.set(editor, context)
+}
+
+export function unregisterEditorContext(editor: monaco.editor.IStandaloneCodeEditor): void {
+  editorContexts.delete(editor)
+}
+
+export function getEditorContext(
+  editor: monaco.editor.IStandaloneCodeEditor
+): EditorContext | null {
+  return editorContexts.get(editor) ?? null
+}
+
 export function registerEditor(leafId: string, editor: monaco.editor.IStandaloneCodeEditor): void {
   editors.set(leafId, editor)
   const waiters = pending.get(leafId)

@@ -33,6 +33,8 @@ export function useCsvEncoding(opts: CsvEncodingOptions): CsvEncoding {
   async function loadRawBytes(): Promise<ArrayBuffer> {
     if (rawBytes.value) return rawBytes.value
     if (!rawUrl.value) throw new Error(t('csvPreview.rawUnavailable'))
+    // Not an API call: the CSV preview fetches the file's raw URL directly.
+    // eslint-disable-next-line no-restricted-globals -- raw preview URL
     const response = await fetch(rawUrl.value)
     if (!response.ok) throw new Error(t('csvPreview.rawLoadFailed'))
     rawBytes.value = await response.arrayBuffer()

@@ -8,7 +8,6 @@ use dinotty_server::{
 
 use crate::auth::session::SessionStore;
 use crate::auth::verification_code::CodeStore;
-use crate::file_watcher::FileWatcherState;
 use crate::history::HistoryState;
 use crate::monitor::MonitorState;
 use crate::notification::NotificationBroadcast;
@@ -16,6 +15,7 @@ use crate::plugin::PluginManagerState;
 use crate::session::SessionManager;
 use crate::settings::SettingsState;
 use crate::GitInfo;
+use dinotty_server::file_watcher::FileWatcherState;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -62,6 +62,15 @@ impl FromRef<AppState> for auth::handlers::AuthHandlerState {
     }
 }
 
+impl FromRef<AppState> for token::SessionsAuthState {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            global_token: state.auth_token.clone(),
+            tokens: state.tokens.clone(),
+            sessions: state.sessions.clone(),
+        }
+    }
+}
 impl FromRef<AppState> for Arc<SessionManager> {
     fn from_ref(state: &AppState) -> Self {
         state.manager.clone()
@@ -69,12 +78,6 @@ impl FromRef<AppState> for Arc<SessionManager> {
 }
 
 // Allow extracting (Arc<SessionManager>, SettingsState) for settings handlers
-impl FromRef<AppState> for (Arc<SessionManager>, SettingsState) {
-    fn from_ref(state: &AppState) -> Self {
-        (state.manager.clone(), state.settings.clone())
-    }
-}
-
 impl FromRef<AppState> for SettingsState {
     fn from_ref(state: &AppState) -> Self {
         state.settings.clone()
@@ -88,12 +91,6 @@ impl FromRef<AppState> for Arc<dinotty_server::platform::shell_probe::ShellProbe
 }
 
 // Allow extracting (Arc<SessionManager>, Arc<FileWatcherState>) for file watcher handlers
-impl FromRef<AppState> for (Arc<SessionManager>, Arc<FileWatcherState>) {
-    fn from_ref(state: &AppState) -> Self {
-        (state.manager.clone(), state.file_watcher.clone())
-    }
-}
-
 impl FromRef<AppState> for Arc<FileWatcherState> {
     fn from_ref(state: &AppState) -> Self {
         state.file_watcher.clone()
@@ -112,12 +109,6 @@ impl FromRef<AppState> for Arc<NotificationBroadcast> {
     }
 }
 
-impl FromRef<AppState> for (Arc<NotificationBroadcast>, Arc<SessionManager>) {
-    fn from_ref(state: &AppState) -> Self {
-        (state.notifier.clone(), state.manager.clone())
-    }
-}
-
 impl FromRef<AppState> for HistoryState {
     fn from_ref(state: &AppState) -> Self {
         state.history.clone()
@@ -133,32 +124,6 @@ impl FromRef<AppState> for PluginManagerState {
 impl FromRef<AppState> for plugin::SubscriptionRegistry {
     fn from_ref(state: &AppState) -> Self {
         state.subscriptions.clone()
-    }
-}
-
-impl FromRef<AppState> for (PluginManagerState, plugin::SubscriptionRegistry) {
-    fn from_ref(state: &AppState) -> Self {
-        (state.plugins.clone(), state.subscriptions.clone())
-    }
-}
-
-impl FromRef<AppState> for (PluginManagerState, SettingsState, plugin::SubscriptionRegistry) {
-    fn from_ref(state: &AppState) -> Self {
-        (state.plugins.clone(), state.settings.clone(), state.subscriptions.clone())
-    }
-}
-
-impl FromRef<AppState> for (PluginManagerState, Arc<SessionManager>) {
-    fn from_ref(state: &AppState) -> Self {
-        (state.plugins.clone(), state.manager.clone())
-    }
-}
-
-impl FromRef<AppState>
-    for (PluginManagerState, Arc<SessionManager>, workspace_mgmt::WorkspacesState)
-{
-    fn from_ref(state: &AppState) -> Self {
-        (state.plugins.clone(), state.manager.clone(), state.workspaces.clone())
     }
 }
 
@@ -228,40 +193,86 @@ impl FromRef<AppState> for mission_control::MissionControlState {
     }
 }
 
-impl FromRef<AppState>
-    for (mission_control::MissionControlState, Arc<SessionManager>, workspace_mgmt::WorkspacesState)
-{
+// Named dependency sets (see `context.rs`). Handlers take these instead of
+// tuples, so the signature names the domain and a new `AppState` field cannot
+// silently reach handlers that happen to list the same pair.
+use crate::context::{
+    FileWatchCtx, NotificationCtx, PluginCtx, PluginSessionCtx, PluginSettingsCtx, SessionCtx,
+    SyncCtx, TemplateApplyCtx, WorkspacesCtx, WorkspacesSettingsCtx,
+};
+
+impl FromRef<AppState> for SessionCtx {
     fn from_ref(state: &AppState) -> Self {
-        (state.mc.clone(), state.manager.clone(), state.workspaces.clone())
+        Self { manager: state.manager.clone(), settings: state.settings.clone() }
     }
 }
 
-impl FromRef<AppState> for (workspace_mgmt::WorkspacesState, Arc<SessionManager>) {
+impl FromRef<AppState> for WorkspacesCtx {
     fn from_ref(state: &AppState) -> Self {
-        (state.workspaces.clone(), state.manager.clone())
+        Self { workspaces: state.workspaces.clone(), manager: state.manager.clone() }
     }
 }
 
-impl FromRef<AppState> for (workspace_mgmt::WorkspacesState, Arc<SessionManager>, SettingsState) {
+impl FromRef<AppState> for WorkspacesSettingsCtx {
     fn from_ref(state: &AppState) -> Self {
-        (state.workspaces.clone(), state.manager.clone(), state.settings.clone())
+        Self {
+            workspaces: state.workspaces.clone(),
+            settings: state.settings.clone(),
+            manager: state.manager.clone(),
+        }
     }
 }
 
-impl FromRef<AppState> for (workspace_mgmt::WorkspacesState, SettingsState, Arc<SessionManager>) {
+impl FromRef<AppState> for PluginCtx {
     fn from_ref(state: &AppState) -> Self {
-        (state.workspaces.clone(), state.settings.clone(), state.manager.clone())
+        Self { plugins: state.plugins.clone(), subscriptions: state.subscriptions.clone() }
     }
 }
 
-impl FromRef<AppState> for (SettingsState, Arc<SessionManager>) {
+impl FromRef<AppState> for PluginSettingsCtx {
     fn from_ref(state: &AppState) -> Self {
-        (state.settings.clone(), state.manager.clone())
+        Self {
+            plugins: state.plugins.clone(),
+            settings: state.settings.clone(),
+            subscriptions: state.subscriptions.clone(),
+        }
     }
 }
 
-impl FromRef<AppState> for (Arc<SessionManager>, workspace_mgmt::WorkspacesState, SettingsState) {
+impl FromRef<AppState> for PluginSessionCtx {
     fn from_ref(state: &AppState) -> Self {
-        (state.manager.clone(), state.workspaces.clone(), state.settings.clone())
+        Self { plugins: state.plugins.clone(), manager: state.manager.clone() }
+    }
+}
+
+impl FromRef<AppState> for TemplateApplyCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            plugins: state.plugins.clone(),
+            manager: state.manager.clone(),
+            workspaces: state.workspaces.clone(),
+        }
+    }
+}
+
+impl FromRef<AppState> for SyncCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            manager: state.manager.clone(),
+            workspaces: state.workspaces.clone(),
+            settings: state.settings.clone(),
+        }
+    }
+}
+
+impl FromRef<AppState> for NotificationCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self { notifier: state.notifier.clone(), manager: state.manager.clone() }
+    }
+}
+
+impl FromRef<AppState> for FileWatchCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self { manager: state.manager.clone(), watcher: state.file_watcher.clone() }
     }
 }

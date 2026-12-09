@@ -4,6 +4,7 @@ mod layout;
 pub mod ledger;
 mod manager;
 mod pane_layout;
+mod registry;
 mod restore;
 mod snapshot;
 mod tab_entry;
@@ -12,15 +13,16 @@ mod types;
 pub use backend::{PendingSshAuth, SessionBackend, SshAuthPrompt, SshCmd, SshSessionParams};
 pub use cwd::CwdState;
 pub use layout::{
-    collect_leaf_pane_ids, collect_terminal_leaf_pane_ids, ensure_leaf_kind,
-    extract_leaf_from_layout, first_leaf_id, insert_pane_into_layout,
-    insert_pane_into_layout_with_info, insert_subtree_into_layout, remove_pane_from_layout,
+    collect_leaf_pane_ids, collect_terminal_leaf_pane_ids, extract_leaf_from_layout, first_leaf_id,
+    insert_pane_into_layout, insert_pane_into_layout_with_info, insert_subtree_into_layout,
+    remove_pane_from_layout,
 };
 pub use manager::SessionManager;
 pub use pane_layout::{
     InsertSide, LayoutError, LeafPane, PaneKind, PaneLayout, SplitDirection, SplitPane,
-    StoredTabLayout,
+    StoredTabLayout, WireLayout,
 };
+pub use registry::SessionRegistry;
 pub use restore::restore_session;
 pub use snapshot::{SessionSnapshot, SessionSnapshotStore, TabSnapshot};
 pub use tab_entry::TabLayoutEntry;
@@ -187,11 +189,22 @@ pub struct Session {
     pub pending_results: Mutex<Vec<PendingCommandResult>>,
 }
 
+/// The lifecycle lock-order rule, checked in debug builds: per-session locks
+/// (`screen`, `status`, `backend`, `exited`) must never be taken while the
+/// manager's lifecycle lock is held.
+fn debug_assert_lifecycle_free(what: &str) {
+    debug_assert!(
+        !crate::session::manager::lifecycle_is_held(),
+        "per-session state ({what}) locked while the lifecycle lock is held"
+    );
+}
+
 impl Session {
     /// Publish status without ever co-holding the manager lifecycle lock.
     /// Connected is mirrored before the status value becomes visible; Detached
     /// clears the mirror only after the status value is committed.
     pub fn set_status(&self, status: SessionStatus) {
+        debug_assert_lifecycle_free("set_status");
         let mut current = self.status.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         match status {
             SessionStatus::Connected => {
@@ -370,6 +383,7 @@ impl Session {
     /// # Errors
     /// Returns an error if the backend lock is held or the write fails.
     pub fn write_input_sync(&self, data: &[u8]) -> Result<(), String> {
+        debug_assert_lifecycle_free("write_input_sync");
         let Ok(mut backend) = self.backend.try_lock() else {
             return Err("backend lock held".into());
         };
@@ -416,6 +430,7 @@ impl Session {
     /// Returns an error if the PTY/SSH resize fails. On error, `size` and the
     /// virtual screen are left untouched.
     pub(crate) fn resize_blocking(&self, cols: u16, rows: u16) -> Result<ResizeOutcome, String> {
+        debug_assert_lifecycle_free("resize_blocking");
         if self.is_exited() {
             return Ok(ResizeOutcome::Skipped);
         }
@@ -804,6 +819,7 @@ impl Session {
     }
 
     pub fn apply_and_broadcast_resize(&self, origin_id: u64, cols: u16, rows: u16) {
+        debug_assert_lifecycle_free("apply_and_broadcast_resize");
         // Called from the PTY/SSH debounce task's blocking thread. Serialize
         // with explicit claims and snapshot handshakes so a stale debounced
         // resize cannot overwrite a claim that landed in the meantime.
@@ -951,6 +967,7 @@ impl Session {
     }
 
     pub fn add_client(&self) -> (u64, mpsc::Receiver<SessionClientEvent>) {
+        debug_assert_lifecycle_free("add_client");
         // Bounded channel with non-blocking try_send: messages are dropped when
         // full rather than blocking the PTY reader. Keeps the shell responsive.
         let (tx, rx) = mpsc::channel(10240);

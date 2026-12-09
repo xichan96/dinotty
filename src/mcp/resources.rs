@@ -71,11 +71,9 @@ impl McpResources {
         if uri == "terminal://sessions" {
             let sessions: Vec<Value> = self
                 .manager
-                .sessions
-                .iter()
-                .map(|e| {
-                    let pane_id = e.key();
-                    let session = e.value();
+                .session_entries()
+                .into_iter()
+                .map(|(pane_id, session)| {
                     let (cols, rows) =
                         *session.size.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                     serde_json::json!({
@@ -94,8 +92,7 @@ impl McpResources {
             if let Some(pane_id) = rest.strip_suffix("/screen") {
                 let session = self
                     .manager
-                    .sessions
-                    .get(pane_id)
+                    .session(pane_id)
                     .ok_or_else(|| format!("Pane not found: {pane_id}"))?;
                 let screen =
                     session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -104,8 +101,7 @@ impl McpResources {
             if let Some(pane_id) = rest.strip_suffix("/scrollback") {
                 let session = self
                     .manager
-                    .sessions
-                    .get(pane_id)
+                    .session(pane_id)
                     .ok_or_else(|| format!("Pane not found: {pane_id}"))?;
                 let screen =
                     session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { apiUrl, authFetch } from './apiBase'
+import { errorDetail } from '../utils/apiError'
 import { parseLocalePack, type PackParseResult } from './i18n/localePack'
 import { referenceKeys, setInstalledPacks } from './i18n/tables'
 
@@ -193,7 +194,7 @@ export async function installLocalePack(text: string, filename: string): Promise
       const body = await res.json().catch(() => null)
       return {
         ok: false,
-        error: body?.error ?? `server refused the pack (HTTP ${res.status})`,
+        error: errorDetail(body) ?? `server refused the pack (HTTP ${res.status})`,
         warnings: [],
       }
     }
@@ -228,7 +229,7 @@ export async function removeLocalePack(tag: string): Promise<{ ok: true } | Inst
       const body = await res.json().catch(() => null)
       return {
         ok: false,
-        error: body?.error ?? `could not remove the pack (HTTP ${res.status})`,
+        error: errorDetail(body) ?? `could not remove the pack (HTTP ${res.status})`,
         warnings: [],
       }
     }
@@ -268,7 +269,7 @@ async function fetchRegistryEntries(): Promise<
       const body = await res.json().catch(() => null)
       return {
         ok: false,
-        error: body?.error ?? `could not read the registry (HTTP ${res.status})`,
+        error: errorDetail(body) ?? `could not read the registry (HTTP ${res.status})`,
       }
     }
     const body = await res.json()
@@ -323,7 +324,7 @@ export async function installFromRegistry(entry: RegistryEntry): Promise<Install
       const body = await res.json().catch(() => null)
       return {
         ok: false,
-        error: body?.error ?? `the server refused the pack (HTTP ${res.status})`,
+        error: errorDetail(body) ?? `the server refused the pack (HTTP ${res.status})`,
         warnings: [],
       }
     }

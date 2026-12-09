@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use axum::{
     extract::{FromRef, Path, Query, State},
-    http::StatusCode,
     response::IntoResponse,
     routing::{get, post},
     Json, Router,
@@ -10,7 +9,8 @@ use axum::{
 use serde::Deserialize;
 use tokio::sync::RwLock;
 
-use crate::session::SessionManager;
+use crate::context::SessionCtx;
+use crate::error::AppError;
 use crate::settings::Settings;
 
 type SettingsState = Arc<RwLock<Settings>>;
@@ -20,7 +20,7 @@ type SettingsState = Arc<RwLock<Settings>>;
 pub fn router<S>() -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
-    (Arc<SessionManager>, SettingsState): FromRef<S>,
+    SessionCtx: FromRef<S>,
 {
     Router::new()
         .route("/api/input", post(crate::ws::post_input))
@@ -31,31 +31,81 @@ where
         .route("/api/sessions/:pane_id/resize", post(session_resize))
 }
 
-async fn check_open_api(
-    settings: &SettingsState,
-) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+async fn check_open_api(settings: &SettingsState) -> Result<(), AppError> {
     let s = settings.read().await;
     if s.open_api.enabled {
         Ok(())
     } else {
-        Err((StatusCode::FORBIDDEN, Json(serde_json::json!({ "error": "open_api is disabled" }))))
+        Err(AppError::forbidden("open_api_disabled", "open_api is disabled"))
     }
+}
+
+/// Terminal grid size, sent with screen and session answers.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct ScreenSize {
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
+    pub cols: usize,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
+    pub rows: usize,
+}
+
+/// One pane in `GET /api/sessions`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct OpenApiSessionInfo {
+    pub pane_id: String,
+    pub tab_id: Option<String>,
+    pub shell_type: String,
+    /// `connected` or `detached`.
+    pub status: String,
+    pub size: ScreenSize,
+    pub cwd: Option<String>,
+}
+
+/// Response of `GET /api/sessions`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct OpenApiSessionsResponse {
+    pub sessions: Vec<OpenApiSessionInfo>,
+    pub active_pane_id: Option<String>,
+}
+
+/// Response of `GET /api/sessions/:pane_id/screen`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct ScreenResponse {
+    pub pane_id: String,
+    pub content: String,
+    pub size: ScreenSize,
+}
+
+/// Response of `GET /api/sessions/:pane_id/scrollback`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct ScrollbackResponse {
+    pub pane_id: String,
+    pub lines: Vec<String>,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
+    pub total: usize,
 }
 
 // ─── GET /api/sessions ───
 
 pub async fn list_sessions(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
 ) -> impl IntoResponse {
     if let Err(e) = check_open_api(&settings).await {
         return e.into_response();
     }
 
-    let mut sessions = Vec::new();
-    for entry in &manager.sessions {
-        let pane_id = entry.key().clone();
-        let session = entry.value();
-
+    let mut sessions: Vec<OpenApiSessionInfo> = Vec::new();
+    for (pane_id, session) in manager.session_entries() {
         let (cols, rows) = *session.size.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let status =
             match &*session.status.lock().unwrap_or_else(std::sync::PoisonError::into_inner) {
@@ -67,23 +117,19 @@ pub async fn list_sessions(
         // The tab this pane belongs to, if any
         let tab_id = manager.tab_for_pane(&pane_id);
 
-        sessions.push(serde_json::json!({
-            "pane_id": pane_id,
-            "tab_id": tab_id,
-            "shell_type": session.shell_type,
-            "status": status,
-            "size": { "cols": cols, "rows": rows },
-            "cwd": cwd,
-        }));
+        sessions.push(OpenApiSessionInfo {
+            pane_id,
+            tab_id,
+            shell_type: session.shell_type.clone(),
+            status: status.to_string(),
+            size: ScreenSize { cols: cols.into(), rows: rows.into() },
+            cwd,
+        });
     }
 
     let active_pane_id =
         manager.active_pane_id.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
-    Json(serde_json::json!({
-        "sessions": sessions,
-        "active_pane_id": active_pane_id,
-    }))
-    .into_response()
+    Json(OpenApiSessionsResponse { sessions, active_pane_id }).into_response()
 }
 
 // ─── GET /api/sessions/:pane_id/screen ───
@@ -99,7 +145,7 @@ fn default_format() -> String {
 }
 
 pub async fn get_screen(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Path(pane_id): Path<String>,
     Query(q): Query<FormatQuery>,
 ) -> impl IntoResponse {
@@ -107,9 +153,8 @@ pub async fn get_screen(
         return e.into_response();
     }
 
-    let Some(session) = manager.sessions.get(&pane_id) else {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "pane not found" })))
-            .into_response();
+    let Some(session) = manager.session(&pane_id) else {
+        return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
 
     let screen = session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -117,12 +162,7 @@ pub async fn get_screen(
 
     let content = if q.format == "ansi" { screen.snapshot() } else { screen.snapshot_plain() };
 
-    Json(serde_json::json!({
-        "pane_id": pane_id,
-        "content": content,
-        "size": { "cols": cols, "rows": rows },
-    }))
-    .into_response()
+    Json(ScreenResponse { pane_id, content, size: ScreenSize { cols, rows } }).into_response()
 }
 
 // ─── GET /api/sessions/:pane_id/scrollback ───
@@ -135,7 +175,7 @@ pub struct ScrollbackQuery {
 }
 
 pub async fn get_scrollback(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Path(pane_id): Path<String>,
     Query(q): Query<ScrollbackQuery>,
 ) -> impl IntoResponse {
@@ -143,9 +183,8 @@ pub async fn get_scrollback(
         return e.into_response();
     }
 
-    let Some(session) = manager.sessions.get(&pane_id) else {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "pane not found" })))
-            .into_response();
+    let Some(session) = manager.session(&pane_id) else {
+        return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
 
     let screen = session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -153,21 +192,12 @@ pub async fn get_scrollback(
 
     if q.format == "ansi" {
         let chunks = screen.snapshot_scrollback_chunks(q.lines.unwrap_or(200));
-        let lines: Vec<&str> = chunks.iter().flat_map(|c| c.lines()).collect();
-        Json(serde_json::json!({
-            "pane_id": pane_id,
-            "lines": lines,
-            "total": total,
-        }))
-        .into_response()
+        let lines: Vec<String> =
+            chunks.iter().flat_map(|c| c.lines()).map(str::to_string).collect();
+        Json(ScrollbackResponse { pane_id, lines, total }).into_response()
     } else {
         let lines = screen.snapshot_scrollback_plain(q.lines);
-        Json(serde_json::json!({
-            "pane_id": pane_id,
-            "lines": lines,
-            "total": total,
-        }))
-        .into_response()
+        Json(ScrollbackResponse { pane_id, lines, total }).into_response()
     }
 }
 
@@ -179,7 +209,7 @@ pub struct InputRequest {
 }
 
 pub async fn session_input(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Path(pane_id): Path<String>,
     Json(req): Json<InputRequest>,
 ) -> impl IntoResponse {
@@ -187,20 +217,15 @@ pub async fn session_input(
         return e.into_response();
     }
 
-    let Some(session) = manager.sessions.get(&pane_id) else {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "pane not found" })))
-            .into_response();
+    let Some(session) = manager.session(&pane_id) else {
+        return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
 
     if session.write_input_sync(req.data.as_bytes()).is_err() {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "error": "write failed" })),
-        )
-            .into_response();
+        return AppError::internal("write_failed", "write failed").into_response();
     }
 
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 // ─── POST /api/sessions/:pane_id/resize ───
@@ -212,7 +237,7 @@ pub struct ResizeRequest {
 }
 
 pub async fn session_resize(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Path(pane_id): Path<String>,
     Json(req): Json<ResizeRequest>,
 ) -> impl IntoResponse {
@@ -220,31 +245,26 @@ pub async fn session_resize(
         return e.into_response();
     }
 
-    let Some(session) = manager.sessions.get(&pane_id) else {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "pane not found" })))
-            .into_response();
+    let Some(session) = manager.session(&pane_id) else {
+        return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
 
     if req.cols == 0 || req.rows == 0 {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "cols and rows must be > 0" })),
-        )
-            .into_response();
+        return AppError::bad_request("invalid_size", "cols and rows must be > 0").into_response();
     }
 
     let _resize_gate = session.resize_gate.lock().await;
     if let Err(e) = session.resize_async(req.cols, req.rows).await {
-        return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e })))
-            .into_response();
+        return AppError::internal("resize_failed", e).into_response();
     }
 
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::session::SessionManager;
 
     fn tab_of(body: &serde_json::Value, pane_id: &str) -> serde_json::Value {
         body["sessions"]
@@ -259,7 +279,8 @@ mod tests {
     async fn list(manager: Arc<SessionManager>) -> serde_json::Value {
         let mut config = Settings::default();
         config.open_api.enabled = true;
-        let response = list_sessions(State((manager, Arc::new(tokio::sync::RwLock::new(config)))))
+        let settings = Arc::new(tokio::sync::RwLock::new(config));
+        let response = list_sessions(State(crate::context::SessionCtx { manager, settings }))
             .await
             .into_response();
         let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.expect("a body");
@@ -283,9 +304,7 @@ mod tests {
             }),
         );
         for pane_id in ["pane-1", "pane-2", "loose"] {
-            manager
-                .sessions
-                .insert(pane_id.to_owned(), crate::session::test_support::stub_session());
+            manager.insert_session_for_test(pane_id, crate::session::test_support::stub_session());
         }
 
         let body = list(manager).await;

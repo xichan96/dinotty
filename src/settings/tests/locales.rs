@@ -276,7 +276,7 @@ async fn a_pack_with_no_usable_messages_is_refused() {
     let (_env, dir) = scratch_dir();
     let (status, body) = install(r#"{"tag":"ja","messages":{}}"#, None).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert!(body["error"].as_str().unwrap().contains("no usable messages"));
+    assert!(body["error"]["message"].as_str().unwrap().contains("no usable messages"));
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -295,7 +295,7 @@ async fn malformed_requests_are_refused_with_a_reason() {
     ] {
         let (status, json) = install(body, None).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "body {body} should be refused");
-        let error = json["error"].as_str().unwrap_or_default();
+        let error = json["error"]["message"].as_str().unwrap_or_default();
         assert!(error.contains(expected), "body {body}: expected {expected:?}, got {error:?}");
     }
 
@@ -313,7 +313,7 @@ async fn a_tag_that_could_escape_the_directory_is_refused() {
         let (status, json) = install(&body, None).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "tag {tag:?} should be refused");
         assert!(
-            json["error"].as_str().unwrap_or_default().contains("invalid locale tag"),
+            json["error"]["message"].as_str().unwrap_or_default().contains("invalid locale tag"),
             "tag {tag:?} gave an unclear error: {json}"
         );
     }
@@ -356,7 +356,7 @@ async fn an_oversized_body_is_refused() {
     let body = format!(r#"{{"tag":"ja","messages":{{"a.b":"{}"}}}}"#, "x".repeat(600 * 1024));
     let (status, json) = install(&body, None).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert!(json["error"].as_str().unwrap().contains("larger than"));
+    assert!(json["error"]["message"].as_str().unwrap().contains("larger than"));
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -475,7 +475,7 @@ async fn an_unconfigured_registry_says_so() {
     let (status, body) = read_registry().await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert!(
-        body["error"].as_str().unwrap().contains(REGISTRY_URL_ENV),
+        body["error"]["message"].as_str().unwrap().contains(REGISTRY_URL_ENV),
         "the error must name the variable to set: {body}"
     );
 }
@@ -584,7 +584,7 @@ async fn an_unsupported_schema_is_refused() {
 
     let (status, body) = read_registry().await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(body["error"].as_str().unwrap().contains("schema 2"));
+    assert!(body["error"]["message"].as_str().unwrap().contains("schema 2"));
 }
 
 #[tokio::test]
@@ -595,7 +595,7 @@ async fn a_registry_that_is_not_json_is_refused() {
 
     let (status, body) = read_registry().await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(body["error"].as_str().unwrap().contains("invalid registry JSON"));
+    assert!(body["error"]["message"].as_str().unwrap().contains("invalid registry JSON"));
 }
 
 /// A missing `packs` key is an empty registry, not a malformed document: the
@@ -619,7 +619,7 @@ async fn a_registry_that_answers_an_error_is_a_bad_gateway() {
 
     let (status, body) = read_registry().await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(body["error"].as_str().unwrap().contains("500"));
+    assert!(body["error"]["message"].as_str().unwrap().contains("500"));
 }
 
 /// A dead registry is reported, not panicked on or hung.
@@ -634,7 +634,7 @@ async fn an_unreachable_registry_is_a_bad_gateway() {
 
     let (status, body) = read_registry().await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(body["error"].as_str().unwrap().contains("could not read the registry"));
+    assert!(body["error"]["message"].as_str().unwrap().contains("could not read the registry"));
 }
 
 /// The install half of the registry flow is asserted through the shared

@@ -14,21 +14,22 @@ use axum::{
     response::IntoResponse,
     Json,
 };
-use serde_json::{json, Value};
+use serde_json::Value;
 use uuid::Uuid;
 
+use crate::error::AppError;
 use crate::session::SessionManager;
 
 use super::store::{StoreError, TemplateStore};
 use super::types::{
-    CreateTemplateBody, ListTemplatesQuery, PaneOverride, Template, TemplateScope,
-    UpdateTemplateBody,
+    CreateTemplateBody, CreateTemplateResponse, ListTemplatesQuery, PaneOverride, Template,
+    TemplateActionResponse, TemplateListResponse, TemplateScope, UpdateTemplateBody,
 };
 
 // ─── helpers ───────────────────────────────────────────────────────
 
 fn err_response(status: StatusCode, msg: &str) -> axum::response::Response {
-    (status, Json(json!({ "error": msg }))).into_response()
+    AppError::from_status(status, msg).into_response()
 }
 
 fn map_store_error(e: StoreError) -> axum::response::Response {
@@ -154,7 +155,7 @@ pub async fn list_templates(Query(q): Query<ListTemplatesQuery>) -> impl IntoRes
     }
     let store = TemplateStore::new();
     match store.list(q.scope, q.workspace_id.as_deref()) {
-        Ok(list) => Json(json!({ "templates": list })).into_response(),
+        Ok(list) => Json(TemplateListResponse { templates: list }).into_response(),
         Err(e) => map_store_error(e),
     }
 }
@@ -188,7 +189,7 @@ pub async fn create_template(
         return err_response(status, &msg);
     }
 
-    // Pull the source tab's layout from SessionManager.tab_layouts.
+    // Pull the source tab's layout from SessionManager.tabs.layouts.
     let source_layout = match manager.tab_layout_entry(&req.source_tab_id) {
         Some(tab) => match tab.layout_json() {
             Some(layout) => layout,
@@ -197,7 +198,8 @@ pub async fn create_template(
         None => return err_response(StatusCode::NOT_FOUND, "source tab not found"),
     };
 
-    let layout = extract_layout_for_template(&source_layout, &req.pane_overrides);
+    let overrides = req.pane_overrides.unwrap_or_default();
+    let layout = extract_layout_for_template(&source_layout, &overrides);
     let now = crate::util::chrono_now();
     let template = Template {
         id: Uuid::new_v4().to_string(),
@@ -211,7 +213,7 @@ pub async fn create_template(
 
     let store = TemplateStore::new();
     match store.save(&template) {
-        Ok(()) => Json(json!({ "template_id": template.id })).into_response(),
+        Ok(()) => Json(CreateTemplateResponse { template_id: template.id }).into_response(),
         Err(e) => map_store_error(e),
     }
 }
@@ -270,7 +272,7 @@ pub async fn update_template(
     };
 
     match store.save(&updated) {
-        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Ok(()) => Json(TemplateActionResponse { ok: true }).into_response(),
         Err(e) => map_store_error(e),
     }
 }
@@ -286,7 +288,7 @@ pub async fn delete_template(
     }
     let store = TemplateStore::new();
     match store.delete(q.scope, q.workspace_id.as_deref(), &id) {
-        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Ok(()) => Json(TemplateActionResponse { ok: true }).into_response(),
         Err(e) => map_store_error(e),
     }
 }

@@ -89,11 +89,11 @@ pub fn run_server(
         let local_port = local_addr.port();
         auth::set_session_cookie_port(local_port);
         manager.set_notify_port(local_port);
-        let monitor_state = MonitorState::new(Arc::clone(&manager.sync_clients));
+        let monitor_state = MonitorState::new(Arc::clone(&manager.sync.clients));
         monitor_state.clone().start_collector();
 
         let notifier = Arc::new(NotificationBroadcast::new(
-            Arc::clone(&manager.sync_clients),
+            Arc::clone(&manager.sync.clients),
             manager.event_bus.clone(),
         ));
         let settings_state = settings::create_settings_state();
@@ -131,7 +131,7 @@ pub fn run_server(
                 }
             });
         }
-        let history_state = HistoryState::new(Arc::clone(&manager.sync_clients));
+        let history_state = HistoryState::new(Arc::clone(&manager.sync.clients));
         let git_info = static_handlers::read_git_info();
         let plugins = Arc::new(PluginManager::new(
             format!("http://127.0.0.1:{local_port}"),

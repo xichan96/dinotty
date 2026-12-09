@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
     response::IntoResponse,
     Json,
 };
 
+use crate::error::AppError;
 use crate::session::{self, SessionManager, SyncMsg};
 
 use super::super::types::{
-    CreateFilesPaneRequest, CreatePluginPaneRequest, CreatePluginTabRequest, CreateWebPaneRequest,
+    CreateFilesPaneRequest, CreatePluginPaneRequest, CreatePluginTabRequest,
+    CreatePluginTabResponse, CreateWebPaneRequest,
 };
+use crate::session::WireLayout;
 
 /// Shared helper: insert a non-terminal leaf (plugin/files/web) into the
 /// layout by splitting the target pane. Does NOT create a PTY session.
@@ -22,36 +24,27 @@ fn insert_non_terminal_pane(
     direction: &str,
     new_leaf: serde_json::Value,
     new_pane_id: &str,
-) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<super::super::types::CreatePaneResponse>, AppError> {
     // The entry is copied out, so no map guard is held when
     // `manager.insert_tab` writes back below. Holding one would block the
     // write and deadlock the handler.
     let Some(tab_val) = manager.tab_layout_entry(tab_id) else {
-        return Err((StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" }))));
+        return Err(AppError::not_found("tab_not_found", "tab not found"));
     };
 
     let Some(layout) = tab_val.layout_json() else {
-        return Err((
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "error": "tab has no layout" })),
-        ));
+        return Err(AppError::internal("tab_has_no_layout", "tab has no layout"));
     };
 
     let leaf_ids = session::collect_leaf_pane_ids(&layout);
     if !leaf_ids.contains(&target_pane_id.to_string()) {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "pane not found in tab" })),
-        ));
+        return Err(AppError::not_found("pane_not_found", "pane not found in tab"));
     }
 
     let Some(new_layout) =
         session::insert_subtree_into_layout(&layout, target_pane_id, direction, new_leaf)
     else {
-        return Err((
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "error": "failed to update layout" })),
-        ));
+        return Err(AppError::internal("layout_update_failed", "failed to update layout"));
     };
 
     let active_pane_id = new_pane_id.to_string();
@@ -65,14 +58,14 @@ fn insert_non_terminal_pane(
 
     manager.broadcast_sync(&SyncMsg::LayoutUpdated {
         pane_id: tab_id.to_string(),
-        layout: new_layout.clone(),
+        layout: WireLayout::from_value(new_layout.clone()),
         active_pane_id,
     });
 
-    Ok(Json(serde_json::json!({
-        "new_pane_id": new_pane_id,
-        "layout": new_layout,
-    })))
+    Ok(Json(super::super::types::CreatePaneResponse {
+        new_pane_id: new_pane_id.to_string(),
+        layout: new_layout,
+    }))
 }
 
 #[allow(clippy::unused_async)]
@@ -141,18 +134,13 @@ pub async fn create_plugin_tab(
     manager.broadcast_sync(&SyncMsg::TabCreated {
         tab_id: tab_id.clone(),
         pane_id: pane_id.clone(),
-        layout: Some(layout.clone()),
+        layout: Some(WireLayout::from_value(layout.clone())),
         cwd: None,
         connection_id: None,
         workspace_id: None,
     });
 
-    Json(serde_json::json!({
-        "tab_id": tab_id,
-        "pane_id": pane_id,
-        "layout": layout,
-    }))
-    .into_response()
+    Json(CreatePluginTabResponse { tab_id, pane_id, layout }).into_response()
 }
 
 #[allow(clippy::unused_async)]

@@ -1,5 +1,6 @@
 use super::layout::{collect_leaf_pane_ids, first_leaf_id};
 use super::pane_layout::Removal;
+use super::pane_layout::WireLayout;
 use super::tab_entry::TabLayoutEntry;
 #[cfg(test)]
 use super::types::SessionStatus;
@@ -82,21 +83,373 @@ fn session_is_reap_eligible(since: Instant, now: Instant, status: &SessionStatus
         && !matches!(status, SessionStatus::Connected)
 }
 
-pub struct SessionManager {
-    pub sessions: DashMap<String, Arc<Session>>,
-    pub sync_clients: Arc<Mutex<Vec<SyncClient>>>,
-    pub active_pane_id: Arc<Mutex<Option<String>>>,
-    /// What each tab stores, keyed by tab id. Read it through
-    /// [`Self::tab_layout_entry`] and the accessors beside it rather than by
-    /// walking the map, so no guard is held across a write.
-    pub(crate) tab_layouts: DashMap<String, TabLayoutEntry>,
+/// The tab-level persistence: each tab's layout, its explicit workspace
+/// assignment and the display order.
+///
+/// Extracted from [`SessionManager`] as the first C1 step so the layout data
+/// can be tested and later moved without touching the session table.
+#[derive(Default)]
+pub struct LayoutRegistry {
+    /// What each tab stores, keyed by tab id.
+    pub(crate) layouts: DashMap<String, TabLayoutEntry>,
     /// Explicit tab→workspace assignments. A tab absent from this map has no
     /// explicit assignment and falls back to SSH params / cwd attribution.
-    /// Kept out of `tab_layouts` because layout JSON is rewritten wholesale by
+    /// Kept out of `layouts` because layout JSON is rewritten wholesale by
     /// `update_layout` and its siblings, which would erase the assignment.
-    pub tab_workspaces: DashMap<String, Option<String>>,
+    pub(crate) workspaces: DashMap<String, Option<String>>,
+    pub(crate) order: Mutex<Vec<String>>,
+}
+
+impl LayoutRegistry {
+    /// The tab's stored entry, copied out so the caller holds no map guard.
+    #[must_use]
+    pub(crate) fn entry(&self, tab_id: &str) -> Option<TabLayoutEntry> {
+        self.layouts.get(tab_id).map(|entry| entry.value().clone())
+    }
+
+    #[must_use]
+    pub(crate) fn has(&self, tab_id: &str) -> bool {
+        self.layouts.contains_key(tab_id)
+    }
+
+    #[must_use]
+    pub(crate) fn count(&self) -> usize {
+        self.layouts.len()
+    }
+
+    #[must_use]
+    pub(crate) fn focus_pane(&self, tab_id: &str) -> Option<String> {
+        self.entry(tab_id)?.focus_pane()
+    }
+
+    #[must_use]
+    pub(crate) fn title(&self, tab_id: &str) -> Option<String> {
+        self.entry(tab_id)?.title
+    }
+
+    #[must_use]
+    pub(crate) fn tab_for_pane(&self, pane_id: &str) -> Option<String> {
+        self.layouts
+            .iter()
+            .find(|entry| entry.value().has_pane(pane_id))
+            .map(|entry| entry.key().clone())
+    }
+
+    #[must_use]
+    pub(crate) fn tab_with_focus_pane(&self, pane_id: &str) -> Option<String> {
+        self.layouts
+            .iter()
+            .find(|entry| {
+                entry.key() == pane_id || entry.value().focus_pane().as_deref() == Some(pane_id)
+            })
+            .map(|entry| entry.key().clone())
+    }
+
+    #[must_use]
+    pub(crate) fn any_tab_has_pane(&self, pane_id: &str) -> bool {
+        self.layouts.iter().any(|entry| entry.value().has_pane(pane_id))
+    }
+
+    #[must_use]
+    pub(crate) fn any_tab_has_terminal_leaf(&self, pane_id: &str) -> bool {
+        self.layouts
+            .iter()
+            .any(|entry| entry.value().terminal_leaf_ids().iter().any(|id| id == pane_id))
+    }
+
+    /// Store a tab and (once) its order position. Callers decide whether the
+    /// change is worth a snapshot: the registry never signals the debounce task.
+    pub(crate) fn store(&self, tab_id: String, entry: TabLayoutEntry) {
+        let mut order = self.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !order.contains(&tab_id) {
+            order.push(tab_id.clone());
+        }
+        drop(order);
+        self.layouts.insert(tab_id, entry);
+    }
+
+    /// Drop the layout, the workspace assignment and the order entry.
+    pub(crate) fn remove(&self, tab_id: &str) -> bool {
+        let removed = self.layouts.remove(tab_id).is_some();
+        self.workspaces.remove(tab_id);
+        let mut order = self.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        order.retain(|id| id != tab_id);
+        removed
+    }
+
+    pub(crate) fn rename(&self, tab_id: &str, title: &str) -> bool {
+        let Some(mut entry) = self.layouts.get_mut(tab_id) else {
+            return false;
+        };
+        entry.title = Some(title.to_owned());
+        true
+    }
+
+    /// Apply a client-provided order. Unknown ids are dropped, tabs missing
+    /// from the list keep their relative position after the listed ones, and
+    /// `None` means "nothing changed".
+    pub(crate) fn reorder(&self, tab_ids: &[String]) -> Option<Vec<String>> {
+        let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+        let mut new_order: Vec<String> = Vec::new();
+        for id in tab_ids {
+            if seen.insert(id.as_str()) && self.layouts.contains_key(id.as_str()) {
+                new_order.push(id.clone());
+            }
+        }
+        if new_order.is_empty() {
+            return None;
+        }
+        let mut order = self.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        for id in order.iter() {
+            if !seen.contains(id.as_str()) {
+                new_order.push(id.clone());
+            }
+        }
+        if *order == new_order {
+            return None;
+        }
+        order.clone_from(&new_order);
+        Some(new_order)
+    }
+
+    /// Set or clear a tab's explicit workspace assignment. `false` when the
+    /// tab does not exist.
+    pub(crate) fn set_workspace(&self, tab_id: &str, workspace_id: Option<String>) -> bool {
+        if !self.layouts.contains_key(tab_id) {
+            return false;
+        }
+        match workspace_id {
+            Some(id) => {
+                self.workspaces.insert(tab_id.to_string(), Some(id));
+            }
+            None => {
+                self.workspaces.remove(tab_id);
+            }
+        }
+        true
+    }
+
+    /// Drop assignments pointing at `workspace_id`; sorted ids come back.
+    pub(crate) fn clear_workspace_assignments(&self, workspace_id: &str) -> Vec<String> {
+        let mut cleared = Vec::new();
+        self.workspaces.retain(|tab_id, assigned| {
+            if assigned.as_deref() == Some(workspace_id) {
+                cleared.push(tab_id.clone());
+                false
+            } else {
+                true
+            }
+        });
+        cleared.sort();
+        cleared
+    }
+}
+
+/// Fan-out of [`SyncMsg`] to the connected sync sockets.
+///
+/// Extracted from [`SessionManager`] as part of the C1 split: it owns the
+/// client list and mirrors a few variants onto the event bus. Serialization
+/// and sends happen here, never under the session lifecycle lock.
+pub struct SyncFanout {
+    pub clients: Arc<Mutex<Vec<SyncClient>>>,
+    bus: EventBus,
+}
+
+impl SyncFanout {
+    #[must_use]
+    pub fn new(bus: EventBus) -> Self {
+        Self { clients: Arc::new(Mutex::new(Vec::new())), bus }
+    }
+
+    pub fn broadcast(&self, msg: &SyncMsg) {
+        self.broadcast_counted_filter(msg, None);
+    }
+
+    pub fn broadcast_counted_role(&self, msg: &SyncMsg, role: SyncClientRole) -> usize {
+        self.broadcast_counted_filter(msg, Some(role))
+    }
+
+    #[allow(clippy::expect_used)]
+    fn broadcast_counted_filter(&self, msg: &SyncMsg, role: Option<SyncClientRole>) -> usize {
+        let json = serde_json::to_string(msg).expect("serialization is infallible");
+        let mut delivered = 0;
+        {
+            let mut clients =
+                self.clients.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            clients.retain(|c| {
+                if role.is_some_and(|role| c.role != role) {
+                    return true;
+                }
+                if c.tx.send(json.clone()).is_ok() {
+                    delivered += 1;
+                    true
+                } else {
+                    false
+                }
+            });
+        }
+        self.publish_bus_event_for_sync_msg(msg);
+        delivered
+    }
+
+    /// Mirror select `SyncMsg` variants onto the event bus so plugins (which
+    /// subscribe via `ctx.events.subscribe`) can observe tab/process/plugin
+    /// lifecycle events. Variants that already have a dedicated `BusEvent`
+    /// publisher (e.g. `SessionCreated`/`SessionClosed`/`CommandFinished`/
+    /// `AuthLoginFailed`) are intentionally not mirrored here - they would
+    /// double-publish.
+    fn publish_bus_event_for_sync_msg(&self, msg: &SyncMsg) {
+        let event = match msg {
+            SyncMsg::TabCreated { tab_id, pane_id, .. } => {
+                Some(BusEvent::TabCreated { tab_id: tab_id.clone(), pane_id: pane_id.clone() })
+            }
+            SyncMsg::TabClosed { pane_id } => Some(BusEvent::TabClosed { tab_id: pane_id.clone() }),
+            SyncMsg::PluginChanged { plugin_id, change } => Some(BusEvent::PluginChanged {
+                plugin_id: plugin_id.clone(),
+                change: change.clone(),
+            }),
+            SyncMsg::ProcessExited { plugin_id, pid, exit_code } => Some(BusEvent::ProcessExited {
+                plugin_id: plugin_id.clone(),
+                pid: *pid,
+                exit_code: *exit_code,
+            }),
+            _ => None,
+        };
+        if let Some(event) = event {
+            self.bus.publish(event);
+        }
+    }
+
+    #[allow(clippy::expect_used)]
+    pub fn broadcast_others(&self, msg: &SyncMsg, exclude_id: &str) {
+        let json = serde_json::to_string(msg).expect("serialization is infallible");
+        let mut clients = self.clients.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        clients.retain(|c| {
+            if c.id == exclude_id {
+                true // keep in list but don't send
+            } else {
+                c.tx.send(json.clone()).is_ok()
+            }
+        });
+    }
+
+    #[allow(clippy::expect_used)]
+    pub fn broadcast_to(&self, target_id: &str, msg: &SyncMsg) {
+        let json = serde_json::to_string(msg).expect("serialization is infallible");
+        let clients = self.clients.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        for client in clients.iter() {
+            if client.id == target_id {
+                let _ = client.tx.send(json.clone());
+                break;
+            }
+        }
+    }
+
+    pub fn add_client(&self) -> (String, mpsc::UnboundedReceiver<String>) {
+        self.add_client_with_role(SyncClientRole::Main)
+    }
+
+    pub fn add_client_with_role(
+        &self,
+        role: SyncClientRole,
+    ) -> (String, mpsc::UnboundedReceiver<String>) {
+        let id = uuid::Uuid::new_v4().to_string();
+        let (tx, rx) = mpsc::unbounded_channel();
+        self.clients.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(SyncClient {
+            id: id.clone(),
+            tx,
+            role,
+        });
+        (id, rx)
+    }
+}
+
+/// The snapshot debounce signal.
+///
+/// Layout-changing methods call [`Self::schedule`]; the receiver is handed to
+/// the background task once (`take_receiver`) so a second `start_snapshot_task`
+/// is a no-op. Persisting itself stays with `SessionManager` because building a
+/// snapshot needs the sessions and the layout registry.
+pub struct SnapshotDebouncer {
+    tx: mpsc::UnboundedSender<()>,
+    rx: Mutex<Option<mpsc::UnboundedReceiver<()>>>,
+}
+
+impl SnapshotDebouncer {
+    #[must_use]
+    pub fn new() -> Self {
+        let (tx, rx) = mpsc::unbounded_channel();
+        Self { tx, rx: Mutex::new(Some(rx)) }
+    }
+
+    /// Non-blocking: safe to call while a lifecycle lock is held.
+    pub fn schedule(&self) {
+        let _ = self.tx.send(());
+    }
+
+    fn take_receiver(&self) -> Option<mpsc::UnboundedReceiver<()>> {
+        self.rx.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take()
+    }
+}
+
+/// The lifecycle lock, wrapped so its acquisition is observable.
+///
+/// The rule this exists to check: the lifecycle mutex and per-session locks
+/// (`screen`, `status`, `backend`, `exited`) are never held together. A
+/// thread-local counter is enough because a `std::sync::MutexGuard` cannot be
+/// held across an await, so the guard stays on the acquiring thread.
+mod lock_order {
+    use std::cell::Cell;
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+
+    thread_local! {
+        static HELD: Cell<u32> = const { Cell::new(0) };
+    }
+
+    /// True while this thread holds a [`LifecycleGuard`].
+    pub(crate) fn lifecycle_is_held() -> bool {
+        HELD.with(|held| held.get() > 0)
+    }
+
+    pub(crate) struct LifecycleMutex(Mutex<()>);
+
+    impl LifecycleMutex {
+        pub(crate) fn new() -> Self {
+            Self(Mutex::new(()))
+        }
+
+        pub(crate) fn lock(&self) -> LifecycleGuard<'_> {
+            let guard = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            HELD.with(|held| held.set(held.get() + 1));
+            LifecycleGuard(guard)
+        }
+    }
+
+    pub(crate) struct LifecycleGuard<'a>(#[allow(dead_code)] MutexGuard<'a, ()>);
+
+    impl Drop for LifecycleGuard<'_> {
+        fn drop(&mut self) {
+            HELD.with(|held| held.set(held.get().saturating_sub(1)));
+        }
+    }
+}
+
+pub(crate) use lock_order::lifecycle_is_held;
+use lock_order::LifecycleMutex;
+
+pub struct SessionManager {
+    sessions: super::SessionRegistry,
+    /// Fan-out to the sync sockets, plus the event-bus mirror of tab events.
+    pub sync: SyncFanout,
+    pub active_pane_id: Arc<Mutex<Option<String>>>,
+    /// The tab layouts, their workspace assignments and their order.
+    ///
+    /// One value rather than three fields so the persistence split in C1 can
+    /// move a self-contained unit; read it through [`Self::tab_layout_entry`]
+    /// and the accessors beside it rather than by walking the maps, so no
+    /// guard is held across a write.
+    pub(crate) tabs: LayoutRegistry,
     pub pending_ssh_auth: DashMap<String, crate::session::backend::PendingSshAuth>,
-    pub tab_order: Mutex<Vec<String>>,
     pub event_bus: EventBus,
     /// Guards membership and all composite mutations of `sessions`,
     /// `tab_layouts`, `tab_workspaces`, `tab_order`, `active_pane_id`, spawn
@@ -105,7 +458,7 @@ pub struct SessionManager {
     /// Lock order rule: this lock and per-session locks (`exited`, `status`,
     /// and `backend`) are never held together in either order. Signals,
     /// broadcasts, disk I/O, and async work must also happen after release.
-    lifecycle: Mutex<()>,
+    lifecycle: LifecycleMutex,
     session_reservations: Mutex<HashSet<String>>,
     unowned_since: Mutex<HashMap<String, Instant>>,
     notify_port: AtomicU16,
@@ -113,11 +466,9 @@ pub struct SessionManager {
     /// natural PTY/SSH exit, which never goes through `kill_and_remove` - can notify the
     /// attention ledger without threading a notifier handle through every call site.
     notifier: std::sync::OnceLock<Arc<crate::notification::NotificationBroadcast>>,
-    /// Snapshot debounce signal channel. Layout-changing methods send `()` here;
-    /// the debounce task (started by `start_snapshot_task`) drains and writes
-    /// `session.json` after 1s of quiet.
-    snapshot_tx: mpsc::UnboundedSender<()>,
-    snapshot_rx: Mutex<Option<mpsc::UnboundedReceiver<()>>>,
+    /// Snapshot debounce plumbing (signal channel + the receiver handed to the
+    /// background task). Layout-changing methods schedule through this.
+    snapshot: SnapshotDebouncer,
 }
 
 pub(crate) struct SessionReservation {
@@ -129,24 +480,21 @@ pub(crate) struct SessionReservation {
 impl SessionReservation {
     pub(crate) fn publish(mut self, session: Arc<Session>) -> bool {
         let published = {
-            let _lifecycle =
-                self.manager.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            match self.manager.sessions.entry(self.pane_id.clone()) {
-                dashmap::mapref::entry::Entry::Vacant(entry) => {
-                    entry.insert(session);
-                    self.manager
-                        .unowned_since
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .remove(&self.pane_id);
-                    self.manager
-                        .session_reservations
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .remove(&self.pane_id);
-                    true
-                }
-                dashmap::mapref::entry::Entry::Occupied(_) => false,
+            let _lifecycle = self.manager.lifecycle.lock();
+            if self.manager.sessions.insert_vacant(self.pane_id.clone(), session) {
+                self.manager
+                    .unowned_since
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .remove(&self.pane_id);
+                self.manager
+                    .session_reservations
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .remove(&self.pane_id);
+                true
+            } else {
+                false
             }
         };
         if published {
@@ -161,8 +509,7 @@ impl Drop for SessionReservation {
         if !self.active {
             return;
         }
-        let _lifecycle =
-            self.manager.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.manager.lifecycle.lock();
         self.manager
             .session_reservations
             .lock()
@@ -180,30 +527,26 @@ impl Default for SessionManager {
 impl SessionManager {
     #[must_use]
     pub fn new() -> Self {
-        let (snapshot_tx, snapshot_rx) = mpsc::unbounded_channel();
         Self {
-            sessions: DashMap::new(),
-            sync_clients: Arc::new(Mutex::new(Vec::new())),
+            sessions: super::SessionRegistry::new(),
+            sync: SyncFanout::new(EventBus::new()),
             active_pane_id: Arc::new(Mutex::new(None)),
-            tab_layouts: DashMap::new(),
-            tab_workspaces: DashMap::new(),
-            tab_order: Mutex::new(Vec::new()),
+            tabs: LayoutRegistry::default(),
             pending_ssh_auth: DashMap::new(),
             event_bus: EventBus::new(),
-            lifecycle: Mutex::new(()),
+            lifecycle: LifecycleMutex::new(),
             session_reservations: Mutex::new(HashSet::new()),
             unowned_since: Mutex::new(HashMap::new()),
             notify_port: AtomicU16::new(0),
             notifier: std::sync::OnceLock::new(),
-            snapshot_tx,
-            snapshot_rx: Mutex::new(Some(snapshot_rx)),
+            snapshot: SnapshotDebouncer::new(),
         }
     }
 
     /// Signal the snapshot debounce task that a layout change occurred.
     /// Non-blocking; safe to call from within `lifecycle` lock holds.
     fn schedule_snapshot(&self) {
-        let _ = self.snapshot_tx.send(());
+        self.snapshot.schedule();
     }
 
     /// Start the background debounce task that writes `session.json` to disk
@@ -211,11 +554,9 @@ impl SessionManager {
     /// Must be called from a tokio runtime context (main.rs does this after
     /// `SessionManager::new()`).
     pub fn start_snapshot_task(self: &Arc<Self>) {
-        let mut rx_opt = self.snapshot_rx.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(mut rx) = rx_opt.take() else {
+        let Some(mut rx) = self.snapshot.take_receiver() else {
             return; // already started
         };
-        drop(rx_opt);
 
         let manager = Arc::clone(self);
         tokio::spawn(async move {
@@ -234,10 +575,13 @@ impl SessionManager {
                 let manager_clone = Arc::clone(&manager);
                 let _ = tokio::task::spawn_blocking(move || {
                     let store = super::snapshot::SessionSnapshotStore::new();
-                    let tab_count = manager_clone.tab_layouts.len();
+                    let tab_count = manager_clone.tabs.layouts.len();
                     let session_count = manager_clone.sessions.len();
                     info!(tab_count, session_count, "debounce: writing session.json");
-                    if let Err(e) = store.build_and_save(&manager_clone) {
+                    let started = std::time::Instant::now();
+                    let result = store.build_and_save(&manager_clone);
+                    crate::metrics::record_snapshot_write(started.elapsed(), result.is_ok());
+                    if let Err(e) = result {
                         warn!("session snapshot save failed: {e}");
                     }
                 })
@@ -253,7 +597,10 @@ impl SessionManager {
         let tab_count = self.tab_count();
         let session_count = self.sessions.len();
         info!(tab_count, session_count, "flush_snapshot_sync: writing session.json");
-        if let Err(e) = store.build_and_save(self) {
+        let started = std::time::Instant::now();
+        let result = store.build_and_save(self);
+        crate::metrics::record_snapshot_write(started.elapsed(), result.is_ok());
+        if let Err(e) = result {
             warn!("session snapshot flush failed: {e}");
         }
     }
@@ -281,18 +628,13 @@ impl SessionManager {
     }
 
     fn store_tab_locked(&self, tab_id: String, entry: TabLayoutEntry) {
-        let mut order = self.tab_order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !order.contains(&tab_id) {
-            order.push(tab_id.clone());
-        }
-        drop(order);
-        self.tab_layouts.insert(tab_id, entry);
+        self.tabs.store(tab_id, entry);
         self.schedule_snapshot();
     }
 
     /// Insert a tab layout and record its order position.
     pub fn insert_tab(&self, tab_id: String, value: serde_json::Value) {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.insert_tab_locked(tab_id, value);
     }
 
@@ -336,7 +678,7 @@ impl SessionManager {
         self.broadcast_sync(&SyncMsg::TabCreated {
             tab_id: pane_id.to_string(),
             pane_id: pane_id.to_string(),
-            layout: Some(layout),
+            layout: Some(WireLayout::from_value(layout)),
             cwd: None,
             connection_id: None,
             workspace_id: None,
@@ -351,10 +693,7 @@ impl SessionManager {
     }
 
     fn remove_tab_locked(&self, tab_id: &str) -> bool {
-        let removed = self.tab_layouts.remove(tab_id).is_some();
-        self.tab_workspaces.remove(tab_id);
-        let mut order = self.tab_order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        order.retain(|id| id != tab_id);
+        let removed = self.tabs.remove(tab_id);
         if removed {
             self.schedule_snapshot();
         }
@@ -363,7 +702,7 @@ impl SessionManager {
 
     /// Remove a tab layout and its order entry.
     pub fn remove_tab(&self, tab_id: &str) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.remove_tab_locked(tab_id)
     }
 
@@ -371,7 +710,7 @@ impl SessionManager {
     /// back to SSH params or cwd must treat `None` as "derive it".
     #[must_use]
     pub fn explicit_tab_workspace(&self, tab_id: &str) -> Option<String> {
-        self.tab_workspaces.get(tab_id).and_then(|entry| entry.value().clone())
+        self.tabs.workspaces.get(tab_id).and_then(|entry| entry.value().clone())
     }
 
     /// Set (`Some`) or clear (`None`) a tab's explicit workspace assignment.
@@ -379,20 +718,12 @@ impl SessionManager {
     /// Returns `false` when the tab does not exist. Clearing removes the map
     /// entry so the tab falls back to derived attribution again.
     pub fn set_tab_workspace(&self, tab_id: &str, workspace_id: Option<String>) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !self.tab_layouts.contains_key(tab_id) {
-            return false;
+        let _lifecycle = self.lifecycle.lock();
+        let applied = self.tabs.set_workspace(tab_id, workspace_id);
+        if applied {
+            self.schedule_snapshot();
         }
-        match workspace_id {
-            Some(id) => {
-                self.tab_workspaces.insert(tab_id.to_string(), Some(id));
-            }
-            None => {
-                self.tab_workspaces.remove(tab_id);
-            }
-        }
-        self.schedule_snapshot();
-        true
+        applied
     }
 
     /// Drop every explicit workspace assignment pointing at `workspace_id`,
@@ -400,20 +731,10 @@ impl SessionManager {
     /// attribution. Returns the cleared tab ids in sorted order so the caller
     /// can broadcast them after the lifecycle lock is released.
     pub fn clear_tab_workspace_assignments(&self, workspace_id: &str) -> Vec<String> {
-        let mut cleared = Vec::new();
-        {
-            let _lifecycle =
-                self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            self.tab_workspaces.retain(|tab_id, assigned| {
-                if assigned.as_deref() == Some(workspace_id) {
-                    cleared.push(tab_id.clone());
-                    false
-                } else {
-                    true
-                }
-            });
-        }
-        cleared.sort();
+        let cleared = {
+            let _lifecycle = self.lifecycle.lock();
+            self.tabs.clear_workspace_assignments(workspace_id)
+        };
         if !cleared.is_empty() {
             self.schedule_snapshot();
         }
@@ -440,18 +761,17 @@ impl SessionManager {
         value: serde_json::Value,
         active_pane_id: Option<String>,
     ) {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.update_layout_locked(tab_id, value, active_pane_id);
     }
 
     pub fn rename_tab(&self, tab_id: &str, title: &str) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(mut entry) = self.tab_layouts.get_mut(tab_id) else {
-            return false;
-        };
-        entry.title = Some(title.to_owned());
-        self.schedule_snapshot();
-        true
+        let _lifecycle = self.lifecycle.lock();
+        let renamed = self.tabs.rename(tab_id, title);
+        if renamed {
+            self.schedule_snapshot();
+        }
+        renamed
     }
 
     /// Apply a client-provided tab order. Unknown ids are dropped and tabs
@@ -460,30 +780,12 @@ impl SessionManager {
     /// the order changed, or `None` when it is a no-op (so the caller can skip
     /// the broadcast).
     pub fn reorder_tabs(&self, tab_ids: &[String]) -> Option<Vec<String>> {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
-        let mut new_order: Vec<String> = Vec::new();
-        for id in tab_ids {
-            if seen.insert(id.as_str()) && self.tab_layouts.contains_key(id.as_str()) {
-                new_order.push(id.clone());
-            }
+        let _lifecycle = self.lifecycle.lock();
+        let new_order = self.tabs.reorder(tab_ids);
+        if new_order.is_some() {
+            self.schedule_snapshot();
         }
-        if new_order.is_empty() {
-            return None;
-        }
-        let mut order = self.tab_order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        for id in order.iter() {
-            if !seen.contains(id.as_str()) {
-                new_order.push(id.clone());
-            }
-        }
-        if *order == new_order {
-            return None;
-        }
-        order.clone_from(&new_order);
-        drop(order);
-        self.schedule_snapshot();
-        Some(new_order)
+        new_order
     }
 
     /// Publish a newly-created tab only if the exact session is still a member.
@@ -495,9 +797,9 @@ impl SessionManager {
         value: serde_json::Value,
         active_pane_id: String,
     ) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         let is_current =
-            self.sessions.get(pane_id).is_some_and(|current| Arc::ptr_eq(current.value(), session));
+            self.sessions.get(pane_id).is_some_and(|current| Arc::ptr_eq(&current, session));
         if is_current {
             self.update_layout_locked(tab_id, value, Some(active_pane_id));
         }
@@ -505,7 +807,7 @@ impl SessionManager {
     }
 
     pub fn set_active_pane_id(&self, pane_id: Option<String>) {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         *self.active_pane_id.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = pane_id;
         self.schedule_snapshot();
     }
@@ -514,7 +816,7 @@ impl SessionManager {
     ///
     /// Returns false when another creator already published the pane.
     pub fn insert_session(&self, pane_id: &str, session: Arc<Session>) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         if self
             .session_reservations
             .lock()
@@ -523,15 +825,13 @@ impl SessionManager {
         {
             return false;
         }
-        let dashmap::mapref::entry::Entry::Vacant(entry) = self.sessions.entry(pane_id.to_string())
-        else {
+        if !self.sessions.insert_vacant(pane_id.to_string(), session) {
             return false;
-        };
+        }
         self.unowned_since
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(pane_id);
-        entry.insert(session);
         true
     }
 
@@ -540,7 +840,7 @@ impl SessionManager {
         self: &Arc<Self>,
         pane_id: &str,
     ) -> Result<SessionReservation, String> {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         let mut reservations =
             self.session_reservations.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if self.sessions.contains_key(pane_id) || !reservations.insert(pane_id.to_string()) {
@@ -555,14 +855,58 @@ impl SessionManager {
 
     /// Clone a session only after synchronizing with lifecycle removal.
     pub fn session_for_attach(&self, pane_id: &str) -> Option<Arc<Session>> {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.sessions.get(pane_id).map(|session| Arc::clone(session.value()))
+        let _lifecycle = self.lifecycle.lock();
+        self.sessions.get(pane_id)
+    }
+
+    /// Lock-free probe for a session handle.
+    ///
+    /// Unlike [`Self::session_for_attach`], this does not take `lifecycle`, so
+    /// the member can be removed right after the call. Use it for reads whose
+    /// worst case is a dropped request, not for publishing membership.
+    #[must_use]
+    pub fn session(&self, pane_id: &str) -> Option<Arc<Session>> {
+        self.sessions.get(pane_id)
+    }
+
+    #[must_use]
+    pub fn session_exists(&self, pane_id: &str) -> bool {
+        self.sessions.contains_key(pane_id)
+    }
+
+    #[must_use]
+    pub fn session_count(&self) -> usize {
+        self.sessions.len()
+    }
+
+    /// Snapshot of member ids, for callers that currently walk the map. No
+    /// ordering is guaranteed.
+    #[must_use]
+    pub fn session_ids(&self) -> Vec<String> {
+        self.sessions.ids()
+    }
+
+    #[must_use]
+    pub fn sessions_snapshot(&self) -> Vec<Arc<Session>> {
+        self.sessions.snapshot()
+    }
+
+    /// Snapshot of `(pane_id, session)` pairs.
+    #[must_use]
+    pub fn session_entries(&self) -> Vec<(String, Arc<Session>)> {
+        self.sessions.entries()
+    }
+
+    /// Seed membership from tests that do not run the spawn path.
+    #[cfg(test)]
+    pub(crate) fn insert_session_for_test(&self, pane_id: &str, session: Arc<Session>) {
+        self.sessions.insert_for_test(pane_id.to_string(), session);
     }
 
     /// Revalidate that a cloned session is still the current member.
     pub fn is_current_session(&self, pane_id: &str, session: &Arc<Session>) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.sessions.get(pane_id).is_some_and(|current| Arc::ptr_eq(current.value(), session))
+        let _lifecycle = self.lifecycle.lock();
+        self.sessions.get(pane_id).is_some_and(|current| Arc::ptr_eq(&current, session))
     }
 
     /// Correct a just-published layout if its session exited during the broadcast race.
@@ -572,8 +916,7 @@ impl SessionManager {
         }
 
         let changes = {
-            let _lifecycle =
-                self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _lifecycle = self.lifecycle.lock();
             self.purge_pane_from_layouts_locked(pane_id, true)
         };
         self.broadcast_layout_changes(changes);
@@ -582,15 +925,13 @@ impl SessionManager {
     /// Check if a `pane_id` belongs to any registered tab layout.
     /// Used to prevent creating fallback PTY sessions for SSH panes.
     pub fn is_pane_in_any_tab(&self, pane_id: &str) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.tab_layouts.iter().any(|entry| entry.value().has_pane(pane_id))
+        let _lifecycle = self.lifecycle.lock();
+        self.tabs.any_tab_has_pane(pane_id)
     }
 
     fn is_pane_referenced_by_terminal_leaf(&self, pane_id: &str) -> bool {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.tab_layouts
-            .iter()
-            .any(|entry| entry.value().terminal_leaf_ids().iter().any(|id| id == pane_id))
+        let _lifecycle = self.lifecycle.lock();
+        self.tabs.any_tab_has_terminal_leaf(pane_id)
     }
 
     /// The tab's stored entry, copied out so the caller holds no map guard.
@@ -600,19 +941,19 @@ impl SessionManager {
     /// cannot read is kept as it is instead of being lost.
     #[must_use]
     pub fn tab_layout_entry(&self, tab_id: &str) -> Option<TabLayoutEntry> {
-        self.tab_layouts.get(tab_id).map(|entry| entry.value().clone())
+        self.tabs.entry(tab_id)
     }
 
     /// Whether `tab_id` names a stored tab.
     #[must_use]
     pub fn has_tab(&self, tab_id: &str) -> bool {
-        self.tab_layouts.contains_key(tab_id)
+        self.tabs.has(tab_id)
     }
 
     /// How many tabs are stored.
     #[must_use]
     pub fn tab_count(&self) -> usize {
-        self.tab_layouts.len()
+        self.tabs.count()
     }
 
     /// The leaf `activate` should focus for `tab_id`: its active pane when it
@@ -620,40 +961,32 @@ impl SessionManager {
     /// no leaf to focus.
     #[must_use]
     pub fn tab_focus_pane(&self, tab_id: &str) -> Option<String> {
-        self.tab_layout_entry(tab_id)?.focus_pane()
+        self.tabs.focus_pane(tab_id)
     }
 
     /// The title a client gave `tab_id` with `rename_tab`.
     #[must_use]
     pub fn tab_title(&self, tab_id: &str) -> Option<String> {
-        self.tab_layout_entry(tab_id)?.title
+        self.tabs.title(tab_id)
     }
 
     /// The tab whose layout holds `pane_id`, if there is one.
     #[must_use]
     pub fn tab_for_pane(&self, pane_id: &str) -> Option<String> {
-        self.tab_layouts
-            .iter()
-            .find(|entry| entry.value().has_pane(pane_id))
-            .map(|entry| entry.key().clone())
+        self.tabs.tab_for_pane(pane_id)
     }
 
     /// The tab that focuses `pane_id`, or that is `pane_id` itself.
     #[must_use]
     pub fn tab_with_focus_pane(&self, pane_id: &str) -> Option<String> {
-        self.tab_layouts
-            .iter()
-            .find(|entry| {
-                entry.key() == pane_id || entry.value().focus_pane().as_deref() == Some(pane_id)
-            })
-            .map(|entry| entry.key().clone())
+        self.tabs.tab_with_focus_pane(pane_id)
     }
 
     /// # Panics
     /// Panics if `SyncMsg` serialization fails (should be infallible).
     #[allow(clippy::expect_used)]
     pub fn broadcast_sync(&self, msg: &SyncMsg) {
-        self.broadcast_sync_counted_filter(msg, None);
+        self.sync.broadcast(msg);
     }
 
     /// Broadcast to clients with the given role only, returning how many
@@ -665,58 +998,7 @@ impl SessionManager {
     /// Panics if `SyncMsg` serialization fails (should be infallible).
     #[allow(clippy::expect_used)]
     pub fn broadcast_sync_counted_role(&self, msg: &SyncMsg, role: SyncClientRole) -> usize {
-        self.broadcast_sync_counted_filter(msg, Some(role))
-    }
-
-    #[allow(clippy::expect_used)]
-    fn broadcast_sync_counted_filter(&self, msg: &SyncMsg, role: Option<SyncClientRole>) -> usize {
-        let json = serde_json::to_string(msg).expect("serialization is infallible");
-        let mut delivered = 0;
-        {
-            let mut clients =
-                self.sync_clients.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            clients.retain(|c| {
-                if role.is_some_and(|role| c.role != role) {
-                    return true;
-                }
-                if c.tx.send(json.clone()).is_ok() {
-                    delivered += 1;
-                    true
-                } else {
-                    false
-                }
-            });
-        }
-        self.publish_bus_event_for_sync_msg(msg);
-        delivered
-    }
-
-    /// Mirror select `SyncMsg` variants onto the event bus so plugins (which
-    /// subscribe via `ctx.events.subscribe`) can observe tab/process/plugin
-    /// lifecycle events. Variants that already have a dedicated `BusEvent`
-    /// publisher (e.g. `SessionCreated`/`SessionClosed`/`CommandFinished`/
-    /// `AuthLoginFailed`) are intentionally not mirrored here - they would
-    /// double-publish.
-    fn publish_bus_event_for_sync_msg(&self, msg: &SyncMsg) {
-        let event = match msg {
-            SyncMsg::TabCreated { tab_id, pane_id, .. } => {
-                Some(BusEvent::TabCreated { tab_id: tab_id.clone(), pane_id: pane_id.clone() })
-            }
-            SyncMsg::TabClosed { pane_id } => Some(BusEvent::TabClosed { tab_id: pane_id.clone() }),
-            SyncMsg::PluginChanged { plugin_id, change } => Some(BusEvent::PluginChanged {
-                plugin_id: plugin_id.clone(),
-                change: change.clone(),
-            }),
-            SyncMsg::ProcessExited { plugin_id, pid, exit_code } => Some(BusEvent::ProcessExited {
-                plugin_id: plugin_id.clone(),
-                pid: *pid,
-                exit_code: *exit_code,
-            }),
-            _ => None,
-        };
-        if let Some(event) = event {
-            self.event_bus.publish(event);
-        }
+        self.sync.broadcast_counted_role(msg, role)
     }
 
     /// Broadcast to all sync clients except the one with the given ID.
@@ -725,16 +1007,7 @@ impl SessionManager {
     /// Panics if `SyncMsg` serialization fails (should be infallible).
     #[allow(clippy::expect_used)]
     pub fn broadcast_sync_others(&self, msg: &SyncMsg, exclude_id: &str) {
-        let json = serde_json::to_string(msg).expect("serialization is infallible");
-        let mut clients =
-            self.sync_clients.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        clients.retain(|c| {
-            if c.id == exclude_id {
-                true // keep in list but don't send
-            } else {
-                c.tx.send(json.clone()).is_ok()
-            }
-        });
+        self.sync.broadcast_others(msg, exclude_id);
     }
 
     /// Send a message to a single sync client by ID. Returns `true` if the client was found
@@ -746,31 +1019,18 @@ impl SessionManager {
     /// Panics if `SyncMsg` serialization fails (should be infallible).
     #[allow(clippy::expect_used)]
     pub fn broadcast_sync_to(&self, target_id: &str, msg: &SyncMsg) {
-        let json = serde_json::to_string(msg).expect("serialization is infallible");
-        let clients = self.sync_clients.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        for client in clients.iter() {
-            if client.id == target_id {
-                let _ = client.tx.send(json.clone());
-                break;
-            }
-        }
+        self.sync.broadcast_to(target_id, msg);
     }
 
     pub fn add_sync_client(&self) -> (String, mpsc::UnboundedReceiver<String>) {
-        self.add_sync_client_with_role(SyncClientRole::Main)
+        self.sync.add_client()
     }
 
     pub fn add_sync_client_with_role(
         &self,
         role: SyncClientRole,
     ) -> (String, mpsc::UnboundedReceiver<String>) {
-        let id = uuid::Uuid::new_v4().to_string();
-        let (tx, rx) = mpsc::unbounded_channel();
-        self.sync_clients
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(SyncClient { id: id.clone(), tx, role });
-        (id, rx)
+        self.sync.add_client_with_role(role)
     }
 
     pub fn broadcast_plugin_changed(&self, plugin_id: String, change: String) {
@@ -787,7 +1047,7 @@ impl SessionManager {
     /// Returns the list of tab IDs whose layouts became empty (i.e. the pane
     /// was the last leaf) so the caller can broadcast `TabClosed` for them.
     pub fn purge_pane_from_layouts(&self, pane_id: &str) -> Vec<String> {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.purge_pane_from_layouts_locked(pane_id, true).closed_tabs
     }
 
@@ -799,7 +1059,7 @@ impl SessionManager {
         let mut updates: Vec<(String, TabLayoutEntry)> = Vec::new();
         let mut emptied_tabs: Vec<String> = Vec::new();
 
-        for entry in &self.tab_layouts {
+        for entry in &self.tabs.layouts {
             let tab_pane_id = entry.key();
             if skip_matching_tab && tab_pane_id == pane_id {
                 continue;
@@ -852,10 +1112,10 @@ impl SessionManager {
         // Leaves with kind=plugin|files|web have no PTY and are exempt - a tab with
         // only non-terminal leaves is NOT stale.
         {
-            let _lifecycle =
-                self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _lifecycle = self.lifecycle.lock();
             let stale = self
-                .tab_layouts
+                .tabs
+                .layouts
                 .iter()
                 .filter_map(|e| {
                     let tab = e.value();
@@ -875,13 +1135,14 @@ impl SessionManager {
             }
         }
 
-        let order = self.tab_order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let order = self.tabs.order.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let order_index = |tab_id: &str| -> usize {
             order.iter().position(|id| id == tab_id).unwrap_or(usize::MAX)
         };
 
         let mut tabs: Vec<TabInfo> = self
-            .tab_layouts
+            .tabs
+            .layouts
             .iter()
             .map(|e| {
                 let tab_id = e.key().clone();
@@ -908,7 +1169,7 @@ impl SessionManager {
                 TabInfo {
                     tab_id,
                     pane_id,
-                    layout,
+                    layout: layout.map(WireLayout::from_value),
                     active_pane_id,
                     cwd,
                     connection_id,
@@ -953,12 +1214,7 @@ impl SessionManager {
         pane_id: &str,
         expected: Option<&Arc<Session>>,
     ) -> Option<ClosePlan> {
-        let current = self.sessions.get(pane_id)?;
-        if expected.is_some_and(|expected| !Arc::ptr_eq(current.value(), expected)) {
-            return None;
-        }
-        drop(current);
-        let (_, session) = self.sessions.remove(pane_id)?;
+        let session = self.sessions.remove_if(pane_id, expected)?;
         self.unowned_since
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -976,7 +1232,7 @@ impl SessionManager {
         pane_id: &str,
         expected: Option<&Arc<Session>>,
     ) -> Option<ClosePlan> {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         self.remove_session_locked(pane_id, expected)
     }
 
@@ -984,14 +1240,13 @@ impl SessionManager {
     /// this remains for callers that only need the guarded layout mutation.
     pub fn on_pty_exited(&self, leaf_pane_id: &str) -> Option<String> {
         let changes = {
-            let _lifecycle =
-                self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _lifecycle = self.lifecycle.lock();
             self.on_pty_exited_locked(leaf_pane_id)
         };
         for update in changes.updates {
             self.broadcast_sync(&SyncMsg::LayoutUpdated {
                 pane_id: update.tab_id,
-                layout: update.layout,
+                layout: WireLayout::from_value(update.layout),
                 active_pane_id: update.active_pane_id,
             });
         }
@@ -1031,8 +1286,7 @@ impl SessionManager {
     /// Close a pane even when it is a non-terminal layout leaf with no session.
     pub fn close_pane(&self, pane_id: &str) -> bool {
         let plan = {
-            let _lifecycle =
-                self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _lifecycle = self.lifecycle.lock();
             if let Some(plan) = self.remove_session_locked(pane_id, None) {
                 PaneClosePlan::Session(plan)
             } else {
@@ -1109,7 +1363,7 @@ impl SessionManager {
         for update in changes.updates {
             self.broadcast_sync(&SyncMsg::LayoutUpdated {
                 pane_id: update.tab_id,
-                layout: update.layout,
+                layout: WireLayout::from_value(update.layout),
                 active_pane_id: update.active_pane_id,
             });
         }
@@ -1196,11 +1450,12 @@ impl SessionManager {
     }
 
     fn referenced_pane_ids_locked(&self) -> HashSet<String> {
-        self.tab_layouts.iter().flat_map(|entry| entry.value().terminal_leaf_ids()).collect()
+        self.tabs.layouts.iter().flat_map(|entry| entry.value().terminal_leaf_ids()).collect()
     }
 
     fn pane_is_referenced_locked(&self, pane_id: &str) -> bool {
-        self.tab_layouts
+        self.tabs
+            .layouts
             .iter()
             .any(|entry| entry.value().terminal_leaf_ids().iter().any(|id| id == pane_id))
     }
@@ -1209,9 +1464,9 @@ impl SessionManager {
         &self,
         now: Instant,
     ) -> (ReapTickStats, Vec<(String, Arc<Session>, Instant)>) {
-        let _lifecycle = self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lifecycle = self.lifecycle.lock();
         let referenced_pane_ids = self.referenced_pane_ids_locked();
-        let session_ids = self.sessions.iter().map(|entry| entry.key().clone()).collect::<Vec<_>>();
+        let session_ids = self.sessions.ids();
         let (stats, unowned) = reconcile_unowned_since(
             &session_ids,
             &referenced_pane_ids,
@@ -1221,9 +1476,7 @@ impl SessionManager {
         let unowned = unowned
             .into_iter()
             .filter_map(|(pane_id, since)| {
-                self.sessions
-                    .get(&pane_id)
-                    .map(|session| (pane_id, Arc::clone(session.value()), since))
+                self.sessions.get(&pane_id).map(|session| (pane_id, session, since))
             })
             .collect();
         (stats, unowned)
@@ -1231,8 +1484,7 @@ impl SessionManager {
 
     fn try_reap_session(&self, pane_id: &str, session: &Arc<Session>, now: Instant) -> bool {
         let plan = {
-            let _lifecycle =
-                self.lifecycle.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _lifecycle = self.lifecycle.lock();
             if self.pane_is_referenced_locked(pane_id) {
                 self.unowned_since
                     .lock()
@@ -1342,5 +1594,83 @@ mod reap_tests {
             after_grace,
             &SessionStatus::Detached { since: after_grace }
         ));
+    }
+}
+
+#[cfg(test)]
+mod layout_registry_tests {
+    use super::lifecycle_is_held;
+    use super::*;
+
+    fn entry(pane_id: &str) -> TabLayoutEntry {
+        TabLayoutEntry::from_value(serde_json::json!({
+            "layout": { "type": "leaf", "paneId": pane_id }
+        }))
+    }
+
+    #[test]
+    fn the_lifecycle_guard_marks_and_clears_the_thread() {
+        let lock = LifecycleMutex::new();
+        assert!(!lifecycle_is_held());
+        {
+            let _guard = lock.lock();
+            assert!(lifecycle_is_held());
+        }
+        assert!(!lifecycle_is_held());
+    }
+
+    #[test]
+    fn the_lifecycle_lock_is_mutually_exclusive() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+        use std::sync::Arc;
+
+        let lock = Arc::new(LifecycleMutex::new());
+        let inside = Arc::new(AtomicUsize::new(0));
+        let overlapped = Arc::new(AtomicBool::new(false));
+        let handles: Vec<_> = (0..4)
+            .map(|_| {
+                let lock = Arc::clone(&lock);
+                let inside = Arc::clone(&inside);
+                let overlapped = Arc::clone(&overlapped);
+                std::thread::spawn(move || {
+                    for _ in 0..200 {
+                        let _guard = lock.lock();
+                        if inside.fetch_add(1, Ordering::SeqCst) != 0 {
+                            overlapped.store(true, Ordering::SeqCst);
+                        }
+                        std::thread::yield_now();
+                        inside.fetch_sub(1, Ordering::SeqCst);
+                    }
+                })
+            })
+            .collect();
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        assert!(!overlapped.load(Ordering::SeqCst), "two threads held the lifecycle lock");
+    }
+
+    #[test]
+    fn the_debouncer_hands_out_its_receiver_once() {
+        let debouncer = SnapshotDebouncer::new();
+        debouncer.schedule(); // must not panic with no task running yet
+        assert!(debouncer.take_receiver().is_some());
+        assert!(debouncer.take_receiver().is_none(), "a second start must be a no-op");
+    }
+
+    #[test]
+    fn the_accessors_read_the_maps_the_registry_owns() {
+        let registry = LayoutRegistry::default();
+        registry.layouts.insert("t1".into(), entry("p1"));
+        registry.layouts.insert("t2".into(), entry("p2"));
+
+        assert_eq!(registry.count(), 2);
+        assert!(registry.has("t1"));
+        assert!(!registry.has("missing"));
+        assert_eq!(registry.tab_for_pane("p2").as_deref(), Some("t2"));
+        assert_eq!(registry.tab_with_focus_pane("p1").as_deref(), Some("t1"));
+        assert!(registry.any_tab_has_pane("p1"));
+        assert!(!registry.any_tab_has_pane("nope"));
+        assert_eq!(registry.focus_pane("t2").as_deref(), Some("p2"));
     }
 }

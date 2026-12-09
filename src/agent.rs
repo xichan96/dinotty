@@ -8,6 +8,7 @@
     clippy::manual_let_else
 )]
 use crate::audit::AuditState;
+use crate::error::AppError;
 use crate::session::SessionManager;
 use crate::settings::SettingsState;
 use crate::token::{TokenInfo, TokenState};
@@ -16,7 +17,7 @@ use axum::{
         ws::{Message, WebSocket},
         ConnectInfo, Query, State, WebSocketUpgrade,
     },
-    http::StatusCode,
+    http::{HeaderName, HeaderValue, StatusCode},
     response::IntoResponse,
     Json,
 };
@@ -115,20 +116,36 @@ fn default_active() -> String {
     "active".into()
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct AgentReadResponse {
     pub pane_id: String,
     pub lines: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub scrollback: Option<Vec<String>>,
     pub cursor: CursorInfo,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub cwd: Option<String>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct AgentSendResponse {
+    pub ok: bool,
+    pub pane_id: String,
+}
+
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct CursorInfo {
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub row: usize,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub col: usize,
 }
 
@@ -143,10 +160,10 @@ fn resolve_pane_id(requested: Option<&str>, manager: &SessionManager) -> Option<
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .clone()
-                .filter(|id| manager.sessions.contains_key(id))
-                .or_else(|| manager.sessions.iter().next().map(|e| e.key().clone()))
+                .filter(|id| manager.session_exists(id))
+                .or_else(|| manager.session_ids().into_iter().next())
         }
-        Some(id) if manager.sessions.contains_key(id) => Some(id.to_string()),
+        Some(id) if manager.session_exists(id) => Some(id.to_string()),
         _ => None,
     }
 }
@@ -321,7 +338,7 @@ async fn execute_command(
     command: &str,
     timeout_ms: u64,
 ) -> Result<AgentRunResponse, (StatusCode, AgentError)> {
-    let session = state.manager.sessions.get(pane_id).ok_or_else(|| {
+    let session = state.manager.session(pane_id).ok_or_else(|| {
         (
             StatusCode::NOT_FOUND,
             AgentError {
@@ -465,7 +482,7 @@ pub async fn sessions_send(
         );
     }
 
-    match state.manager.sessions.get(&pane_id) {
+    match state.manager.session(&pane_id) {
         Some(session) => {
             let cmd = format!("{}\n", req.command);
             if let Err(e) = session.write_input_sync(cmd.as_bytes()) {
@@ -483,8 +500,7 @@ pub async fn sessions_send(
                     serde_json::json!({"command": req.command}),
                 );
             }
-            (StatusCode::OK, Json(serde_json::json!({"ok": true, "pane_id": pane_id})))
-                .into_response()
+            (StatusCode::OK, Json(AgentSendResponse { ok: true, pane_id })).into_response()
         }
         None => error_response(StatusCode::NOT_FOUND, "NOT_FOUND", "Pane not found"),
     }
@@ -531,7 +547,7 @@ pub async fn sessions_read(
         );
     }
 
-    match state.manager.sessions.get(&pane_id) {
+    match state.manager.session(&pane_id) {
         Some(session) => {
             let screen = session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let lines_raw = screen.snapshot_plain();
@@ -558,16 +574,7 @@ pub async fn sessions_read(
 
             let cwd = session.cwd_for_workspace().and_then(|path| path.to_str().map(String::from));
 
-            (
-                StatusCode::OK,
-                Json(serde_json::json!(AgentReadResponse {
-                    pane_id,
-                    lines,
-                    scrollback,
-                    cursor,
-                    cwd,
-                })),
-            )
+            (StatusCode::OK, Json(AgentReadResponse { pane_id, lines, scrollback, cursor, cwd }))
                 .into_response()
         }
         None => error_response(StatusCode::NOT_FOUND, "NOT_FOUND", "Pane not found"),
@@ -736,35 +743,55 @@ async fn handle_agent_ws(socket: WebSocket, state: AgentState) {
 // ── Error helpers ──
 
 fn error_response(status: StatusCode, code: &str, message: &str) -> axum::response::Response {
-    (status, Json(serde_json::json!({"error": {"code": code, "message": message}}))).into_response()
+    AppError::new(status, code, message).into_response()
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "serializing the error payload is infallible, and the response headers are static"
-)]
 fn error_response_with_headers(
     status: StatusCode,
     code: &str,
     message: &str,
     headers: Vec<(&str, &str)>,
 ) -> axum::response::Response {
-    let mut builder = axum::response::Response::builder().status(status);
-    for (k, v) in headers {
-        builder = builder.header(k, v);
+    let mut error = AppError::new(status, code, message);
+    for (name, value) in headers {
+        if let (Ok(name), Ok(value)) =
+            (HeaderName::from_bytes(name.as_bytes()), HeaderValue::from_str(value))
+        {
+            error = error.with_header(name, value);
+        }
     }
-    let body = Json(serde_json::json!({"error": {"code": code, "message": message}}));
-    builder
-        .header("content-type", "application/json")
-        .body(axum::body::Body::from(
-            serde_json::to_string(&body.0).expect("serialization is infallible"),
-        ))
-        .expect("a static status and body cannot fail to build")
+    error.into_response()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::strip_ansi;
+    use super::{error_response, error_response_with_headers, strip_ansi};
+
+    #[tokio::test]
+    async fn a_rate_limit_keeps_its_retry_after_under_the_envelope() {
+        let response = error_response_with_headers(
+            axum::http::StatusCode::TOO_MANY_REQUESTS,
+            "RATE_LIMITED",
+            "Maximum 4 concurrent runs",
+            vec![("Retry-After", "5")],
+        );
+        assert_eq!(response.status(), axum::http::StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(response.headers().get("retry-after").unwrap(), "5");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["error"]["code"], "RATE_LIMITED");
+        assert_eq!(body["error"]["message"], "Maximum 4 concurrent runs");
+    }
+
+    #[tokio::test]
+    async fn an_agent_refusal_uses_the_envelope() {
+        let response =
+            error_response(axum::http::StatusCode::FORBIDDEN, "CAPABILITY_DENIED", "denied");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["error"]["code"], "CAPABILITY_DENIED");
+        assert_eq!(body["error"]["message"], "denied");
+    }
 
     #[test]
     fn strip_ansi_removes_apc_payload_terminated_by_st() {

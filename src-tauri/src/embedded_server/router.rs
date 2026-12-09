@@ -3,19 +3,17 @@ use axum::{
     extract::State as AxumState,
     http::{header, Response, StatusCode},
     middleware,
-    routing::{delete, get, post, put},
+    routing::{delete, get, post},
     Router,
 };
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use dinotty_server::agent;
-use dinotty_server::api::clipboard;
+use dinotty_server::api::{clipboard, shells};
 use dinotty_server::auth;
 use dinotty_server::events;
-use dinotty_server::file_watcher;
+use dinotty_server::health;
 use dinotty_server::history;
-use dinotty_server::mcp;
-use dinotty_server::notification;
+use dinotty_server::lsp;
 use dinotty_server::openapi;
 use dinotty_server::plugin;
 use dinotty_server::proxy;
@@ -43,46 +41,36 @@ use super::StaticFiles;
     reason = "single route table for the desktop embedded server; splitting would obscure the route map"
 )]
 pub fn build_router(state: AppState) -> Router {
-    Router::new()
-        .route("/ws", get(ws::ws_handler))
-        .route("/ws/sync", get(ws::sync_handler))
-        .route("/ws/watch", get(file_watcher::watch_handler))
-        .route("/ws/plugins/:id/workspace/watch", get(plugin::plugin_workspace_watch))
+    Router::<AppState>::new()
+        .merge(ws::router())
+        .merge(health::router())
         // Tab/Pane management (single source of truth in `tabs::router`).
         .merge(tabs::router())
         // Open API - public endpoints (session cookie / global Bearer via outer
         // auth_middleware). Single source of truth in `openapi::router`.
         .merge(openapi::router())
         .route("/api/settings", get(settings::get_settings).put(settings::put_settings))
-        .route("/api/shells", get(dinotty_server::api::shells::get_shells))
-        .route("/api/clipboard", get(clipboard::get_clipboard))
         // Locales, themes, log and background (single source of truth in
         // `settings::router`); `/api/settings` itself stays host-local because
         // its PUT handler differs per host.
         .merge(settings::router())
+        .merge(shells::router())
+        .merge(clipboard::router())
         // Layout templates (single source of truth in `templates::router`).
         .merge(templates::router())
         // Workspace files, uploads, git and search (single source of truth in
         // `workspace::router`).
         .merge(workspace::router())
-        // Workspace management
-        .route(
-            "/api/workspaces",
-            get(workspace_mgmt::list_workspaces).post(workspace_mgmt::create_workspace),
-        )
-        .route("/api/workspaces/reorder", put(workspace_mgmt::reorder_workspaces))
-        .route(
-            "/api/workspaces/:id",
-            put(workspace_mgmt::update_workspace).delete(workspace_mgmt::delete_workspace),
-        )
-        .route("/api/workspaces/:id/activate", put(workspace_mgmt::activate_workspace))
-        .route("/api/workspaces/active", delete(workspace_mgmt::deactivate_workspace))
-        .route("/api/list-dirs", get(workspace_mgmt::list_dirs))
-        .route("/api/notify", post(notification::post_notify))
-        .route("/api/events/emit", post(events::emit_event))
-        .route("/api/history", get(history::get_history).delete(history::delete_history))
+        // Language-server socket and resolver (single source of truth in
+        // `lsp::router`).
+        .merge(lsp::router())
+        // Workspace management (single source of truth in
+        // `workspace_mgmt::router`).
+        .merge(workspace_mgmt::router())
+        .merge(events::router())
+        .merge(history::router())
         .route("/api/info", get(server_info))
-        .route("/api/update-check", get(update_check::get_update_status))
+        .merge(update_check::router())
         .route("/api/auth", post(check_auth))
         .route("/api/auth/request-code", post(request_code))
         .route("/api/auth/check", get(check_auth_session))
@@ -94,42 +82,14 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/token", get(get_token).put(update_token))
         // Plugin management (single source of truth in `plugin::router`).
         .merge(plugin::router())
-        // Sessions extended API (run/send/read/events) + Token management + MCP
-        // - dual-track auth via sessions_token_middleware
+        // Sessions extended API (run/send/read/events) + Token management
+        // + MCP (single source of truth in `token::router`): dual-track
+        // auth via sessions_token_middleware
         //   (session cookie / global Bearer -> TokenInfo::global(); agent Bearer -> capability check)
-        .merge(
-            Router::new()
-                .route("/api/sessions/:pane_id/run", post(agent::sessions_run))
-                .route("/api/sessions/:pane_id/send", post(agent::sessions_send))
-                .route("/api/sessions/:pane_id/read", get(agent::sessions_read))
-                .route("/api/sessions/:pane_id/viewer", post(workspace::open_viewer_handler))
-                .route("/ws/events", get(agent::events_ws_handler))
-                .route("/api/tokens", post(token::create_token).get(token::list_tokens))
-                .route(
-                    "/api/tokens/:id",
-                    get(token::get_token_detail)
-                        .put(token::update_token)
-                        .delete(token::revoke_token),
-                )
-                .route("/mcp/sse", get(mcp::transport::mcp_sse_handler))
-                .route("/mcp/message", post(mcp::transport::mcp_message_handler))
-                .layer(middleware::from_fn_with_state(
-                    token::SessionsAuthState {
-                        global_token: state.auth_token.clone(),
-                        tokens: state.tokens.clone(),
-                        sessions: state.sessions.clone(),
-                    },
-                    token::sessions_token_middleware,
-                )),
-        )
+        .merge(token::router(state.clone()))
         // External proxy, preview and hub-relay routes (single source of truth
         // in `proxy::router`).
         .merge(proxy::router())
-        .route(
-            "/api/remote-servers",
-            get(settings::get_remote_servers).put(settings::put_remote_servers),
-        )
-        .route("/api/remote-servers/probe", post(settings::probe_remote_server))
         .route("/assets/*path", get(static_handler))
         .route("/icons/*path", get(icon_handler))
         .route("/manifest.json", get(manifest_handler))
@@ -181,7 +141,7 @@ pub fn build_router(state: AppState) -> Router {
         ))
         .layer(middleware::from_fn(
             |req: axum::extract::Request, next: middleware::Next| async move {
-                let is_clipboard = req.uri().path() == "/api/clipboard";
+                let is_clipboard = req.uri().path() == clipboard::ROUTE_PATH;
                 let origin = req
                     .headers()
                     .get(header::ORIGIN)
@@ -222,5 +182,7 @@ pub fn build_router(state: AppState) -> Router {
                 response
             },
         ))
+        // Outermost: one span per request so handler logs share a request_id.
+        .layer(middleware::from_fn(dinotty_server::api::request_trace::request_trace))
         .with_state(state)
 }

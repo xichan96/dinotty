@@ -160,11 +160,11 @@ fn insert_tab_and_list() {
         .insert_tab("t2".into(), serde_json::json!({"layout": leaf("p2"), "active_pane_id": "p2"}));
 
     // tab_layouts should have both
-    assert!(manager.tab_layouts.contains_key("t1"));
-    assert!(manager.tab_layouts.contains_key("t2"));
+    assert!(manager.tabs.layouts.contains_key("t1"));
+    assert!(manager.tabs.layouts.contains_key("t2"));
 
     // tab_order should have both in insertion order
-    let order = manager.tab_order.lock().unwrap();
+    let order = manager.tabs.order.lock().unwrap();
     assert_eq!(*order, vec!["t1", "t2"]);
     drop(order);
 }
@@ -176,7 +176,7 @@ fn insert_tab_idempotent() {
     manager.insert_tab("t1".into(), serde_json::json!({"layout": leaf("p1-updated")}));
 
     // Should not have duplicate entries in order
-    let order = manager.tab_order.lock().unwrap();
+    let order = manager.tabs.order.lock().unwrap();
     assert_eq!(order.len(), 1);
     drop(order);
 
@@ -192,9 +192,72 @@ fn remove_tab_cleans_up() {
     manager.insert_tab("t2".into(), serde_json::json!({"layout": leaf("p2")}));
     manager.remove_tab("t1");
 
-    assert!(!manager.tab_layouts.contains_key("t1"));
-    let order = manager.tab_order.lock().unwrap();
+    assert!(!manager.tabs.layouts.contains_key("t1"));
+    let order = manager.tabs.order.lock().unwrap();
     assert_eq!(*order, vec!["t2"]);
+}
+
+#[test]
+fn reorder_tabs_drops_unknown_ids_and_appends_missing_tabs() {
+    let manager = SessionManager::new();
+    for tab in ["t1", "t2", "t3"] {
+        manager.insert_tab(
+            tab.into(),
+            serde_json::json!({"layout": leaf("p"), "active_pane_id": "p"}),
+        );
+    }
+
+    // An unknown id is dropped; a known tab left out keeps its relative
+    // position, appended after the listed ones. A repeated id appears once.
+    assert_eq!(
+        manager.reorder_tabs(&["t2".into(), "ghost".into()]),
+        Some(vec!["t2".to_string(), "t1".to_string(), "t3".to_string()])
+    );
+    assert_eq!(
+        manager.reorder_tabs(&["t3".into(), "t3".into(), "t1".into()]),
+        Some(vec!["t3".to_string(), "t1".to_string(), "t2".to_string()])
+    );
+
+    // A no-op order (the current one, an empty list, or only unknown ids)
+    // returns None so the caller can skip the broadcast.
+    assert_eq!(manager.reorder_tabs(&["t3".into(), "t1".into(), "t2".into()]), None);
+    assert_eq!(manager.reorder_tabs(&[]), None);
+    assert_eq!(manager.reorder_tabs(&["ghost".into()]), None);
+}
+
+/// A snapshot written while tabs are being removed must stay readable and must
+/// never resurrect a tab that was already gone when the file was written.
+#[test]
+fn a_snapshot_built_during_tab_removal_stays_consistent() {
+    use crate::session::snapshot::SessionSnapshotStore;
+
+    let manager = Arc::new(super::SessionManager::new());
+    for tab in ["t1", "t2", "t3"] {
+        manager.insert_tab(
+            tab.into(),
+            serde_json::json!({"layout": leaf("p"), "active_pane_id": "p"}),
+        );
+    }
+    let dir = tempfile::tempdir().unwrap().keep();
+    let store = SessionSnapshotStore::new_with_base(dir);
+    let writer_store = store.clone();
+    let writer_manager = Arc::clone(&manager);
+
+    let writer = std::thread::spawn(move || {
+        for _ in 0..100 {
+            writer_store.build_and_save(&writer_manager).expect("snapshot write");
+        }
+    });
+    manager.remove_tab("t1");
+    manager.remove_tab("t2");
+    writer.join().unwrap();
+
+    let loaded = store.load();
+    assert!(
+        loaded.tabs.iter().all(|tab| tab.tab_id == "t3"),
+        "a removed tab reappeared: {:?}",
+        loaded.tabs.iter().map(|tab| tab.tab_id.as_str()).collect::<Vec<_>>()
+    );
 }
 
 #[test]
@@ -237,7 +300,7 @@ fn purge_last_pane_marks_tab_empty() {
 
     let emptied = manager.purge_pane_from_layouts("p1");
     assert_eq!(emptied, vec!["t1"]);
-    assert!(!manager.tab_layouts.contains_key("t1"));
+    assert!(!manager.tabs.layouts.contains_key("t1"));
 }
 
 #[test]
@@ -293,7 +356,7 @@ fn broadcast_sync_removes_closed_clients() {
     manager.broadcast_sync(&SyncMsg::TabActivated { pane_id: "p1".into() });
 
     // Client should have been pruned
-    let clients = manager.sync_clients.lock().unwrap();
+    let clients = manager.sync.clients.lock().unwrap();
     assert!(clients.is_empty());
 }
 
@@ -312,7 +375,7 @@ fn on_pty_exited_single_pane_removes_tab() {
 
     let result = manager.on_pty_exited("p1");
     assert_eq!(result, Some("t1".into()));
-    assert!(!manager.tab_layouts.contains_key("t1"));
+    assert!(!manager.tabs.layouts.contains_key("t1"));
 }
 
 #[test]
@@ -374,7 +437,7 @@ fn tab_list_restores_ssh_workspace_assignment_from_session() {
         workspace_id: Some("workspace-b".into()),
         initial_cwd: Some("/srv/b".into()),
     });
-    manager.sessions.insert("p1".into(), session);
+    manager.insert_session_for_test("p1", session);
     manager
         .insert_tab("t1".into(), serde_json::json!({"layout": leaf("p1"), "active_pane_id": "p1"}));
 
@@ -459,8 +522,7 @@ fn clear_tab_workspace_assignments_drops_only_matching_tabs() {
 fn tab_list_prefers_explicit_workspace_over_ssh_params() {
     let manager = SessionManager::new();
     manager
-        .sessions
-        .insert("p1".into(), ssh_session_with_workspace("shared-profile", "workspace-b"));
+        .insert_session_for_test("p1", ssh_session_with_workspace("shared-profile", "workspace-b"));
     manager
         .insert_tab("t1".into(), serde_json::json!({"layout": leaf("p1"), "active_pane_id": "p1"}));
 
@@ -589,7 +651,7 @@ fn sync_role_broadcast_is_zero_when_the_main_client_is_gone() {
 
     assert_eq!(manager.broadcast_sync_counted_role(&msg, SyncClientRole::Main), 0);
     assert!(
-        manager.sync_clients.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_empty(),
+        manager.sync.clients.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_empty(),
         "closed clients are reaped by the broadcast"
     );
 }

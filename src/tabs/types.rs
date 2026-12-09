@@ -1,6 +1,142 @@
 use std::path::PathBuf;
 
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
+
+use crate::session::TabInfo;
+
+/// Response of `GET /api/tabs`: the tab list the sync socket sends as
+/// `tab_list`, without the message tag.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct TabListResponse {
+    pub tabs: Vec<TabInfo>,
+    pub active_pane_id: Option<String>,
+}
+
+/// Response of `POST /api/tabs`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct CreateTabResponse {
+    pub tab_id: String,
+    pub pane_id: String,
+    /// Unvalidated layout JSON, like every layout on the wire.
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+    /// Always sent; `null` until the shell reports a working directory.
+    pub cwd: Option<String>,
+}
+
+/// Response of `POST /api/tabs/:tab_id/pane`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct SplitPaneResponse {
+    pub new_pane_id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+}
+
+/// Response of `DELETE /api/tabs/:tab_id/pane/:pane_id`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct ClosePaneResponse {
+    pub ok: bool,
+    /// The pane was the tab's last leaf, so the tab is gone too.
+    pub tab_closed: bool,
+}
+
+/// Response of `POST /api/tabs/plugin`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct CreatePluginTabResponse {
+    pub tab_id: String,
+    pub pane_id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+}
+
+/// Response of creating a non-terminal pane (`POST /api/tabs/:tab_id/pane/{plugin,files,web}`).
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct CreatePaneResponse {
+    pub new_pane_id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+}
+
+/// Which cross-tab move ran: a whole tab into a pane (`a`), or a single
+/// pane into another tab (`b`).
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum MoveMode {
+    A,
+    B,
+}
+
+/// Response of `POST /api/tabs/:dst_tab_id/pane/move`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct MovePaneResponse {
+    /// Only mode B changes the source tab; mode A removes it entirely.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional, type = "unknown"))]
+    pub source_layout: Option<serde_json::Value>,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+    pub active_pane_id: String,
+    pub mode: MoveMode,
+}
+
+/// Response of `POST /api/tabs/extract`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct ExtractPaneResponse {
+    pub new_tab_id: String,
+    pub pane_id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub source_layout: serde_json::Value,
+    /// Always sent; `null` when the pane has no live cwd.
+    pub cwd: Option<String>,
+    pub connection_id: Option<String>,
+    pub workspace_id: Option<String>,
+}
+
+/// Response of `POST /api/tabs/ssh/quick`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct CreateSshQuickTabResponse {
+    pub tab_id: String,
+    pub pane_id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+    /// The profile the tab connected through; `null` for a quick connect
+    /// that named a host directly instead of a saved profile.
+    pub connection_id: Option<String>,
+}
+
+/// Response of `POST /api/tabs/ssh`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct CreateSshTabResponse {
+    pub tab_id: String,
+    pub pane_id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "unknown"))]
+    pub layout: serde_json::Value,
+    pub connection_id: String,
+    /// Always sent; `null` when the tab has no explicit workspace.
+    pub workspace_id: Option<String>,
+}
 
 #[derive(Deserialize)]
 pub struct SplitPaneRequest {

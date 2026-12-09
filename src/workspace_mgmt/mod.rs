@@ -12,12 +12,18 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use tracing::error;
 
-use crate::session::{SessionManager, SyncMsg};
-use crate::settings::{self, SettingsState};
+use crate::context::{SessionCtx, WorkspacesCtx, WorkspacesSettingsCtx};
+use crate::error::AppError;
+use crate::session::SyncMsg;
+use crate::settings::{self};
 
 /// One Dark Pro muted palette - low saturation colors.
 pub(crate) const WORKSPACE_PALETTE: [&str; 7] =
     ["#E06C75", "#D19A66", "#E5C07B", "#98C379", "#56B6C2", "#61AFEF", "#C678DD"];
+
+mod router;
+
+pub use router::router;
 
 #[cfg(test)]
 mod tests;
@@ -289,28 +295,41 @@ pub struct ReorderWorkspacesReq {
     pub ids: Vec<String>,
 }
 
+/// Response of `GET /api/workspaces`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct WorkspaceListResponse {
+    pub workspaces: Vec<Workspace>,
+}
+
+/// Response of `GET /api/list-dirs`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct ListDirsResponse {
+    pub path: String,
+    pub dirs: Vec<String>,
+}
+
 // ---------------------------------------------------------------------------
 // REST handlers
 // ---------------------------------------------------------------------------
 
 pub async fn list_workspaces(State(state): State<WorkspacesState>) -> impl IntoResponse {
     let ws = state.read().await;
-    Json(serde_json::json!({ "workspaces": &*ws }))
+    Json(WorkspaceListResponse { workspaces: ws.clone() })
 }
 
 pub async fn create_workspace(
-    State((state, manager)): State<(WorkspacesState, Arc<SessionManager>)>,
+    State(WorkspacesCtx { workspaces: state, manager }): State<WorkspacesCtx>,
     Json(req): Json<CreateWorkspaceReq>,
 ) -> impl IntoResponse {
     let (path_str, name) = if req.connection_id.is_some() {
         // Remote workspace: accept path as-is (remote path), skip local validation
         let path = req.path.trim().to_string();
         if path.is_empty() {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "error": "path cannot be empty" })),
-            )
-                .into_response();
+            return AppError::bad_request("path_empty", "path cannot be empty").into_response();
         }
         let name = req.name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| derive_name(&path));
         (path, name)
@@ -319,8 +338,7 @@ pub async fn create_workspace(
         let canonical = match validate_workspace_path(&req.path) {
             Ok(p) => p,
             Err(e) => {
-                return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e })))
-                    .into_response();
+                return AppError::bad_request("invalid_workspace_path", e).into_response();
             }
         };
         let path_str = canonical.to_string_lossy().to_string();
@@ -333,11 +351,11 @@ pub async fn create_workspace(
 
     // Duplicate check: same path AND same connection_id
     if ws.iter().any(|w| w.path == path_str && w.connection_id == req.connection_id) {
-        return (
-            StatusCode::CONFLICT,
-            Json(serde_json::json!({ "error": "workspace with this path already exists" })),
+        return AppError::conflict(
+            "workspace_path_exists",
+            "workspace with this path already exists",
         )
-            .into_response();
+        .into_response();
     }
 
     #[allow(clippy::cast_possible_truncation)]
@@ -363,22 +381,18 @@ pub async fn create_workspace(
 
     manager.broadcast_sync(&SyncMsg::WorkspaceCreated { workspace: workspace.clone() });
 
-    (StatusCode::CREATED, Json(serde_json::json!(workspace))).into_response()
+    (StatusCode::CREATED, Json(workspace)).into_response()
 }
 
 pub async fn update_workspace(
-    State((state, manager)): State<(WorkspacesState, Arc<SessionManager>)>,
+    State(WorkspacesCtx { workspaces: state, manager }): State<WorkspacesCtx>,
     Path(id): Path<String>,
     Json(req): Json<UpdateWorkspaceReq>,
 ) -> impl IntoResponse {
     let mut ws = state.write().await;
     let idx = ws.iter().position(|w| w.id == id);
     let Some(idx) = idx else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "workspace not found" })),
-        )
-            .into_response();
+        return AppError::not_found("workspace_not_found", "workspace not found").into_response();
     };
 
     // Update connection_id if provided
@@ -392,11 +406,7 @@ pub async fn update_workspace(
             // Remote workspace: accept path as-is
             let path = new_path.trim().to_string();
             if path.is_empty() {
-                return (
-                    StatusCode::BAD_REQUEST,
-                    Json(serde_json::json!({ "error": "path cannot be empty" })),
-                )
-                    .into_response();
+                return AppError::bad_request("path_empty", "path cannot be empty").into_response();
             }
             // Duplicate check (excluding self)
             let conn_id = ws[idx].connection_id.clone();
@@ -405,11 +415,11 @@ pub async fn update_workspace(
                 .enumerate()
                 .any(|(i, w)| i != idx && w.path == path && w.connection_id == conn_id)
             {
-                return (
-                    StatusCode::CONFLICT,
-                    Json(serde_json::json!({ "error": "workspace with this path already exists" })),
+                return AppError::conflict(
+                    "workspace_path_exists",
+                    "workspace with this path already exists",
                 )
-                    .into_response();
+                .into_response();
             }
             ws[idx].path = path;
         } else {
@@ -417,18 +427,17 @@ pub async fn update_workspace(
             let canonical = match validate_workspace_path(new_path) {
                 Ok(p) => p,
                 Err(e) => {
-                    return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e })))
-                        .into_response();
+                    return AppError::bad_request("invalid_workspace_path", e).into_response();
                 }
             };
             let path_str = canonical.to_string_lossy().to_string();
             // Duplicate check (excluding self)
             if ws.iter().enumerate().any(|(i, w)| i != idx && w.path == path_str) {
-                return (
-                    StatusCode::CONFLICT,
-                    Json(serde_json::json!({ "error": "workspace with this path already exists" })),
+                return AppError::conflict(
+                    "workspace_path_exists",
+                    "workspace with this path already exists",
                 )
-                    .into_response();
+                .into_response();
             }
             ws[idx].path = path_str;
         }
@@ -459,21 +468,19 @@ pub async fn update_workspace(
 
     manager.broadcast_sync(&SyncMsg::WorkspaceUpdated { workspace: workspace.clone() });
 
-    Json(serde_json::json!(workspace)).into_response()
+    Json(workspace).into_response()
 }
 
 pub async fn delete_workspace(
-    State((state, settings, manager)): State<(WorkspacesState, SettingsState, Arc<SessionManager>)>,
+    State(WorkspacesSettingsCtx { workspaces: state, settings, manager }): State<
+        WorkspacesSettingsCtx,
+    >,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     let mut ws = state.write().await;
     let idx = ws.iter().position(|w| w.id == id);
     let Some(idx) = idx else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "workspace not found" })),
-        )
-            .into_response();
+        return AppError::not_found("workspace_not_found", "workspace not found").into_response();
     };
 
     ws.remove(idx);
@@ -510,11 +517,11 @@ pub async fn delete_workspace(
         manager.broadcast_sync(&SyncMsg::TabWorkspaceUpdated { tab_id, workspace_id: None });
     }
 
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 pub async fn activate_workspace(
-    State((settings, manager)): State<(SettingsState, Arc<SessionManager>)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     let mut s = settings.write().await;
@@ -526,11 +533,11 @@ pub async fn activate_workspace(
 
     manager.broadcast_sync(&SyncMsg::WorkspaceActivated { id: Some(id) });
 
-    Json(serde_json::json!({ "ok": true }))
+    Json(crate::api::types::OkResponse { ok: true })
 }
 
 pub async fn deactivate_workspace(
-    State((settings, manager)): State<(SettingsState, Arc<SessionManager>)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
 ) -> impl IntoResponse {
     let mut s = settings.write().await;
     s.active_workspace_id = None;
@@ -541,11 +548,11 @@ pub async fn deactivate_workspace(
 
     manager.broadcast_sync(&SyncMsg::WorkspaceActivated { id: None });
 
-    Json(serde_json::json!({ "ok": true }))
+    Json(crate::api::types::OkResponse { ok: true })
 }
 
 pub async fn reorder_workspaces(
-    State((state, manager)): State<(WorkspacesState, Arc<SessionManager>)>,
+    State(WorkspacesCtx { workspaces: state, manager }): State<WorkspacesCtx>,
     Json(req): Json<ReorderWorkspacesReq>,
 ) -> impl IntoResponse {
     let mut ws = state.write().await;
@@ -553,11 +560,11 @@ pub async fn reorder_workspaces(
     // Validate all ids exist
     for id in &req.ids {
         if !ws.iter().any(|w| &w.id == id) {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "error": format!("workspace not found: {id}") })),
+            return AppError::bad_request(
+                "workspace_not_found",
+                format!("workspace not found: {id}"),
             )
-                .into_response();
+            .into_response();
         }
     }
 
@@ -577,7 +584,7 @@ pub async fn reorder_workspaces(
 
     manager.broadcast_sync(&SyncMsg::WorkspaceReordered { ids: req.ids });
 
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 /// List subdirectories at a given path for workspace path selection.
@@ -598,8 +605,7 @@ pub async fn list_dirs(
     };
 
     if !path.is_dir() {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": "not a directory" })))
-            .into_response();
+        return AppError::bad_request("not_a_directory", "not a directory").into_response();
     }
 
     let result = tokio::task::spawn_blocking(move || {
@@ -621,17 +627,11 @@ pub async fn list_dirs(
     .await;
 
     match result {
-        Ok(Ok((path_str, entries))) => Json(serde_json::json!({
-            "path": path_str,
-            "dirs": entries
-        }))
-        .into_response(),
-        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e })))
-            .into_response(),
-        Err(e) => {
-            (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() })))
-                .into_response()
+        Ok(Ok((path_str, entries))) => {
+            Json(ListDirsResponse { path: path_str, dirs: entries }).into_response()
         }
+        Ok(Err(e)) => AppError::internal("list_dirs_failed", e).into_response(),
+        Err(e) => AppError::internal("list_dirs_failed", e.to_string()).into_response(),
     }
 }
 

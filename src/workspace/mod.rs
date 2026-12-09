@@ -14,7 +14,7 @@ mod search;
 mod syntax;
 mod types;
 mod upload;
-mod util;
+pub(crate) mod util;
 mod viewer;
 
 pub use router::router;
@@ -39,9 +39,9 @@ pub use handlers::{
 pub use preview_ws::serve_preview_asset;
 pub use types::{
     CreateEntryBody, CreateEntryQuery, DirEntry, ListResponse, MetaResponse, MoveBody,
-    PanePathQuery, PaneQuery, PreviewTokenBody, PreviewTokenResponse, PutFileBody, RenameBody,
-    ResolveAbsResponse, ResolveQuery, ResolveResponse, SearchMatch, SearchResponse, UploadQuery,
-    WorkspaceListQuery, WorkspaceSearchBody,
+    OkRelResponse, PanePathQuery, PaneQuery, PreviewTokenBody, PreviewTokenResponse, PutFileBody,
+    RelResponse, RenameBody, ResolveAbsResponse, ResolveQuery, ResolveResponse, SearchMatch,
+    SearchResponse, UploadQuery, WorkspaceCwdResponse, WorkspaceListQuery, WorkspaceSearchBody,
 };
 pub use upload::{
     uploads_adopt, uploads_clear, uploads_default_dir, uploads_status, workspace_upload,
@@ -57,9 +57,9 @@ pub use viewer::{
 // (visible to the whole crate, including `src/` which is workspace's parent)
 // matching the original `pub(super)` semantics of the un-split module.
 pub(crate) use util::{
-    detect_language, get_root, json_err, media_kind, normalize_join, office_kind,
-    resolve_user_path, skip_text_preview, truncate_utf8_prefix, try_res, validate_entry_name,
-    MAX_DOWNLOAD, MAX_TEXT_PREVIEW,
+    detect_language, get_root, media_kind, normalize_join, office_kind, resolve_user_path,
+    skip_text_preview, truncate_utf8_prefix, try_res, validate_entry_name, ws_err, MAX_DOWNLOAD,
+    MAX_TEXT_PREVIEW,
 };
 
 // Re-export helpers that `tests.rs` consumes via `use super::*`. Gated on

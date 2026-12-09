@@ -399,13 +399,14 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { localeIs, useI18n } from '../../composables/useI18n'
-import { authFetch, apiUrl } from '../../composables/apiBase'
+import { describeRequestError } from '../../utils/httpError'
 import { usePluginLoader } from '../../composables/usePluginLoader'
 import { usePluginOverlaysStore } from '../../stores/pluginOverlays'
 import { useMarketplace, type MarketPlugin } from '../../composables/useMarketplace'
 import { hasHostPluginView } from '../../utils/hostPluginViews'
-import { describeHttpError, describeRequestError } from '../../utils/httpError'
 import { uiConfirm } from '../../composables/useConfirm'
+import { usePluginInstall } from '../../composables/usePluginInstall'
+import { usePluginPrefs } from '../../composables/usePluginPrefs'
 import { settings, saveSettings } from '../../composables/useSettings'
 import { isTauri, tauriInvoke } from '../../composables/useTransport'
 import ConfirmModal from '../ui/ConfirmModal.vue'
@@ -435,6 +436,9 @@ const installDirPath = ref('')
 const busyOps = ref<Set<string>>(new Set())
 const confirmUninstall = ref<string | null>(null)
 const showPicker = ref(false)
+const install = usePluginInstall({
+  confirmNative: (permissions) => confirmNativePermissions(permissions),
+})
 
 // Per-card collapse state for the prefs (toolbar / open mode) behind the header gear.
 const prefsOpen = ref<Record<string, boolean>>({})
@@ -528,93 +532,19 @@ const filteredSettingsPlugins = computed(() => {
     .filter((p) => matchesQuery(installedQuery.value, [p.name, p.id, p.description]))
 })
 
-function hiddenToolbarIncludes(id: string): boolean {
-  return (settings.plugin_prefs?.hidden_toolbar ?? []).includes(id)
-}
-
-async function toggleToolbarVisible(id: string, visible: boolean) {
-  const current = settings.plugin_prefs?.hidden_toolbar ?? []
-  const next = visible ? current.filter((x) => x !== id) : [...current, id]
-  settings.plugin_prefs = {
-    ...(settings.plugin_prefs ?? {
-      hidden_toolbar: [],
-      hidden_overlays: [],
-      show_incompatible: false,
-    }),
-    hidden_toolbar: next,
-  }
-  await saveSettings()
-}
-
-function openModeOf(pluginId: string): 'tab' | 'floating' | 'pane' {
-  const stored = settings.plugin_prefs?.open_modes?.[pluginId]
-  return stored === 'floating' || stored === 'pane' ? stored : 'tab'
-}
-
-function onOpenModeChange(pluginId: string, value: string): void {
-  const mode: 'tab' | 'floating' | 'pane' = value === 'floating' || value === 'pane' ? value : 'tab'
-  settings.plugin_prefs = {
-    ...(settings.plugin_prefs ?? {
-      hidden_toolbar: [],
-      hidden_overlays: [],
-      show_incompatible: false,
-    }),
-    open_modes: { ...settings.plugin_prefs?.open_modes, [pluginId]: mode },
-  }
-  void saveSettings()
-}
-
-const FLOAT_OPACITY_MIN = 0.3
-const FLOAT_OPACITY_MAX = 1
-
-function floatOpacityOf(pluginId: string): number {
-  const raw = settings.plugin_prefs?.float_opacity?.[pluginId]
-  if (typeof raw !== 'number' || !Number.isFinite(raw)) return FLOAT_OPACITY_MAX
-  return Math.min(FLOAT_OPACITY_MAX, Math.max(FLOAT_OPACITY_MIN, raw))
-}
-
-function floatOpacityPercent(pluginId: string): number {
-  return Math.round(floatOpacityOf(pluginId) * 100)
-}
-
-/** Apply live while dragging; the value is persisted on the range `change` event. */
-function onFloatOpacityInput(pluginId: string, raw: string): void {
-  const value = Number(raw)
-  if (!Number.isFinite(value)) return
-  const prefs = settings.plugin_prefs ?? {
-    hidden_toolbar: [],
-    hidden_overlays: [],
-    show_incompatible: false,
-    open_modes: {},
-    float_opacity: {},
-  }
-  settings.plugin_prefs = {
-    ...prefs,
-    float_opacity: {
-      ...(prefs.float_opacity ?? {}),
-      [pluginId]: Math.min(FLOAT_OPACITY_MAX, Math.max(FLOAT_OPACITY_MIN, value)),
-    },
-  }
-}
-
-function onFloatOpacityCommit(): void {
-  void saveSettings()
-}
-
-function hiddenOverlayIncludes(id: string): boolean {
-  return (settings.plugin_prefs?.hidden_overlays ?? []).includes(id)
-}
-
-/** 'overlay-demo:fab' -> 'Fab' */
-function overlayName(id: string): string {
-  const short = id.split(':').pop() ?? id
-  return short.charAt(0).toUpperCase() + short.slice(1)
-}
-
-function onToggleOverlay(id: string, visible: boolean) {
-  overlayStore.setUserVisible(id, visible)
-  void saveSettings()
-}
+const {
+  hiddenToolbarIncludes,
+  toggleToolbarVisible,
+  openModeOf,
+  onOpenModeChange,
+  floatOpacityOf,
+  floatOpacityPercent,
+  onFloatOpacityInput,
+  onFloatOpacityCommit,
+  hiddenOverlayIncludes,
+  overlayName,
+  onToggleOverlay,
+} = usePluginPrefs()
 
 function setStatus(msg: string, ok: boolean) {
   statusMsg.value = msg
@@ -735,12 +665,6 @@ async function browseInstallDirectory() {
   }
 }
 
-async function requestedNativePermissions(res: Response): Promise<string[] | null> {
-  if (res.status !== 428) return null
-  const body = await res.json().catch(() => null)
-  return Array.isArray(body?.permissions) ? body.permissions : []
-}
-
 function confirmNativePermissions(permissions: string[]): Promise<boolean> {
   return uiConfirm(
     `${t('settings.plugins.nativePermissionWarning')}\n\n${permissions.join('\n')}`,
@@ -757,34 +681,17 @@ async function onInstallFromDir() {
   if (!path) return
   markBusy('dir-install')
   try {
-    const request = (approveNative: boolean) =>
-      authFetch(apiUrl('/api/plugins/install-dir'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          path,
-          dev_link: devLinkMode.value,
-          approve_native: approveNative,
-        }),
-      })
-    let res = await request(false)
-    const permissions = await requestedNativePermissions(res)
-    if (permissions && (await confirmNativePermissions(permissions))) {
-      res = await request(true)
-    }
-    if (res.ok) {
-      const manifest = await res.json()
+    const result = await install.installFromDir(path, devLinkMode.value)
+    if (result.ok) {
       const mode = devLinkMode.value ? 'Linked' : 'Installed'
-      setStatus(`${mode} ${manifest.name} v${manifest.version}`, true)
+      setStatus(`${mode} ${result.manifest.name} v${result.manifest.version}`, true)
       installDirPath.value = ''
       showDirInstall.value = false
       await loadAll()
       await fetchMarket()
     } else {
-      setStatus(await describeHttpError(res, 'Install failed'), false)
+      setStatus(result.error, false)
     }
-  } catch (error) {
-    setStatus(describeRequestError(error, 'Install failed'), false)
   } finally {
     unmarkBusy('dir-install')
   }
@@ -796,30 +703,15 @@ async function onUpdateFile(e: Event, id: string) {
   if (!file) return
   markBusy(`update:${id}`)
   try {
-    const request = (approveNative: boolean) => {
-      const form = new FormData()
-      form.append('file', file)
-      return authFetch(
-        apiUrl(`/api/plugins/${id}/update?approve_native=${approveNative ? 'true' : 'false'}`),
-        { method: 'POST', body: form }
-      )
-    }
-    let res = await request(false)
-    const permissions = await requestedNativePermissions(res)
-    if (permissions && (await confirmNativePermissions(permissions))) {
-      res = await request(true)
-    }
-    if (res.ok) {
-      const manifest = await res.json()
-      setStatus(`Updated ${manifest.name} to v${manifest.version}`, true)
+    const result = await install.updateFromFile(id, file)
+    if (result.ok) {
+      setStatus(`Updated ${result.manifest.name} to v${result.manifest.version}`, true)
       await unloadPlugin(id)
       await loadAll()
       await fetchMarket()
     } else {
-      setStatus(await describeHttpError(res, 'Update failed'), false)
+      setStatus(result.error, false)
     }
-  } catch (error) {
-    setStatus(describeRequestError(error, 'Update failed'), false)
   } finally {
     unmarkBusy(`update:${id}`)
     input.value = ''
@@ -833,21 +725,17 @@ function onUninstall(id: string) {
 async function doUninstall() {
   const id = confirmUninstall.value!
   confirmUninstall.value = null
-  try {
-    const res = await authFetch(apiUrl(`/api/plugins/${id}`), { method: 'DELETE' })
-    if (res.ok) {
-      await unloadPlugin(id)
-      setStatus(`Uninstalled ${id}`, true)
-      await fetchMarket()
-      if (detailPlugin.value?.id === id) {
-        const updated = marketPlugins.value.find((p) => p.id === id)
-        if (updated) detailPlugin.value = updated
-      }
-    } else {
-      setStatus(await describeHttpError(res, 'Uninstall failed'), false)
+  const result = await install.uninstall(id)
+  if (result.ok) {
+    await unloadPlugin(id)
+    setStatus(`Uninstalled ${id}`, true)
+    await fetchMarket()
+    if (detailPlugin.value?.id === id) {
+      const updated = marketPlugins.value.find((p) => p.id === id)
+      if (updated) detailPlugin.value = updated
     }
-  } catch (error) {
-    setStatus(describeRequestError(error, 'Uninstall failed'), false)
+  } else {
+    setStatus(result.error, false)
   }
 }
 
@@ -864,562 +752,4 @@ async function onRefresh() {
 }
 </script>
 
-<style scoped>
-.plugin-tabs {
-  display: flex;
-  gap: 0;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 14px;
-}
-.plugin-tab {
-  padding: 8px 16px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-muted);
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-  transition:
-    color 0.15s,
-    border-color 0.15s;
-}
-.plugin-tab:hover {
-  color: var(--text-primary);
-}
-.plugin-tab.active {
-  color: var(--fg-bright);
-  border-bottom-color: var(--accent);
-}
-.plugin-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.plugin-filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.plugin-search-input {
-  flex: 1;
-  min-width: 160px;
-  padding: 6px 10px;
-  font-size: 13px;
-  color: var(--fg);
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  outline: none;
-  transition: border-color 0.15s;
-}
-.plugin-search-input:focus {
-  border-color: var(--fg-muted);
-}
-.plugin-category-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.plugin-category-chip {
-  padding: 3px 10px;
-  font-size: 11px;
-  color: var(--fg-muted);
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  cursor: pointer;
-  transition:
-    color 0.15s,
-    border-color 0.15s,
-    background 0.15s;
-}
-.plugin-category-chip:hover {
-  color: var(--fg);
-  border-color: var(--fg-muted);
-}
-.plugin-category-chip.active {
-  color: var(--bg);
-  background: var(--fg-muted);
-  border-color: var(--fg-muted);
-}
-.plugin-toggle-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--fg-muted);
-  cursor: pointer;
-  user-select: none;
-  white-space: nowrap;
-}
-.plugin-toggle-inline input[type='checkbox'] {
-  accent-color: var(--accent);
-}
-.plugin-open-mode-select {
-  font-size: 12px;
-  color: var(--text-color);
-  background: var(--bg-main);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1px 2px;
-  max-width: 110px;
-}
-.plugin-float-opacity-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.plugin-float-opacity-label {
-  font-size: 11px;
-  color: var(--fg-muted);
-  white-space: nowrap;
-}
-.plugin-float-opacity-range {
-  width: 110px;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-.plugin-float-opacity-val {
-  min-width: 36px;
-  font-size: 11px;
-  color: var(--fg);
-  font-variant-numeric: tabular-nums;
-}
-.plugin-badge.category {
-  color: var(--fg-muted);
-  background: var(--bg-hover);
-}
-.plugin-badge.incompatible {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
-}
-.plugin-card-incompatible {
-  opacity: 0.7;
-}
-.plugin-toolbar-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-.plugin-dir-install {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 0 12px;
-}
-.plugin-browse-btn {
-  flex: 1;
-  min-width: 0;
-  padding: 5px 10px;
-  font-size: 12px;
-  color: var(--fg-muted);
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  cursor: pointer;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition:
-    color 0.15s,
-    border-color 0.15s;
-}
-.plugin-browse-btn:hover {
-  color: var(--fg);
-  border-color: var(--fg-muted);
-}
-.plugin-dev-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  color: var(--text-muted);
-  cursor: pointer;
-  white-space: nowrap;
-  user-select: none;
-}
-.plugin-dev-toggle input[type='checkbox'] {
-  accent-color: var(--accent);
-}
-.plugin-install-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 12px;
-  border-radius: 5px;
-  background: var(--bg-input);
-  color: var(--fg-bright);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  border: 1px solid var(--border);
-  transition:
-    background 0.15s,
-    border-color 0.15s;
-}
-.plugin-install-btn:hover {
-  background: var(--bg-hover);
-  border-color: var(--fg-muted);
-}
-.plugin-action-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 12px;
-  border-radius: 5px;
-  background: none;
-  color: var(--fg-muted);
-  font-size: 12px;
-  cursor: pointer;
-  border: none;
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-.plugin-action-btn:hover {
-  background: var(--bg-hover);
-  color: var(--fg);
-}
-.plugin-danger {
-  color: var(--fg-muted);
-}
-.plugin-danger:hover {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
-}
-.plugin-error-msg {
-  margin: 8px 0;
-  color: var(--danger);
-  font-size: 13px;
-}
-.plugin-retry-btn {
-  margin-left: 8px;
-  padding: 3px 10px;
-  font-size: 12px;
-  color: var(--fg-muted);
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  cursor: pointer;
-  transition:
-    color 0.15s,
-    border-color 0.15s;
-}
-.plugin-retry-btn:hover {
-  color: var(--fg-bright);
-  border-color: var(--fg-muted);
-}
-.plugin-success-msg {
-  margin: 8px 0;
-  color: var(--success);
-  font-size: 13px;
-}
-.plugin-empty {
-  padding: 12px 0;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-.plugin-card {
-  padding: 14px 16px;
-  margin-bottom: 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-}
-.plugin-card-clickable {
-  cursor: pointer;
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-.plugin-card-clickable:hover {
-  border-color: var(--fg-muted);
-  background: var(--bg-surface-hover);
-}
-.plugin-card-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 24px;
-}
-.plugin-card-name {
-  font-weight: 600;
-  font-size: 14px;
-  line-height: 1.4;
-}
-.plugin-card-version {
-  font-size: 12px;
-  color: var(--text-muted);
-  line-height: 1.4;
-}
-.plugin-badge {
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.plugin-badge.installed {
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) 15%, transparent);
-}
-.plugin-badge.update {
-  color: var(--fg-muted);
-  background: var(--bg-hover);
-}
-.plugin-badge.error {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
-}
-.plugin-badge.dev {
-  color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 15%, transparent);
-}
-.plugin-card-desc {
-  margin: 6px 0 10px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-.plugin-card-error {
-  margin: 6px 0 10px;
-  font-size: 12px;
-  color: var(--danger);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.plugin-permissions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 6px 0 10px;
-  font-size: 11px;
-  color: var(--fg-muted);
-}
-.plugin-permissions code {
-  padding: 2px 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  color: var(--fg);
-  background: var(--bg-hover);
-}
-.plugin-card-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 4px;
-  align-items: center;
-}
-.plugin-settings-btn.active {
-  color: var(--accent);
-}
-.plugin-prefs-panel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 16px;
-  margin: 8px 0 10px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-hover);
-}
-.plugin-link {
-  font-size: 12px;
-  color: var(--fg-muted);
-  text-decoration: none;
-  transition: color 0.15s;
-}
-.plugin-link:hover {
-  color: var(--fg-bright);
-}
-.plugin-spinner {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--text-muted);
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation: plugin-spin 0.6s linear infinite;
-  margin-right: 6px;
-  vertical-align: middle;
-}
-.plugin-install-btn .plugin-spinner {
-  border-color: var(--fg-muted);
-  border-top-color: transparent;
-}
-@keyframes plugin-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.plugin-action-btn.disabled {
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-/* Detail view */
-.plugin-detail-header {
-  margin-bottom: 14px;
-}
-.plugin-back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 0;
-  font-size: 13px;
-  color: var(--fg-muted);
-  background: none;
-  border: none;
-  cursor: pointer;
-  transition: color 0.15s;
-}
-.plugin-back-btn:hover {
-  color: var(--fg-bright);
-}
-.plugin-back-arrow {
-  font-size: 16px;
-  line-height: 1;
-}
-.plugin-detail-info {
-  padding: 14px 16px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  margin-bottom: 12px;
-}
-.plugin-detail-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-}
-.plugin-detail-name {
-  font-weight: 600;
-  font-size: 16px;
-  line-height: 1.4;
-}
-.plugin-detail-author {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.plugin-detail-desc {
-  margin: 8px 0 12px;
-  font-size: 13px;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-.plugin-detail-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.plugin-detail-readme {
-  padding: 14px 16px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-}
-.plugin-readme-loading {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-muted);
-  padding: 8px 0;
-}
-.plugin-readme-empty {
-  font-size: 12px;
-  color: var(--text-muted);
-  padding: 8px 0;
-}
-.plugin-readme-body {
-  font-size: 13px;
-  color: var(--text-primary);
-  line-height: 1.6;
-  max-height: 500px;
-  overflow-y: auto;
-}
-.plugin-readme-body :deep(h1),
-.plugin-readme-body :deep(h2),
-.plugin-readme-body :deep(h3) {
-  color: var(--text-primary);
-  margin: 16px 0 8px;
-  font-weight: 600;
-}
-.plugin-readme-body :deep(h1) {
-  font-size: 18px;
-}
-.plugin-readme-body :deep(h2) {
-  font-size: 16px;
-}
-.plugin-readme-body :deep(h3) {
-  font-size: 14px;
-}
-.plugin-readme-body :deep(p) {
-  margin: 8px 0;
-}
-.plugin-readme-body :deep(img) {
-  max-width: 100%;
-  border-radius: 4px;
-  margin: 8px 0;
-}
-.plugin-readme-body :deep(code) {
-  background: var(--bg-input);
-  padding: 1px 4px;
-  border-radius: 3px;
-  font-size: 12px;
-  font-family: var(--font-mono, monospace);
-}
-.plugin-readme-body :deep(pre) {
-  background: var(--bg-input);
-  padding: 10px 12px;
-  border-radius: 6px;
-  overflow-x: auto;
-  margin: 8px 0;
-}
-.plugin-readme-body :deep(pre code) {
-  background: none;
-  padding: 0;
-}
-.plugin-readme-body :deep(ul),
-.plugin-readme-body :deep(ol) {
-  padding-left: 20px;
-  margin: 8px 0;
-}
-.plugin-readme-body :deep(a) {
-  color: var(--accent);
-  text-decoration: none;
-}
-.plugin-readme-body :deep(a:hover) {
-  text-decoration: underline;
-}
-.plugin-readme-body :deep(blockquote) {
-  border-left: 3px solid var(--border);
-  padding-left: 12px;
-  margin: 8px 0;
-  color: var(--text-muted);
-}
-.plugin-readme-body :deep(table) {
-  border-collapse: collapse;
-  margin: 8px 0;
-  width: 100%;
-}
-.plugin-readme-body :deep(th),
-.plugin-readme-body :deep(td) {
-  border: 1px solid var(--border);
-  padding: 6px 10px;
-  font-size: 12px;
-  text-align: left;
-}
-.plugin-readme-body :deep(th) {
-  background: var(--bg-input);
-  font-weight: 600;
-}
-</style>
+<style scoped src="./PluginsTab.css"></style>

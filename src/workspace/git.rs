@@ -10,7 +10,7 @@ use std::{path::Path, sync::Arc};
 use crate::{platform::process::CommandNoWindowExt, session::SessionManager};
 
 use super::util::try_res;
-use super::{get_root, json_err, normalize_join, PanePathQuery, PaneQuery};
+use super::{get_root, normalize_join, ws_err, PanePathQuery, PaneQuery};
 
 pub(super) fn git_command() -> std::process::Command {
     let mut command = std::process::Command::new("git");
@@ -218,7 +218,7 @@ pub async fn workspace_git_stage_lines(
     let root = try_res!(get_root(&manager, &q.pane_id));
     let rel = q.path.trim().trim_start_matches('/');
     if rel.is_empty() {
-        return json_err(StatusCode::BAD_REQUEST, "path required");
+        return ws_err(StatusCode::BAD_REQUEST, "path_required", "path required");
     }
     let original_out = tokio::task::spawn_blocking({
         let root = root.clone();
@@ -233,7 +233,7 @@ pub async fn workspace_git_stage_lines(
     let target = try_res!(normalize_join(&root, rel));
     let current = match std::fs::read_to_string(&target) {
         Ok(c) => c,
-        Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Err(e) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "git_failed", e.to_string()),
     };
     let orig_lines: Vec<&str> = original.lines().collect();
     let cur_lines: Vec<&str> = current.lines().collect();
@@ -289,7 +289,7 @@ pub async fn workspace_git_stage_lines(
         patch.push_str(&hunk.to_string());
     }
     if patch.lines().count() <= 2 {
-        return Json(serde_json::json!({ "ok": true })).into_response();
+        return Json(crate::api::types::OkResponse { ok: true }).into_response();
     }
     let result = tokio::task::spawn_blocking(move || {
         git_command()
@@ -307,10 +307,16 @@ pub async fn workspace_git_stage_lines(
     })
     .await;
     match result {
-        Ok(Ok(s)) if s.success() => Json(serde_json::json!({ "ok": true })).into_response(),
-        Ok(Ok(s)) => json_err(StatusCode::INTERNAL_SERVER_ERROR, &format!("git apply failed: {s}")),
-        Ok(Err(e)) => json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
-        Err(e) => json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Ok(Ok(s)) if s.success() => {
+            Json(crate::api::types::OkResponse { ok: true }).into_response()
+        }
+        Ok(Ok(s)) => ws_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "git_failed",
+            format!("git apply failed: {s}"),
+        ),
+        Ok(Err(e)) => ws_err(StatusCode::INTERNAL_SERVER_ERROR, "git_failed", e.to_string()),
+        Err(e) => ws_err(StatusCode::INTERNAL_SERVER_ERROR, "git_failed", e.to_string()),
     }
 }
 
@@ -329,12 +335,12 @@ pub async fn workspace_git_revert_lines(
     let root = try_res!(get_root(&manager, &q.pane_id));
     let rel = q.path.trim().trim_start_matches('/');
     if rel.is_empty() {
-        return json_err(StatusCode::BAD_REQUEST, "path required");
+        return ws_err(StatusCode::BAD_REQUEST, "path_required", "path required");
     }
     let target = try_res!(normalize_join(&root, rel));
     let current = match std::fs::read_to_string(&target) {
         Ok(c) => c,
-        Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Err(e) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "git_failed", e.to_string()),
     };
     let lines: Vec<&str> = current.lines().collect();
     let start = body.start_line.saturating_sub(1);
@@ -355,9 +361,9 @@ pub async fn workspace_git_revert_lines(
         new_content
     };
     if let Err(e) = std::fs::write(&target, write_content.as_bytes()) {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+        return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "git_failed", e.to_string());
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 #[cfg(test)]

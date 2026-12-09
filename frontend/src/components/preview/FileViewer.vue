@@ -50,6 +50,7 @@
       :office-err="office.officeErr.value"
       :office-html="office.officeHtml.value"
       :read-only="true"
+      :enable-lsp="false"
       @audio-time-update="audio.onAudioTimeUpdate(audioRef)"
       @audio-loaded-metadata="audio.onAudioLoadedMetadata(audioRef)"
       @audio-ended="audio.onAudioEnded()"
@@ -68,19 +69,14 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RotateCw } from 'lucide-vue-next'
 import { useI18n } from '../../composables/useI18n'
 import { apiUrl, authFetch, getApiBase, getAuthToken } from '../../composables/apiBase'
+import { errorDetail } from '../../utils/apiError'
 import { isTauri } from '../../composables/useTransport'
 import { renderMarkdownPreview } from '../../composables/useFileEditor'
 import { useOfficePreview } from '../../composables/useOfficePreview'
 import { useAudioPlayer } from '../../composables/useAudioPlayer'
 import FilePreviewContent from '../workspace/FilePreviewContent.vue'
 
-interface ViewerMeta {
-  kind: string
-  content?: string
-  language?: string
-  truncated?: boolean
-  message?: string
-}
+import type { MetaResponse as ViewerMeta } from '../../types/generated'
 
 const props = defineProps<{
   /** Real terminal pane id; every follow-up preview request is scoped by it. */
@@ -147,7 +143,7 @@ async function load(): Promise<void> {
       const body = await res.json().catch(() => ({}))
       if (token !== loadToken) return
       meta.value = null
-      error.value = errorText(body?.error)
+      error.value = errorText(errorDetail(body))
       return
     }
     const next = (await res.json()) as ViewerMeta

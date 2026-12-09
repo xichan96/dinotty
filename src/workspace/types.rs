@@ -32,11 +32,15 @@ pub struct ResolveQuery {
     pub path: String,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct ResolveResponse {
     pub rel: String,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct ResolveAbsResponse {
     pub abs: String,
@@ -49,11 +53,15 @@ pub struct PreviewTokenBody {
     pub path: String,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct PreviewTokenResponse {
     pub token: String,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub(crate) struct UploadDirStatus {
     pub(crate) managed: bool,
@@ -66,19 +74,25 @@ pub(crate) struct UploadBase {
     pub(crate) managed: bool,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 #[allow(clippy::struct_excessive_bools)]
 pub(crate) struct UploadOpResponse {
     pub(crate) ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub(crate) saved: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub(crate) deleted: Option<usize>,
     pub(crate) managed: bool,
     pub(crate) foreign: bool,
     pub(crate) empty: bool,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub(crate) struct UploadDefaultDirResponse {
     pub(crate) default_dir: String,
@@ -91,10 +105,14 @@ pub(crate) struct UploadFileEntry {
     pub(crate) modified: SystemTime,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct DirEntry {
     pub name: String,
     pub is_dir: bool,
+    /// Byte count; `number` in TS because it never approaches 2^53.
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub size: u64,
     /// The entry itself is a symlink. `is_dir`/`size` still describe the link
     /// target, matching what opening the entry would show.
@@ -107,6 +125,8 @@ pub struct DirEntry {
     pub is_cycle: bool,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct ListResponse {
     pub cwd: String,
@@ -114,18 +134,29 @@ pub struct ListResponse {
     pub entries: Vec<DirEntry>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct MetaResponse {
     pub kind: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub content: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub language: Option<String>,
     pub truncated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub mime: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
     pub message: Option<String>,
+    /// Canonical `file://` URI of the document, so Monaco can give the model a
+    /// real file identity without the browser having to decode server paths.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub uri: Option<String>,
 }
 
 impl MetaResponse {
@@ -137,6 +168,7 @@ impl MetaResponse {
             truncated: false,
             mime: Some(mime.to_string()),
             message: None,
+            uri: None,
         }
     }
 
@@ -148,6 +180,7 @@ impl MetaResponse {
             truncated: false,
             mime: None,
             message: Some("binary file".into()),
+            uri: None,
         }
     }
 }
@@ -172,6 +205,8 @@ pub struct WorkspaceSearchBody {
     pub case_sensitive: Option<bool>,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct SearchMatch {
     pub file_path: String,
@@ -180,6 +215,8 @@ pub struct SearchMatch {
     pub line_text: String,
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct SearchResponse {
     pub matches: Vec<SearchMatch>,
@@ -222,4 +259,32 @@ pub struct RenameBody {
 #[derive(Deserialize)]
 pub struct MoveBody {
     pub dest: String,
+}
+
+/// Response of a route that answers with a workspace-relative path.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct RelResponse {
+    pub rel: String,
+}
+
+/// Response of a mutation that succeeded and names the resulting path.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct OkRelResponse {
+    pub ok: bool,
+    pub rel: String,
+}
+
+/// Response of `GET /api/workspace/cwd`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct WorkspaceCwdResponse {
+    pub cwd: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub uri: Option<String>,
 }

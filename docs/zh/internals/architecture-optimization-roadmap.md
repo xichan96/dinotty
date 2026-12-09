@@ -3,13 +3,13 @@
 | 项 | 内容 |
 | --- | --- |
 | 状态 | Draft（待评审） |
-| 版本 | v0.10 |
-| 更新日期 | 2026-12-05 |
+| 版本 | v0.11 |
+| 更新日期 | 2026-12-06 |
 | 适用版本 | 0.32.x |
 | 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
 | 目标读者 | 维护者、贡献者、后续接手的 agent |
 | 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
-| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。 |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。<br>v0.11（2026-12-06）：记录 B1 收尾（共享 builder 全部就位）与 D1 / D4 落地（前端改用生成类型），并更新待办 2、4。 |
 
 ---
 
@@ -274,10 +274,14 @@
 
 #### F6 · 覆盖率基线（P2 / M）
 
+**暂缓（2026-12-08，用户决定）**：本轮不投入，时间优先给 D3 完整 parity 与 sessions 私有化。
+
 - **方案**：用 `cargo llvm-cov` 与 `vitest --coverage` 产出报告，先只报告不设门禁；稳定后对核心模块（session/token/workspace）设下限。
 - **验收**：PR 可看到覆盖率变化；核心模块有基线数字。
 
 #### F7 · 测试分层与 flaky 治理（P2 / M）
+
+**暂缓（2026-12-08，用户决定）**：本轮不投入，时间优先给 D3 完整 parity 与 sessions 私有化。
 
 - **证据**：测试数量充足，但集成测试与前端组件测试共用一个 `test` 命令，缺少快/慢分层；`scripts/repro-*.mjs` 显示曾出现难以复现的问题。
 - **方案**：拆 `test:unit` / `test:integration`；对 flaky 测试打标签并单列；复现脚本沉淀为回归测试后删除。
@@ -381,7 +385,7 @@
 | --- | --- |
 | 包含 | A1、B1、B2、B3、C1、C4、F4 |
 | 目标 | 一个路由真相源、具名依赖注入、SessionManager 拆分、unwrap 收口 |
-| 退出条件 | 双 Router 合并；`build_router` 唯一；tuple extractor 为 0；SessionManager 拆为 4 个组件 |
+| 退出条件 | 双 Router 合并；`build_router` 唯一；tuple extractor 为 0；`SessionManager` 拆出 `LayoutRegistry` / `SyncFanout` / `SnapshotDebouncer`，`sessions` 与 `active_pane_id` 作为聚合根留在原处（见待办第 9 条） |
 | 依赖 | Phase 1 的强类型布局 |
 | 风险 | 最高。B1 与 C1 必须分 PR、分批迁移；每批保持测试全绿 |
 
@@ -454,6 +458,610 @@
 ## 8. 实施进展
 
 > 本节记录已落地的变更，基线数字以 `dev` 实测为准；未列出的项目仍按第 3 节计划执行。
+
+### 2026-12-07 · workspace_mgmt 的错误响应改用 AppError
+
+workspace_mgmt 的 13 处手拼错误体改为 `AppError`：路径为空、非法路径、重复路径、工作区不存在、目录浏览失败等，HTTP 状态不变。错误体从 `{"error":"text"}` 变为 `{"error":{"code","message"}}`；前端 `apiError.ts` 两种都接受。`tests/error_contract.rs` 的 `"error":` 基线 100 → 87（`json_err(` 仍是 192）。
+
+### 2026-12-07 · auth 的错误响应改用 AppError
+
+`auth/handlers.rs` 的 17 处登录/验证码/token 错误与 `auth/mod.rs` 中间件的 6 处拒绝响应全部改为 `AppError`，新增稳定错误码（`no_token_configured`、`too_many_attempts`、`login_method_mismatch`、`verification_code_*`、`auto_token_local_only` 等），HTTP 状态不变。
+
+`AppError` 增加了 `with_header` / `no_store`，用来保留这些响应原有的 `Cache-Control: no-store` 与 `Retry-After`。`auth_middleware` 不再需要 `expect(clippy::expect_used)` 豁免，因为拒绝路径不再手工构建 `Response`。
+
+`tests/verification_code_login.rs` 的 5 处断言改为读 `error.message`；`src/api/clipboard.rs` 里一条中间件断言同步更新。`tests/error_contract.rs` 的 `"error":` 基线 87 → 64（`json_err(` 仍 192）。
+
+> 更正：本条目最初写的是 87 → 77，那是变基时未实测的数字，导致 ratchet 上界偏松 13。实测 auth 移除 23 处，dev 为 64；settings 合并时一并降到 51。
+
+### 2026-12-07 · plugin / templates / notification 的错误响应改用 AppError
+
+三个域的 8 处手拼错误体改为 `AppError`，HTTP 状态不变：
+
+- `plugin/helpers.rs::plugin_err`（93 个调用点共用）改为 `AppError::from_status`，调用点不必改动；`native_approval_response` 的 428 改为 `error.details.permissions`，原来的顶层 `permissions` 不再由新服务器发送（前端两种都读，见下）。
+- `templates/handlers.rs` 与 `templates/apply.rs` 的 `err_response` 同样改用 `from_status`；`shell_err_response` 用 `AppError::new(status, error.code, error.detail)`，保留了前端依赖的稳定错误码（`wsl_timeout` 等）并补上人类可读的 message。
+- `notification/handler.rs` 的 malformed 响应用 `malformed_notification` 错误码。
+- `plugin/subscriptions.rs` 的 `event_name required` 用 `event_name_required`。
+
+`AppError::from_status` 的状态码映射补上 `502 bad_gateway`、`428 precondition_required`、`504 gateway_timeout`——它们此前都落到泛化的 `error`。
+
+前端：`apiError.ts` 新增 `errorPermissions()`，从 `error.details.permissions` 读 428 的权限清单，并兼容老服务器的顶层 `permissions`（远程实例可能仍是旧版本）；`useMarketplace` 与 `PluginsTab` 改用它。这一轮之前，`httpError.ts` 在 #425 里已经能读两种错误形状，所以 `plugin_err` 改信封不会让前端的 `describeHttpError` 丢消息。
+
+`tests/error_contract.rs` 的 `"error":` 基线 51 → 43。
+
+### 2026-12-07 · token 与 lsp/ws 的错误响应改用 AppError
+
+`token.rs` 的 13 处 token 管理响应（`UNAUTHORIZED`、`CAPABILITY_DENIED`、`INVALID_REQUEST`、`NOT_FOUND`、`INTERNAL_ERROR`）原本就是信封形状，只是手拼；现在改走 `AppError`，**错误码保持大写、消息逐字不变**，`tests/token_scope.rs` 的断言不需要改。
+
+`lsp/ws.rs` 的 `json_error` 改用 `AppError::from_status`；语言服务器缺失的 422 从 `{"error":"lsp_server_missing","language":…,"program":…}` 改为 `error.code = lsp_server_missing`、两个字段进 `error.details`（前端不读这个响应）。文件里另外两处 `"error":` 是 LSP 的 JSON-RPC 错误对象，属于协议，不属于 HTTP 错误体，保持原样。
+
+`tests/error_contract.rs` 的 `"error":` 基线 43 → 28。
+### 2026-12-07 · 剩余 `json_err` 迁完，`json_err` 删除
+
+最后 69 处改为 `ws_err`，`json_err(` 调用点归零，函数本身删除：
+
+- `plugin/workspace.rs` 的 32 处：路径/敏感目录沿用 workspace 核心的码；IO 失败按操作区分（`listing_failed`、`read_failed`、`write_failed`、`create_failed`、`delete_failed`、`rename_failed`、`move_failed`）。
+- `workspace/remote/` 的 22 处：新增 `remote_exec_failed`、`remote_io_failed`、`permission_denied`；SFTP/SSH 的 502 保持。
+- `workspace/git.rs` 与 `git_changes.rs` 的 15 处：`path_required`、`git_failed`、`git_apply_failed`、`git_unavailable`、`unsupported_base`。
+
+`tests/error_contract.rs` 改为只守 `"error":` 字面量（基线 8：4 处协议帧 + 4 处测试字符串），`json_err(` 计数随函数一起删除。
+
+### 2026-12-07 · workspace 上传的 `json_err` 改为带错误码
+
+`workspace/upload.rs` 的 44 处改为 `ws_err`：上传目录校验（`upload_dir_unavailable`、`upload_dir_empty`、`upload_dir_invalid`、`upload_dir_not_managed`）、文件名（`invalid_filename`、`upload_name_exhausted`）、大小（`file_too_large`、`insufficient_storage`）、IO（`io_failed`）以及请求参数（`unsupported_parameter`、`invalid_path`）。消息与状态不变。`json_err(` 基线 113 → 69。
+
+### 2026-12-07 · REST 响应类型：templates 与 workspace
+
+D1 的尾巴：模板与 workspace 的 REST 响应改为 Rust 导出结构体，前端从生成物派生。
+
+**templates**：`TemplateScope`、`Template`、`TemplateIndexEntry`、`TemplateIndex`、`PaneOverride`、四个请求体，以及新增的 `TemplateListResponse`、`CreateTemplateResponse`、`TemplateActionResponse`、`ApplyTemplateResult` 都带 `ts(export)`；handler 不再用 `json!` 拼响应。前端 `template.ts` 只保留 `LayoutTemplate` / `ApplyTemplateResult` 对 `layout` 的收窄（生成物里是 `unknown`，与所有 wire 布局一致）和 `TemplateIndexEntry` 的 `Pick`。
+
+**workspace**：`DirEntry`、`ListResponse`、`MetaResponse`、`ResolveResponse`、`ResolveAbsResponse`、`PreviewTokenResponse`、`SearchMatch`、`SearchResponse`、上传的三个响应都导出；`u64` 的 `size` 标成 `number`。前端 `TreeRows` 的 `DirEntry`、`FileViewer` 的 `ViewerMeta`、`uploads.ts` 改为派生。
+
+类型化暴露并修掉一处真实漂移：`useCursorPicker` 把服务器的 snake_case 搜索结果（`file_path`、`line_text`）直接当 camelCase 用，翻页选择器实际拿不到字段；现在显式映射，并顺带把它的裸读 `j.error` 改成 `errorDetail()`。
+### 2026-12-08 · B2 结案：由 B1 的域 builder 满足
+
+B2 原本设想把各域 builder 的绝对路径改成相对路径、在组合根按域 `nest`。B1 落地后这个目标已经没有收益：16 个域 builder 是唯一路由真相源，两个组合根只做 `merge`，各剩 17 条宿主本地路由；body limit 与 token 鉴权中间件已经放在对应 builder 内；宿主本地路由由 B3 的 `host_local_routes_are_exactly_the_documented_ones` 守着。把绝对路径改相对路径只会带来路由行为变化的风险。
+
+**结论：B2 按已由 B1 满足结案。** 只有将来确实需要按域施加不同中间件时再重开，届时再评估 `nest`。
+
+### 2026-12-08 · REST 响应类型：auth / token / notification
+
+D 类收尾第一片：
+
+- auth：新增 `AuthOkResponse`、`RequestCodeResponse`、`SessionsResponse`、`TokenValueResponse`、`TokenConfiguredResponse`；`SessionInfo` 导出（`IpAddr` 标成 `string`，时间戳标成 `number`）。登录、登出、会话列表/吊销、`/api/token`、`/api/token-configured` 不再手拼 `json!`。
+- token：`AgentToken` 导出；新增 `CreateTokenResponse`、`TokenListResponse`；create/list/get/update 直接返回类型化结构。
+- notification：新增 `NotifyAcceptedPaneResponse`（camelCase 的 `paneId`/`eventSeq`/`revision`）、`NotifyAcceptedNotifResponse`，以及带 `status` 判别字段的 `NotifyStatusResponse` 联合（conflict/retry/not_found/suppressed+reason）。
+
+wire 形状逐字不变；前端 `apiBase.ts` 的 token-configured/request-code 解析保持不变（它转成客户端的 camelCase 视图）。
+### 2026-12-08 · REST 响应类型：themes / locales / lsp
+
+D 类收尾第二片：
+
+- themes：`ThemeFile`、`RegistryTheme` 导出；新增 `ThemeInstallResponse`（安装/注册表安装）、`ThemeDeleteResponse`、`ThemeRegistryResponse`（未配置时只发 `configured`/`themes`，`url`/`schema` 可选）。
+- locales：`LocaleFile`、`RegistryPack`、`RegistryListing` 导出（`minAppVersion` 保持 camelCase）；新增 `LocaleInstallResponse`、`LocaleDeleteResponse`。
+- lsp：`GET /api/workspace/lsp/resolve` 的 `{path}` 改为 `LspResolveResponse`。
+
+wire 形状不变；前端对注册表条目仍保留运行时校验（`isRegistryEntry`），因为它们是服务端拉取的外部数据。
+### 2026-12-08 · REST 响应类型：session / workspace_mgmt / agent
+
+D 类收尾第三片：
+
+- 新增共享 `api::types::OkResponse`，tabs、panes、workspace_mgmt、openapi 的 `{"ok": true}` 统一用它。
+- openapi/session：`OpenApiSessionsResponse` + `OpenApiSessionInfo` + `ScreenSize`（`GET /api/sessions`）、`ScreenResponse`、`ScrollbackResponse`；input/resize 用 `OkResponse`。
+- workspace_mgmt：`WorkspaceListResponse`、`ListDirsResponse`；create/update 直接返回 `Workspace`。
+- agent：`AgentSendResponse`；`AgentReadResponse`/`CursorInfo` 导出并直接返回结构体。
+
+wire 形状不变。
+
+### 2026-12-08 · REST 响应类型：插件工作区 / 存储 / 进程与远程镜像
+
+D 类收尾第四片：
+
+- 插件：`PluginDirEntry`/`PluginReadDirResponse`、`PluginReadFileResponse`、`StorageKeysResponse`/`StorageValueResponse`、`ProcessStartResponse`；`ProcessInfo`/`ProcessState` 导出；订阅接口用共享 `OkResponse`。
+- workspace：新增 `RelResponse`、`OkRelResponse`、`WorkspaceCwdResponse` 与 `FileViewerDeliveryResponse`；本地与 SSH 远程镜像共用这几个类型；git 的三个 `{"ok":true}` 用 `OkResponse`。
+
+wire 形状不变。
+### 2026-12-08 · C2 第 6 步清理：删除 `ensure_leaf_kind`
+
+`ensure_leaf_kind` 已无生产调用方（布局在写入与快照恢复时都已归一化），连同三条测试和 `session::` 的 re-export 一并删除。
+
+第 6 步的前端部分（`normalizeDirection` / `ensureSplitId`）**暂不删除**：wire 类型仍允许分屏缺少 `id`（旧 localStorage / 旧快照），前端需要一个发布周期的只读兜底；等确认旧数据窗口过去后再删。第 5 步后半（消息里的 `layout` 强类型）仍受 `Unparsed` 旧布局约束，留待单独设计——消息必须能携带服务端原样保存的未知节点布局。
+### 2026-12-08 · C4：session 快照的显式迁移
+
+`session.json` 原来直接把字节反序列化成 `SessionSnapshot`，版本字段只写不读。现在读取路径显式经过 `migrate_snapshot`：
+
+- v0/v1 升到 v2：布局本身由 `StoredTabLayout` 的宽松反序列化处理（旧 leaf 补 `kind: "terminal"`、旧方向读成轴），迁移只抬版本号。
+- 比当前版本**更新**的文件不再按旧结构读取：隔离成 `.corrupt-<ts>` 并返回空快照，避免用旧形状覆盖新版本写入的数据。
+
+新增两条测试：v1 文件经 `load()` 后版本为 2 且布局可解析；未来版本被隔离且原路径不复存在。两条都做过反向验证（去掉版本抬升 / 去掉未来版本检查会失败）。settings 侧已有 `migrate_settings`，无需改动。
+
+### 2026-12-08 · C1 第一批：抽出 LayoutRegistry
+
+SessionManager 的三个标签页字段（`tab_layouts`、`tab_workspaces`、`tab_order`）收进 `LayoutRegistry`，SessionManager 以 `tabs: LayoutRegistry` 持有；公开方法与锁序完全不变（`lifecycle` 仍在 SessionManager，所有方法仍是原来那些）。字段按无前缀命名（`layouts`/`workspaces`/`order`）以满足 clippy 的 `struct_field_names`。
+
+这是 C1 拆分的第一步：只搬数据、不动行为，为后续把布局读写方法整体迁出做铺垫。Rust 1234 全绿、clippy、生成物校验通过。
+
+### 2026-12-08 · C1 第二批：布局只读访问器移入 LayoutRegistry
+
+`tab_layout_entry`、`has_tab`、`tab_count`、`tab_focus_pane`、`tab_title`、`tab_for_pane`、`tab_with_focus_pane` 与两个“任意 tab 含某 pane”的判断移进 `LayoutRegistry::*`；`SessionManager` 的同名方法保留为委托，公开 API 不变，锁序不变（`is_pane_in_any_tab` 仍在 manager 持 `lifecycle` 后调用 registry）。
+
+新增 `layout_registry_tests::the_accessors_read_the_maps_the_registry_owns` 直接对 registry 断言计数/存在性/反查 tab/聚焦 pane。Rust 1237、clippy、生成物校验通过。
+
+### 2026-12-08 · C1 第三批：布局 mutators 移入 LayoutRegistry
+
+`store`（插入 tab + order 去重）、`remove`（layout/workspace/order 一起清）、`rename`、`reorder`、`set_workspace`、`clear_workspace_assignments` 移到 `LayoutRegistry`，**只改三张 map、不触发快照**；`SessionManager` 的同名方法继续持 `lifecycle`，按 registry 的返回值决定是否 `schedule_snapshot()`（该调用是非阻塞 channel send，与原行为一致，不引入锁内 I/O）。`active_pane_id` 仍留在 manager（`update_layout_locked` 要写它）。
+
+先补了缺失的特征测试 `reorder_tabs_drops_unknown_ids_and_appends_missing_tabs`（未知 id 丢弃、重复 id 去重、未列出的 tab 保持相对顺序追加、无变化返回 None）；order 去重、remove 清理、rename、workspace 分配/清除/批量清除已有测试覆盖。Rust 1238、clippy、生成物校验通过。
+
+### 2026-12-08 · C1 收尾：SyncFanout 与快照调度
+
+C1 剩余两批合并在一个 PR 内，按两个独立 commit：
+
+- `SyncFanout`：`sync_clients` 与全部 `broadcast_sync*` / `add_sync_client*`、事件总线镜像迁入 `SyncFanout`（`manager.sync.clients`）；`SessionManager` 保留同名委托。监控/历史/通知的接线改为 `manager.sync.clients`。
+- `SnapshotDebouncer`：快照信号 channel 与 receiver 的“只交出一次”逻辑迁入 `SnapshotDebouncer`（`schedule()` / `take_receiver()`）；`start_snapshot_task` / `flush_snapshot_sync` 仍留在 manager，因为构建快照需要 sessions 与布局。
+- 新增 `the_debouncer_hands_out_its_receiver_once` 测试。
+
+验证：Rust 1239、`ssh_smoke` 7 条、clippy、生成物校验全部通过。
+
+### 2026-12-08 · 前端基础设施批：E2 / E3 / E4
+
+- **E3**：`genPaneId` 的两份实现删除，统一用 `utils/id.randomId`（已有 UUID v4 + 非安全上下文兜底）；新增 `utilsId.test.ts` 钉住 v4 形状与唯一性。
+- **E2**：fetch 边界移到 `src/api/client.ts`；`composables/apiBase.ts` 变成一行 re-export shim，现有约 100 个 import 不用改。ESLint 新增 `no-restricted-globals: fetch`，只允许 `src/api/client.ts`（测试可 stub；CSV 预览的原始文件 URL 是带注释的显式例外）。领域模块拆分（tabs/workspace/auth/plugin）留到后续。
+- **E4**：`docs/zh/getting-started/contributing.md` 增加「前端状态边界」：跨组件持久状态 → Pinia；组件生命周期内的行为/资源 → composable；服务端数据 → API 层 + 生成类型；展示派生 → computed。
+
+**E1 未包含在本批**：拆 `OutlinePanel.vue`（1618 行）/ `GeneralTab.vue`（1573 行）这类组件需要先补特征测试再移动，和本批的基础设施改动风险不同，另开一批处理。
+
+### 2026-12-08 · E1 第二刀：OutlinePanel 宽度与 GeneralTab 自动启动卡片
+
+两个大文件各拆出一块，先写特征测试、一文件一 commit：
+
+- `OutlinePanel.vue`（1618 → 1555）：可拖拽宽度（clamp、localStorage 持久化、指针跟踪、重置）移进 `useOutlineWidth`（`attach`/`detach` 管理 window 监听）；新增 `useOutlineWidth.test.ts` 覆盖默认值/越界值、重置持久化、拖动计算与 mobile 空操作。
+- `GeneralTab.vue`（1573 → 1544）：自动启动卡片的状态映射（哪些状态禁用开关、支持/错误文案、隐藏的良性 warning、便携版的确认流程）移进 `useAutostartCard`；新增 `useAutostartCard.test.ts` 覆盖禁用矩阵、文案翻译、warning 过滤、开关回写与 AppImage 确认。
+
+前端全量：309 文件（308 passed、1 skipped）、2885 条通过；vue-tsc 与 ESLint 干净。
+
+### 2026-12-08 · G1 + C3：请求追踪与可执行的锁序
+
+- **G1**：新增 `api::request_trace` 中间件（两个宿主的组合根都挂为最外层）。每个 HTTP 请求一个 `http` span，字段 `method`/`path`/`request_id`/`client_ip`；请求进行中 handler 的 `tracing` 事件都带同一组字段。`x-request-id` 会回写到响应；客户端传来的值只有在 1–128 个可打印 ASCII 字符时才被采纳，否则生成 UUID（防止伪造与日志注入）。响应若已自带该头则不覆盖。
+- **C3**：`lifecycle` 换成 `LifecycleMutex`/`LifecycleGuard`，用 thread-local 标记持有线程；`Session::set_status`、`write_input_sync`、`resize_blocking`、`apply_and_broadcast_resize`、`add_client` 在取每会话状态前 `debug_assert` lifecycle 未持有——注释里的锁序规则变成每次 debug 测试都会执行的检查。新增测试：guard 标记/清除线程、锁的互斥性、以及“快照写入与 tab 删除并发时不会复活已删 tab”。
+- Windows 冒烟新增一条断言：带 `x-request-id` 的请求会收到同值响应头。
+
+验证：Rust 1245、clippy、生成物校验通过。
+
+### 2026-12-08 · G3 健康检查分层 + G2 指标端点
+
+两个运维入口放在同一个共享 builder（`src/health.rs`）里，两个宿主都 merge，route parity 清单加入 `health`，扫描前缀补上 `/healthz`、`/readyz`、`/metrics`。
+
+- **G3**：`/healthz` 只证明 HTTP 栈还能应答；`/readyz` 另外检查 settings 锁可读，writer 持有（或锁中毒）时返回 `503 {"status":"not_ready","reason":"settings_unavailable"}`。两者免鉴权（编排器/systemd 在会话建立前探测，响应体不含配置或用户数据）；其余接口仍走原鉴权。
+- **G2**：`metrics` feature（默认开启；需要时可用 `--no-default-features --features server` 关闭）在 `/metrics` 输出 Prometheus 文本。gauge：活跃会话总数、SSH 会话、终端 WS 客户端、sync 客户端（main / detached 分角色）；counter：HTTP 5xx、事件总线“无订阅者丢弃”、快照写入次数/失败次数/累计耗时。埋点在事件发生处（`request_trace` 完成时、`EventBus::publish` 无接收者时、快照 debounce 与同步 flush 写盘后），抓取时只聚合原子量与表长度。
+- `/metrics` 保持鉴权：连接/会话数是运维数据，不公开。
+
+测试：`/healthz`、`/readyz`（可读与 writer 持锁两种）、`/metrics` 的 content-type/内容；计数器与渲染格式；事件总线丢弃计数；快照写入计时。验证：Rust 1096、clippy、`ssh_smoke` 7 条、生成物校验通过。
+
+### 2026-12-08 · F6 覆盖率基线 + F7 测试分层
+
+- **F6**：新增 `scripts/coverage-rust.sh`（cargo-llvm-cov，缺工具时给出安装指令）与前端 `test:coverage`（`@vitest/coverage-v8`，v8 provider，排除测试与生成类型，输出目录已进 .gitignore）。本地实测基线：前端 statements/lines 78.14%、branches 79.45%、functions 63.80%；Rust 工作区行覆盖 58.89%，`session` 83.77%、`token.rs` 51.59%、`workspace` 43.64%。只报告不设门禁；数字与命令写进 `docs/zh|en/internals/testing.md`。
+- **F7**：新增 `scripts/test-fast.sh`（`cargo test --workspace --lib`）与 `scripts/test-integration.sh`（`cargo test --workspace --tests` + 前端全量），全量命令保持 `--all-targets` + `pnpm test`。已知 flaky 的 SSH resize 冒烟登记了 owner（@xichan96）、复核期限（2026-12-31）与处理方式；文档同时说明 `scripts/repro-*.mjs` 在回归断言落地后删除。
+- **未做（需 CI 授权/单独批次）**：覆盖率尚未在 PR 中自动展示，主 CI 也还没切换为“只跑稳定集”；本轮不动 `.github/workflows`。
+
+### 2026-12-08 · CI：Windows 路径门与 docs parity
+
+- **Windows CI**：`Windows tests (self-hosted)` 的 job 名与 required check 行为不变；新增第一步 `git diff` 路径门（`src/**`、`src-tauri/**`、`cli/**`、`tests/**`、`Cargo.toml`、`Cargo.lock`、`rust-toolchain*`、`scripts/**`、该 workflow 自身）。未触及时跳过 toolchain/安装/build/clippy/生成物/测试，job 仍成功秒过；触及才跑全量。取不到 base SHA 时 fail-safe 跑全量。删除与 Linux 重复的 `vue-tsc --noEmit` 与 `pnpm test`，保留 `pnpm install` 与 `pnpm run build`（Rust 测试需要 `frontend/dist`）。
+- **I3**：新增独立的 `docs-ci.yml`（仅 `docs/**` 与该 workflow 触发）运行 `docs/scripts/check-bilingual-docs.mjs`。`ci.yml` 本身用 paths-ignore 跳 docs-only 改动，所以放进 frontend job 覆盖不到这种情况。
+- **F6/F7**：曾按用户决定暂缓并关闭 #468，随后用户改主意恢复并合并（见上一节）；D3 完整 parity 与 sessions 私有化仍是主线优先项。
+### 2026-12-08 · D3 完整 parity：OpenAPI 覆盖全部公开路由
+
+`docs/openapi.yaml` 从会话域的 5 个接口扩到 **135 个路径 / 157 个操作**，覆盖 `/api/**`、`/ws*`、`/mcp/**` 以及 `/healthz`、`/readyz`、`/metrics`。外部代理网关 `/api/proxy` 是无形状的任意方法转发，按宿主管线排除；静态资源、relay、preview 也不在“公开 API”内。
+
+新增 `tests/openapi_parity.rs`：从 17 个共享 builder 与两个组合根的 `.route(...)` 提取路径/方法（去掉 `#[cfg(test)]`、解析同文件 `const` 路径、把 `:id`/`*rest` 归一为 `{id}`/`{rest}`），与 spec 做**双向集合相等**断言——路由新增必须补 spec，spec 残留会被测出来。文档仍按“会话域完整 schema + 其余域路径/方法清单”组织；清单条目带 200/4XX 响应占位，参数按路径模板生成。`npx @redocly/cli lint` 校验通过（0 warning）。
+
+### 2026-12-08 · C2 第 6 步：删除前端布局归一化兜底
+
+先确认了两个权威边界都已在写入/读取时规范化：服务端 `PaneLayout::from_raw` 会填 split id 并把 `left/right/top/bottom` 归一为 axis，restore 重新序列化的是已解析的树；localStorage 则是此前唯一没被覆盖的输入。
+
+- 新增 `composables/tabsStorage.ts`：持久化 payload 带 `version`；读到旧版本（或尚未命名空间的全局 key）时，把整棵布局树归一（方向 + 缺失的 split id）后按当前版本写回，并删除已迁移的全局 key。之后读路径直接返回存储内容，不再逐次兜底。`useTabPersistence` 与 `useSyncWebSocket` 的保存/读取都走这个模块。
+- `pane.ts` 删除 `normalizeDirection` / `normalizeSplitTree` / `ensureSplitId`；`ensureSplitRoot` 只负责把叶子包成根 split，split 原样返回。
+- 回归测试：`tabsStorage.test.ts` 覆盖嵌套的 legacy 方向（top→vertical、right→horizontal）、缺失 id 的补全与二次读取稳定性、全局 key 迁移并删除、v2 payload 不重写、损坏数据、保存版本；`paneParseLayout`、`migratePreview`、`paneMru` 现有用例全绿。
+
+前端全量：312 文件（311 passed、1 skipped）、2905 条通过。
+
+### 2026-12-09 · sessions 私有化设计（实现第 1/3 批）
+
+新增 `docs/zh|en/internals/session-registry.md`：把公开的 `DashMap` 收进 `SessionRegistry`，只暴露锁自由读（`get`/`contains`/`len`/`ids`/`snapshot`）与 `pub(crate)` 写方法（`insert_vacant`/`remove_if`，带 `debug_assert!(lifecycle_is_held())`）。文档固定五条不变量、锁序（`lifecycle → registry 分片 → reservations/unowned_since → 每会话锁`）与两批迁移：
+
+1. 类型落地 + 核心读取点（manager、restore、snapshot、file_watcher、notification、ws/sync、所有 `iter()` key 扫描）；
+2. 其余读取点（openapi/agent/mcp/tabs/workspace/src-tauri/cli/tests）迁移到 `manager.session()`，字段转私有、删除测试用插入口。
+
+wire 与行为不变；两批各自独立 PR、每批前后跑全量 Rust 与 SSH 冒烟。
+
+### 2026-12-09 · sessions 私有化实现（第 2-3/3 批）
+
+- **第一批**：新增 `SessionRegistry`（私有 DashMap；读接口返回克隆句柄，写接口 `insert_vacant`/`remove_if` 为 crate-private 且 debug 断言 lifecycle 持锁）；manager 发布/移除路径与核心消费者（restore/snapshot/file_watcher/notification/ws_sync/metrics/openapi list/mcp/desktop shutdown）迁移到快照读；字段类型变更，wire/行为不变。
+- **第二批**：其余读取点（agent/mcp/tabs/workspace/openapi/ws/templates/src-tauri/tests）改用 `manager.session()`/`session_exists()`/`session_count()`/`session_ids()`；`SessionManager.sessions` 转为私有，删除公开 map 形状与 `insert_for_test` 的公开入口（仅测试 helper）。验收 grep 只剩 `SessionManager` 内部、auth 的 `SessionStore` 与测试辅助。
+- 验证：Rust 1097、clippy、`ssh_smoke` 7 条、生成物校验通过。
+
+### 2026-12-09 · E1①：useTerminal 外观配置拆分
+
+`useTerminal.attach` 里的 xterm 外观配置（字号/字体/行高/字距/滚动回看/光标/16 色主题与 CSS 变量回退）移进 `terminalAppearance.ts`：`buildTerminalAppearance(text, cssVar)` 与 `buildTerminalTheme` 为纯函数，字体解析 `resolveTerminalFontFamily` 同处导出。`useTerminal` 只保留 `...appearance` 与实例装配。新增 `terminalAppearance.test.ts` 覆盖主题映射/缺失色回退、文本设置透传、配置字体优先与 Linux Tauri 的 monospace 回退。
+
+`useTerminal.ts` 2438 → 2406；前端 313 文件（312 passed、1 skipped）、2909 条通过。
+
+### 2026-12-09 · E1②：OutlinePanel 与 GeneralTab 再各拆一块
+
+- `OutlinePanel.vue`（1555 → 1494）：行的展示映射（kind 图标/徽章 class、筛选高亮分段、结构化/行号 meta）移进 `utils/outlinePresentation.ts` 纯函数；新增 `outlinePresentation.test.ts`。
+- `GeneralTab.vue`（1544 → 1461）：语言包操作（导入/移除、按需加载 registry、installed/orphan 选项、错误与 toast）移进 `useLocalePackSettings`；组件只保留模板解构与启动项/外观等其他设置。新增 `useLocalePackSettings.test.ts` 覆盖过滤、orphan locale、导入成功/失败、registry 懒加载、安装与确认后移除。
+
+前端 315 文件（314 passed、1 skipped）、2920 条通过。
+
+### 2026-12-09 · E1③：useAppCore 与 App.vue 展示派生拆分
+
+- `useAppCore.ts`（1543 → 1488）：可见 tab 列表（detached 过滤、插件直通、工作区匹配、默认工作区保留无归属 tab、按工作区重编号）、tab 通知聚合、通知 pane 标签、单 tab 工作区解析移进 `utils/appTabPresentation.ts`；新增 `appTabPresentation.test.ts`。
+- `App.vue`（1170 → 1153）：预览工具栏的 visible/hidden 分组与本地化标题移进 `utils/previewToolbar.ts`，组件只保留模板解构；`previewToolbar.test.ts` 增加分组与标题用例。
+
+前端 316 文件（315 passed、1 skipped）、2926 条通过。
+
+### 2026-12-09 · E1④：PluginsTab / SettingsPanel / MobileKeyboard 各拆一块
+
+- `PluginsTab.vue`（1386 → 1313）：每插件偏好（工具栏可见性、打开模式、浮动透明度、overlay 可见性）移进 `usePluginPrefs`，含默认 prefs、clamp 与持久化；新增 `usePluginPrefs.test.ts`。
+- `SettingsPanel.vue`（1205 → 1142）：tab 选择/键盘左右切换/overflow 测量/`dinotty:open-settings-keyboard` 事件移进 `useSettingsTabs`；新增 `useSettingsTabs.test.ts`（循环、wrap、事件、overflow）。
+- `MobileKeyboard.vue`（1082 → 1065）：删除按钮的选区/路径/逻辑行删除范围提取为 `utils/shell.textDeletionRange`；新增 `shellTextDeletion.test.ts`。
+
+前端 319 文件（318 passed、1 skipped）、2943 条通过。
+
+### 2026-12-09 · E1⑤：TerminalPane / TabBar / FilePreviewContent / IpynbPreview
+
+- `TerminalPane.vue`（1271 → 1243）：粘贴的剪贴板回退链（Tauri → 浏览器 → host）移进 `utils/clipboardFallback.readClipboardWithFallback`；组件保留 focus/toast 与写入。
+- `TabBar.vue`（1216 → 1218，含导入）：侧向菜单溢出判断移进 `utils/tabBarSideMenu.sideMenuOverflows`（纯几何，右/左停靠与 #tab-bar 容器）。
+- `FilePreviewContent.vue`（1248 → 1224）：CSV/SVG/log/ipynb 与结构化格式判定合并为 `utils/previewFileKind.filePreviewKind`。
+- `IpynbPreview.vue`（1073 → 995）：语言别名、HTML 转义、输出 key、图片/HTML 分类、显示文本与可展开阈值移进 `utils/ipynbOutput`。
+- 新增 4 个测试文件；`tabPlacementCss` 改为断言几何 helper 仍以 `#tab-bar` 为容器。
+
+前端 319 文件（318 passed、1 skipped）、2935 条通过。
+
+### 2026-12-09 · E1 第二季①：useTerminal 焦点与输入装配模块
+
+`useTerminal` 的模块级焦点/输入状态（active pane、可信手势窗口、sticky typing lock、系统 IME 授权、helper textarea 配置）移进 `terminalFocus.ts`；`useTerminal` 继续 re-export 公共符号，调用方不变。新增 `terminalFocus.test.ts`（active pane、textarea 锁、builtin/system/guarded touch 配置、全部 textarea 应用、可信手势窗口）。
+
+`useTerminal.ts` 2406 → 2342。
+
+### 2026-12-09 · E1 第二季②：useTerminal IME 229 状态机
+
+keyCode 229 的 snapshot/diff 状态机（baseline、inputData、fallback timer、owner、tail replacement、flush 规则）移进 `terminalIme229.ts` 的 `TerminalIme229` 类，host 注入 textarea/composition/cursor-mode/空编辑丢弃/emit 回调；`useTerminal` 保留事件接线并懒加载实例（兼容测试里的 `Object.create` 构造）。新增 `terminalIme229.test.ts`（diff 提交、inputData 回退、空编辑丢弃、composition 清理、fallback、clear 与无 textarea）。
+
+`useTerminal.ts` 2342 → 2271。
+
+### 2026-12-09 · E1 第二季③：useTerminal 输出事务
+
+DEC 2026 sync 与 replay 事务（深度计数、8 MiB 上限、watchdog、snapshot 请求/重试、hidden replay 丢弃、尺寸不匹配重发）移进 `terminalTransactions.ts`；host 注入写队列、settle/zero-size 调度、grid 应用、可见性、拟合格子、snapshot 发送与 owner 尺寸。测试改用 `term.tx` API，新增 `terminalTransactions.test.ts`（嵌套 flush、abort、hidden replay、snapshot 重试上限、watchdog、reset）。
+
+`useTerminal.ts` 2271 → 2010。
+
+### 2026-12-09 · E1 第二季④：useTerminal 写队列与视口跟随
+
+xterm 写队列（64 块/4 MiB 上限、每帧 4 块、32 KiB 分片、1s watchdog、视口 pin/unpin）移进 `terminalWritePump.ts`；host 注入 write/atBottom/scroll/frame/markOp。旧测试的 `_enqueueWrite`/`_writePinnedToBottom` 通过兼容 shim 与 `pump` API 适配；新增 `terminalWritePump.test.ts`（顺序、上限、帧让出、pin 自愈、watchdog、reset）。
+
+`useTerminal.ts` 2010 → 1883。
+
+### 2026-12-09 · E1 第二季⑤：useTerminal 尺寸所有权
+
+PTY 尺寸所有权状态机（手势触发安装、claim 去抖/排队、native 尺寸、owner/known grid、Reconnected 解析、peer 跟随）移进 `terminalOwnership.ts`；host 注入发送、settle 调度、事务忙检查、尺寸探针与可见性。测试改走 `term.own` API；队列化 claim 用 `maybeSendQueued` 保持 replay 后行为。
+
+`useTerminal.ts` 1883 → 1685。
+
+### 2026-12-09 · E1 第二季⑥：useTerminal 尺寸与 fit 控制器
+
+本地 fit、owner-grid 采纳、settle 阶梯（rAF + 50/120/250/450/700ms）、0×0 重试、peer-follow 窗口、网格上限与重入序列化移进 `terminalGrid.ts`；host 注入 xterm/fitAddon/wrapper、ownership、transactions、pump、可见性/鼠标模式/发送 resize。组件保留 thin delegates 兼容既有测试。
+
+`useTerminal.ts` 1685 → 1383。
+
+### 2026-12-09 · E1 第二季⑦：useTerminal 输入管线
+
+xterm onData 处理（IME 救援、WKWebView 重放去重、shift-symbol 配对）、mobile modifier 应用、以及“claim 随输入发送”的发送路径移进 `terminalInput.ts`；host 注入 IME 状态/wheel bypass/claim 消费/传输发送。`sendData` 保留原 `void | Promise<void>` 返回语义（键盘发送阈值依赖它）。
+
+`useTerminal.ts` 1383 → 1325。
+
+### 2026-12-09 · E1 第二季⑧：useTerminal 连接 / 键盘 / addons（达标）
+
+- 连接生命周期（transport/WS 选择、消息分发单一入口、重连退避、onData 注册、干净关闭）移进 `terminalConnection.ts`；组件保留 `_dispatchServerMsg` 统一处理 server 消息。
+- attach 的键盘/剪贴板处理（229 归属、原生粘贴透传、Ctrl+Shift+C/V、Windows/虚拟 Meta 复制粘贴、共享快捷键）移进 `terminalKeyboard.ts`。
+- OSC 52 与 Unicode11/WebGL/Search addons 移进 `terminalAddons.ts`；同时清理不再使用的导入。
+
+`useTerminal.ts` 1383 → 972（首次 <1000）；前端 327 文件（326 passed、1 skipped）、2987 条通过。
+
+### 2026-12-09 · E1 第二季⑨：OutlinePanel 样式拆分
+
+把 `OutlinePanel.vue` 的 scoped 样式（738 行）移到同目录 `OutlinePanel.css`，组件用 `<style scoped src>` 引入；保留文件末尾的全局 resizing 样式块。模板/脚本与既有测试不变，生产构建通过。
+
+`OutlinePanel.vue` 1494 → 755（≤800）。
+
+### 2026-12-09 · E1 第二季⑩：useAppCore 预览启动器
+
+内置 files/web 预览的 split/float/native-window 选择、float content 注册、docking 与窗口拖入监听移进 `usePreviewLauncher.ts`；useAppCore 只接线。`useAppCore.ts` 1488 → 1346（后续继续拆 server switching / template dialogs 等）。
+
+### 2026-12-09 · E1 第二季⑪：useAppCore 服务切换 / 键盘宿主 / 模板与关闭回调
+
+- `useServerSwitchHooks.ts`：server 切换 teardown/reconnect 注册与 `waitForSyncOpen`。
+- `useKeyboardHostState.ts`：键盘宿主 refs/computeds、provider 解析、active terminal leaf、term/files/web refs 与 SSH 回调占位。
+- `useTemplateDialogs.ts`、`usePaneCloseActions.ts`、`usePluginActivePane.ts`、`useTerminalSendFocus.ts`、`useAppShellCallbacks.ts`、`utils/tabKey.ts`：模板弹窗、关闭确认、插件活动 pane、发送/焦点/字号、reload/login/settings 回调。
+- 测试迁移：monitor mock 补齐 refs，键盘渲染 contract 改读新模块。
+
+`useAppCore.ts` 1488 → 988（<1000）。
+
+### 2026-12-09 · E1 第二季⑫：GeneralTab
+
+- scoped 样式（357 行）移到 `GeneralTab.css`，`<style scoped src>` 引入。
+- IP 白名单/代理/允许来源与登录方式切换（含验证码订阅者守卫）→ `useGeneralSecuritySettings.ts`。
+- 工作区徽章、预览打开方式、shell 路径 → `useGeneralShellAppearance.ts`。
+
+`GeneralTab.vue` 1461 → 991（<1000）；全量 2987 tests 与生产构建通过。
+
+### 2026-12-09 · E1 第二季⑬：PluginsTab 样式拆分
+
+scoped 样式（557 行）移到 `PluginsTab.css`，组件用 `<style scoped src>` 引入；模板/脚本与测试不变。`PluginsTab.vue` 1313 → 755（≤800）。
+
+### 2026-12-09 · E1 第二季⑭：TerminalPane
+
+- 右键菜单状态/动作（选区感知、链接/文件 hover、粘贴回退、reveal、链接激活）→ `useTerminalContextMenu.ts`。
+- 公共控制面（focus/blur/fit/input/modifiers/paste/search/字号）→ `useTerminalPaneControls.ts`。
+- scoped 样式（111 行）→ `TerminalPane.css`。
+
+`TerminalPane.vue` 1243 → 999（<1000）；全量 2987 tests 与生产构建通过。
+
+### 2026-12-09 · E1 第二季⑯：TabBar
+
+- scoped 样式（349 行）→ `TabBar.css`。
+- tab 重命名编辑状态/生命周期 → `useTabRename.ts`；侧向菜单开关/flip 状态 → `useTabBarMenuState.ts`；右键菜单项构造 → `utils/tabContextItems.ts`。
+- `tabPlacementCss` 测试拆分 CSS 与模板来源。
+
+`TabBar.vue` 1218 → 784（≤800）；全量 2987 tests 与生产构建通过。
+
+### 2026-12-09 · E1 第二季⑮：FilePreviewContent 样式拆分
+
+scoped 样式（624 行）移到 `FilePreviewContent.css`，组件用 `<style scoped src>` 引入。`FilePreviewContent.vue` 1224 → 599（≤800）；全量 2987 tests 与生产构建通过。
+
+### 2026-12-09 · E1 第二季⑰：SettingsPanel 样式拆分
+
+scoped 样式（964 行）移出组件：`SettingsPanel.css`（451 行）+ `SettingsPanel.parts.css`（513 行），主文件 `@import` 引入，二者均 ≤800。组件用 `<style src="./SettingsPanel.css">`（保持全局作用域）。`SettingsPanel.vue` 1142 → 177；全量 2987 tests 与生产构建通过。
+
+### 2026-12-09 · E1 第二季⑲：MobileKeyboard
+
+- 手机上传/剪贴板粘贴逻辑 → `useMobileKeyboardUpload.ts`；scoped 样式（50 行）→ `MobileKeyboard.css`。
+- `MobileKeyboard.vue` 1065 → 964（<1000）；全量 2987 tests 与生产构建通过。
+
+### 2026-12-09 · E1 第二季⑳：FileWorkspacePreview
+
+- tree watch 接线 → `useFileWorkspaceWatch.ts`；前进/后退导航 → `useFileWorkspaceNavigation.ts`；目录上传 → `useFileWorkspaceUpload.ts`；右键书签/侧开 → `useFileWorkspaceContextActions.ts`。
+- `FileWorkspacePreview.vue` 1056 → 998（<1000）；全量 2987 tests 与生产构建通过。
+
+### 2026-12-09 · E1 第二季⑱：App.vue 样式拆分
+
+全局样式块（162 行）移到 `App.css`，组件 `<style src>` 引入。`App.vue` 1153 → 990（<1000；脚本/模板仍为壳层编排，≤800 留待后续 pass）。
+
+### 2026-12-09 · E1 第二季㉑：TerminalPane ≤800
+
+触屏选择子系统（长按选词、拖动选区/手柄、边缘自动滚动、几何缓存、复制）移进 `useTerminalTouchSelection.ts`（665 行）；TerminalPane 仅保留模板与其余接线。
+
+`TerminalPane.vue` 999 → 395（≤800）；全量 2987 tests 与生产构建通过。
+
+### 2026-12-09 · E1 第二季㉒：FileWorkspacePreview ≤800
+
+- shell 接线（持久化、navigator、生命周期监听、拖放守卫、滑动操作、open/retry、路径/焦点）→ `useFileWorkspaceShell.ts`。
+- 展示派生（错误文案、cwd 缩写、内联创建占位、树抽屉可见性、删除确认）→ `useFileWorkspaceDisplay.ts`；活动编辑器状态 → `useFileWorkspaceActiveEditor.ts`。
+- `FileWorkspacePreview.vue` 998 → 798（≤800）；全量 2987 tests 与生产构建通过。
+
+### 2026-12-09 · E1 第二季㉓：GeneralTab ≤800
+
+- 高级安全（IP 白名单、登录方式、锁定策略、允许来源/代理、外部预览）模板 → `AdvancedSecuritySection.vue`。
+- 日志与诊断区块 → `GeneralDiagnosticsSection.vue`。
+- `GeneralTab.vue` 991 → 774（≤800）；全量 2987 tests 与生产构建通过。
+
+### 2026-12-09 · E1 第二季㉔：App.vue ≤800
+
+工作台 TabBar（含 toolbar-item 插槽、插件/预览更多菜单、溢出翻转）拆到 `AppTabBar.vue`；App 传入 `core` 与本地 `notif`/菜单动作，子组件代理 `scrollTabIntoView`/`hasTab`。`App.vue` 990 → 800（≤800）；appPaneClose 测试改为渲染真实 `AppTabBar`，全量 2987 tests 与生产构建通过。
+
+### 2026-12-09 · E1 第二季㉕：useAppCore ≤800
+
+- 标签/分屏拖拽编排 → `useAppTabDrag.ts`；pane 级事件（标题/shell 元数据、链接、文件点击、插入/运行代码）→ `useAppPaneActions.ts`。
+- 服务器切换共享面（`activeServerIdRef`、picker 开关、`closeAllFloatWindows`）→ `serverPicker.ts`，`useAppCore` 原样 re-export 以保持既有 import。
+- `useAppCore.ts` 988 → 759（≤800）；新增两个特征测试文件（26 tests），全量 3013 tests 与生产构建通过。
+
+### 2026-12-09 · E1 第二季㉖：MobileKeyboard ≤800
+
+- 视口/系统键盘检测（swipe 面板高度、visualViewport 订阅、iOS 关闭边沿、旋转基线、根 CSS 变量）→ `useMobileKeyboardViewport.ts`。
+- 候选/历史/光标区间命令（清行、插入、删除逻辑行、文件选择）→ `useMobileKeyboardCommands.ts`。
+- `MobileKeyboard.vue` 964 → 753（≤800）；新增视口状态机与命令特征测试（15 tests），全量 3002 tests 与生产构建通过。
+
+### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
+
+- **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。
+- **H2**：新增 `docs/adr/0003-no-sqlite-yet.md`（Proposed），写明三个触发条件（跨维查询、单文件 >100MB 或启动 >500ms、跨文件事务一致性）、候选方案顺序与后果，并进 ADR 索引。
+- **I3**：新增 `docs/scripts/check-bilingual-docs.mjs`，对比 `docs/zh` 与 `docs/en` 的页面集合，允许在 `translation-pending.txt` 显式登记未翻译页；当前两边集合一致。**未接入 CI**（改 CI 需单独授权）。
+- **D3（文档部分）**：新增 `docs/openapi.yaml`，覆盖 `openapi` 域的 5 个 HTTP 接口，schema 与 Rust 导出的响应类型一致；中英文 API 页都链接到它。机器可读规范的完整验收（与路由 parity 联动）仍待实现。
+
+路线图 Phase 2 的退出条件修订与 sessions 后续项已在 E1 批合入。
+
+### 2026-12-08 · E2 领域模块与 E1 第三刀
+
+E2 的领域拆分完成：`api/tabs.ts`（18 个端点）、`api/workspaces.ts`（7 个）、`api/auth.ts`（登录/令牌 6 个）、`api/plugins.ts`（插件宿主的 exec/进程/存储/工作区/加密/资源读取）。原有 `useTabApi` / `useWorkspaceApi` 保留为一行 re-export，`apiBase` 继续聚合两个模块，现有约 100 个 import 与测试里的 apiBase mock 不用改。
+
+- `client.ts` 仍是唯一 fetch 出口：登录端点需要的“发往 hub、未登录也要带 cookie”的请求收敛成 `hubFetch`，不再在四个函数里各写一遍 `credentials`。
+- 插件模块使用 Rust 导出的响应类型；插件面向 API 比 wire 更窄的地方（`exitCode` 可选 vs `null`、`content` 为 `null`）在 loader 边界显式转换。
+- 验收：`grep 'fetch(' frontend/src` 只剩 `api/client.ts`、CSV 预览的显式例外（带注释）与测试/注释。
+
+E1 第三刀，两个大文件各拆一块，先写特征测试：
+
+- `TabBar.vue`（1276 → 1216）：侧边栏宽度拖拽（指针跟踪、左右停靠镜像、拖拽期间全屏 overlay、结束时通知 fades、重置）移进 `useSidebarResize`；`useSidebarResize.test.ts` 覆盖左右测量、非垂直布局空操作、重复按下、松手后停止跟随、重置与卸载中断。
+- `PluginsTab.vue`（1425 → 1386）：目录安装 / 压缩包更新 / 卸载的 HTTP 与 428 原生权限重试移进 `usePluginInstall`，组件只保留 busy/status/刷新与确认弹窗；`usePluginInstall.test.ts` 覆盖无需审批、428 后批准重试、拒绝不重试、HTTP/网络错误文案、FormData 更新与卸载。
+
+前端全量：311 文件（310 passed、1 skipped）、2899 条通过；vue-tsc、ESLint、Prettier 干净。
+
+### 2026-12-07 · REST 响应类型：settings
+
+`Settings` 及其 35 个嵌套类型改为导出到 TypeScript。处理了几个特殊形状：
+
+- `SensitiveString` 与 `MobileInputMode` 的 serde 都是自定义字符串，用 `ts(as = "String")` 让生成物与 wire 一致；`ThemeColors.ansi`（`[String; 16]`）用 `ts(as = "Vec<String>")`。
+- `#[serde(skip)]` 的 `auth_token`、三个只读的旧版迁移字段用 `ts(skip)`；`client_settings_version` 是 PUT-only，标成可选。
+- 所有 `u64` 字段（上传上限、会话 TTL、锁定秒数、`visited_at` 等）标 `ts(type = "number")`，避免 `bigint`。
+- `skip_serializing_if` 的 `RemoteServer.token`、`ActionKey.auto_enter` 标 `ts(optional)`。
+
+前端 `useSettings.ts` 的 `SettingsData` 改为 `Omit<Settings, …> & { … }`：只覆盖客户端真正更窄或只属于 UI 的部分——`ActionKey` 家族（带 `icon`）、`KeyBinding`（修饰键可选）、`preview_open_modes`、`preview.toolbar_items` 的 id 联合、`theme.custom`、`text.cursor_style`、`auth.login_method`、`plugin_prefs.open_modes`、`notification` 的声音来源联合，以及只在内存里的 `auth_token`。其余（bookmarks、monitor、log、openapi、mcp、ssh、custom_themes）直接来自生成物。
+
+类型的收紧暴露了两处连带修正：默认 settings 字面量补上生成物要求为 `T | null` 的字段（原先靠本地可选字段省略）；`pluginMonitor.isVisible` 的 `userConfig` 接受 `boolean | undefined`（服务端把未设置的键序列化为 `null`/缺省）。
+### 2026-12-07 · 插件接口的错误码
+
+`plugin_err` 原来只按状态码派生 code（`bad_request`、`bad_gateway`…）。现在它要求显式错误码，92 个调用点按“哪一步失败”分类：
+
+- 安装：`install_failed`、`invalid_manifest`、`manifest_missing`、`no_file`、`invalid_repo`、`download_failed`、`github_request_failed`、`invalid_path`、`not_a_directory`、`directory_conflict`
+- 开发链接：`dev_link_failed`
+- 更新/删除：`update_failed`、`delete_failed`
+- 市场注册表：`registry_unreachable`、`registry_read_failed`、`registry_invalid`、`plugin_not_in_registry`、`readme_*`
+- 执行：`no_cli_bin`、`invalid_args`、`invalid_options`、`exec_failed`、`spawn_failed`、`origin_not_allowed`
+- 托管进程：`process_start_failed`、`process_stop_failed`、`process_stop_timeout`、`process_not_found`、`no_processes`、`process_already_exited`、`process_stop_pending`、`process_stop_dropped`、`process_id_unavailable`
+- 加密与存储：`invalid_base64`、`unsupported_algorithm`、`crypto_failed`、`invalid_plugin_id`、`invalid_storage_key`、`key_not_found`、`storage_corrupt`、`storage_encode_failed`
+- 资产与权限：`file_not_found`、`access_denied`
+
+消息与 HTTP 状态不变。`process_start` 因每个调用多出 error code 参数越过 100 行，加了函数级 `allow(clippy::too_many_lines)`。
+### 2026-12-07 · E1 第一刀：抽出终端链接提供器
+
+`useTerminal.ts` 从 2552 行降到 2439 行：URL 与文件路径两个链接提供器（连同 `matchRange` 与回调类型，约 120 行）移到 `composables/terminalLinkProviders.ts`。它们是纯函数，原本就为可测试而单独设计（`readLine` 注入 + xterm buffer range 转换），搬走后 `useTerminal` 直接导入并继续 re-export，现有调用方与测试的 import 路径不变。
+
+验证：`useTerminal.urllink` / `useTerminal.filelink` 13 条通过，全量 vitest 305 文件 2875 条通过，vue-tsc 干净。
+
+### 2026-12-07 · B3：宿主本地路由必须是显式清单
+
+router parity 原来只比较两个宿主的路径集合：**两端都手挂的同一条新路由**会被视为一致而通过。新增 `host_local_routes_are_exactly_the_documented_ones`：把每个宿主源码里仍然出现的 API/WS/MCP 路径与 `HANDLER_OVERRIDES` + `HOST_ONLY` 的并集做等值断言，多一条或少一条都失败。
+
+补上此前漏记的 `/api/info` 覆盖（两端同名 `server_info`，但服务器的是 `main.rs` 里的本地函数、桌面端从 `static_handlers` 导入），另加一条测试钉住这个来源差异。反向验证：在 `main.rs` 手挂一条新路由、或从覆盖表删掉 `/api/info`，新测试都会失败。
+
+### 2026-12-07 · A1：tuple extractor 换成具名上下文
+
+`State<(A, B)>` 全部改为具名上下文，两个宿主只为上下文实现 `FromRef<AppState>`：
+
+| 上下文 | 字段 | 使用处 |
+| --- | --- | --- |
+| `SessionCtx` | manager, settings | workspace 上传/OpenAPI/settings/tabs/ssh 等 18 处 |
+| `WorkspacesCtx` | workspaces, manager | workspace_mgmt、tab 工作区分配 |
+| `WorkspacesSettingsCtx` | workspaces, settings, manager | workspace 删除/更新 |
+| `PluginCtx` | plugins, subscriptions | 事件订阅 |
+| `PluginSettingsCtx` | plugins, settings, subscriptions | 卸载插件的登录方式守卫 |
+| `PluginSessionCtx` | plugins, manager | 托管插件进程 |
+| `TemplateApplyCtx` | plugins, manager, workspaces | 应用模板 |
+| `SyncCtx` | manager, workspaces, settings | `/ws/sync` |
+| `NotificationCtx` | notifier, manager | `/api/notify` |
+| `FileWatchCtx` | manager, watcher | `/ws/watch` |
+
+handler 用模式解构（`State(SessionCtx { manager, settings })`），函数体基本不动。域 builder 的 `FromRef` 约束同步改为上下文；测试里原先的 tuple state 改为上下文构造。`SessionCtx` 另外实现了单字段 `FromRef`，这样以它为 state 的测试 router 仍能提取 `SettingsState`。
+
+验收：`impl FromRef<AppState> for (` 为 0，`State<(` 为 0，clippy 干净；Rust 1235 通过。
+
+### 2026-12-07 · workspace 核心的 `json_err` 改为带错误码
+
+`json_err` 已经返回统一信封，但 code 只是按状态码派生（`bad_request`、`not_found`……），客户端无法区分“路径越界”“不是目录”“已存在”。这一片处理 workspace 域的核心两文件：
+
+- `workspace/handlers.rs` 的 66 处与 `workspace/util.rs` 辅助函数里的 13 处改为新的 `ws_err(status, code, message)`。消息逐字不变，HTTP 状态不变，只增加稳定错误码：`invalid_path`、`path_not_found`、`path_not_absolute`、`path_not_relative`、`outside_workspace`、`sensitive_path`、`not_a_file`、`not_a_directory`、`not_a_file_or_directory`、`is_directory`、`file_too_large`、`content_too_large`、`already_exists`、`pane_not_found`、`cwd_unavailable`、`unsupported_for_ssh`、`search_timeout`、`invalid_kind`、`invalid_name`，以及按操作命名的 IO 失败码（`listing_failed`、`search_failed`、`read_failed`、`write_failed`、`create_failed`、`delete_failed`、`rename_failed`、`move_failed`、`reveal_failed`）。
+- `tests/error_contract.rs` 的 `json_err(` 基线 192 → 113。
+- 三条既有测试补上错误码断言（`invalid_path`、`path_not_found`、`sensitive_path`），并做了反向验证。
+
+剩下 113 处集中在 `workspace/upload.rs`（44）、`plugin/workspace.rs`（32）、`workspace/remote/`（22）、`git` 两文件（15）。
+
+### 2026-12-07 · agent / clipboard / update_check / proxy / openapi 的错误响应改用 AppError
+
+五处剩余 HTTP 错误体改为 `AppError`，HTTP 状态不变：
+
+- `agent.rs` 的两个辅助函数（`error_response`、`error_response_with_headers`）不再手拼；后者改用 `with_header`，`Retry-After` 与信封都保留，同时删掉两份不再需要的 `expect` 豁免。为容纳 `AgentError` 的运行期错误码，`AppError` 的 code 从 `&'static str` 改为 `String`，构造函数与各快捷方法接受 `impl Into<String>`（现有调用点不变）。
+- `api/clipboard.rs` 的 `error_response` 改用 `from_status` 并保留 `no-store`——顺带修掉旧实现用 `format!` 拼 JSON 的转义隐患。
+- `update_check.rs` 的 503 改用 `update_check_unavailable` 错误码并保留 `no-store`。
+- `proxy/mod.rs` 的 401 改用 `AppError::unauthorized`。
+- `openapi.rs` 与 `ws/openapi.rs` 的 11 处改用 `AppError`（`open_api_disabled`、`pane_not_found`、`write_failed`、`invalid_size`、`resize_failed`、`no_active_pane`）。
+
+前端 `useOpenApiTest` 之前直接读 `json.error`，迁移后会显示 `[object Object]`；改用 `errorDetail()` 并加测试。`agent.rs` 与 `lsp/ws.rs` 里剩下的 `"error":` 是 WS/JSON-RPC 协议帧，不属于 HTTP 错误体。
+
+`tests/error_contract.rs` 的 `"error":` 基线 28 → 8。三片错误迁移（本片、plugin/templates/notification、token/lsp）都合并后，dev 上只剩 8 处：协议帧 4、测试里的字面量 4。
+
+### 2026-12-07 · settings 的错误响应改用 AppError
+
+settings 的三组路由（`remote_servers.rs`、`themes.rs`、`locales.rs`）里的 13 处手拼错误体改为 `AppError`：主题/语言包的安装、删除、校验，注册表不可达、过大、非法、schema 不支持，包的校验和与大小，远程服务器地址非法与保存失败等，HTTP 状态不变。错误码按情况区分（`invalid_theme_id`、`theme_checksum_mismatch`、`registry_unreachable`、`pack_url_private_address`、`invalid_remote_server_url` 等）。
+
+`themes.rs` / `locales.rs` 里的 `bad_request` / `bad_gateway` / `server_error` / `refused` 辅助函数改为接收错误码并返回 `AppError` 的响应，调用点保持简洁；`remote_servers.rs` 的两处直接改写。`"error":` 基线 64 → 51。
+
+前端顺带补上遗留的裸读：`apiError.ts` 新增 `errorDetail()`（同时接受 `{"error":"text"}` 与 `{"error":{code,message}}`），`useTabApi` 的 SSH 失败、`useLocalePacks` / `useThemePacks`、`useFileWorkspaceBoot`、`httpError.ts`、`FileViewer.vue` 全部改用它——之前这些位置在服务端迁移后会把错误体读成 `[object Object]` 或丢掉细节。新增测试覆盖两种形状，并做过反向验证。
+
+### 2026-12-07 · tabs 的错误响应改用 AppError
+
+tabs 域的 49 处手拼错误体全部改为 `AppError`：`handlers/tabs.rs`、`panes.rs`、`non_terminal.rs`、`ssh.rs` 里的 `(StatusCode, Json({"error": "..."}))` 换成带稳定错误码的 `AppError::bad_request / not_found / internal / ...`，HTTP 状态不变。`shell_error_response` 也改用 `AppError`，并把 `ShellResolveError` 的 `detail` 作为 `message` 发出（之前只发 code）。`insert_non_terminal_pane` 的错误类型从 `(StatusCode, Json<Value>)` 改为 `AppError`。
+
+错误体从 `{"error":"text"}` 变为 `{"error":{"code","message"}}`；前端 `apiError.ts` 两种都接受。`tests/ssh_smoke.rs` 里读错误原因的辅助函数改为两种形状都读。
+
+`tests/error_contract.rs` 的 `"error":` 基线随之从 149 降到 100（`json_err(` 仍是 192）。
+
+### 2026-12-06 · tabs 的四个动作接口改为类型化响应
+
+`POST /api/tabs`、`POST /api/tabs/:tab_id/pane`、`DELETE /api/tabs/:tab_id/pane/:pane_id`、`POST /api/tabs/plugin` 的响应原本由 `json!` 拼装，前端 `useTabApi.ts` 的四个 interface 是手写镜像。现在响应是导出到 TypeScript 的结构体（`CreateTabResponse`、`SplitPaneResponse`、`ClosePaneResponse`、`CreatePluginTabResponse`），前端从生成物派生。
+
+类型化暴露了三处漂移：`ClosePaneResult` 声称有 `layout` / `active_pane_id`，服务端从不发送（那个 `if (result.layout)` 是死分支）；`CreateTabResult` 声称有 `connection_id` / `workspace_id`，`POST /api/tabs` 同样从不发送；`split_pane` 的 `layout` 是未校验 JSON，调用点改为经 `parsePaneLayout`。
+
+顺带修正一处时序：关闭 pane 成功后，本地立即从布局中移除该叶子，不再等 sync 广播才更新树；广播随后仍会用服务端规范化的布局覆盖。两条 MRU 单测原先 mock 了响应里从不存在的 `layout`，现在走真实路径。SSH 创建接口的响应形状不同（带 `connection_id`，一个还带 `workspace_id`），留在下一片。
+
+**SSH 创建接口（同一天）**：`POST /api/tabs/ssh/quick` 与 `POST /api/tabs/ssh` 的响应改为 `CreateSshQuickTabResponse`（`connection_id` 可空——快速连接没有 profile）与 `CreateSshTabResponse`（另带 `workspace_id`）。前端两个函数改用生成类型，`SshConnectResult` 变成两者的联合；读布局统一经 `parsePaneLayout`。同一天还把 plugin/files/web pane 创建（共用 `insert_non_terminal_pane`）的响应改为 `CreatePaneResponse`，前端 `CreatePaneResult` 从生成物派生。跨 tab 的 `move`（`MovePaneResponse`，`source_layout` 仅在 mode B 出现，`mode` 为 `"a" | "b"`）与 `extract`（`ExtractPaneResponse`，继承的 `cwd` / `connection_id` / `workspace_id` 总是发送、可为 `null`）也一并类型化。
+
+### 2026-12-06 · B1 收尾与 D1 / D4 落地
+
+路由与跨端契约两项收尾。只做搬运和类型收紧，wire 形状不变。
+
+**路由（B1）**：`docs/adr/0001-unified-router.md` 的 Follow-up 里剩下的相同路径全部进了共享 builder，共 27 条。两个组合根的手挂路由从各 44 条降到各 17 条，剩下的按设计留在宿主本地：auth 与 token（两端 handler 不同）、`/api/settings`（PUT 不同）、`/api/info` 与静态资源（各用各的内嵌文件）。
+
+| Builder | 路由 |
+| --- | --- |
+| `ws::router()` | `/ws`、`/ws/sync`、`/ws/watch`、插件工作区 watch |
+| `events::router()` | `/api/notify`、`/api/events/emit` |
+| `workspace_mgmt::router()` | 工作区增删改排序与 `/api/list-dirs` |
+| `history::router()`、`update_check::router()`、`clipboard::router()`、`shells::router()` | 各 1 条 |
+| `settings::router()` | 追加 `/api/remote-servers` 与其 `/probe` |
+| `token::router()` | sessions run/send/read/viewer、`/ws/events`、tokens、MCP，连同 `sessions_token_middleware` |
+
+三个实现上的坑：
+
+- **组合根的状态类型要在起点钉住**：`Router::<AppState>::new()`。`ws::router()` 排在链首时，后面第一个只取 `State<Arc<SessionManager>>` 的 handler 会让 axum 的自反 `FromRef` 把整条链的状态推断成 `Arc<SessionManager>`，报出几十个互不相关的错误。
+- **`token::router()` 接收宿主 state**：`token::router(state.clone())`。axum 0.7 的 `middleware::from_fn` 等价于 `from_fn_with_state((), f)`，中间件状态被钉成 `()`，泛型 builder 里取不到 `SessionsAuthState`。改为经 `FromRef` 派生，两端各加一个 impl，不再手工拼这个结构体；中间件拿到的仍是同样的三个句柄。这是第一个自带分层中间件的 builder，装的是这一组自己的鉴权，不是宿主中间件。
+- **parity 测试**现在也扫描 `/ws` 与 `/mcp/` 路径。另有 5 条 auth / token 路由两端 handler 同名、但分别来自库里的 `auth::handlers` 和桌面端自己的 `handlers.rs`，已补进 `HANDLER_OVERRIDES`，并断言各自的导入来源（只看路由里的表达式，两端读起来一样）。
+
+**跨端契约（D1 / D4）**
+
+| 项 | 结果 |
+| --- | --- |
+| `SyncClientMsg` 及依赖（mark-read 请求、`McOp`、`NavDir`） | 已导出 |
+| `ServerMsg<'a>` | spike 通过：ts-rs 10.1 接受生命周期，借用的 `&str` 映射为 `string`。只加 `cfg_attr` 标注，Rust 类型与输出路径不变 |
+| 前端 `protocol.ts` | 540 行手写降到 182 行，不再有任何手写的消息结构，全部由生成类型派生；导出名不变，调用方不用改导入 |
+| 生成物校验 | 见下 |
+
+ts-rs 10.1 有两个行为要记住，否则生成物会悄悄出错：
+
+- `#[serde(default)]` 只被解析用来消警告，对生成结果没有影响。可省略的字段要显式写 `#[ts(optional = nullable)]`。
+- `u64` 默认生成 `bigint`。线上是 JSON number 的字段要写 `#[ts(type = "number")]`（`MarkReadRequest.v`）。
+
+**生成物校验的两个漏洞**：旧脚本用 `git diff --quiet`，看不到未跟踪的文件，新导出的类型没提交也能过 CI；类型从 Rust 侧删掉后，旧文件不会被重写，成为无人报告的孤儿。现在 `check-generated-types.sh` 把一次全新的生成写到临时目录，再与已提交的目录做 `diff -r`，不改动工作区。`gen-types.sh` 同样先生成到临时目录，成功后才覆盖，编译失败不会清空已提交的文件。
+
+**切换暴露的问题**。生成的类型比手写的严，`vue-tsc` 共报出 17 处：`protocol.ts` 自身 2 处写法问题，消费方 15 处。后者的处理如下：
+
+| 差异 | 处理 |
+| --- | --- |
+| `layout` 由 `any` 变为 `unknown` | 新增 `parsePaneLayout`（`frontend/src/types/pane.ts`），在 sync handler 的入口检查树遍历函数会读的 `type`、`children`、`paneId`。能遍过的原样放行，其余按“布局缺失”的既有路径回退。之前畸形布局会在树遍历里抛错，被 socket 的 catch-all 接住后，这条消息剩余的处理全部丢失：`tab_list` 末尾的清理因此不执行，别的客户端关掉的 tab 留在界面上 |
+| `session_exit` 是单元变体，不带 `pane_id`；终端 socket 上的 `ssh_auth_prompt` 手写联合里没有 | 生成后自动补齐。前端本就不读 `pane_id`（socket 按 pane 建立），无需改动；两个变体各有一条测试固定 wire 形状 |
+| `tab_created.cwd`、`open_file_viewer.title` 总是发送，可为 `null` | 在消费点归一为 `undefined`（tab 模型与 prop 没有 `null`）；测试夹具补上服务端一定会发的字段 |
+| 监控数据 | sync handler 的签名如实改为 `unknown`，断言只留在 `useMonitor`，紧挨着它自己的 `MonitorData` 形状 |
+| `snapshot_request.claim` | 生成物要求必填，终端本来就每次都发 |
+
+`frontend/src/types/pane.ts` 里的 `PaneLayout` 是前端的客户端模型（`kind` 是四个字面量、split 的 `id` 必填、方向已归一化），与线上类型不同，没有替换，仍属于 C2 第 5 步。
+
+**第二批里已有生成类型的那部分**：`attentionReconcile.ts` 的四个 `…Wire` 接口，`useNotification.ts` 的 `NotificationType`、`MarkReadReason` 与 `bell` / `notify` / `mark_read` 消息，`types/workspace.ts` 的 `Workspace`，都改为从生成类型派生。`GET /api/tabs` 的响应原本由 `json!` 手拼、Rust 侧没有类型，现在是导出的 `TabListResponse`：JSON 值不变，只有键顺序不同（`json!` 在没有 `preserve_order` 时按键名排序，结构体与 sync 的 `tab_list` 一致，`tabs` 在前）。`useTabApi.ts` 的 `ListTabsResult` 随之派生。独立窗口与主窗口的 REST 兜底读 tab 列表时，布局同样经 `parsePaneLayout`。
+
+其余 REST 请求与响应体没有动：多数 handler 用 `json!` 手拼，Rust 侧没有类型可导出，要逐个先定类型。
+
+类型生成的决定补了一份 ADR：`docs/adr/0002-generate-typescript-wire-types.md`，状态 Proposed，按 `docs/adr/README.md` 的流程由维护者接受后再登记进索引。
+
+**验证**：本机（macOS，前端用 Node 20）workspace 的 fmt、clippy、全部测试通过（Rust 1205 条），`check-generated-types.sh` 通过；前端 `pnpm build` 通过，`vue-tsc` 0 错误，ESLint 0 错误（warning 623 → 615），vitest 300 个文件、2857 条通过。畸形布局的几条测试在切换前的 handler 下全部失败。Linux 与 Windows 以 CI 为准。
+
+**错误模型（D2）第一批**。`src/error.rs` 定义唯一的错误信封 `{"error":{"code","message","details"?}}`，`AppError` 实现 `IntoResponse`；`workspace::util::json_err` 与 `ViewerError` 改用这个信封（JSON 值从 `{"error":"text"}` 变为带 code 的对象，前端 `apiError.ts` 两种都接受）。`tests/error_contract.rs` 记录仍在手拼错误体的数量（`"error":` 字面量 149、`json_err(` 调用 192），只许下降；新增一处即失败。其余模块按域迁移，完成后删除 `json_err` 与本测试。
 
 ### 2026-12-05 · 处理 Dependabot 的 19 个 PR
 
@@ -627,7 +1235,7 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 
 #### D1 对比出的前端镜像漂移（`frontend/src/types/protocol.ts`）
 
-生成物与手写镜像逐项对比的结果，是前端切换到生成物时的工作清单：
+生成物与手写镜像逐项对比的结果，是前端切换到生成物时的工作清单。下表各项已随 2026-12-06 的切换处理，见“B1 收尾与 D1 / D4 落地”一节；表中的“手写镜像”一列保留作对照。
 
 | 漂移 | 手写镜像 | wire 事实（生成物） | 性质 |
 | --- | --- | --- | --- |
@@ -641,13 +1249,14 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 ### 待办
 
 1. F4 已完成（v0.4 复核）：`src/`、`src-tauri/src`、`cli/src` 的生产代码整文件 `unwrap`/`expect` 豁免均为 0，仅剩 4 处限定在 `cfg(test)` 的豁免。复核方法见“CI 回归修复”一节；此前的“26 → 1 → 0”是单行 grep 的少算，曾两次被误报为完成。
-2. B1 迁移顺序已走完（tabs / workspace / settings / templates / sessions / plugins / proxy）。仍有约 24 条相同路径未纳入 builder（workspace_mgmt、history / notify / events、sessions extended、ws 等）；auth / token / info / static 按设计保留 host-local。
+2. B1 已完成（2026-12-06）：ADR 0001 Follow-up 里的相同路径全部进了共享 builder，两个组合根只剩 auth / token / `/api/settings` / `/api/info` 与静态资源，按设计保留 host-local。此后新增路由一律进对应域的 builder，两端各 `merge` 一次；parity 测试会拦住只挂一端或又手挂的写法。
 3. C2 剩余：第 6 步清理（删除 `ensure_leaf_kind`、前端的归一化兜底）和第 5 步后半（消息里的 `layout` 字段强类型、前端改用生成类型）。各步骤状态与切换约束见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
-4. D1 剩余：终端 WS 下行 `ServerMsg<'a>` 含生命周期，需先 spike 再决定导出范围；前端 `protocol.ts` 按上表切换到生成物，并用 `vue-tsc` 验证收窄后的类型。
+4. D1 / D4 已完成（2026-12-06）：两个 socket 的上、下行消息都由生成物定义，`ServerMsg<'a>` 的 spike 通过；前端 `protocol.ts` 以及第二批里已有生成类型的镜像（attention、notification、workspace、tabs 列表）都已切换并通过 `vue-tsc`。仍待处理的：其余 REST 请求与响应体（多数是 `json!` 手拼的响应，要先在 Rust 侧定类型）、设置、模板（见[类型生成设计](./type-generation-design.md) 5.2），以及 `frontend/src/types/pane.ts` 的客户端模型（并入 C2 第 5 步后半）。
 5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
 6. 发 PATCH 版本：`dev` 上在 v0.32.4 之后累积了 SSH 冒烟测试、RSA 密钥登录的修复（v0.32.4 里就存在）、`known_hosts` 的三处修复、前端 62 条漏洞的清除、Tauri 2.13 与一批依赖升级，以及“终端 socket 的重复循环”和“前端的错误进了服务端日志”两节的改动。Tauri 升级之后，桌面应用在发版前要手动跑一遍。
 7. vitest 2 → 新的大版本，之后才能升 @vitejs/plugin-vue 6（见“处理 Dependabot 的 19 个 PR”一节）。
 8. portable-pty 0.9：先弄清 Windows 上 shell 退出为什么不再被检测到，再升级。
+9. **sessions 私有化 / 真封装（独立设计，不在 C1 内做）**：`sessions` 是聚合根（`src/` 约 103 处、`src-tauri/` 17 处引用），与 `active_pane_id`、spawn 预留、`unowned_since` 回收、每会话锁的协调必须在同一临界区。C1 只拆出了三个侧关注点；若要给会话表建立可强制执行的不变量（例如只能经注册表插入/移除，绕开 lifecycle 的路径归零），需要把 map 私有化并迁移约 120 处读取点，属独立设计，需单独评估与分批 PR。仅包一层 `Deref` 无收益：`DashMap` 的插入/删除仍然可达。
 
 ### 2026-12-04 · CI 回归修复
 

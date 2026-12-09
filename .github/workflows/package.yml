@@ -122,6 +122,13 @@ jobs:
           echo "workspace_version=${workspace_version}" >> "${GITHUB_OUTPUT}"
           echo "Packaging Dinotty ${workspace_version}"
 
+      # A release must not ship a frontend whose bindings no longer match the
+      # Rust types it was built from.
+      - name: Check generated TypeScript types
+        if: steps.meta.outputs.should_build == 'true'
+        shell: bash
+        run: bash scripts/check-generated-types.sh
+
       # src-tauri/windows/installer.nsi is a full copy of Tauri's installer template,
       # and the macros it includes ship inside the CLI. A copy taken from another CLI
       # version fails inside makensis minutes into the Windows build, with an error
@@ -573,7 +580,7 @@ jobs:
           path: release-assets
 
       - name: Publish release assets
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60  # v3.0.5
         with:
           tag_name: ${{ needs.prepare.outputs.release_tag }}
           name: Dinotty ${{ needs.prepare.outputs.release_tag }}

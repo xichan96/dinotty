@@ -2,8 +2,10 @@ use std::sync::Arc;
 
 use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 
+use crate::context::SessionCtx;
+use crate::error::AppError;
+use crate::session::WireLayout;
 use crate::session::{SessionManager, SshSessionParams, SyncMsg};
-use crate::settings::SettingsState;
 use crate::ssh;
 
 // ─── POST /api/tabs/ssh/quick ────────────────────────────────────
@@ -18,16 +20,14 @@ pub async fn create_ssh_quick_tab(
     let params = req.to_params();
 
     // 创建 SSH 会话
-    let (session, _shell_type) = match ssh::create_ssh_session(&manager, &pane_id, params, None)
-        .await
-    {
-        Ok(x) => x,
-        Err(e) => {
-            tracing::error!("Failed to create SSH session: {}", e);
-            return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e })))
-                .into_response();
-        }
-    };
+    let (session, _shell_type) =
+        match ssh::create_ssh_session(&manager, &pane_id, params, None).await {
+            Ok(x) => x,
+            Err(e) => {
+                tracing::error!("Failed to create SSH session: {}", e);
+                return AppError::internal("ssh_tab_failed", e).into_response();
+            }
+        };
 
     // 创建初始布局
     let layout = serde_json::json!({
@@ -50,37 +50,38 @@ pub async fn create_ssh_quick_tab(
         }),
         pane_id.clone(),
     ) {
-        return (
+        return AppError::new(
             StatusCode::GONE,
-            Json(serde_json::json!({ "error": "SSH session exited before tab publication" })),
+            "session_died_early",
+            "SSH session exited before tab publication",
         )
-            .into_response();
+        .into_response();
     }
 
     // 广播
     manager.broadcast_sync(&SyncMsg::TabCreated {
         tab_id: tab_id.clone(),
         pane_id: pane_id.clone(),
-        layout: Some(layout.clone()),
+        layout: Some(WireLayout::from_value(layout.clone())),
         cwd: None,
         connection_id: req.profile_id.clone(),
         workspace_id: None,
     });
     manager.recheck_publish_or_correct(&pane_id, &session);
 
-    Json(serde_json::json!({
-        "tab_id": tab_id,
-        "pane_id": pane_id,
-        "layout": layout,
-        "connection_id": req.profile_id,
-    }))
+    Json(super::types::CreateSshQuickTabResponse {
+        tab_id,
+        pane_id,
+        layout,
+        connection_id: req.profile_id,
+    })
     .into_response()
 }
 
 // ─── POST /api/tabs/ssh ──────────────────────────────────────────
 
 pub async fn create_ssh_tab(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Json(req): Json<ssh::SshProfileConnectRequest>,
 ) -> impl IntoResponse {
     let tab_id = uuid::Uuid::new_v4().to_string();
@@ -102,10 +103,7 @@ pub async fn create_ssh_tab(
                 initial_cwd: req.initial_cwd.clone(),
             },
             None => {
-                return (
-                    StatusCode::NOT_FOUND,
-                    Json(serde_json::json!({ "error": "profile not found" })),
-                )
+                return AppError::not_found("profile_not_found", "profile not found")
                     .into_response();
             }
         }
@@ -114,16 +112,14 @@ pub async fn create_ssh_tab(
     let tab_title = format!("{}@{}", params.username, params.host);
 
     // 创建 SSH 会话
-    let (session, _shell_type) = match ssh::create_ssh_session(&manager, &pane_id, params, None)
-        .await
-    {
-        Ok(x) => x,
-        Err(e) => {
-            tracing::error!("Failed to create SSH session: {}", e);
-            return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e })))
-                .into_response();
-        }
-    };
+    let (session, _shell_type) =
+        match ssh::create_ssh_session(&manager, &pane_id, params, None).await {
+            Ok(x) => x,
+            Err(e) => {
+                tracing::error!("Failed to create SSH session: {}", e);
+                return AppError::internal("ssh_tab_failed", e).into_response();
+            }
+        };
 
     // 创建初始布局
     let layout = serde_json::json!({
@@ -146,30 +142,31 @@ pub async fn create_ssh_tab(
         }),
         pane_id.clone(),
     ) {
-        return (
+        return AppError::new(
             StatusCode::GONE,
-            Json(serde_json::json!({ "error": "SSH session exited before tab publication" })),
+            "session_died_early",
+            "SSH session exited before tab publication",
         )
-            .into_response();
+        .into_response();
     }
 
     // 广播
     manager.broadcast_sync(&SyncMsg::TabCreated {
         tab_id: tab_id.clone(),
         pane_id: pane_id.clone(),
-        layout: Some(layout.clone()),
+        layout: Some(WireLayout::from_value(layout.clone())),
         cwd: None,
         connection_id: Some(req.profile_id.clone()),
         workspace_id: req.workspace_id.clone(),
     });
     manager.recheck_publish_or_correct(&pane_id, &session);
 
-    Json(serde_json::json!({
-        "tab_id": tab_id,
-        "pane_id": pane_id,
-        "layout": layout,
-        "connection_id": req.profile_id,
-        "workspace_id": req.workspace_id,
-    }))
+    Json(super::types::CreateSshTabResponse {
+        tab_id,
+        pane_id,
+        layout,
+        connection_id: req.profile_id,
+        workspace_id: req.workspace_id,
+    })
     .into_response()
 }

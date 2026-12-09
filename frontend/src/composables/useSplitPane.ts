@@ -13,6 +13,7 @@ import {
   removeLeaf,
   genSplitId,
   ensureSplitRoot,
+  parsePaneLayout,
 } from '../types/pane'
 import type TerminalPane from '../components/terminal/TerminalPane.vue'
 import type { SyncClientMsg } from '../types/protocol'
@@ -100,7 +101,9 @@ export function useSplitPane(opts: {
     try {
       const result = await apiSplitPane(tab.paneId, tab.activePaneId, direction, forceLocal, cwd)
       // Update local layout with server response
-      tab.layout = ensureSplitRoot(result.layout)
+      const serverLayout = parsePaneLayout(result.layout)
+      if (!serverLayout) throw new Error('split pane returned an invalid layout')
+      tab.layout = ensureSplitRoot(serverLayout)
       tab.paneMru = reconcilePaneMru(
         touchPaneMru(tab.paneMru, result.new_pane_id),
         getAllLeaves(tab.layout).map((leaf) => leaf.paneId),
@@ -148,10 +151,10 @@ export function useSplitPane(opts: {
         return false
       }
 
-      // Update local layout from server response
-      if (result.layout) {
-        tab.layout = ensureSplitRoot(result.layout)
-      }
+      // The response carries no layout, so drop the leaf locally: focus and
+      // MRU below read the tree. The server's `layout_updated` broadcast
+      // replaces this layout with its normalized one a moment later.
+      removeLeaf(tab.layout, paneId)
       const removed = removePaneFromMru(tab.paneMru, paneId)
       tab.paneMru = reconcilePaneMru(
         removed.paneMru,
@@ -209,7 +212,9 @@ export function useSplitPane(opts: {
       } else {
         result = await apiCreateWebPane(tab.paneId, payload.url ?? '', target, apiDirection)
       }
-      tab.layout = ensureSplitRoot(result.layout)
+      const createdLayout = parsePaneLayout(result.layout)
+      if (!createdLayout) throw new Error(`create ${kind} pane returned an invalid layout`)
+      tab.layout = ensureSplitRoot(createdLayout)
       tab.paneMru = reconcilePaneMru(
         touchPaneMru(tab.paneMru, result.new_pane_id),
         getAllLeaves(tab.layout).map((leaf) => leaf.paneId),
@@ -224,6 +229,13 @@ export function useSplitPane(opts: {
       console.error(`Failed to create ${kind} pane:`, e)
       return false
     }
+  }
+
+  /** A layout from a REST response, or an error the caller's catch reports. */
+  function requirePaneLayout(value: unknown, what: string): PaneLayout {
+    const layout = parsePaneLayout(value)
+    if (!layout) throw new Error(`${what} returned an invalid layout`)
+    return layout
   }
 
   /** Move whole source tab as subtree into dst tab (Mode A). */
@@ -241,10 +253,9 @@ export function useSplitPane(opts: {
       })
       // Update destination tab local layout
       const dst = tabs.value.find((t) => t.type === 'terminal' && t.paneId === dstTabId) as
-        | TerminalTab
-        | undefined
+        TerminalTab | undefined
       if (dst) {
-        dst.layout = ensureSplitRoot(result.layout)
+        dst.layout = ensureSplitRoot(requirePaneLayout(result.layout, 'move tab to pane'))
         // Reconcile paneMru so the newly-merged leaves are tracked and the
         // active pane is marked most-recent. Without this, focus shortcuts
         // (focusNext/Prev/Neighbor) would skip the merged panes until the
@@ -284,18 +295,16 @@ export function useSplitPane(opts: {
       })
       // Update source tab local layout
       const src = tabs.value.find((t) => t.type === 'terminal' && t.paneId === srcTabId) as
-        | TerminalTab
-        | undefined
-      if (src && result.source_layout) {
-        src.layout = ensureSplitRoot(result.source_layout)
+        TerminalTab | undefined
+      if (src && result.source_layout !== undefined) {
+        src.layout = ensureSplitRoot(requirePaneLayout(result.source_layout, 'move pane'))
         src.paneMru = removePaneFromMru(src.paneMru, paneId).paneMru
       }
       // Update destination tab local layout
       const dst = tabs.value.find((t) => t.type === 'terminal' && t.paneId === dstTabId) as
-        | TerminalTab
-        | undefined
+        TerminalTab | undefined
       if (dst) {
-        dst.layout = ensureSplitRoot(result.layout)
+        dst.layout = ensureSplitRoot(requirePaneLayout(result.layout, 'move pane'))
         dst.paneMru = reconcilePaneMru(
           touchPaneMru(dst.paneMru, result.active_pane_id),
           getAllLeaves(dst.layout).map((leaf) => leaf.paneId),
@@ -333,21 +342,19 @@ export function useSplitPane(opts: {
     // non-terminal pane and the REST response wins the race against the
     // TabCreated broadcast (which would otherwise restore the layout).
     const srcBefore = tabs.value.find((t) => t.type === 'terminal' && t.paneId === srcTabId) as
-      | TerminalTab
-      | undefined
+      TerminalTab | undefined
     const sourceLeaf = srcBefore ? findLeaf(srcBefore.layout, paneId) : null
 
     try {
       const result = await apiExtractPane(srcTabId, paneId)
       // Update source tab local layout
       const src = tabs.value.find((t) => t.type === 'terminal' && t.paneId === srcTabId) as
-        | TerminalTab
-        | undefined
+        TerminalTab | undefined
       let inheritedCwd: string | undefined
       let inheritedConnectionId: string | undefined
       let inheritedWorkspaceId: string | undefined
       if (src) {
-        src.layout = ensureSplitRoot(result.source_layout)
+        src.layout = ensureSplitRoot(requirePaneLayout(result.source_layout, 'extract pane'))
         src.paneMru = removePaneFromMru(src.paneMru, paneId).paneMru
         // The window keeps showing the source tab, so its active pane must not
         // point at the leaf that just left it.

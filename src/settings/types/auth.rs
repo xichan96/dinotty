@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct AuthConfig {
     #[serde(default)]
@@ -9,18 +11,22 @@ pub struct AuthConfig {
     #[serde(default = "default_lockout_strategy")]
     pub lockout_strategy: String,
     #[serde(default = "default_session_ttl_days")]
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub session_ttl_days: u64,
     #[serde(default = "default_lockout_max_failures")]
     pub lockout_max_failures: u32,
     #[serde(default = "default_lockout_secs")]
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub lockout_secs: u64,
     #[serde(default = "default_global_lockout_max_failures")]
     pub global_lockout_max_failures: u32,
     #[serde(default = "default_global_lockout_secs")]
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub global_lockout_secs: u64,
     #[serde(default = "default_login_method")]
     pub login_method: String,
     #[serde(default = "default_verification_code_ttl_seconds")]
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub verification_code_ttl_seconds: u64,
     #[serde(default = "default_verification_code_rate_limit_per_minute")]
     pub verification_code_rate_limit_per_minute: u32,
@@ -81,6 +87,8 @@ pub(crate) fn default_verification_code_rate_limit_per_minute() -> u32 {
     5
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct PreviewConfig {
     #[serde(default = "default_preview_allow_external")]
@@ -93,6 +101,8 @@ pub(crate) fn default_preview_allow_external() -> bool {
     true
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct PreviewToolbarItem {
     pub id: String,
@@ -160,6 +170,8 @@ mod tests {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct PluginPrefsConfig {
     #[serde(default)]

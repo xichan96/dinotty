@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use super::PluginManagerState;
+use crate::error::AppError;
+
+use crate::context::PluginCtx;
 
 /// In-memory registry of plugin-to-event subscriptions. The frontend calls
 /// `POST /api/plugins/:id/events/subscribe` whenever a plugin's `ctx.events.subscribe`
@@ -97,13 +99,10 @@ pub async fn subscribe(
     Json(body): Json<SubscribeBody>,
 ) -> impl IntoResponse {
     if body.event_name.trim().is_empty() {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({"error": "event_name required"})),
-        );
+        return AppError::bad_request("event_name_required", "event_name required").into_response();
     }
     registry.subscribe(&plugin_id, &body.event_name);
-    (StatusCode::OK, Json(serde_json::json!({"ok": true})))
+    (StatusCode::OK, Json(crate::api::types::OkResponse { ok: true })).into_response()
 }
 
 pub async fn unsubscribe(
@@ -112,11 +111,11 @@ pub async fn unsubscribe(
     Json(body): Json<SubscribeBody>,
 ) -> impl IntoResponse {
     registry.unsubscribe(&plugin_id, &body.event_name);
-    (StatusCode::OK, Json(serde_json::json!({"ok": true})))
+    (StatusCode::OK, Json(crate::api::types::OkResponse { ok: true }))
 }
 
 pub async fn has_subscriber(
-    State((plugins, registry)): State<(PluginManagerState, SubscriptionRegistry)>,
+    State(PluginCtx { plugins, subscriptions: registry }): State<PluginCtx>,
     Query(query): Query<HasSubscriberQuery>,
 ) -> impl IntoResponse {
     // Runtime subscriptions (plugin activated and called ctx.events.subscribe)

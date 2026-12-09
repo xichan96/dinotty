@@ -1,13 +1,41 @@
 import type { Component } from 'vue'
 import { reactive, ref, computed, watch, onMounted, onUnmounted, h } from 'vue'
-import { authFetch, apiUrl, wsUrl, getApiBase } from './apiBase'
+import { getApiBase } from './apiBase'
+import {
+  pluginAssetUrl,
+  pluginCryptoHash,
+  pluginCryptoHmac,
+  pluginEntryText,
+  pluginExec,
+  pluginFetchAsset,
+  fetchInstalledPlugins,
+  pluginManifest,
+  pluginProcessList,
+  pluginProcessStart,
+  pluginProcessStop,
+  pluginProcessStopAll,
+  pluginProcessStopScope,
+  pluginSpawnUrl,
+  pluginStorageDelete,
+  pluginStorageGet,
+  pluginStorageList,
+  pluginStorageSet,
+  pluginWorkspaceDelete,
+  pluginWorkspaceMkdir,
+  pluginWorkspaceMove,
+  pluginWorkspaceReadDir,
+  pluginWorkspaceReadFile,
+  pluginWorkspaceRename,
+  pluginWorkspaceStat,
+  pluginWorkspaceWatchUrl,
+  pluginWorkspaceWriteFile,
+} from '../api/plugins'
 import { usePluginMonitorStore } from '../stores/pluginMonitor'
 import { usePluginOverlaysStore } from '../stores/pluginOverlays'
 import type { MonitorSeries } from '../stores/pluginMonitor'
 import { subscribe as eventSubscribe, emit as eventEmit } from './useEventBridge'
 import type { SyncEvent } from '../types/protocol'
 import { useI18n, type Locale } from './useI18n'
-import { describeHttpError } from '../utils/httpError'
 import { KEYBOARD_API_VERSION } from '../keyboard/createKeyboardContext'
 import { useKeyboardProviders } from './useKeyboardProviders'
 import type { KeyboardContribution, OverlayContribution } from '../../../plugin-api/index'
@@ -341,31 +369,17 @@ function removePluginCSS(id: string) {
 
 // ─── Plugin Context Factory (module scope) ───────────────────────────────────
 
-function buildAssetUrl(pluginId: string, relativePath: string): string {
-  const clean = relativePath.replace(/^\.\//, '')
-  const segments = clean.split('/').map(encodeURIComponent)
-  return apiUrl(`/api/plugins/${pluginId}/${segments.join('/')}`)
-}
-
 function createPluginContext(pluginId: string): PluginContext {
   const { locale } = useI18n()
   const exec: PluginContext['exec'] = {
     async run(args, options) {
-      const res = await authFetch(apiUrl(`/api/plugins/${pluginId}/exec`), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ args, ...options }),
-      })
-      if (!res.ok) throw new Error(await describeHttpError(res, 'Plugin command failed'))
-      return res.json()
+      return pluginExec<{ code: number; stdout: string; stderr: string }>(pluginId, args, options)
     },
     async spawn(args, options) {
-      const query = new URLSearchParams({ args: JSON.stringify(args) })
-      if (options) query.set('options', JSON.stringify(options))
       // `wsUrl()` needs the Tauri origin cached, so prime it first; the browser
       // resolves immediately (see the contract on `wsUrl` in `apiBase.ts`).
       await getApiBase()
-      const ws = new WebSocket(wsUrl(`/api/plugins/${pluginId}/spawn?${query.toString()}`))
+      const ws = new WebSocket(pluginSpawnUrl(pluginId, args, options))
       let stdoutCtrl: ReadableStreamDefaultController<string>
       let stderrCtrl: ReadableStreamDefaultController<string>
 
@@ -410,105 +424,65 @@ function createPluginContext(pluginId: string): PluginContext {
 
   const process: PluginContext['process'] = {
     async start(args, options) {
-      const res = await authFetch(apiUrl(`/api/plugins/${pluginId}/process/start`), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ args, ...options }),
-      })
-      if (!res.ok) throw new Error(await describeHttpError(res, 'Unable to start plugin process'))
-      const data = await res.json()
+      const data = await pluginProcessStart(pluginId, args, options)
       return {
-        info: data,
-        stop: async () => {
-          const stopRes = await authFetch(apiUrl(`/api/plugins/${pluginId}/process/${data.pid}`), {
-            method: 'DELETE',
-          })
-          if (!stopRes.ok) {
-            throw new Error(await describeHttpError(stopRes, 'Unable to stop plugin process'))
-          }
-        },
+        // Generated responses serialize `exit_code: null`; the plugin-facing
+        // type keeps the optional form it has always exposed.
+        info: data as unknown as ProcessInfo,
+        stop: () => pluginProcessStop(pluginId, data.pid),
       }
     },
     async list() {
-      const res = await authFetch(apiUrl(`/api/plugins/${pluginId}/process`))
-      return res.json()
+      return (await pluginProcessList(pluginId)) as unknown as ProcessInfo[]
     },
     async stop(pid) {
-      const res = await authFetch(apiUrl(`/api/plugins/${pluginId}/process/${pid}`), {
-        method: 'DELETE',
-      })
-      if (!res.ok) throw new Error(await describeHttpError(res, 'Unable to stop plugin process'))
+      return pluginProcessStop(pluginId, pid)
     },
     async stopAll() {
-      const res = await authFetch(apiUrl(`/api/plugins/${pluginId}/process`), {
-        method: 'DELETE',
-      })
-      if (!res.ok) throw new Error(await describeHttpError(res, 'Unable to stop plugin processes'))
+      return pluginProcessStopAll(pluginId)
     },
   }
 
   const storage: PluginContext['storage'] = {
     async get(key) {
-      const res = await authFetch(
-        apiUrl(`/api/plugins/${pluginId}/storage/${encodeURIComponent(key)}`)
-      )
-      if (res.status === 404) return undefined
-      return (await res.json()).value
+      return pluginStorageGet(pluginId, key)
     },
     async set(key, value) {
-      await authFetch(apiUrl(`/api/plugins/${pluginId}/storage/${encodeURIComponent(key)}`), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ value }),
-      })
+      return pluginStorageSet(pluginId, key, value)
     },
     async delete(key) {
-      await authFetch(apiUrl(`/api/plugins/${pluginId}/storage/${encodeURIComponent(key)}`), {
-        method: 'DELETE',
-      })
+      return pluginStorageDelete(pluginId, key)
     },
     async list() {
-      const res = await authFetch(apiUrl(`/api/plugins/${pluginId}/storage`))
-      return (await res.json()).keys
+      return pluginStorageList(pluginId)
     },
   }
 
   const workspace: PluginContext['workspace'] = {
     async readDir(path) {
-      const res = await authFetch(
-        apiUrl(`/api/plugins/${pluginId}/workspace/readDir?path=${encodeURIComponent(path)}`)
-      )
-      if (!res.ok) throw new Error(await describeHttpError(res, 'workspace.readDir failed'))
-      return res.json()
+      return pluginWorkspaceReadDir(pluginId, path)
     },
     async readFile(path) {
-      const res = await authFetch(
-        apiUrl(`/api/plugins/${pluginId}/workspace/readFile?path=${encodeURIComponent(path)}`)
-      )
-      if (!res.ok) throw new Error(await describeHttpError(res, 'workspace.readFile failed'))
-      return res.json()
+      return (await pluginWorkspaceReadFile(pluginId, path)) as unknown as {
+        kind: string
+        content: string | null
+        truncated: boolean
+        language: string | null
+      }
     },
     async writeFile(path, content) {
-      const res = await authFetch(apiUrl(`/api/plugins/${pluginId}/workspace/file`), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path, content }),
-      })
-      if (!res.ok) throw new Error(await describeHttpError(res, 'workspace.writeFile failed'))
+      return pluginWorkspaceWriteFile(pluginId, path, content)
     },
     async stat(path) {
-      const res = await authFetch(
-        apiUrl(`/api/plugins/${pluginId}/workspace/stat?path=${encodeURIComponent(path)}`)
-      )
-      if (!res.ok) throw new Error(await describeHttpError(res, 'workspace.stat failed'))
-      return res.json()
+      return (await pluginWorkspaceStat(pluginId, path)) as {
+        size: number
+        is_dir: boolean
+        modified: number | null
+      }
     },
     async watch(path, cb) {
-      const query = new URLSearchParams({ path })
       await getApiBase()
-      const ws = new WebSocket(
-        wsUrl(`/ws/plugins/${pluginId}/workspace/watch?${query.toString()}`)
-      )
+      const ws = new WebSocket(pluginWorkspaceWatchUrl(pluginId, path))
       let sockets = pluginWatchSockets.get(pluginId)
       if (!sockets) {
         sockets = new Set()
@@ -535,35 +509,16 @@ function createPluginContext(pluginId: string): PluginContext {
       }
     },
     async mkdir(path) {
-      const res = await authFetch(apiUrl(`/api/plugins/${pluginId}/workspace/mkdir`), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path }),
-      })
-      if (!res.ok) throw new Error(await describeHttpError(res, 'workspace.mkdir failed'))
+      return pluginWorkspaceMkdir(pluginId, path)
     },
     async delete(path) {
-      const res = await authFetch(
-        apiUrl(`/api/plugins/${pluginId}/workspace/delete?path=${encodeURIComponent(path)}`),
-        { method: 'DELETE' }
-      )
-      if (!res.ok) throw new Error(await describeHttpError(res, 'workspace.delete failed'))
+      return pluginWorkspaceDelete(pluginId, path)
     },
     async rename(path, newName) {
-      const res = await authFetch(apiUrl(`/api/plugins/${pluginId}/workspace/rename`), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path, new_name: newName }),
-      })
-      if (!res.ok) throw new Error(await describeHttpError(res, 'workspace.rename failed'))
+      return pluginWorkspaceRename(pluginId, path, newName)
     },
     async move(src, dest) {
-      const res = await authFetch(apiUrl(`/api/plugins/${pluginId}/workspace/move`), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ src, dest }),
-      })
-      if (!res.ok) throw new Error(await describeHttpError(res, 'workspace.move failed'))
+      return pluginWorkspaceMove(pluginId, src, dest)
     },
   }
 
@@ -580,26 +535,16 @@ function createPluginContext(pluginId: string): PluginContext {
 
   const crypto: PluginContext['crypto'] = {
     async hash(algorithm, data) {
-      const dataB64 = bytesToBase64(toBytes(data))
-      const res = await authFetch(apiUrl(`/api/plugins/${pluginId}/crypto/hash`), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ algorithm, data: dataB64 }),
-      })
-      if (!res.ok) throw new Error(`crypto.hash(${algorithm}) failed: ${res.status}`)
-      const { bytes } = await res.json()
+      const bytes = await pluginCryptoHash(pluginId, algorithm, bytesToBase64(toBytes(data)))
       return base64ToBytes(bytes)
     },
     async hmac(algorithm, key, data) {
-      const keyB64 = bytesToBase64(toBytes(key))
-      const dataB64 = bytesToBase64(toBytes(data))
-      const res = await authFetch(apiUrl(`/api/plugins/${pluginId}/crypto/hmac`), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ algorithm, key: keyB64, data: dataB64 }),
-      })
-      if (!res.ok) throw new Error(`crypto.hmac(${algorithm}) failed: ${res.status}`)
-      const { bytes } = await res.json()
+      const bytes = await pluginCryptoHmac(
+        pluginId,
+        algorithm,
+        bytesToBase64(toBytes(key)),
+        bytesToBase64(toBytes(data))
+      )
       return base64ToBytes(bytes)
     },
     toHex(bytes) {
@@ -669,10 +614,10 @@ function createPluginContext(pluginId: string): PluginContext {
         eventEmit(name, data, { plugin_id: pluginId, ...opts }),
     },
     assetUrl(relativePath: string): string {
-      return buildAssetUrl(pluginId, relativePath)
+      return pluginAssetUrl(pluginId, relativePath)
     },
     async fetchAsset(relativePath: string, init?: RequestInit): Promise<Response> {
-      return authFetch(buildAssetUrl(pluginId, relativePath), init)
+      return pluginFetchAsset(pluginId, relativePath, init)
     },
   }
 
@@ -683,9 +628,7 @@ function createPluginContext(pluginId: string): PluginContext {
 
 async function loadPlugin(id: string): Promise<LoadedPlugin> {
   // 1. Fetch manifest
-  const manifestRes = await authFetch(apiUrl(`/api/plugins/${id}/plugin.json`))
-  if (!manifestRes.ok) throw new Error(`Plugin ${id}: manifest not found (${manifestRes.status})`)
-  const manifest: PluginManifest = await manifestRes.json()
+  const manifest = (await pluginManifest(id)) as PluginManifest
 
   // Keyboard contract: the manifest declares the KeyboardContext.version the
   // plugin requires; the host only loads contributions it can serve.
@@ -697,10 +640,7 @@ async function loadPlugin(id: string): Promise<LoadedPlugin> {
 
   // 2. Fetch main.js via authFetch (includes auth token) then import from blob URL
   const entry = manifest.entry || './main.js'
-  const jsUrl = apiUrl(`/api/plugins/${id}/${entry.replace('./', '')}`)
-  const jsRes = await authFetch(jsUrl)
-  if (!jsRes.ok) throw new Error(`Plugin ${id}: failed to fetch ${entry} (${jsRes.status})`)
-  const jsContent = await jsRes.text()
+  const jsContent = await pluginEntryText(id, entry)
   const blob = new Blob([jsContent], { type: 'application/javascript' })
   const blobUrl = URL.createObjectURL(blob)
   let mod: PluginModule
@@ -708,7 +648,7 @@ async function loadPlugin(id: string): Promise<LoadedPlugin> {
     mod = await dynamicImport(blobUrl)
   } catch (e: any) {
     URL.revokeObjectURL(blobUrl)
-    throw Object.assign(new Error(`Plugin ${id}: failed to load ${jsUrl}: ${e.message}`), {
+    throw Object.assign(new Error(`Plugin ${id}: failed to load ${entry}: ${e.message}`), {
       cause: e,
     })
   } finally {
@@ -719,12 +659,10 @@ async function loadPlugin(id: string): Promise<LoadedPlugin> {
     throw new Error(`Plugin ${id}: main.js must export activate(context)`)
   }
 
-  // 3. Load optional CSS (fetch via authFetch then inject as style element)
+  // 3. Load optional CSS (fetched through the API layer, then injected)
   if (manifest.styles) {
-    const cssUrl = apiUrl(`/api/plugins/${id}/${manifest.styles.replace('./', '')}`)
-    const cssRes = await authFetch(cssUrl)
-    if (cssRes.ok) {
-      const cssText = await cssRes.text()
+    try {
+      const cssText = await pluginEntryText(id, manifest.styles)
       const globalSelectorRe = /(?:^|,)\s*(html|body|:root|\*)\s*[{,]/gm
       const offenders = new Set<string>()
       let m: RegExpExecArray | null
@@ -741,8 +679,8 @@ async function loadPlugin(id: string): Promise<LoadedPlugin> {
       styleEl.textContent = cssText
       styleEl.dataset.pluginId = id
       document.head.appendChild(styleEl)
-    } else {
-      console.error(`[plugin] loadPlugin(${id}): CSS fetch failed, status=${cssRes.status}`)
+    } catch (e) {
+      console.error(`[plugin] loadPlugin(${id}): CSS fetch failed:`, e)
     }
   }
 
@@ -816,12 +754,7 @@ async function unloadPlugin(id: string, options: { stopUiProcesses?: boolean } =
   if (!plugin) return
 
   if (options.stopUiProcesses) {
-    const res = await authFetch(apiUrl(`/api/plugins/${id}/process?scope=ui`), {
-      method: 'DELETE',
-    })
-    if (!res.ok) {
-      throw new Error(await describeHttpError(res, 'Unable to stop plugin UI processes'))
-    }
+    await pluginProcessStopScope(id, 'ui')
   }
 
   // Unregister monitor series first so sampling stops touching plugin state
@@ -910,19 +843,21 @@ export function usePluginLoader() {
   async function loadAll() {
     try {
       await getApiBase()
-      const res = await authFetch(apiUrl('/api/plugins'))
-      if (!res.ok) {
-        console.warn('[plugin] GET /api/plugins returned', res.status)
+      let fetched: unknown
+      try {
+        fetched = await fetchInstalledPlugins()
+      } catch (e) {
+        console.warn('[plugin] GET /api/plugins failed:', e)
         return
       }
-      const list: Array<{
+      const installed = fetched as Array<{
         manifest: PluginManifest
         isDevLink?: boolean
         state?: string
         error?: string
-      }> = await res.json()
+      }>
 
-      for (const item of list) {
+      for (const item of installed) {
         const id = item.manifest.id
         const existing = loadedPlugins.get(id)
         if (item.state && item.state !== 'active') {

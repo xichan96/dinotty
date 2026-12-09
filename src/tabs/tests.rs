@@ -1,4 +1,8 @@
-use super::types::{validate_create_tab_request, CreateTabRequest};
+use super::types::{
+    validate_create_tab_request, ClosePaneResponse, CreatePaneResponse, CreateSshQuickTabResponse,
+    CreateSshTabResponse, CreateTabRequest, CreateTabResponse, ExtractPaneResponse, MoveMode,
+    MovePaneResponse, TabListResponse,
+};
 
 fn request(argv: Vec<&str>) -> CreateTabRequest {
     CreateTabRequest {
@@ -21,6 +25,112 @@ fn create_tab_argv_requires_non_empty_program() {
 fn create_tab_argv_rejects_nul_bytes() {
     assert!(validate_create_tab_request(&request(vec!["claude\0", "--resume"])).is_err());
     assert!(validate_create_tab_request(&request(vec!["claude", "--resume\0"])).is_err());
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/tabs
+// ---------------------------------------------------------------------------
+
+#[test]
+fn move_and_extract_responses_keep_their_wire_shape() {
+    // Mode A removes the source tab; it carries no source layout at all.
+    let whole_tab = MovePaneResponse {
+        source_layout: None,
+        layout: serde_json::json!({ "type": "leaf" }),
+        active_pane_id: "p".into(),
+        mode: MoveMode::A,
+    };
+    assert_eq!(
+        serde_json::to_string(&whole_tab).unwrap(),
+        r#"{"layout":{"type":"leaf"},"active_pane_id":"p","mode":"a"}"#
+    );
+
+    let one_pane = MovePaneResponse {
+        source_layout: Some(serde_json::json!({ "type": "leaf" })),
+        layout: serde_json::json!({ "type": "leaf" }),
+        active_pane_id: "p".into(),
+        mode: MoveMode::B,
+    };
+    assert_eq!(
+        serde_json::to_string(&one_pane).unwrap(),
+        r#"{"source_layout":{"type":"leaf"},"layout":{"type":"leaf"},"active_pane_id":"p","mode":"b"}"#
+    );
+
+    // The inherited metadata is always sent; `null` means "none".
+    let extracted = ExtractPaneResponse {
+        new_tab_id: "t".into(),
+        pane_id: "p".into(),
+        source_layout: serde_json::json!({ "type": "leaf" }),
+        cwd: None,
+        connection_id: None,
+        workspace_id: None,
+    };
+    assert_eq!(
+        serde_json::to_string(&extracted).unwrap(),
+        r#"{"new_tab_id":"t","pane_id":"p","source_layout":{"type":"leaf"},"cwd":null,"connection_id":null,"workspace_id":null}"#
+    );
+}
+
+#[test]
+fn non_terminal_pane_response_keeps_its_wire_shape() {
+    let created = CreatePaneResponse {
+        new_pane_id: "p".into(),
+        layout: serde_json::json!({ "type": "leaf" }),
+    };
+    assert_eq!(
+        serde_json::to_string(&created).unwrap(),
+        r#"{"new_pane_id":"p","layout":{"type":"leaf"}}"#
+    );
+}
+
+#[test]
+fn ssh_tab_responses_keep_their_wire_shape() {
+    let quick = CreateSshQuickTabResponse {
+        tab_id: "t".into(),
+        pane_id: "p".into(),
+        layout: serde_json::json!({ "type": "leaf" }),
+        connection_id: None,
+    };
+    assert_eq!(
+        serde_json::to_string(&quick).unwrap(),
+        r#"{"tab_id":"t","pane_id":"p","layout":{"type":"leaf"},"connection_id":null}"#
+    );
+
+    let profile = CreateSshTabResponse {
+        tab_id: "t".into(),
+        pane_id: "p".into(),
+        layout: serde_json::json!({ "type": "leaf" }),
+        connection_id: "ssh-profile-1".into(),
+        workspace_id: None,
+    };
+    assert_eq!(
+        serde_json::to_string(&profile).unwrap(),
+        r#"{"tab_id":"t","pane_id":"p","layout":{"type":"leaf"},"connection_id":"ssh-profile-1","workspace_id":null}"#
+    );
+}
+
+#[test]
+fn tab_action_responses_keep_their_wire_shape() {
+    let close = ClosePaneResponse { ok: true, tab_closed: false };
+    assert_eq!(serde_json::to_string(&close).unwrap(), r#"{"ok":true,"tab_closed":false}"#);
+
+    // `cwd` is always sent; `null` until the shell reports a directory.
+    let created = CreateTabResponse {
+        tab_id: "t".into(),
+        pane_id: "p".into(),
+        layout: serde_json::json!({ "type": "leaf" }),
+        cwd: None,
+    };
+    assert_eq!(
+        serde_json::to_string(&created).unwrap(),
+        r#"{"tab_id":"t","pane_id":"p","layout":{"type":"leaf"},"cwd":null}"#
+    );
+}
+
+#[test]
+fn tab_list_response_keeps_the_shape_the_endpoint_always_sent() {
+    let response = TabListResponse { tabs: Vec::new(), active_pane_id: None };
+    assert_eq!(serde_json::to_string(&response).unwrap(), r#"{"tabs":[],"active_pane_id":null}"#);
 }
 
 // ---------------------------------------------------------------------------
@@ -167,7 +277,7 @@ mod tab_workspace_route {
             Arc::new(tokio::sync::RwLock::new(vec![workspace("ws-a")]));
         Router::new()
             .route("/api/tabs/:tab_id/workspace", put(crate::tabs::set_tab_workspace))
-            .with_state((workspaces, manager))
+            .with_state(crate::context::WorkspacesCtx { workspaces, manager })
     }
 
     async fn put_workspace(
@@ -227,7 +337,8 @@ mod tab_workspace_route {
         let manager = Arc::new(SessionManager::new());
         let (status, body) = put_workspace(manager, "missing", r#"{"workspace_id":"ws-a"}"#).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
-        assert_eq!(body["error"], "tab not found");
+        assert_eq!(body["error"]["code"], "tab_not_found");
+        assert_eq!(body["error"]["message"], "tab not found");
     }
 
     #[tokio::test]

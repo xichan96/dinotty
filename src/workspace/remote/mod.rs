@@ -16,9 +16,9 @@ use super::util::sort_dir_entries;
 use crate::session::Session;
 use crate::workspace::upload::upload_cap_label_bytes;
 use crate::workspace::{
-    detect_language, json_err, media_kind, office_kind, skip_text_preview, truncate_utf8_prefix,
-    DirEntry, ListResponse, MetaResponse, PanePathQuery, ResolveResponse, WorkspaceListQuery,
-    MAX_DOWNLOAD, MAX_TEXT_PREVIEW,
+    detect_language, media_kind, office_kind, skip_text_preview, truncate_utf8_prefix, ws_err,
+    DirEntry, ListResponse, MetaResponse, OkRelResponse, PanePathQuery, RelResponse,
+    ResolveResponse, WorkspaceListQuery, MAX_DOWNLOAD, MAX_TEXT_PREVIEW,
 };
 use exec::{list_via_ssh_exec, read_via_ssh_exec};
 use path::{normalize_remote_join, resolve_remote_rel, resolve_remote_terminal_path};
@@ -38,7 +38,7 @@ pub async fn remote_list(session: Arc<Session>, q: WorkspaceListQuery) -> Respon
     let target = if q.free {
         let path = q.path.trim();
         if path.is_empty() || !path.starts_with('/') {
-            return json_err(StatusCode::BAD_REQUEST, "path must be absolute");
+            return ws_err(StatusCode::BAD_REQUEST, "path_not_absolute", "path must be absolute");
         }
         path.to_string()
     } else {
@@ -138,10 +138,10 @@ pub async fn remote_meta(session: Arc<Session>, q: PanePathQuery) -> Response {
         }
     };
     if !is_file {
-        return json_err(StatusCode::BAD_REQUEST, "not a file");
+        return ws_err(StatusCode::BAD_REQUEST, "not_a_file", "not a file");
     }
     if file_size > MAX_DOWNLOAD {
-        return json_err(StatusCode::BAD_REQUEST, "file too large");
+        return ws_err(StatusCode::BAD_REQUEST, "file_too_large", "file too large");
     }
     if let Some((kind, mime)) = media_kind(Path::new(&target)) {
         return Json(MetaResponse::media(kind, mime)).into_response();
@@ -188,6 +188,7 @@ pub async fn remote_meta(session: Arc<Session>, q: PanePathQuery) -> Response {
         truncated,
         mime: None,
         message: truncated.then_some("truncated".into()),
+        uri: None,
     })
     .into_response()
 }
@@ -222,11 +223,11 @@ pub async fn remote_raw(session: Arc<Session>, q: PanePathQuery) -> Response {
     match sftp.metadata(&target).await {
         Ok(m) => {
             if !m.file_type().is_file() {
-                return json_err(StatusCode::BAD_REQUEST, "not a file");
+                return ws_err(StatusCode::BAD_REQUEST, "not_a_file", "not a file");
             }
             let size = m.size.unwrap_or(0);
             if size > MAX_DOWNLOAD {
-                return json_err(StatusCode::BAD_REQUEST, "file too large");
+                return ws_err(StatusCode::BAD_REQUEST, "file_too_large", "file too large");
             }
         }
         Err(e) => {
@@ -283,7 +284,7 @@ pub async fn remote_raw(session: Arc<Session>, q: PanePathQuery) -> Response {
 
 pub async fn remote_put_file(session: Arc<Session>, q: PanePathQuery, content: String) -> Response {
     if content.len() as u64 > MAX_DOWNLOAD {
-        return json_err(StatusCode::BAD_REQUEST, "content too large");
+        return ws_err(StatusCode::BAD_REQUEST, "content_too_large", "content too large");
     }
     let sftp = match sftp(&session).await {
         Ok(s) => s,
@@ -295,7 +296,7 @@ pub async fn remote_put_file(session: Arc<Session>, q: PanePathQuery, content: S
         .parent()
         .map_or_else(|| "/".to_string(), |p| p.to_string_lossy().into_owned());
     if sftp.canonicalize(&parent).await.is_err() {
-        return json_err(StatusCode::NOT_FOUND, "parent directory not found");
+        return ws_err(StatusCode::NOT_FOUND, "path_not_found", "parent directory not found");
     }
     match sftp.create(&target).await {
         Ok(mut file) => {
@@ -309,7 +310,7 @@ pub async fn remote_put_file(session: Arc<Session>, q: PanePathQuery, content: S
         }
         Err(e) => return sftp_err(e),
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 // ── create entry ──────────────────────────────────────────────────────────
@@ -333,7 +334,7 @@ pub async fn remote_create_entry(
     let dest = format!("{}/{}", parent_canon.trim_end_matches('/'), name);
     // Check if already exists
     match sftp.try_exists(&dest).await {
-        Ok(true) => return json_err(StatusCode::CONFLICT, "already exists"),
+        Ok(true) => return ws_err(StatusCode::CONFLICT, "already_exists", "already exists"),
         Ok(false) => {}
         Err(e) => return sftp_err(e),
     }
@@ -354,7 +355,7 @@ pub async fn remote_create_entry(
         }
     }
     let rel = dest.trim_start_matches('/');
-    Json(serde_json::json!({ "rel": rel })).into_response()
+    Json(RelResponse { rel: rel.to_string() }).into_response()
 }
 
 // ── delete ────────────────────────────────────────────────────────────────
@@ -371,7 +372,7 @@ pub async fn remote_delete(session: Arc<Session>, q: PanePathQuery) -> Response 
     };
     // Prevent deleting root
     if target.trim_end_matches('/') == "/" {
-        return json_err(StatusCode::BAD_REQUEST, "cannot delete root");
+        return ws_err(StatusCode::BAD_REQUEST, "cannot_delete_root", "cannot delete root");
     }
     let meta = match sftp.metadata(&target).await {
         Ok(m) => m,
@@ -386,9 +387,13 @@ pub async fn remote_delete(session: Arc<Session>, q: PanePathQuery) -> Response 
             return sftp_err(e);
         }
     } else {
-        return json_err(StatusCode::BAD_REQUEST, "not a file or directory");
+        return ws_err(
+            StatusCode::BAD_REQUEST,
+            "not_a_file_or_directory",
+            "not a file or directory",
+        );
     }
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }
 
 // ── rename ────────────────────────────────────────────────────────────────
@@ -409,7 +414,7 @@ pub async fn remote_rename(session: Arc<Session>, q: PanePathQuery, new_name: St
     let dest = format!("{}/{}", parent.trim_end_matches('/'), new_name);
     // Check if destination exists
     match sftp.try_exists(&dest).await {
-        Ok(true) => return json_err(StatusCode::CONFLICT, "already exists"),
+        Ok(true) => return ws_err(StatusCode::CONFLICT, "already_exists", "already exists"),
         Ok(false) => {}
         Err(e) => return sftp_err(e),
     }
@@ -417,7 +422,7 @@ pub async fn remote_rename(session: Arc<Session>, q: PanePathQuery, new_name: St
         return sftp_err(e);
     }
     let rel = dest.trim_start_matches('/');
-    Json(serde_json::json!({ "ok": true, "rel": rel })).into_response()
+    Json(OkRelResponse { ok: true, rel: rel.to_string() }).into_response()
 }
 
 // ── move ──────────────────────────────────────────────────────────────────
@@ -442,7 +447,9 @@ pub async fn remote_move(session: Arc<Session>, q: PanePathQuery, dest_dir: Stri
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let dest = format!("{}/{}", dest_canon.trim_end_matches('/'), file_name);
     match sftp.try_exists(&dest).await {
-        Ok(true) => return json_err(StatusCode::CONFLICT, "already exists in destination"),
+        Ok(true) => {
+            return ws_err(StatusCode::CONFLICT, "already_exists", "already exists in destination")
+        }
         Ok(false) => {}
         Err(e) => return sftp_err(e),
     }
@@ -450,7 +457,7 @@ pub async fn remote_move(session: Arc<Session>, q: PanePathQuery, dest_dir: Stri
         return sftp_err(e);
     }
     let rel = dest.trim_start_matches('/');
-    Json(serde_json::json!({ "ok": true, "rel": rel })).into_response()
+    Json(OkRelResponse { ok: true, rel: rel.to_string() }).into_response()
 }
 
 // ── resolve ───────────────────────────────────────────────────────────────
@@ -459,7 +466,7 @@ pub async fn remote_resolve(session: Arc<Session>, path: String) -> Response {
     // Match the local resolver's security posture: `..` is rejected instead of
     // being silently collapsed by normalize_remote_join.
     if path.split('/').any(|p| p == "..") {
-        return json_err(StatusCode::BAD_REQUEST, "invalid path");
+        return ws_err(StatusCode::BAD_REQUEST, "invalid_path", "invalid path");
     }
     let sftp = match sftp(&session).await {
         Ok(s) => s,
@@ -528,7 +535,7 @@ pub async fn remote_upload(
         if field_name == "path" {
             let text = match field.text().await {
                 Ok(t) => t,
-                Err(e) => return json_err(StatusCode::BAD_REQUEST, &e.to_string()),
+                Err(e) => return ws_err(StatusCode::BAD_REQUEST, "io_failed", e.to_string()),
             };
             if !text.is_empty() && text != "." {
                 pending_rel_path = Some(text);
@@ -541,7 +548,7 @@ pub async fn remote_upload(
         let rel = pending_rel_path.take().unwrap_or_else(|| filename.clone());
         let rel_path = Path::new(&rel);
         if rel_path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
-            return json_err(StatusCode::BAD_REQUEST, "path must not contain ..");
+            return ws_err(StatusCode::BAD_REQUEST, "invalid_path", "path must not contain ..");
         }
         // Ensure parent directories exist on remote
         let file_dest_dir =
@@ -567,9 +574,10 @@ pub async fn remote_upload(
             match stream.chunk().await {
                 Ok(Some(chunk)) => {
                     if cap_bytes > 0 && data.len() as u64 + chunk.len() as u64 > cap_bytes {
-                        return json_err(
+                        return ws_err(
                             StatusCode::PAYLOAD_TOO_LARGE,
-                            &format!(
+                            "file_too_large",
+                            format!(
                                 "file '{base}' exceeds upload size limit of {}",
                                 upload_cap_label_bytes(cap_bytes)
                             ),

@@ -10,8 +10,9 @@ pub use validation::{
 use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
-    Json,
 };
+
+use crate::error::AppError;
 
 pub fn copy_plugin_dir(src: &std::path::Path, dst: &std::path::Path) -> Result<(), String> {
     std::fs::create_dir_all(dst).map_err(|e| e.to_string())?;
@@ -55,22 +56,24 @@ fn is_development_cache(path: &std::path::Path, name: &std::ffi::OsStr) -> bool 
         && (path.join("CACHEDIR.TAG").is_file() || path.join(".rustc_info.json").is_file())
 }
 
-pub fn plugin_err(status: StatusCode, msg: &str) -> Response {
-    (status, Json(serde_json::json!({ "error": msg }))).into_response()
+/// A plugin refusal with a stable code. The codes say which step failed
+/// (install, registry, exec, managed process, crypto, storage), not just the
+/// HTTP status.
+pub fn plugin_err(status: StatusCode, code: &'static str, msg: &str) -> Response {
+    AppError::new(status, code, msg).into_response()
 }
 
 pub fn native_approval_response(error: &str) -> Option<Response> {
     let permissions = error.strip_prefix("native permissions require approval: ")?;
     let permissions: Vec<_> = permissions.split(", ").collect();
     Some(
-        (
+        AppError::new(
             StatusCode::PRECONDITION_REQUIRED,
-            Json(serde_json::json!({
-                "error": "native permissions require approval",
-                "permissions": permissions,
-            })),
+            "native_permissions_required",
+            "native permissions require approval",
         )
-            .into_response(),
+        .with_details(serde_json::json!({ "permissions": permissions }))
+        .into_response(),
     )
 }
 
@@ -111,7 +114,30 @@ pub fn version_gt(a: &str, b: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::copy_plugin_dir;
+    use super::{copy_plugin_dir, native_approval_response, plugin_err};
+
+    #[tokio::test]
+    async fn a_permission_ask_keeps_its_list_under_the_envelope() {
+        let response =
+            native_approval_response("native permissions require approval: exec, spawn").unwrap();
+        assert_eq!(response.status(), axum::http::StatusCode::PRECONDITION_REQUIRED);
+        let body =
+            axum::body::to_bytes(response.into_body(), usize::MAX).await.expect("body bytes");
+        let body: serde_json::Value = serde_json::from_slice(&body).expect("json body");
+        assert_eq!(body["error"]["code"], "native_permissions_required");
+        assert_eq!(body["error"]["message"], "native permissions require approval");
+        assert_eq!(body["error"]["details"]["permissions"], serde_json::json!(["exec", "spawn"]));
+    }
+
+    #[tokio::test]
+    async fn a_plugin_refusal_uses_the_shared_envelope() {
+        let response =
+            plugin_err(axum::http::StatusCode::BAD_GATEWAY, "download_failed", "download failed");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.expect("body");
+        let body: serde_json::Value = serde_json::from_slice(&body).expect("json body");
+        assert_eq!(body["error"]["code"], "download_failed");
+        assert_eq!(body["error"]["message"], "download failed");
+    }
 
     #[test]
     fn plugin_copy_keeps_runtime_files_and_skips_development_caches() {

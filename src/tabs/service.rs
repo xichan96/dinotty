@@ -8,6 +8,7 @@ use crate::session::{self, SessionManager, SyncMsg};
 use crate::settings::SettingsState;
 
 use super::types::{validate_create_tab_request, CreateTabRequest, SplitPaneRequest};
+use crate::session::WireLayout;
 
 pub struct CreateTabOutcome {
     pub tab_id: String,
@@ -102,7 +103,7 @@ pub async fn create_tab(
         manager.broadcast_sync(&SyncMsg::TabCreated {
             tab_id: tab_id.clone(),
             pane_id: pane_id.clone(),
-            layout: Some(layout.clone()),
+            layout: Some(WireLayout::from_value(layout.clone())),
             cwd: cwd_str.clone(),
             connection_id: None,
             workspace_id: None,
@@ -164,10 +165,10 @@ pub async fn split_pane(
     let new_pane_id = uuid::Uuid::new_v4().to_string();
 
     // Check if source pane is an SSH session
-    let ssh_params = manager.sessions.get(&req.pane_id).and_then(|s| s.ssh_params.clone());
+    let ssh_params = manager.session(&req.pane_id).and_then(|s| s.ssh_params.clone());
 
     // Create session for new pane (SSH or local PTY)
-    let source_cwd = manager.sessions.get(&req.pane_id).and_then(|session| session.host_cwd());
+    let source_cwd = manager.session(&req.pane_id).and_then(|session| session.host_cwd());
 
     let shell_preference = {
         let s = settings.read().await;
@@ -220,25 +221,25 @@ pub async fn split_pane(
     };
 
     // Update layout tree
-    let is_ssh = manager.sessions.get(&new_pane_id).is_some_and(|s| s.is_ssh());
-    let new_layout =
-        if let Some(session) = is_ssh.then(|| manager.sessions.get(&new_pane_id)).flatten() {
-            let title = format!(
-                "{}@{}",
-                session.ssh_params.as_ref().map_or("ssh", |p| p.username.as_str()),
-                session.ssh_params.as_ref().map_or("", |p| p.host.as_str()),
-            );
-            session::insert_pane_into_layout_with_info(
-                &layout,
-                &req.pane_id,
-                &req.direction,
-                &new_pane_id,
-                &title,
-                "ssh",
-            )
-        } else {
-            session::insert_pane_into_layout(&layout, &req.pane_id, &req.direction, &new_pane_id)
-        };
+    let is_ssh = manager.session(&new_pane_id).is_some_and(|s| s.is_ssh());
+    let new_layout = if let Some(session) = is_ssh.then(|| manager.session(&new_pane_id)).flatten()
+    {
+        let title = format!(
+            "{}@{}",
+            session.ssh_params.as_ref().map_or("ssh", |p| p.username.as_str()),
+            session.ssh_params.as_ref().map_or("", |p| p.host.as_str()),
+        );
+        session::insert_pane_into_layout_with_info(
+            &layout,
+            &req.pane_id,
+            &req.direction,
+            &new_pane_id,
+            &title,
+            "ssh",
+        )
+    } else {
+        session::insert_pane_into_layout(&layout, &req.pane_id, &req.direction, &new_pane_id)
+    };
     let Some(new_layout) = new_layout else {
         // Clean up PTY if layout update fails
         manager.kill_and_remove(&new_pane_id);
@@ -258,7 +259,7 @@ pub async fn split_pane(
     // Broadcast to all sync clients
     manager.broadcast_sync(&SyncMsg::LayoutUpdated {
         pane_id: tab_id.to_string(),
-        layout: new_layout.clone(),
+        layout: WireLayout::from_value(new_layout.clone()),
         active_pane_id,
     });
     manager.recheck_publish_or_correct(&new_pane_id, &session);

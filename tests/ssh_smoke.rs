@@ -282,7 +282,13 @@ impl Server {
         let status = response.status();
         let body: Value = response.json().await?;
         if !status.is_success() {
-            let reason = body["error"].as_str().unwrap_or("without a reason").to_string();
+            // The error body is `{"error":{"code","message"}}`; older
+            // builds answered with a bare string.
+            let reason = body["error"]
+                .as_str()
+                .or_else(|| body["error"]["message"].as_str())
+                .unwrap_or("without a reason")
+                .to_string();
             return Ok(Err((status, reason)));
         }
         Ok(Ok(Session::from_response(&body)?))

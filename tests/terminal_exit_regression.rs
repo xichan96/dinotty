@@ -372,7 +372,9 @@ async fn shell_exit_notifies_ws_and_removes_tab() -> TestResult {
     // wait below exhausts its 15s deadline. See frontend/src/types/protocol.ts
     // SnapshotRequestMsg.
     ws.send(Message::Text(
-        serde_json::json!({ "type": "snapshot_request", "cols": 80, "rows": 24 }).to_string(),
+        serde_json::json!({ "type": "snapshot_request", "cols": 80, "rows": 24 })
+            .to_string()
+            .into(),
     ))
     .await?;
 
@@ -399,8 +401,10 @@ async fn shell_exit_notifies_ws_and_removes_tab() -> TestResult {
     #[cfg(windows)]
     assert!(!listed_cwd.starts_with(r"\\?\"));
 
-    ws.send(Message::Text(serde_json::json!({ "type": "input", "data": "exit\r" }).to_string()))
-        .await?;
+    ws.send(Message::Text(
+        serde_json::json!({ "type": "input", "data": "exit\r" }).to_string().into(),
+    ))
+    .await?;
 
     wait_for_session_exit(&mut ws).await?;
     wait_until_tab_removed(&client, &base, &tab_id).await?;

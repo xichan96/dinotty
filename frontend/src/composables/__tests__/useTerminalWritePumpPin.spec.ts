@@ -19,7 +19,8 @@ function createMinimalXterm(options: { viewportY?: number; baseY?: number } = {}
 
 function primePump(inst: TerminalInstance, xterm: any, pinned: boolean) {
   ;(inst as any).xterm = xterm
-  ;(inst as any)._writePinnedToBottom = pinned
+  if (pinned) (inst as any).pump.pin()
+  else (inst as any).pump.unpin()
 }
 
 describe('write pump viewport self-heal (issue #268)', () => {
@@ -32,7 +33,7 @@ describe('write pump viewport self-heal (issue #268)', () => {
     ;(inst as any)._enqueueWrite('hello world\n')
 
     expect(xterm.scrollToBottom).toHaveBeenCalled()
-    expect((inst as any)._writePinnedToBottom).toBe(true)
+    expect((inst as any).pump.pinnedToBottom).toBe(true)
   })
 
   it('stays unpinned while the viewport is above the bottom (scrollback reading)', () => {
@@ -42,7 +43,7 @@ describe('write pump viewport self-heal (issue #268)', () => {
     ;(inst as any)._enqueueWrite('hello world\n')
 
     expect(xterm.scrollToBottom).not.toHaveBeenCalled()
-    expect((inst as any)._writePinnedToBottom).toBe(false)
+    expect((inst as any).pump.pinnedToBottom).toBe(false)
   })
 })
 
@@ -117,9 +118,10 @@ describe('heavy-output stream + wheel interleaving (issue #268 simulation)', () 
     const host: WheelHost = {
       getXterm: () => xterm,
       isMouseModeEnabled: () => false,
-      getWritePinnedToBottom: () => (inst as any)._writePinnedToBottom,
+      getWritePinnedToBottom: () => (inst as any).pump.pinnedToBottom,
       setWritePinnedToBottom: (v: boolean) => {
-        ;(inst as any)._writePinnedToBottom = v
+        if (v) (inst as any).pump.pin()
+        else (inst as any).pump.unpin()
       },
     }
     const wheel = createTerminalWheel(host)
@@ -152,7 +154,7 @@ describe('heavy-output stream + wheel interleaving (issue #268 simulation)', () 
     // The whole burst landed; the viewport must still be following the tail.
     expect(ctx.active.baseY).toBe(25 * LINES_PER_CHUNK)
     expect(ctx.active.viewportY).toBe(ctx.active.baseY)
-    expect((inst as any)._writePinnedToBottom).toBe(true)
+    expect((inst as any).pump.pinnedToBottom).toBe(true)
     wheel.cleanup()
   })
 
@@ -175,7 +177,7 @@ describe('heavy-output stream + wheel interleaving (issue #268 simulation)', () 
     ctx.active.viewportY = ctx.active.baseY - 20
     ctx.fireWheel(-5)
     ctx.fireWheel(-5)
-    expect((inst as any)._writePinnedToBottom).toBe(false)
+    expect((inst as any).pump.pinnedToBottom).toBe(false)
 
     // More output streams in; the viewport must NOT be dragged down while
     // the user is reading.
@@ -184,7 +186,7 @@ describe('heavy-output stream + wheel interleaving (issue #268 simulation)', () 
     flushRaf()
     expect(ctx.scrollToBottom).not.toHaveBeenCalled()
     expect(ctx.active.viewportY).toBe(followedBase - 20)
-    expect((inst as any)._writePinnedToBottom).toBe(false)
+    expect((inst as any).pump.pinnedToBottom).toBe(false)
 
     // User drags the custom scrollbar back to the bottom (scrollToLine
     // path - no wheel event, previously the permanent-detach trap).
@@ -194,7 +196,7 @@ describe('heavy-output stream + wheel interleaving (issue #268 simulation)', () 
     flushRaf()
 
     expect(ctx.scrollToBottom).toHaveBeenCalled()
-    expect((inst as any)._writePinnedToBottom).toBe(true)
+    expect((inst as any).pump.pinnedToBottom).toBe(true)
     expect(ctx.active.viewportY).toBe(ctx.active.baseY)
     wheel.cleanup()
   })

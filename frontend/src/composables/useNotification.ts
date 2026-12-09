@@ -18,6 +18,7 @@ import {
   type PresentationOutput,
 } from './useNotificationPresentation'
 import { getClientId, onNotification, sendMarkRead } from './useSyncWebSocket'
+import type { MarkReadReason, Severity, SyncClientMsg, SyncMsg } from '../types/generated'
 
 // ── Sound (moved to useNotificationAudio) ──────────────
 export type { SoundConfig } from './useNotificationAudio'
@@ -28,7 +29,10 @@ export {
 } from './useNotificationAudio'
 import { notificationPresentationEffects, resetPresentationEffects } from './useNotificationAudio'
 
-export type NotificationType = 'info' | 'success' | 'warning' | 'error' | 'urgent'
+/** A notification's severity, on the wire and in the UI. */
+export type NotificationType = Severity
+
+export type { MarkReadReason }
 
 export interface NotificationItem {
   id: string
@@ -44,40 +48,11 @@ export interface NotificationItem {
   presentationIdentity?: { kind: 'pane' | 'notif'; id: string }
 }
 
-export type MarkReadReason =
-  | 'focus'
-  | 'terminal_input'
-  | 'tab_activate'
-  | 'tab_close'
-  | 'pane_close'
-  | 'goto'
-  | 'active_observed'
-  | 'dismiss'
-  | 'clear_all'
+/** The `bell` and `notify` messages of the sync socket. */
+type LegacyEvent = Extract<SyncMsg, { type: 'bell' | 'notify' }>
 
-interface LegacyEvent {
-  type: 'bell' | 'notify'
-  v: number
-  pane_id: string
-  title: string | null
-  body: string
-  notification_type: string
-  eventSeq: string
-  occurredAt: number
-  severity: NotificationType
-  notifId?: string
-}
-
-interface MarkReadPayload {
-  type: 'mark_read'
-  v: 1
-  epoch: string
-  clientId: string
-  requestId: string
-  reason: MarkReadReason
-  panes: Array<{ paneId: string; throughEventSeq: string }>
-  notifs: Array<{ notifId: string }>
-}
+/** The `mark_read` message this client sends to the server. */
+type MarkReadPayload = Extract<SyncClientMsg, { type: 'mark_read' }>
 
 interface PendingRequest {
   requestId: string

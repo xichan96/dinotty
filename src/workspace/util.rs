@@ -1,7 +1,6 @@
 use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
-    Json,
 };
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
@@ -24,8 +23,12 @@ macro_rules! try_res {
 }
 pub(crate) use try_res;
 
-pub(crate) fn json_err(status: StatusCode, msg: &str) -> Response {
-    (status, Json(serde_json::json!({ "error": msg }))).into_response()
+/// One message, one status: the code comes from the status. Prefer
+/// [`crate::error::AppError::new`] with a specific code at new call sites.
+/// A workspace refusal with a stable code. The code is what lets a client act
+/// on the reason instead of the message.
+pub(crate) fn ws_err(status: StatusCode, code: &'static str, msg: impl AsRef<str>) -> Response {
+    crate::error::AppError::new(status, code, msg.as_ref()).into_response()
 }
 
 pub(crate) fn get_session(
@@ -33,23 +36,21 @@ pub(crate) fn get_session(
     pane_id: &str,
 ) -> Result<Arc<Session>, Response> {
     manager
-        .sessions
-        .get(pane_id)
-        .map(|r| Arc::clone(r.value()))
-        .ok_or_else(|| json_err(StatusCode::NOT_FOUND, "unknown pane"))
+        .session(pane_id)
+        .ok_or_else(|| ws_err(StatusCode::NOT_FOUND, "pane_not_found", "unknown pane"))
 }
 
 pub(crate) fn get_root(manager: &SessionManager, pane_id: &str) -> Result<PathBuf, Response> {
     let session = get_session(manager, pane_id)?;
-    let cwd = session
-        .cwd_for_workspace()
-        .ok_or_else(|| json_err(StatusCode::CONFLICT, "cwd_unavailable_for_backend"))?;
+    let cwd = session.cwd_for_workspace().ok_or_else(|| {
+        ws_err(StatusCode::CONFLICT, "cwd_unavailable", "cwd_unavailable_for_backend")
+    })?;
     Ok(cwd.canonicalize().unwrap_or(cwd))
 }
 
 /// Check if a session is SSH. Returns `Some(session)` if SSH, `None` if local.
 pub(crate) fn ssh_session(manager: &SessionManager, pane_id: &str) -> Option<Arc<Session>> {
-    let session = manager.sessions.get(pane_id).map(|r| Arc::clone(r.value()))?;
+    let session = manager.session(pane_id)?;
     if session.is_ssh() {
         Some(session)
     } else {
@@ -60,7 +61,7 @@ pub(crate) fn ssh_session(manager: &SessionManager, pane_id: &str) -> Option<Arc
 pub(crate) fn normalize_join(root: &Path, rel: &str) -> Result<PathBuf, Response> {
     let rel = rel.trim().trim_start_matches('/');
     if rel.split('/').any(|p| p == "..") {
-        return Err(json_err(StatusCode::BAD_REQUEST, "invalid path"));
+        return Err(ws_err(StatusCode::BAD_REQUEST, "invalid_path", "invalid path"));
     }
     let mut out = root.to_path_buf();
     for seg in rel.split('/').filter(|s| !s.is_empty() && *s != ".") {
@@ -70,11 +71,13 @@ pub(crate) fn normalize_join(root: &Path, rel: &str) -> Result<PathBuf, Response
 }
 
 pub(crate) fn path_must_be_under(root: &Path, candidate: &Path) -> Result<(), Response> {
-    let root_canon = root.canonicalize().map_err(|_| json_err(StatusCode::NOT_FOUND, "cwd"))?;
-    let cand_canon =
-        candidate.canonicalize().map_err(|_| json_err(StatusCode::NOT_FOUND, "path"))?;
+    let root_canon =
+        root.canonicalize().map_err(|_| ws_err(StatusCode::NOT_FOUND, "cwd_unavailable", "cwd"))?;
+    let cand_canon = candidate
+        .canonicalize()
+        .map_err(|_| ws_err(StatusCode::NOT_FOUND, "path_not_found", "path"))?;
     if !cand_canon.starts_with(&root_canon) {
-        return Err(json_err(StatusCode::FORBIDDEN, "outside workspace"));
+        return Err(ws_err(StatusCode::FORBIDDEN, "outside_workspace", "outside workspace"));
     }
     Ok(())
 }
@@ -132,10 +135,10 @@ pub(crate) fn sort_dir_entries(entries: &mut [DirEntry]) {
 pub(crate) fn validate_entry_name(name: &str) -> Result<&str, Response> {
     let name = name.trim();
     if name.is_empty() || name == "." || name == ".." {
-        return Err(json_err(StatusCode::BAD_REQUEST, "invalid name"));
+        return Err(ws_err(StatusCode::BAD_REQUEST, "invalid_name", "invalid name"));
     }
     if name.contains('/') || name.contains('\\') {
-        return Err(json_err(StatusCode::BAD_REQUEST, "invalid name"));
+        return Err(ws_err(StatusCode::BAD_REQUEST, "invalid_name", "invalid name"));
     }
     Ok(name)
 }
@@ -144,16 +147,19 @@ pub(crate) fn parent_dir_must_be_in_workspace(
     root: &Path,
     file_path: &Path,
 ) -> Result<(), Response> {
-    let root_canon = root.canonicalize().map_err(|_| json_err(StatusCode::NOT_FOUND, "cwd"))?;
-    let parent =
-        file_path.parent().ok_or_else(|| json_err(StatusCode::BAD_REQUEST, "invalid path"))?;
+    let root_canon =
+        root.canonicalize().map_err(|_| ws_err(StatusCode::NOT_FOUND, "cwd_unavailable", "cwd"))?;
+    let parent = file_path
+        .parent()
+        .ok_or_else(|| ws_err(StatusCode::BAD_REQUEST, "invalid_path", "invalid path"))?;
     if !parent.exists() {
-        return Err(json_err(StatusCode::NOT_FOUND, "parent not found"));
+        return Err(ws_err(StatusCode::NOT_FOUND, "path_not_found", "parent not found"));
     }
-    let parent_canon =
-        parent.canonicalize().map_err(|_| json_err(StatusCode::NOT_FOUND, "parent not found"))?;
+    let parent_canon = parent
+        .canonicalize()
+        .map_err(|_| ws_err(StatusCode::NOT_FOUND, "path_not_found", "parent not found"))?;
     if !parent_canon.starts_with(&root_canon) {
-        return Err(json_err(StatusCode::FORBIDDEN, "outside workspace"));
+        return Err(ws_err(StatusCode::FORBIDDEN, "outside_workspace", "outside workspace"));
     }
     Ok(())
 }

@@ -1,24 +1,19 @@
-use std::sync::Arc;
-
 use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 
-use crate::session::SessionManager;
-use crate::settings::SettingsState;
+use crate::error::AppError;
 
 use super::types::InputRequest;
+use crate::context::SessionCtx;
 
 /// # Panics
 /// Panics if the internal mutex is poisoned.
 pub async fn post_input(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     Json(req): Json<InputRequest>,
 ) -> impl IntoResponse {
     let s = settings.read().await;
     if !s.open_api.enabled {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(serde_json::json!({ "error": "open_api is disabled" })),
-        );
+        return AppError::forbidden("open_api_disabled", "open_api is disabled").into_response();
     }
     drop(s);
 
@@ -27,26 +22,24 @@ pub async fn post_input(
     });
 
     let pane_id = match pane_id {
-        Some(id) if manager.sessions.contains_key(&id) => id,
+        Some(id) if manager.session_exists(&id) => id,
         _ => {
             // Fall back to first available session
-            match manager.sessions.iter().next() {
-                Some(entry) => entry.key().clone(),
+            match manager.session_ids().into_iter().next() {
+                Some(pane_id) => pane_id,
                 None => {
-                    return (
-                        StatusCode::BAD_REQUEST,
-                        Json(serde_json::json!({ "error": "no active pane" })),
-                    )
+                    return AppError::bad_request("no_active_pane", "no active pane")
+                        .into_response()
                 }
             }
         }
     };
 
-    match manager.sessions.get(&pane_id) {
+    match manager.session(&pane_id) {
         Some(session) => {
             let _ = session.write_input_async(req.data.as_bytes()).await;
-            (StatusCode::OK, Json(serde_json::json!({ "ok": true })))
+            (StatusCode::OK, Json(crate::api::types::OkResponse { ok: true })).into_response()
         }
-        None => (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "pane not found" }))),
+        None => AppError::not_found("pane_not_found", "pane not found").into_response(),
     }
 }

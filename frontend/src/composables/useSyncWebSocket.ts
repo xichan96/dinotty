@@ -7,6 +7,7 @@ import type {
   SyncMarkRead,
   SyncOpenFileViewer,
 } from '../types/protocol'
+import type { SshAuthPrompt, SuggestionItem } from '../types/generated'
 import type { Tab, TerminalTab } from '../types/pane'
 import {
   getAllLeaves,
@@ -15,6 +16,7 @@ import {
   migrateTab,
   migratePreviewToLeaf,
   ensureSplitRoot,
+  parsePaneLayout,
 } from '../types/pane'
 import {
   initializePaneMru,
@@ -26,8 +28,7 @@ import { useSessionStore } from '../stores/sessionStore'
 import { useUiStore } from '../stores/uiStore'
 import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
 import { getApiBase, wsUrl } from './apiBase'
-import { isLocalActive } from './activeServer'
-import { scopedKey } from './serverScope'
+import { loadPersistedTabs } from './tabsStorage'
 import { toActiveWorkspaceId, useWorkspaces } from './useWorkspaces'
 import { apiCreatePluginTab } from './useTabApi'
 import { clearFileWorkspaceState } from './useFileWorkspaceState'
@@ -41,11 +42,13 @@ type SyncEventHandler = (e: SyncEvent) => void
 const eventHandlers = new Set<SyncEventHandler>()
 type NotificationHandler = (msg: SyncServerMsg) => void
 const notifyHandlers = new Set<NotificationHandler>()
-type SuggestionsHandler = (items: Array<{ command: string; frequency: number }>) => void
+type SuggestionsHandler = (items: SuggestionItem[]) => void
 const suggestionsHandlers = new Set<SuggestionsHandler>()
-type MonitorDataHandler = (data: Record<string, unknown>) => void
+// The server sends monitor samples as untyped JSON. `useMonitor` owns the
+// shape and is where the payload is read as `MonitorData`.
+type MonitorDataHandler = (data: unknown) => void
 const monitorDataHandlers = new Set<MonitorDataHandler>()
-type MonitorHistoryHandler = (data: Record<string, unknown>[]) => void
+type MonitorHistoryHandler = (data: unknown[]) => void
 const monitorHistoryHandlers = new Set<MonitorHistoryHandler>()
 type OpenFileViewerHandler = (msg: SyncOpenFileViewer) => void
 const openFileViewerHandlers = new Set<OpenFileViewerHandler>()
@@ -241,13 +244,9 @@ export function useSyncWebSocket(opts: {
   }
 
   // SSH keyboard-interactive auth callback
-  let onSshAuthPrompt:
-    | ((paneId: string, prompts: Array<{ prompt: string; echo: boolean }>) => void)
-    | null = null
+  let onSshAuthPrompt: ((paneId: string, prompts: SshAuthPrompt[]) => void) | null = null
 
-  function setSshAuthPromptHandler(
-    handler: (paneId: string, prompts: Array<{ prompt: string; echo: boolean }>) => void
-  ) {
+  function setSshAuthPromptHandler(handler: (paneId: string, prompts: SshAuthPrompt[]) => void) {
     onSshAuthPrompt = handler
   }
 
@@ -256,25 +255,11 @@ export function useSyncWebSocket(opts: {
   }
 
   /**
-   * Saved tabs for the active server. Scoped per server so a switch does not
-   * resurrect the previous server's panes. On the local server, fall back to
-   * the pre-namespacing key so upgrading users don't lose their tabs.
+   * Saved tabs for the active server. Scoping and the one-time schema/
+   * namespacing migration live in `tabsStorage`; this read path is plain.
    */
   function readSavedTabs(): any[] {
-    try {
-      const raw = localStorage.getItem(scopedKey('dinotty_tabs'))
-      if (raw) return JSON.parse(raw)?.tabs ?? []
-    } catch {
-      /* fall through to the legacy key */
-    }
-    if (!isLocalActive()) return []
-    try {
-      const raw = localStorage.getItem('dinotty_tabs')
-      if (!raw) return []
-      return JSON.parse(raw)?.tabs ?? []
-    } catch {
-      return []
-    }
+    return loadPersistedTabs()
   }
 
   function getSavedTab(paneId: string): any {
@@ -335,7 +320,7 @@ export function useSyncWebSocket(opts: {
           )
           if (!current) {
             const layout = ensureSplitRoot(
-              info.layout ?? {
+              parsePaneLayout(info.layout) ?? {
                 type: 'leaf',
                 paneId: info.pane_id,
                 title: 'Terminal',
@@ -372,8 +357,9 @@ export function useSyncWebSocket(opts: {
             // clients while this window was offline. Only replace the layout
             // when the leaf set changed — ratios and locally decorated fields
             // (shell_type) stay local to avoid churn on every reconnect.
-            if (info.layout) {
-              const serverLayout = ensureSplitRoot(info.layout)
+            const incoming = parsePaneLayout(info.layout)
+            if (incoming) {
+              const serverLayout = ensureSplitRoot(incoming)
               const localIds = getAllLeaves(current.layout)
                 .map((leaf) => leaf.paneId)
                 .sort()
@@ -431,7 +417,7 @@ export function useSyncWebSocket(opts: {
             !localTabIds.has(tab.pane_id) &&
             !localTabIds.has(tab.tab_id)
           ) {
-            const serverLayout = tab.layout ?? null
+            const serverLayout = parsePaneLayout(tab.layout)
             // Always look up the saved entry so we can restore fields the
             // backend does not track (workspaceId, customTitle, preview
             // state). The server layout still takes precedence for the
@@ -476,7 +462,9 @@ export function useSyncWebSocket(opts: {
               workspaceId:
                 tab.workspace_id === null
                   ? workspaceIdFromPaneId(tab.tab_id)
-                  : tab.workspace_id ?? migrated?.workspaceId ?? workspaceIdFromPaneId(tab.tab_id),
+                  : (tab.workspace_id ??
+                    migrated?.workspaceId ??
+                    workspaceIdFromPaneId(tab.tab_id)),
             })
           }
         }
@@ -500,7 +488,10 @@ export function useSyncWebSocket(opts: {
         // Remove terminal tabs whose leaf paneIds are no longer on the server
         const serverTabIds = new Set(msg.tabs.map((t) => t.tab_id))
         const serverLeafIds = new Set(
-          msg.tabs.flatMap((t) => (t.layout ? getAllLeaves(t.layout).map((l) => l.paneId) : []))
+          msg.tabs.flatMap((t) => {
+            const layout = parsePaneLayout(t.layout)
+            return layout ? getAllLeaves(layout).map((l) => l.paneId) : []
+          })
         )
         pruneStaleEntries()
         tabs.value = tabs.value.filter((t) => {
@@ -587,15 +578,15 @@ export function useSyncWebSocket(opts: {
           if (workspaceRepaired) persist()
         }
         if (!existing) {
-          const layout = msg.layout
-            ? ensureSplitRoot(msg.layout)
-            : ensureSplitRoot({
-                type: 'leaf',
-                paneId: msg.pane_id,
-                title: 'Terminal',
-                ratio: 1,
-                zoomed: false,
-              })
+          const layout = ensureSplitRoot(
+            parsePaneLayout(msg.layout) ?? {
+              type: 'leaf',
+              paneId: msg.pane_id,
+              title: 'Terminal',
+              ratio: 1,
+              zoomed: false,
+            }
+          )
           tabs.value.push({
             type: 'terminal',
             paneId: msg.tab_id,
@@ -604,7 +595,7 @@ export function useSyncWebSocket(opts: {
             paneMru: [msg.pane_id],
             broadcastMode: false,
             broadcastActivity: 0,
-            cwd: msg.cwd,
+            cwd: msg.cwd ?? undefined,
             connectionId: msg.connection_id,
             workspaceId: msg.workspace_id ?? workspaceIdFromPaneId(msg.tab_id),
           })
@@ -770,11 +761,18 @@ export function useSyncWebSocket(opts: {
         // below then removes dst (its leaves are now in src). When
         // `TabClosed(src)` arrives next, src is also removed - both tabs
         // vanish. Prioritizing paneId match avoids this.
+        // The layout is untyped JSON until it passes this check; a malformed
+        // one is dropped here instead of throwing inside a tree walk.
+        const incoming = parsePaneLayout(msg.layout)
+        if (!incoming) {
+          console.warn('[sync] ignoring layout_updated with a malformed layout:', msg.pane_id)
+          return
+        }
+        const incomingLeafIds = getAllLeaves(incoming).map((l) => l.paneId)
         let targetTab = tabs.value.find(
           (t): t is TerminalTab => t.type === 'terminal' && t.paneId === msg.pane_id
         )
         if (!targetTab) {
-          const incomingLeafIds = getAllLeaves(msg.layout).map((l: any) => l.paneId)
           targetTab = tabs.value.find((t): t is TerminalTab => {
             if (t.type !== 'terminal') return false
             const localLeafIds = getAllLeaves(t.layout).map((l) => l.paneId)
@@ -782,7 +780,6 @@ export function useSyncWebSocket(opts: {
           })
         }
         if (targetTab) {
-          const incomingLeafIds = getAllLeaves(msg.layout).map((l: any) => l.paneId)
           const localLeafIds = getAllLeaves(targetTab.layout).map((l) => l.paneId)
           const sameLeaves =
             incomingLeafIds.length === localLeafIds.length &&
@@ -796,7 +793,7 @@ export function useSyncWebSocket(opts: {
 
           await withSuppressed(async () => {
             if (!sameLeaves) {
-              tt.layout = ensureSplitRoot(msg.layout)
+              tt.layout = ensureSplitRoot(incoming)
             }
             for (const removedPaneId of removedPaneIds) {
               tt.paneMru = removePaneFromMru(tt.paneMru, removedPaneId).paneMru

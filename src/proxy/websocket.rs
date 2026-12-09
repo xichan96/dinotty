@@ -148,10 +148,10 @@ pub async fn proxy_websocket(
         let client_to_upstream = async {
             while let Some(Ok(msg)) = client_rx.next().await {
                 let tung_msg = match msg {
-                    Message::Text(t) => tungstenite::Message::Text(t),
-                    Message::Binary(b) => tungstenite::Message::Binary(b),
-                    Message::Ping(p) => tungstenite::Message::Ping(p),
-                    Message::Pong(p) => tungstenite::Message::Pong(p),
+                    Message::Text(t) => tungstenite::Message::Text(t.into()),
+                    Message::Binary(b) => tungstenite::Message::Binary(b.into()),
+                    Message::Ping(p) => tungstenite::Message::Ping(p.into()),
+                    Message::Pong(p) => tungstenite::Message::Pong(p.into()),
                     Message::Close(_) => {
                         let _ = upstream_tx.close().await;
                         return;
@@ -166,10 +166,10 @@ pub async fn proxy_websocket(
         let upstream_to_client = async {
             while let Some(Ok(msg)) = upstream_rx.next().await {
                 let axum_msg = match msg {
-                    tungstenite::Message::Text(t) => Message::Text(t),
-                    tungstenite::Message::Binary(b) => Message::Binary(b),
-                    tungstenite::Message::Ping(p) => Message::Ping(p),
-                    tungstenite::Message::Pong(p) => Message::Pong(p),
+                    tungstenite::Message::Text(t) => Message::Text(t.to_string()),
+                    tungstenite::Message::Binary(b) => Message::Binary(b.to_vec()),
+                    tungstenite::Message::Ping(p) => Message::Ping(p.to_vec()),
+                    tungstenite::Message::Pong(p) => Message::Pong(p.to_vec()),
                     tungstenite::Message::Close(_) => {
                         let _ = client_tx.close().await;
                         return;

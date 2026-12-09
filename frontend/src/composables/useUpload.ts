@@ -8,7 +8,7 @@ import {
   updateTaskProgress as updateUploadTaskProgress,
 } from './useUploadTracker'
 
-import type { UploadResponse } from '../types/uploads'
+import type { UploadBatchResult, UploadResponse } from '../types/uploads'
 
 export interface UploadProgress {
   loaded: number
@@ -144,7 +144,7 @@ export function useUpload() {
   async function uploadFilesOneByOne(
     files: File[],
     opts?: UploadOptions
-  ): Promise<UploadResponse & { errors?: string[] }> {
+  ): Promise<UploadBatchResult> {
     if (isTauri()) throw { status: 400, reason: 'multipart-unsupported-in-tauri' }
     const prepared = files.map((file, i) => fileForUpload(file, i, opts))
     const grandTotal = prepared.reduce((sum, file) => sum + file.size, 0)

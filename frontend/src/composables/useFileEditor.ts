@@ -20,6 +20,7 @@ interface Meta {
   language?: string
   truncated?: boolean
   message?: string
+  uri?: string
 }
 
 // Lazy-loaded heavy libraries

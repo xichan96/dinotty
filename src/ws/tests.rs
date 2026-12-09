@@ -75,9 +75,10 @@ fn sync_client_msg_activate_tab() {
 
 #[test]
 fn sync_client_msg_create_tab_with_optional_fields() {
-    let msg: SyncClientMsg =
-        serde_json::from_str(r#"{"type":"create_tab","layout":{},"tab_id":"t1","pane_id":"p1"}"#)
-            .unwrap();
+    let msg: SyncClientMsg = serde_json::from_str(
+        r#"{"type":"create_tab","layout":{"type":"leaf","paneId":"p1"},"tab_id":"t1","pane_id":"p1"}"#,
+    )
+    .unwrap();
     match msg {
         SyncClientMsg::CreateTab { tab_id, pane_id, .. } => {
             assert_eq!(tab_id.unwrap(), "t1");
@@ -89,7 +90,9 @@ fn sync_client_msg_create_tab_with_optional_fields() {
 
 #[test]
 fn sync_client_msg_create_tab_without_optional_fields() {
-    let msg: SyncClientMsg = serde_json::from_str(r#"{"type":"create_tab","layout":{}}"#).unwrap();
+    let msg: SyncClientMsg =
+        serde_json::from_str(r#"{"type":"create_tab","layout":{"type":"leaf","paneId":"p1"}}"#)
+            .unwrap();
     match msg {
         SyncClientMsg::CreateTab { tab_id, pane_id, .. } => {
             assert!(tab_id.is_none());
@@ -112,7 +115,7 @@ fn sync_client_msg_close_tab() {
 #[test]
 fn sync_client_msg_update_layout() {
     let msg: SyncClientMsg = serde_json::from_str(
-        r#"{"type":"update_layout","pane_id":"t1","layout":{"type":"leaf"},"active_pane_id":"p1"}"#,
+        r#"{"type":"update_layout","pane_id":"t1","layout":{"type":"leaf","paneId":"t1"},"active_pane_id":"p1"}"#,
     )
     .unwrap();
     match msg {
@@ -138,4 +141,26 @@ fn server_msg_shell_info_serializes() {
     let json = serde_json::to_string(&msg).unwrap();
     assert!(json.contains(r#""type":"shell_info""#));
     assert!(json.contains(r#""shell_type":"zsh""#));
+}
+
+/// The socket is per pane, so the exit notice is only a type tag. The
+/// frontend's hand-written type used to require a `pane_id` that was never
+/// on the wire.
+#[test]
+fn server_msg_session_exit_is_only_a_type_tag() {
+    let json = serde_json::to_string(&ServerMsg::SessionExit).unwrap();
+    assert_eq!(json, r#"{"type":"session_exit"}"#);
+}
+
+#[test]
+fn server_msg_ssh_auth_prompt_serializes() {
+    let msg = ServerMsg::SshAuthPrompt {
+        pane_id: "p1".into(),
+        prompts: vec![crate::session::SshAuthPrompt { prompt: "Password: ".into(), echo: false }],
+    };
+    let json = serde_json::to_string(&msg).unwrap();
+    assert_eq!(
+        json,
+        r#"{"type":"ssh_auth_prompt","pane_id":"p1","prompts":[{"prompt":"Password: ","echo":false}]}"#
+    );
 }

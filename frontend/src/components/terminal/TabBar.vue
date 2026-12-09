@@ -289,7 +289,16 @@ import WorkspaceBadge from '../WorkspaceBadge.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import type { ContextMenuItem } from '../ui/ContextMenu.vue'
 import { useTabDrag } from '../../composables/useTabDrag'
-import { SIDEBAR_WIDTH_DEFAULT, useTabPlacement } from '../../composables/useTabPlacement'
+import { useTabPlacement } from '../../composables/useTabPlacement'
+import { useSidebarResize } from '../../composables/useSidebarResize'
+import { sideMenuOverflows as sideMenuWouldOverflow } from '../../utils/tabBarSideMenu'
+import { useTabRename } from '../../composables/useTabRename'
+import {
+  useTabBarMenuState,
+  NEW_MENU_WIDTH,
+  PLUGIN_MENU_WIDTH,
+} from '../../composables/useTabBarMenuState'
+import { buildTabContextItems } from '../../utils/tabContextItems'
 import { copyToClipboard } from '../../utils/clipboard'
 import { isTauri } from '../../composables/useTransport'
 import { useToast } from 'vue-toastification'
@@ -530,10 +539,23 @@ function hasTab(paneId: string): boolean {
   return !!findTabElement(paneId)
 }
 
-const editingPaneId = ref<string | null>(null)
-const editValue = ref('')
-const editInputRef = ref<HTMLInputElement | null>(null)
-const setEditInput = singleElRef(editInputRef)
+const {
+  editingPaneId,
+  editValue,
+  setEditInput,
+  startEdit,
+  finishEdit,
+  finishEditIfAny,
+  commitEdit,
+  cancelEdit,
+} = useTabRename({
+  emitRename: (paneId, title) => emit('rename', paneId, title),
+  focusAfterEdit: () => focusActiveAfterEdit(),
+  addOutsideMouseDown: (handler) => document.addEventListener('mousedown', handler),
+  removeOutsideMouseDown: (handler) => document.removeEventListener('mousedown', handler),
+  outsideMouseDown: onDocMouseDown,
+})
+
 const focusActive = inject(FOCUS_ACTIVE_KEY, undefined)
 
 function onDocMouseDown(e: MouseEvent) {
@@ -544,31 +566,9 @@ function onDocMouseDown(e: MouseEvent) {
 }
 
 /** The editor is unmounted by commit/cancel, so focus falls to <body>; hand it
- *  back to the active pane instead of leaving the keyboard dead. A blur caused
- *  by clicking elsewhere must not steal focus back, so this is only wired to
- *  the explicit Enter/Escape paths. */
+ *  back to the active pane. Only explicit Enter/Escape use this. */
 function focusActiveAfterEdit() {
   nextTick(() => focusActive?.())
-}
-
-function finishEditIfAny() {
-  if (editingPaneId.value != null) {
-    finishEdit(editingPaneId.value)
-  }
-}
-
-function startEdit(tab: TabInfo) {
-  if (tab.type !== 'terminal') return
-  editingPaneId.value = tab.paneId
-  editValue.value = tab.title
-  document.addEventListener('mousedown', onDocMouseDown)
-  nextTick(() => {
-    const input = editInputRef.value
-    if (input) {
-      input.focus()
-      input.select()
-    }
-  })
 }
 
 function openTabCtx(e: MouseEvent, tab: TabInfo) {
@@ -612,122 +612,40 @@ function openTabCtx(e: MouseEvent, tab: TabInfo) {
   // plugin/files/web leaves work without a PTY (they just have no terminal WS).
   const canDetach = tab.type === 'terminal' && isTauri() && !props.isMobile
 
-  ctxItems.value = [
-    {
-      label: t('palette.rename'),
-      icon: Pencil,
-      action: () => startEdit(tab),
+  ctxItems.value = buildTabContextItems({
+    tab,
+    tabs: props.tabs,
+    t,
+    toast,
+    startEdit,
+    labels: { workspace: closeWorkspaceLabel, left: closeLeftLabel, right: closeRightLabel },
+    disabled: {
+      workspace: workspaceTabs.length === 0,
+      left: leftTabs.length === 0,
+      right: rightTabs.length === 0,
     },
-    ...(canDetach
-      ? [
-          {
-            label: t('tab.detachToWindow'),
-            icon: ExternalLink,
-            action: () => emit('detach-to-window', tab.paneId),
-          },
-        ]
-      : []),
-    {
-      label: closeWorkspaceLabel,
-      icon: Layers,
-      disabled: workspaceTabs.length === 0,
-      action: () =>
-        confirmCloseTabs(
-          closeWorkspaceLabel,
-          props.tabs.filter((t) => t.type !== 'plugin')
-        ),
-    },
-    {
-      label: closeLeftLabel,
-      icon: ArrowLeftToLine,
-      disabled: leftTabs.length === 0,
-      action: () => {
-        const targets = currentSideTabs('left')
-        if (targets === null) return
-        void confirmCloseTabs(closeLeftLabel, targets)
-      },
-    },
-    {
-      label: closeRightLabel,
-      icon: ArrowRightToLine,
-      disabled: rightTabs.length === 0,
-      action: () => {
-        const targets = currentSideTabs('right')
-        if (targets === null) return
-        void confirmCloseTabs(closeRightLabel, targets)
-      },
-    },
-    {
-      label: t('palette.saveAsTemplate'),
-      icon: Save,
-      disabled: tab.type !== 'terminal',
-      action: () => emit('save-as-template', tab.paneId),
-    },
-    {
-      label: t('overview.copyTabId'),
-      icon: ClipboardCopy,
-      action: () => {
-        void copyToClipboard(tab.paneId)
-        toast.success(t('overview.tabIdCopied'), { position: resolveResponsiveToastPosition() })
-      },
-    },
-    ...(tab.singlePane && tab.singlePaneId
-      ? [
-          {
-            label: t('overview.copyPaneId'),
-            icon: Copy,
-            action: () => {
-              void copyToClipboard(tab.singlePaneId!)
-              toast.success(t('overview.paneIdCopied'), {
-                position: resolveResponsiveToastPosition(),
-              })
-            },
-          },
-        ]
-      : []),
-    {
-      label: t('overview.closeTab'),
-      icon: Square,
-      danger: true,
-      action: () => emit('close', tab.paneId),
-    },
-  ]
+    canDetach: tab.type === 'terminal' && isTauri() && !props.isMobile,
+    confirmClose: (label, targets) => void confirmCloseTabs(label, targets),
+    sideTabs: (side) => currentSideTabs(side),
+    emitDetach: (paneId) => emit('detach-to-window', paneId),
+    emitCloseTabs: (ids) => emit('close-tabs', ids),
+    emitSaveTemplate: (paneId) => emit('save-as-template', paneId),
+    emitClose: (paneId) => emit('close', paneId),
+  }) as ContextMenuItem[]
   ctxVisible.value = true
 }
 
-function finishEdit(paneId: string) {
-  if (editingPaneId.value !== paneId) return
-  const val = editValue.value.trim()
-  editingPaneId.value = null
-  document.removeEventListener('mousedown', onDocMouseDown)
-  if (val) emit('rename', paneId, val)
-}
-
-function commitEdit(paneId: string) {
-  finishEdit(paneId)
-  focusActiveAfterEdit()
-}
-
-function cancelEdit() {
-  editingPaneId.value = null
-  document.removeEventListener('mousedown', onDocMouseDown)
-  focusActiveAfterEdit()
-}
-
-const pluginMenuOpen = ref(false)
-const pluginWrapRef = ref<HTMLElement | null>(null)
-const setPluginWrap = singleElRef(pluginWrapRef)
-const newMenuOpen = ref(false)
-const newMenuAlignRight = ref(false)
-const newMenuWrapRef = ref<HTMLElement | null>(null)
-const setNewMenuWrap = singleElRef(newMenuWrapRef)
-// Vertical only: true when the sideways menu has no room outside the sidebar
-// and must overlap it instead of hanging off the viewport edge.
-const newMenuOverflowFlip = ref(false)
-const pluginMenuOverflowFlip = ref(false)
-
-const NEW_MENU_WIDTH = 220
-const PLUGIN_MENU_WIDTH = 260
+const {
+  pluginMenuOpen,
+  pluginWrapRef,
+  setPluginWrap,
+  newMenuOpen,
+  newMenuAlignRight,
+  newMenuWrapRef,
+  setNewMenuWrap,
+  newMenuOverflowFlip,
+  pluginMenuOverflowFlip,
+} = useTabBarMenuState()
 
 /**
  * Decides whether a sideways-opening menu fits outside the sidebar. The menu is
@@ -736,11 +654,12 @@ const PLUGIN_MENU_WIDTH = 260
  * leftward, and each checks the viewport edge it is heading toward.
  */
 function sideMenuOverflows(wrap: HTMLElement, width: number): boolean {
-  const bar = wrap.closest('#tab-bar')
-  const rect = (bar ?? wrap).getBoundingClientRect()
-  return placementState.mode.value === 'right'
-    ? rect.left - width < 0
-    : rect.right + width > window.innerWidth
+  return sideMenuWouldOverflow(
+    wrap,
+    width,
+    placementState.mode.value === 'right',
+    window.innerWidth
+  )
 }
 
 function emitAction(type: 'new-tab' | 'split-h' | 'split-v' | 'broadcast' | 'ssh-connect') {
@@ -798,73 +717,17 @@ watch([pluginMenuOpen, newMenuOpen], ([pluginOpen, newOpen]) => {
 })
 
 // ── Sidebar width drag (vertical placements only) ────────────
-const resizing = ref(false)
-let stopResize: (() => void) | null = null
-
-function pointerX(e: MouseEvent | TouchEvent): number | null {
-  if ('touches' in e) return e.touches[0]?.clientX ?? null
-  return e.clientX
-}
-
-/**
- * Drives --tab-sidebar-width live while dragging. The width is measured from
- * the viewport edge the bar is docked to, so `right` placement mirrors the
- * delta. Clamping lives in useTabPlacement so a stored value and a dragged one
- * settle on the same bounds.
- */
-function startSidebarResize(e: MouseEvent | TouchEvent) {
-  if (!isVertical.value || resizing.value) return
-  const bar = (e.currentTarget as HTMLElement | null)?.closest('#tab-bar') as HTMLElement | null
-  if (!bar) return
-
-  const isTouch = 'touches' in e
-  const dockRight = placementState.mode.value === 'right'
-  resizing.value = true
-
-  // A full-screen overlay keeps the pointer stream from being stolen by the
-  // terminal or a plugin iframe mid-drag.
-  const overlay = isTouch
-    ? null
-    : (() => {
-        const d = document.createElement('div')
-        d.style.cssText = 'position:fixed;inset:0;z-index:9999;cursor:col-resize;'
-        document.body.appendChild(d)
-        return d
-      })()
-
-  const onMove = (ev: MouseEvent | TouchEvent) => {
-    if ('touches' in ev) ev.preventDefault()
-    const x = pointerX(ev)
-    if (x === null) return
-    const rect = bar.getBoundingClientRect()
-    placementState.setSidebarWidth(dockRight ? rect.right - x : x - rect.left)
-  }
-
-  const moveEvent = isTouch ? 'touchmove' : 'mousemove'
-  const endEvent = isTouch ? 'touchend' : 'mouseup'
-
-  const onEnd = () => {
-    if (!resizing.value) return
-    resizing.value = false
-    overlay?.remove()
-    window.removeEventListener(moveEvent, onMove as EventListener)
-    window.removeEventListener(endEvent, onEnd)
-    window.removeEventListener('touchcancel', onEnd)
-    stopResize = null
-    // Nudge xterm's ResizeObserver in case the flex reflow landed in the same frame.
-    window.dispatchEvent(new Event('resize'))
-    updateFades()
-  }
-
-  stopResize = onEnd
-  window.addEventListener(
-    moveEvent,
-    onMove as EventListener,
-    { passive: !isTouch } as AddEventListenerOptions
-  )
-  window.addEventListener(endEvent, onEnd)
-  window.addEventListener('touchcancel', onEnd)
-}
+const {
+  resizing,
+  start: startSidebarResize,
+  reset: resetSidebarWidth,
+  stop: stopSidebarResize,
+} = useSidebarResize({
+  isVertical,
+  getMode: () => placementState.mode.value,
+  setWidth: (width) => placementState.setSidebarWidth(width),
+  onSettled: updateFades,
+})
 
 function onResizeMouseDown(e: MouseEvent) {
   startSidebarResize(e)
@@ -872,11 +735,6 @@ function onResizeMouseDown(e: MouseEvent) {
 
 function onResizeTouchStart(e: TouchEvent) {
   startSidebarResize(e)
-}
-
-function resetSidebarWidth() {
-  placementState.setSidebarWidth(SIDEBAR_WIDTH_DEFAULT)
-  window.dispatchEvent(new Event('resize'))
 }
 
 const drag = usePaneDrag()
@@ -913,7 +771,7 @@ defineExpose({ hasTab, scrollTabIntoView })
 
 onBeforeUnmount(() => {
   cleanupDrag()
-  stopResize?.()
+  stopSidebarResize()
   tabsListRef.value?.removeEventListener('scroll', updateFades)
   tabsListRef.value?.removeEventListener('wheel', onTabsWheel)
   window.removeEventListener('resize', updateFades)
@@ -923,354 +781,4 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
-.tab-index {
-  font-size: 10px;
-  color: var(--text-muted, #888);
-  min-width: 12px;
-  text-align: center;
-  flex-shrink: 0;
-  opacity: 0.7;
-}
-.tab-ws-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-  color: var(--text-muted, #888);
-  opacity: 0.75;
-  line-height: 1;
-}
-.tab-ws-badge.mobile {
-  opacity: 0.85;
-}
-.tab.active .tab-ws-badge {
-  opacity: 0.9;
-}
-.tab-ws-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.tab-ws-remote {
-  display: inline-flex;
-  align-items: center;
-  color: var(--text-muted, #888);
-  opacity: 0.7;
-}
-.tab-ws-abbr {
-  font-size: 10px;
-  letter-spacing: 0.02em;
-  max-width: 28px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tab-ssh-icon {
-  flex-shrink: 0;
-  color: var(--accent, #4d7fff);
-  opacity: 0.8;
-}
-.tab-plugin-icon {
-  flex-shrink: 0;
-  color: var(--color-green, #34d399);
-  opacity: 0.8;
-}
-.tab-title-input {
-  background: var(--bg-input, #2a2a2a);
-  border: 1px solid var(--accent, #8a8a8a);
-  border-radius: 3px;
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
-  padding: 0 4px;
-  min-width: 0;
-  width: 100%;
-  max-width: 160px;
-  outline: none;
-}
-.tab {
-  cursor: grab;
-}
-.tab:active {
-  cursor: grabbing;
-}
-.tab.drag-over {
-  border-left: 2px solid var(--accent, #8a8a8a);
-}
-/* Stacked rows insert above, not to the left. */
-.is-vertical .tab.drag-over {
-  border-left: none;
-  border-top: 2px solid var(--accent, #8a8a8a);
-}
-/* A recalled tab remounts in the strip; flash it so the arrival is noticed. */
-.tab.recalled {
-  animation: tab-recall-flash 0.9s ease-out;
-}
-@keyframes tab-recall-flash {
-  0% {
-    background: color-mix(in srgb, var(--accent, #8a8a8a) 38%, transparent);
-    box-shadow: inset 0 0 0 1px var(--accent, #8a8a8a);
-  }
-  100% {
-    background: transparent;
-    box-shadow: inset 0 0 0 1px transparent;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tab.recalled {
-    animation: none;
-  }
-}
-.is-vertical .tab-title-input {
-  max-width: none;
-}
-.tab-notif-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  margin-left: 4px;
-}
-.dot-info {
-  background: var(--accent, #8a8a8a);
-}
-.dot-success {
-  background: var(--color-green, #34d399);
-}
-.dot-warning {
-  background: var(--color-yellow, #f59e0b);
-}
-.dot-error {
-  background: var(--color-red, #ef4444);
-}
-.dot-urgent {
-  background: var(--color-red, #ef4444);
-  animation: pulse-dot 1.5s infinite;
-}
-@keyframes pulse-dot {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
-}
-.tab-bar-plugin-wrap {
-  position: relative;
-  flex-shrink: 0;
-}
-/* Vertically the wrapper is a 30px square in the control grid, so anchoring the
- * menu to it would open it mid-sidebar. Going static hands the containing block
- * to #tab-bar (already position: relative), i.e. the sidebar's own edges. */
-.is-vertical .tab-bar-plugin-wrap {
-  position: static;
-}
-.plugin-dropdown {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  min-width: 160px;
-  max-height: 60vh;
-  overflow-y: auto;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px 0;
-  z-index: 500;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-/* Both menus hang downward from the bar by default. In the other three
- * placements that puts them past the viewport edge, so flip them against
- * whichever edge the bar is docked to. */
-.placement-bottom .plugin-dropdown {
-  top: auto;
-  bottom: 100%;
-}
-/* The vertical controls live at the very bottom of the sidebar, so a menu that
- * grows downward from its button falls off screen. Pin it to the bar's bottom
- * edge and let it grow upward, capped at the viewport on both axes. */
-.is-vertical .plugin-dropdown {
-  top: auto;
-  bottom: 0;
-  /* The containing block is the sidebar, so 100% is exactly the room above the
-   * anchored bottom edge — the menu can never exceed the bar's own height. */
-  max-height: 100%;
-  overflow-y: auto;
-  /* min-width would win over max-width and reintroduce the overflow. */
-  min-width: 0;
-  max-width: min(260px, calc(100vw - var(--tab-sidebar-width, 180px) - 16px));
-}
-.placement-left .plugin-dropdown {
-  left: 100%;
-  right: auto;
-}
-.placement-right .plugin-dropdown {
-  right: 100%;
-  left: auto;
-}
-.plugin-dropdown-empty {
-  padding: 8px 12px;
-  font-size: 12px;
-  color: var(--text-muted, #888);
-}
-.plugin-dropdown-group + .plugin-dropdown-group {
-  border-top: 1px solid var(--border);
-  margin-top: 4px;
-  padding-top: 4px;
-}
-.plugin-dropdown-group-title {
-  padding: 4px 12px 2px;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-muted, #888);
-}
-.plugin-dropdown-item {
-  padding: 6px 12px;
-  cursor: pointer;
-  font-size: 13px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.plugin-dropdown-item:hover {
-  background: var(--bg-hover, #2a2a2a);
-}
-.plugin-dropdown-name {
-  white-space: nowrap;
-}
-.plugin-dropdown-desc {
-  font-size: 11px;
-  color: var(--text-muted, #888);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 200px;
-}
-.new-tab-split {
-  position: relative;
-  flex-shrink: 0;
-}
-/* Same reason as .tab-bar-plugin-wrap: anchor to the sidebar, not the square. */
-.is-vertical .new-tab-split {
-  position: static;
-}
-.new-menu-dropdown {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  min-width: 220px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px 0;
-  z-index: 500;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-.new-menu-dropdown.align-right {
-  left: auto;
-  right: 0;
-}
-.placement-bottom .new-menu-dropdown {
-  top: auto;
-  bottom: 100%;
-}
-/* Same containment as the plugin menu: anchored to the sidebar's bottom edge,
- * growing upward, capped at the viewport rather than running past it. */
-.is-vertical .new-menu-dropdown {
-  top: auto;
-  bottom: 0;
-  max-height: 100%;
-  overflow-y: auto;
-  min-width: 0;
-  max-width: min(220px, calc(100vw - var(--tab-sidebar-width, 180px) - 16px));
-}
-/* The sideways flip wins over .align-right, whose viewport probe only knows
-   about the horizontal bar. */
-.placement-left .new-menu-dropdown,
-.placement-left .new-menu-dropdown.align-right {
-  left: 100%;
-  right: auto;
-}
-.placement-right .new-menu-dropdown,
-.placement-right .new-menu-dropdown.align-right {
-  right: 100%;
-  left: auto;
-}
-/* No room on the outside of the sidebar (narrow window, wide sidebar): overlap
- * the sidebar instead of hanging off the screen. Last in the cascade so it
- * beats the sideways rules above at equal specificity. */
-.placement-left .new-menu-dropdown.overflow-flip {
-  left: auto;
-  right: 0;
-}
-.placement-right .new-menu-dropdown.overflow-flip {
-  right: auto;
-  left: 0;
-}
-.placement-left .plugin-dropdown.overflow-flip {
-  left: auto;
-  right: 0;
-}
-.placement-right .plugin-dropdown.overflow-flip {
-  right: auto;
-  left: 0;
-}
-.new-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  cursor: pointer;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.new-menu-item:hover {
-  background: var(--bg-hover, #2a2a2a);
-}
-.new-menu-icon {
-  flex-shrink: 0;
-  color: var(--text-muted, #888);
-}
-.new-menu-label {
-  flex: 1;
-}
-.new-menu-kbd {
-  font-size: 11px;
-  color: var(--text-muted, #888);
-  font-family: inherit;
-  background: var(--bg-hover, #2a2a2a);
-  padding: 1px 5px;
-  border-radius: 3px;
-  border: 1px solid var(--border, #444);
-}
-.new-menu-sep {
-  height: 1px;
-  background: var(--border);
-  margin: 4px 0;
-}
-.new-menu-status {
-  font-size: 11px;
-  color: var(--accent, #8a8a8a);
-  padding: 2px 12px 6px;
-}
-.mc-trigger.desktop-mc {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 100%;
-  border: none;
-  background: transparent;
-  color: var(--text-muted, #888);
-  cursor: pointer;
-}
-.mc-trigger.desktop-mc:hover {
-  background: var(--bg-hover, #2a2a2a);
-  color: var(--text, #fff);
-}
-</style>
+<style scoped src="./TabBar.css"></style>

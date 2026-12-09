@@ -1,5 +1,8 @@
 # Open API (Terminal I/O)
 
+> Machine-readable spec: [`openapi.yaml`](../openapi.yaml) (covers every public route; `tests/openapi_parity.rs` enforces exact path/method parity with the route tables, and the session domain carries full response schemas).
+
+
 The Open API is a set of HTTP / WebSocket interfaces for reading terminal screens and scrollback, writing raw input to a pane, resizing panes, executing commands synchronously, and subscribing to events. It does not create or destroy tabs/panes - that's the [Tabs & Panes API](./tabs-panes-api.md)'s job.
 
 ## Table of Contents

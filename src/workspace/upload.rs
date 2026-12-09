@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
 use axum::{
@@ -12,25 +11,25 @@ use axum::{
 };
 use axum_extra::extract::Multipart;
 
-use crate::session::SessionManager;
-use crate::settings::{default_upload_dir, Settings, SettingsState};
+use crate::settings::{default_upload_dir, Settings};
 
 use super::remote;
 use super::types::{
     UploadBase, UploadDefaultDirResponse, UploadDirStatus, UploadFileEntry, UploadOpResponse,
     UploadQuery,
 };
-use super::util::{
-    json_err, normalize_join, path_contains_parent_dir, path_must_be_under, try_res,
-};
+use super::util::{normalize_join, path_contains_parent_dir, path_must_be_under, try_res, ws_err};
+use crate::context::SessionCtx;
 
 const UPLOAD_MARKER: &str = ".dinotty-uploads";
 pub(crate) const INSUFFICIENT_STORAGE: &str = "Not enough disk space to store the upload.";
 
 pub(crate) fn upload_io_err(e: &std::io::Error) -> Response {
     match e.raw_os_error() {
-        Some(28 | 39 | 112) => json_err(StatusCode::INSUFFICIENT_STORAGE, INSUFFICIENT_STORAGE),
-        _ => json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Some(28 | 39 | 112) => {
+            ws_err(StatusCode::INSUFFICIENT_STORAGE, "insufficient_storage", INSUFFICIENT_STORAGE)
+        }
+        _ => ws_err(StatusCode::INTERNAL_SERVER_ERROR, "io_failed", e.to_string()),
     }
 }
 
@@ -52,20 +51,20 @@ fn upload_marker_present(base: &Path) -> bool {
 
 fn uploads_dir_has_any_entry(base: &Path) -> Result<bool, Response> {
     let mut entries = std::fs::read_dir(base)
-        .map_err(|e| json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+        .map_err(|e| ws_err(StatusCode::INTERNAL_SERVER_ERROR, "io_failed", e.to_string()))?;
     Ok(entries
         .next()
         .transpose()
-        .map_err(|e| json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?
+        .map_err(|e| ws_err(StatusCode::INTERNAL_SERVER_ERROR, "io_failed", e.to_string()))?
         .is_some())
 }
 
 fn uploads_dir_is_empty(base: &Path) -> Result<bool, Response> {
     for entry in std::fs::read_dir(base)
-        .map_err(|e| json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?
+        .map_err(|e| ws_err(StatusCode::INTERNAL_SERVER_ERROR, "io_failed", e.to_string()))?
     {
-        let entry =
-            entry.map_err(|e| json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+        let entry = entry
+            .map_err(|e| ws_err(StatusCode::INTERNAL_SERVER_ERROR, "io_failed", e.to_string()))?;
         if entry.file_name().to_string_lossy() == UPLOAD_MARKER {
             continue;
         }
@@ -80,9 +79,11 @@ pub(crate) fn write_upload_marker(base: &Path) -> Result<(), Response> {
     match std::fs::OpenOptions::new().write(true).create_new(true).open(&marker) {
         Ok(_) => Ok(()),
         Err(e) if e.kind() == ErrorKind::AlreadyExists && upload_marker_present(base) => Ok(()),
-        Err(e) if e.kind() == ErrorKind::AlreadyExists => {
-            Err(json_err(StatusCode::CONFLICT, "uploads marker is not a regular file"))
-        }
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(ws_err(
+            StatusCode::CONFLICT,
+            "upload_dir_not_managed",
+            "uploads marker is not a regular file",
+        )),
         Err(e) => Err(upload_io_err(&e)),
     }
 }
@@ -96,23 +97,39 @@ pub(crate) fn upload_dir_status(base: &Path) -> Result<UploadDirStatus, Response
 pub(crate) fn prepare_upload_base(settings: &Settings) -> Result<UploadBase, Response> {
     let raw = settings.upload_dir.trim();
     if raw.is_empty() {
-        return Err(json_err(StatusCode::BAD_REQUEST, "upload dir is empty"));
+        return Err(ws_err(StatusCode::BAD_REQUEST, "upload_dir_empty", "upload dir is empty"));
     }
     let base = super::util::resolve_user_path(dirs::home_dir(), raw);
     if path_contains_parent_dir(&base) {
-        return Err(json_err(StatusCode::BAD_REQUEST, "upload dir must not contain .."));
+        return Err(ws_err(
+            StatusCode::BAD_REQUEST,
+            "upload_dir_invalid",
+            "upload dir must not contain ..",
+        ));
     }
     let existed = base.exists();
     if existed && !base.is_dir() {
-        return Err(json_err(StatusCode::BAD_REQUEST, "upload dir is not a directory"));
+        return Err(ws_err(
+            StatusCode::BAD_REQUEST,
+            "not_a_directory",
+            "upload dir is not a directory",
+        ));
     }
     std::fs::create_dir_all(&base).map_err(|e| match e.raw_os_error() {
         Some(28 | 39 | 112) => upload_io_err(&e),
-        _ => json_err(StatusCode::BAD_REQUEST, "upload dir is invalid or unavailable"),
+        _ => ws_err(
+            StatusCode::BAD_REQUEST,
+            "upload_dir_unavailable",
+            "upload dir is invalid or unavailable",
+        ),
     })?;
-    let base = base
-        .canonicalize()
-        .map_err(|_| json_err(StatusCode::BAD_REQUEST, "upload dir is invalid or unavailable"))?;
+    let base = base.canonicalize().map_err(|_| {
+        ws_err(
+            StatusCode::BAD_REQUEST,
+            "upload_dir_unavailable",
+            "upload dir is invalid or unavailable",
+        )
+    })?;
     path_must_be_under(&base, &base)?;
 
     let had_entries = if existed { uploads_dir_has_any_entry(&base)? } else { false };
@@ -125,10 +142,10 @@ pub(crate) fn prepare_upload_base(settings: &Settings) -> Result<UploadBase, Res
 
 pub(crate) fn sanitize_upload_basename(raw: &str) -> Result<String, Response> {
     if raw.is_empty() || raw == "." || raw == ".." || raw == UPLOAD_MARKER {
-        return Err(json_err(StatusCode::BAD_REQUEST, "invalid filename"));
+        return Err(ws_err(StatusCode::BAD_REQUEST, "invalid_filename", "invalid filename"));
     }
     if raw.contains('/') || raw.contains('\\') || raw.chars().any(|c| c.is_ascii_control()) {
-        return Err(json_err(StatusCode::BAD_REQUEST, "invalid filename"));
+        return Err(ws_err(StatusCode::BAD_REQUEST, "invalid_filename", "invalid filename"));
     }
     if Path::new(raw).components().any(|c| {
         matches!(
@@ -139,7 +156,7 @@ pub(crate) fn sanitize_upload_basename(raw: &str) -> Result<String, Response> {
                 | std::path::Component::ParentDir
         )
     }) {
-        return Err(json_err(StatusCode::BAD_REQUEST, "invalid filename"));
+        return Err(ws_err(StatusCode::BAD_REQUEST, "invalid_filename", "invalid filename"));
     }
     Ok(raw.to_string())
 }
@@ -174,14 +191,19 @@ async fn create_new_upload_file(
     loop {
         let name = if n == 0 { base.to_string() } else { suffixed_upload_name(base, n) };
         let path = dir.join(name);
-        let parent =
-            path.parent().ok_or_else(|| json_err(StatusCode::BAD_REQUEST, "invalid filename"))?;
+        let parent = path.parent().ok_or_else(|| {
+            ws_err(StatusCode::BAD_REQUEST, "invalid_filename", "invalid filename")
+        })?;
         path_must_be_under(dir, parent)?;
         match tokio::fs::OpenOptions::new().write(true).create_new(true).open(&path).await {
             Ok(file) => return Ok((path, file)),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => {
                 n = n.checked_add(1).ok_or_else(|| {
-                    json_err(StatusCode::CONFLICT, "too many filename collisions")
+                    ws_err(
+                        StatusCode::CONFLICT,
+                        "upload_name_exhausted",
+                        "too many filename collisions",
+                    )
                 })?;
             }
             Err(e) => return Err(upload_io_err(&e)),
@@ -192,23 +214,23 @@ async fn create_new_upload_file(
 fn collect_upload_files(base: &Path) -> Result<Vec<UploadFileEntry>, Response> {
     let mut files = Vec::new();
     for entry in std::fs::read_dir(base)
-        .map_err(|e| json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?
+        .map_err(|e| ws_err(StatusCode::INTERNAL_SERVER_ERROR, "io_failed", e.to_string()))?
     {
-        let entry =
-            entry.map_err(|e| json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+        let entry = entry
+            .map_err(|e| ws_err(StatusCode::INTERNAL_SERVER_ERROR, "io_failed", e.to_string()))?;
         let name = entry.file_name().to_string_lossy().to_string();
         if name == UPLOAD_MARKER {
             continue;
         }
         let file_type = entry
             .file_type()
-            .map_err(|e| json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+            .map_err(|e| ws_err(StatusCode::INTERNAL_SERVER_ERROR, "io_failed", e.to_string()))?;
         if !file_type.is_file() {
             continue;
         }
         let metadata = entry
             .metadata()
-            .map_err(|e| json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+            .map_err(|e| ws_err(StatusCode::INTERNAL_SERVER_ERROR, "io_failed", e.to_string()))?;
         files.push(UploadFileEntry {
             path: entry.path(),
             name,
@@ -246,7 +268,9 @@ fn trim_uploads_dir(
         match std::fs::remove_file(&candidate.path) {
             Ok(()) => {}
             Err(e) if e.kind() == ErrorKind::NotFound => {}
-            Err(e) => return Err(json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string())),
+            Err(e) => {
+                return Err(ws_err(StatusCode::INTERNAL_SERVER_ERROR, "io_failed", e.to_string()))
+            }
         }
         total_size = total_size.saturating_sub(candidate.size);
         total_count = total_count.saturating_sub(1);
@@ -257,14 +281,20 @@ fn trim_uploads_dir(
 
 fn clear_uploads_dir(base: &Path) -> Result<usize, Response> {
     if !upload_marker_present(base) {
-        return Err(json_err(StatusCode::CONFLICT, "uploads dir is not managed"));
+        return Err(ws_err(
+            StatusCode::CONFLICT,
+            "upload_dir_not_managed",
+            "uploads dir is not managed",
+        ));
     }
     let mut deleted = 0usize;
     for file in collect_upload_files(base)? {
         match std::fs::remove_file(&file.path) {
             Ok(()) => deleted += 1,
             Err(e) if e.kind() == ErrorKind::NotFound => {}
-            Err(e) => return Err(json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string())),
+            Err(e) => {
+                return Err(ws_err(StatusCode::INTERNAL_SERVER_ERROR, "io_failed", e.to_string()))
+            }
         }
     }
     Ok(deleted)
@@ -299,7 +329,7 @@ pub(crate) fn unique_path(dir: &Path, base: &str) -> PathBuf {
 
 #[allow(clippy::too_many_lines)]
 pub async fn workspace_upload(
-    State((manager, settings_state)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings: settings_state }): State<SessionCtx>,
     Query(q): Query<UploadQuery>,
     mut multipart: Multipart,
 ) -> Response {
@@ -321,7 +351,7 @@ pub async fn workspace_upload(
     let dest_dir = try_res!(normalize_join(&root, &q.dir));
     if !dest_dir.is_dir() {
         tracing::warn!("workspace_upload: target not a directory: {:?}", dest_dir);
-        return json_err(StatusCode::BAD_REQUEST, "target not a directory");
+        return ws_err(StatusCode::BAD_REQUEST, "not_a_directory", "target not a directory");
     }
     try_res!(path_must_be_under(&root, &dest_dir));
     tracing::info!("workspace_upload: local dest_dir={:?}", dest_dir);
@@ -342,7 +372,7 @@ pub async fn workspace_upload(
         if field_name == "path" {
             let text = match field.text().await {
                 Ok(t) => t,
-                Err(e) => return json_err(StatusCode::BAD_REQUEST, &e.to_string()),
+                Err(e) => return ws_err(StatusCode::BAD_REQUEST, "io_failed", e.to_string()),
             };
             if !text.is_empty() && text != "." {
                 if pending_rel_path.is_some() {
@@ -358,7 +388,7 @@ pub async fn workspace_upload(
         let rel = pending_rel_path.take().unwrap_or_else(|| filename.clone());
         let rel_path = Path::new(&rel);
         if rel_path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
-            return json_err(StatusCode::BAD_REQUEST, "path must not contain ..");
+            return ws_err(StatusCode::BAD_REQUEST, "invalid_path", "path must not contain ..");
         }
         let file_dest_dir =
             if let Some(parent) = rel_path.parent().filter(|p| !p.as_os_str().is_empty()) {
@@ -396,9 +426,10 @@ pub async fn workspace_upload(
                                 rel,
                                 upload_cap_label_bytes(cap_bytes)
                             );
-                            return json_err(
+                            return ws_err(
                                 StatusCode::PAYLOAD_TOO_LARGE,
-                                &format!(
+                                "file_too_large",
+                                format!(
                                     "file '{rel}' exceeds upload size limit of {}",
                                     upload_cap_label_bytes(cap_bytes)
                                 ),
@@ -421,7 +452,7 @@ pub async fn workspace_upload(
                         drop(file);
                         let _ = std::fs::remove_file(&path);
                         tracing::warn!("workspace_upload: read {} failed: {}", path.display(), e);
-                        return json_err(StatusCode::BAD_REQUEST, &e.to_string());
+                        return ws_err(StatusCode::BAD_REQUEST, "io_failed", e.to_string());
                     }
                 }
             }
@@ -447,17 +478,18 @@ pub async fn workspace_upload(
 
 #[allow(clippy::too_many_lines)]
 pub async fn workspace_uploads(
-    State((_manager, settings_state)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager: _manager, settings: settings_state }): State<SessionCtx>,
     mut multipart: Multipart,
 ) -> Response {
     let settings = settings_state.read().await.clone();
     let settings_for_base = settings.clone();
-    let base =
-        match tokio::task::spawn_blocking(move || prepare_upload_base(&settings_for_base)).await {
-            Ok(Ok(v)) => v,
-            Ok(Err(resp)) => return resp,
-            Err(_) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
-        };
+    let base = match tokio::task::spawn_blocking(move || prepare_upload_base(&settings_for_base))
+        .await
+    {
+        Ok(Ok(v)) => v,
+        Ok(Err(resp)) => return resp,
+        Err(_) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", "internal error"),
+    };
     let cap_bytes = settings.upload_file_cap_mb.saturating_mul(1024 * 1024);
     let mut saved: Vec<String> = Vec::new();
     let mut written_paths: Vec<PathBuf> = Vec::new();
@@ -468,12 +500,16 @@ pub async fn workspace_uploads(
             Ok(None) => break,
             Err(e) => {
                 rollback_uploads(&written_paths, None).await;
-                return json_err(StatusCode::BAD_REQUEST, &e.to_string());
+                return ws_err(StatusCode::BAD_REQUEST, "io_failed", e.to_string());
             }
         };
         if field.name() == Some("path") {
             rollback_uploads(&written_paths, None).await;
-            return json_err(StatusCode::BAD_REQUEST, "path field is not supported");
+            return ws_err(
+                StatusCode::BAD_REQUEST,
+                "unsupported_parameter",
+                "path field is not supported",
+            );
         }
         let Some(filename) = field.file_name().map(std::string::ToString::to_string) else {
             continue;
@@ -502,8 +538,9 @@ pub async fn workspace_uploads(
                         if cap_bytes > 0 && written + chunk.len() as u64 > cap_bytes {
                             drop(file);
                             rollback_uploads(&written_paths, Some(&path)).await;
-                            return json_err(
+                            return ws_err(
                                 StatusCode::PAYLOAD_TOO_LARGE,
+                                "file_too_large",
                                 "upload file too large",
                             );
                         }
@@ -518,7 +555,7 @@ pub async fn workspace_uploads(
                     Err(e) => {
                         drop(file);
                         rollback_uploads(&written_paths, Some(&path)).await;
-                        return json_err(StatusCode::BAD_REQUEST, &e.to_string());
+                        return ws_err(StatusCode::BAD_REQUEST, "io_failed", e.to_string());
                     }
                 }
             }
@@ -544,14 +581,16 @@ pub async fn workspace_uploads(
         {
             Ok(Ok(v)) => v,
             Ok(Err(resp)) => return resp,
-            Err(_) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
+            Err(_) => {
+                return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", "internal error")
+            }
         }
     }
     let base_path = base.path.clone();
     let status = match tokio::task::spawn_blocking(move || upload_dir_status(&base_path)).await {
         Ok(Ok(v)) => v,
         Ok(Err(resp)) => return resp,
-        Err(_) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
+        Err(_) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", "internal error"),
     };
     Json(UploadOpResponse {
         ok: true,
@@ -565,19 +604,19 @@ pub async fn workspace_uploads(
 }
 
 pub async fn uploads_status(
-    State((_manager, settings_state)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager: _manager, settings: settings_state }): State<SessionCtx>,
 ) -> Response {
     let settings = settings_state.read().await.clone();
     let base = match tokio::task::spawn_blocking(move || prepare_upload_base(&settings)).await {
         Ok(Ok(v)) => v,
         Ok(Err(resp)) => return resp,
-        Err(_) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
+        Err(_) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", "internal error"),
     };
     let base_path = base.path.clone();
     let status = match tokio::task::spawn_blocking(move || upload_dir_status(&base_path)).await {
         Ok(Ok(v)) => v,
         Ok(Err(resp)) => return resp,
-        Err(_) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
+        Err(_) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", "internal error"),
     };
     Json(UploadOpResponse {
         ok: true,
@@ -596,25 +635,25 @@ pub async fn uploads_default_dir() -> Response {
 }
 
 pub async fn uploads_clear(
-    State((_manager, settings_state)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager: _manager, settings: settings_state }): State<SessionCtx>,
 ) -> Response {
     let settings = settings_state.read().await.clone();
     let base = match tokio::task::spawn_blocking(move || prepare_upload_base(&settings)).await {
         Ok(Ok(v)) => v,
         Ok(Err(resp)) => return resp,
-        Err(_) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
+        Err(_) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", "internal error"),
     };
     let base_path = base.path.clone();
     let deleted = match tokio::task::spawn_blocking(move || clear_uploads_dir(&base_path)).await {
         Ok(Ok(v)) => v,
         Ok(Err(resp)) => return resp,
-        Err(_) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
+        Err(_) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", "internal error"),
     };
     let base_path = base.path.clone();
     let status = match tokio::task::spawn_blocking(move || upload_dir_status(&base_path)).await {
         Ok(Ok(v)) => v,
         Ok(Err(resp)) => return resp,
-        Err(_) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
+        Err(_) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", "internal error"),
     };
     Json(UploadOpResponse {
         ok: true,
@@ -628,25 +667,25 @@ pub async fn uploads_clear(
 }
 
 pub async fn uploads_adopt(
-    State((_manager, settings_state)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager: _manager, settings: settings_state }): State<SessionCtx>,
 ) -> Response {
     let settings = settings_state.read().await.clone();
     let base = match tokio::task::spawn_blocking(move || prepare_upload_base(&settings)).await {
         Ok(Ok(v)) => v,
         Ok(Err(resp)) => return resp,
-        Err(_) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
+        Err(_) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", "internal error"),
     };
     let base_path = base.path.clone();
     match tokio::task::spawn_blocking(move || write_upload_marker(&base_path)).await {
         Ok(Ok(v)) => v,
         Ok(Err(resp)) => return resp,
-        Err(_) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
+        Err(_) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", "internal error"),
     }
     let base_path = base.path.clone();
     let status = match tokio::task::spawn_blocking(move || upload_dir_status(&base_path)).await {
         Ok(Ok(v)) => v,
         Ok(Err(resp)) => return resp,
-        Err(_) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
+        Err(_) => return ws_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", "internal error"),
     };
     Json(UploadOpResponse {
         ok: true,

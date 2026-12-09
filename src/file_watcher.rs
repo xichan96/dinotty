@@ -18,6 +18,7 @@ use std::{
 use tokio::sync::{broadcast, mpsc, RwLock};
 use tracing::{error, info};
 
+use crate::context::FileWatchCtx;
 use crate::events::{BusEvent, EventBus};
 use crate::session::SessionManager;
 
@@ -199,7 +200,7 @@ pub struct WatchQuery {
 pub async fn watch_handler(
     ws: WebSocketUpgrade,
     Query(q): Query<WatchQuery>,
-    State((manager, watcher_state)): State<(Arc<SessionManager>, Arc<FileWatcherState>)>,
+    State(FileWatchCtx { manager, watcher: watcher_state }): State<FileWatchCtx>,
     State(settings): State<crate::settings::SettingsState>,
     ConnectInfo(addr): ConnectInfo<std::net::SocketAddr>,
     headers: axum::http::HeaderMap,
@@ -229,7 +230,7 @@ async fn handle_watch_socket(
     manager: Arc<SessionManager>,
     watcher_state: Arc<FileWatcherState>,
 ) {
-    let session = if let Some(s) = manager.sessions.get(&pane_id) {
+    let session = if let Some(s) = manager.session(&pane_id) {
         s.clone()
     } else {
         let _ = socket

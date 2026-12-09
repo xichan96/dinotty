@@ -84,6 +84,15 @@ mod windows_smoke {
         let index = client.get(format!("{base}/")).send()?.error_for_status()?.text()?;
         assert!(index.contains("id=\"app\""), "index body should contain Vue app mount");
 
+        // The request id is echoed, so a log line can be tied to the call.
+        let traced =
+            client.get(format!("{base}/")).header("x-request-id", "smoke-request").send()?;
+        assert_eq!(
+            traced.headers().get("x-request-id").and_then(|value| value.to_str().ok()),
+            Some("smoke-request"),
+            "the request id should be echoed on the response"
+        );
+
         let settings: Value = client
             .get(format!("{base}/api/settings"))
             .bearer_auth("smoke-token")

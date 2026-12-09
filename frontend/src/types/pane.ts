@@ -1,45 +1,41 @@
 import { randomId } from '../utils/id'
 import { initializePaneMru } from './paneMru'
 
+import type { LeafPane as WireLeafPane, SplitPane as WireSplitPane } from './generated'
+
 /** Pane kind. Missing/`terminal` -> PTY-backed; others have no PTY. */
 export type PaneKind = 'terminal' | 'plugin' | 'files' | 'web'
 
-/** 叶子节点：一个终端 Pane */
-export interface LeafPane {
+/**
+ * The leaf as the UI works with it: the generated wire shape with the kind
+ * narrowed to the four values the renderer knows. Everything else — title,
+ * ratio, zoomed, the kind-specific fields, sourcePaneId — comes from Rust.
+ */
+export type LeafPane = Omit<WireLeafPane, 'kind'> & {
   type: 'leaf'
   /** Defaults to `terminal` when absent (legacy layouts). */
-  kind?: PaneKind
-  paneId: string
-  title: string
-  shell_type?: string // "ssh" for SSH tabs, shell name for local tabs
-  ratio: number
-  zoomed: boolean
-  /** Required for kind=plugin. */
-  pluginId?: string
-  /** Required for kind=files. Absolute or workspace-relative path. */
-  path?: string
-  /** Required for kind=web. Full URL or :port/path. */
-  url?: string
-  /** Terminal paneId that owns this non-terminal leaf. Used for workspace API
-   *  calls (list/cwd/git-status) which need the PTY session. Set by backend
-   *  on creation; undefined for terminal leaves (they ARE the session). */
-  sourcePaneId?: string
+  kind?: PaneKind | string
 }
 
-/** 分割容器：水平或垂直排列子节点 */
-export interface SplitPane {
+/**
+ * The split as the UI works with it: the renderer needs a stable `id` for the
+ * Vue key, so it is required here. The server fills ids when it parses a
+ * stored layout, and `tabsStorage` does the same once for legacy localStorage.
+ */
+export type SplitPane = Omit<WireSplitPane, 'id' | 'children'> & {
   type: 'split'
-  id: string // Stable identifier for Vue key (survives reorder)
-  direction: 'horizontal' | 'vertical'
+  /** Stable identifier for Vue key (survives reorder). */
+  id: string
+  /** The client tree, not the wire's raw children. */
   children: PaneLayout[]
-  ratios: number[]
 }
 
 export type PaneLayout = LeafPane | SplitPane
 
 /** Returns the pane kind, defaulting to `'terminal'` when absent. */
 export function paneKind(leaf: LeafPane): PaneKind {
-  return leaf.kind ?? 'terminal'
+  const kind = leaf.kind
+  return kind === 'plugin' || kind === 'files' || kind === 'web' ? kind : 'terminal'
 }
 
 /** Drop position for iTerm2-style 4-zone drag-and-drop + editor center drop */
@@ -333,36 +329,16 @@ export function genSplitId(): string {
   return 's-' + randomId()
 }
 
-/** Map any position/axis direction string onto the axis union type.
+/**
+ * Wrap a leaf layout in a single-child split so the root is always a SplitPane.
  *
- * Backend `insert_subtree_into_layout` historically stored `"left"` /
- * `"right"` / `"top"` / `"bottom"` as the split `direction` field (now
- * normalized on write, but localStorage may still hold legacy values).
- * Frontend `SplitContainer` / `SplitDivider` only handle `"horizontal"` /
- * `"vertical"`, so we coerce here on read to self-heal stale data. */
-function normalizeDirection(direction: string | undefined): 'horizontal' | 'vertical' {
-  return direction === 'vertical' || direction === 'top' || direction === 'bottom'
-    ? 'vertical'
-    : 'horizontal'
-}
-
-/** Recursively ensure every split node has a valid axis direction. */
-function normalizeSplitTree(layout: PaneLayout): void {
-  if (layout.type !== 'split') return
-  layout.direction = normalizeDirection(layout.direction)
-  for (const child of layout.children) normalizeSplitTree(child)
-}
-
-/** Ensure a SplitPane has an id (for deserialized/migrated data) */
-export function ensureSplitId(split: SplitPane): SplitPane {
-  if (!split.id) split.id = genSplitId()
-  normalizeSplitTree(split)
-  return split
-}
-
-/** Wrap a leaf layout in a single-child split so the root is always a SplitPane */
+ * Split layouts are returned untouched: the server normalizes layouts where
+ * it parses them (`PaneLayout::from_raw`), and `tabsStorage` migrates legacy
+ * localStorage once at load. Neither direction values nor split ids are
+ * repaired on this path.
+ */
 export function ensureSplitRoot(layout: PaneLayout): SplitPane {
-  if (layout.type === 'split') return ensureSplitId(layout)
+  if (layout.type === 'split') return layout
   return {
     type: 'split',
     id: genSplitId(),
@@ -370,4 +346,35 @@ export function ensureSplitRoot(layout: PaneLayout): SplitPane {
     children: [layout],
     ratios: [1.0],
   }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Adopt a layout received from the server as a `PaneLayout`.
+ *
+ * On the wire a layout is `unknown`: the server stores the JSON its clients
+ * last sent and keeps older snapshots as they were, so the type guarantees
+ * nothing about the shape. The tree helpers above read `type`, `children` and
+ * `paneId` without checking them, which is fine for layouts built here but
+ * throws on a malformed payload. This is the one place those are checked
+ * before a server layout is handed to them.
+ *
+ * It checks exactly what the helpers read and nothing more: a leaf needs a
+ * string `paneId`, a split needs a `children` array of layouts. Anything they
+ * could already walk is accepted as is (the same object comes back, not a
+ * copy); anything else yields `null`, so a caller can fall back the same way
+ * it does for an absent layout.
+ */
+export function parsePaneLayout(value: unknown): PaneLayout | null {
+  if (!isPlainObject(value)) return null
+  if (value.type === 'leaf') {
+    return typeof value.paneId === 'string' ? (value as unknown as PaneLayout) : null
+  }
+  if (value.type === 'split' && Array.isArray(value.children)) {
+    return value.children.every(parsePaneLayout) ? (value as unknown as PaneLayout) : null
+  }
+  return null
 }

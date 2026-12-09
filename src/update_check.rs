@@ -1,10 +1,11 @@
 use std::{sync::Arc, time::Duration as StdDuration};
 
 use axum::{
-    extract::{Query, State},
+    extract::{FromRef, Query, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
-    Json,
+    routing::get,
+    Json, Router,
 };
 use reqwest::header::{ACCEPT, ETAG, IF_NONE_MATCH, RETRY_AFTER, USER_AGENT};
 use semver::Version;
@@ -12,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 use tokio::{sync::Mutex, time::Instant};
 
+use crate::error::AppError;
 use crate::plugin::HostTarget;
 
 const GITHUB_LATEST_RELEASE_URL: &str =
@@ -577,13 +579,23 @@ pub async fn get_update_status(
         if query.is_forced() { checker.check_forced().await } else { checker.check().await };
     match status {
         Ok(status) => (StatusCode::OK, headers, Json(status)).into_response(),
-        Err(_) => (
+        Err(_) => AppError::new(
             StatusCode::SERVICE_UNAVAILABLE,
-            headers,
-            Json(serde_json::json!({ "error": "update_check_unavailable" })),
+            "update_check_unavailable",
+            "update check is unavailable",
         )
-            .into_response(),
+        .no_store()
+        .into_response(),
     }
+}
+
+/// Update-check route, shared by every host.
+pub fn router<S>() -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+    UpdateCheckState: FromRef<S>,
+{
+    Router::new().route("/api/update-check", get(get_update_status))
 }
 
 #[cfg(test)]
@@ -1158,7 +1170,8 @@ mod tests {
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(response.headers().get(header::CACHE_CONTROL).unwrap(), "no-store");
         let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
-        assert_eq!(body, r#"{"error":"update_check_unavailable"}"#);
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["error"]["code"], "update_check_unavailable");
         failure_task.abort();
     }
 }

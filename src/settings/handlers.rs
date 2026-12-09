@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use axum::{
     body::Body,
     extract::State,
@@ -10,20 +8,17 @@ use axum::{
 use axum_extra::extract::Multipart;
 use tracing::{error, info};
 
-use crate::session::SessionManager;
-
 use super::io::{bg_image_path, migrate_settings, save_settings};
 use super::normalize::{
     clamp_ime_keyboard_overlap_px, clamp_quick_send_threshold, clamp_text_config,
     clamp_theme_on_put, normalize_action_keyboards,
 };
 use super::types::CURRENT_SETTINGS_VERSION;
-use super::{log_file_path, RemoteServer, Settings, SettingsState};
+use super::{log_file_path, RemoteServer, Settings};
+use crate::context::SessionCtx;
 
-pub async fn get_settings(
-    State(state): State<(Arc<SessionManager>, SettingsState)>,
-) -> impl IntoResponse {
-    let mut settings = state.1.read().await.clone();
+pub async fn get_settings(State(state): State<SessionCtx>) -> impl IntoResponse {
+    let mut settings = state.settings.read().await.clone();
     if settings.log.path.is_empty() {
         settings.log.path = log_file_path().to_string_lossy().to_string();
     }
@@ -35,7 +30,7 @@ pub async fn get_settings(
 }
 
 pub async fn put_settings(
-    State(state): State<(Arc<SessionManager>, SettingsState)>,
+    State(state): State<SessionCtx>,
     Json(mut new_settings): Json<Settings>,
 ) -> impl IntoResponse {
     let client_settings_version = new_settings.client_settings_version.take();
@@ -53,7 +48,7 @@ pub async fn put_settings(
     // last-activated workspace - causing the next launch to land in the wrong
     // workspace.
     {
-        let existing = state.1.read().await;
+        let existing = state.settings.read().await;
         preserve_current_settings_on_legacy_put(
             client_settings_version,
             &mut new_settings,
@@ -64,7 +59,7 @@ pub async fn put_settings(
     }
     match save_settings(&new_settings) {
         Ok(()) => {
-            *state.1.write().await = new_settings;
+            *state.settings.write().await = new_settings;
             StatusCode::OK
         }
         Err(e) => {
@@ -135,7 +130,7 @@ pub(crate) fn preserve_current_settings_on_legacy_put(
 }
 
 pub async fn upload_background(
-    State(state): State<(Arc<SessionManager>, SettingsState)>,
+    State(state): State<SessionCtx>,
     mut multipart: Multipart,
 ) -> impl IntoResponse {
     while let Ok(Some(field)) = multipart.next_field().await {
@@ -174,7 +169,7 @@ pub async fn upload_background(
             }
 
             // Update settings
-            let mut settings = state.1.write().await;
+            let mut settings = state.settings.write().await;
             settings.background.has_image = true;
             settings.settings_version = CURRENT_SETTINGS_VERSION;
             let _ = save_settings(&settings);

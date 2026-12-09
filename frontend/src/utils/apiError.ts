@@ -16,6 +16,33 @@ function record(value: unknown): Record<string, unknown> | null {
     : null
 }
 
+/**
+ * The human-readable detail of an error body, in either shape the server has
+ * sent: `{"error": "text"}` or `{"error": {"code", "message"}}`.
+ *
+ * Callers that read the body themselves (rather than going through
+ * `apiErrorFromResponse`) use this so a migrated handler does not turn the
+ * message into `[object Object]`.
+ */
+export function errorDetail(body: unknown): string | undefined {
+  const error = record(body)?.error
+  if (typeof error === 'string') return error
+  const message = record(error)?.message
+  return typeof message === 'string' ? message : undefined
+}
+
+/**
+ * The permissions a 428 answer asks the user to approve.
+ *
+ * The current server nests them under `error.details`; older servers (and the
+ * ones a remote client may still be pointed at) send them at the top level.
+ */
+export function errorPermissions(body: unknown): string[] | null {
+  const top = record(body)
+  const permissions = record(record(top?.error)?.details)?.permissions ?? top?.permissions
+  return Array.isArray(permissions) ? (permissions as string[]) : null
+}
+
 export async function apiErrorFromResponse(
   response: Response,
   fallback: string

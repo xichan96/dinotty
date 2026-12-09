@@ -38,7 +38,7 @@ pub async fn restore_session(manager: &Arc<SessionManager>, snapshot: &SessionSn
 
     // Restore global active_pane_id (only if the pane still exists).
     if let Some(active) = &snapshot.active_pane_id {
-        if manager.sessions.contains_key(active) {
+        if manager.session_exists(active) {
             manager.set_active_pane_id(Some(active.clone()));
         }
     }
@@ -293,9 +293,9 @@ mod tests {
         restore_session(&manager, &snapshot).await;
 
         // Layout committed.
-        assert!(manager.tab_layouts.contains_key("restore-tab-1"));
+        assert!(manager.tabs.layouts.contains_key("restore-tab-1"));
         // Session spawned.
-        assert!(manager.sessions.contains_key("restore-pane-1"));
+        assert!(manager.session_exists("restore-pane-1"));
         // Active pane restored.
         assert_eq!(manager.active_pane_id.lock().unwrap().as_deref(), Some("restore-pane-1"));
 
@@ -335,7 +335,7 @@ mod tests {
 
         restore_session(&manager, &snapshot).await;
 
-        assert!(manager.tab_layouts.contains_key("plugin-tab"));
+        assert!(manager.tabs.layouts.contains_key("plugin-tab"));
         assert_eq!(manager.explicit_tab_workspace("plugin-tab").as_deref(), Some("workspace-b"));
     }
 
@@ -372,8 +372,8 @@ mod tests {
         restore_session(&manager, &snapshot).await;
 
         // SSH tab should NOT be restored (no layout, no session).
-        assert!(!manager.tab_layouts.contains_key("ssh-tab"));
-        assert!(!manager.sessions.contains_key("ssh-pane"));
+        assert!(!manager.tabs.layouts.contains_key("ssh-tab"));
+        assert!(!manager.session_exists("ssh-pane"));
     }
 
     /// A failed spawn (invalid cwd doesn't fail - pty falls back to home -

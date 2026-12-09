@@ -16,6 +16,7 @@ use axum::{
     Router,
 };
 
+use crate::context::{SessionCtx, WorkspacesCtx};
 use crate::platform::shell_probe::ShellProbeService;
 use crate::session::SessionManager;
 use crate::settings::SettingsState;
@@ -35,8 +36,8 @@ where
     SettingsState: FromRef<S>,
     Arc<ShellProbeService>: FromRef<S>,
     WorkspacesState: FromRef<S>,
-    (Arc<SessionManager>, SettingsState): FromRef<S>,
-    (WorkspacesState, Arc<SessionManager>): FromRef<S>,
+    SessionCtx: FromRef<S>,
+    WorkspacesCtx: FromRef<S>,
 {
     Router::new()
         .route("/api/tabs", get(list_tabs).post(create_tab))

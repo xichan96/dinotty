@@ -27,3 +27,22 @@ export function trailingPathDeleteLen(text: string): number {
   if (start > 0 && text[start - 1] === ' ') start -= 1
   return end - start
 }
+
+/** Range the mobile keyboard's delete button should remove, or an empty range. */
+export function textDeletionRange(
+  value: string,
+  start: number,
+  end: number
+): { start: number; end: number } {
+  if (start !== end) return { start, end }
+
+  const caret = start
+  const before = value.slice(0, caret)
+  const pathLen = trailingPathDeleteLen(before)
+  if (pathLen > 0) return { start: caret - pathLen, end: caret }
+
+  const lineStart = value.lastIndexOf('\n', caret - 1) + 1
+  if (lineStart < caret) return { start: lineStart, end: caret }
+  if (caret > 0) return { start: caret - 1, end: caret }
+  return { start: caret, end: caret }
+}

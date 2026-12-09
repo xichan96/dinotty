@@ -167,6 +167,8 @@ async fn workspace_resolve_rejects_parent_dir() {
 
     let response = resolve_request(manager, "p1", "../outside.txt").await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let json = response_json(response).await;
+    assert_eq!(json["error"]["code"], "invalid_path");
 }
 
 #[test]
@@ -216,8 +218,11 @@ fn suffixed_upload_name_dotfile_compound_falls_back_without_empty_stem() {
     assert!(!suffixed.starts_with(" (1)"));
 }
 
-fn upload_state(settings: Settings) -> (Arc<SessionManager>, SettingsState) {
-    (Arc::new(SessionManager::new()), Arc::new(RwLock::new(settings)))
+fn upload_state(settings: Settings) -> crate::context::SessionCtx {
+    crate::context::SessionCtx {
+        manager: Arc::new(SessionManager::new()),
+        settings: Arc::new(RwLock::new(settings)),
+    }
 }
 
 fn upload_router(settings: Settings) -> Router {
@@ -262,7 +267,7 @@ async fn response_json(response: axum::response::Response) -> serde_json::Value 
 }
 
 async fn upload_request(
-    state: (Arc<SessionManager>, SettingsState),
+    state: crate::context::SessionCtx,
     request: Request<Body>,
 ) -> axum::response::Response {
     let multipart = Multipart::from_request(request, &()).await.unwrap();
@@ -388,7 +393,7 @@ async fn workspace_upload_request(
 ) -> axum::response::Response {
     let multipart = Multipart::from_request(workspace_multipart(parts), &()).await.unwrap();
     workspace_upload(
-        State((manager, settings_state)),
+        State(crate::context::SessionCtx { manager, settings: settings_state }),
         axum::extract::Query(UploadQuery { pane_id: "p1".into(), dir: "".into(), cwd: None }),
         multipart,
     )
@@ -497,7 +502,8 @@ async fn prepare_upload_base_maps_unavailable_dir_to_400() {
 
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let json = response_json(response).await;
-    assert_eq!(json["error"], "upload dir is invalid or unavailable");
+    assert_eq!(json["error"]["code"], "upload_dir_unavailable");
+    assert_eq!(json["error"]["message"], "upload dir is invalid or unavailable");
 }
 
 #[tokio::test]
@@ -508,7 +514,7 @@ async fn upload_io_err_maps_disk_full_to_507() {
 
         assert_eq!(response.status(), StatusCode::INSUFFICIENT_STORAGE);
         let json = response_json(response).await;
-        assert_eq!(json["error"], INSUFFICIENT_STORAGE);
+        assert_eq!(json["error"]["message"], INSUFFICIENT_STORAGE);
     }
 }
 
@@ -519,7 +525,7 @@ async fn upload_io_err_keeps_non_disk_full_as_500() {
 
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     let json = response_json(response).await;
-    assert!(json["error"].as_str().is_some_and(|message| !message.is_empty()));
+    assert!(json["error"]["message"].as_str().is_some_and(|message| !message.is_empty()), "{json}");
 }
 
 #[cfg(unix)]
@@ -533,6 +539,8 @@ async fn free_browse_rejects_sensitive_dir() {
         WorkspaceListQuery { pane_id: String::new(), path: "/etc".into(), root: None, free: true };
     let resp = workspace_list(State(manager), axum::extract::Query(q)).await;
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let json = response_json(resp).await;
+    assert_eq!(json["error"]["code"], "sensitive_path");
 }
 
 #[cfg(unix)]
@@ -777,6 +785,8 @@ async fn workspace_resolve_abs_rejects_missing_path() {
     let response = resolve_abs_request(manager, "p1", "/definitely/not/here").await;
 
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let json = response_json(response).await;
+    assert_eq!(json["error"]["code"], "path_not_found");
 }
 
 #[test]

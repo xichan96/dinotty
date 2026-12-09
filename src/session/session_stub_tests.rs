@@ -64,10 +64,11 @@ fn close_session_removes_singleton_tab_without_ghost() {
     let _created = rx.try_recv().expect("tab_created must be broadcast");
 
     assert!(manager.close_session(pane_id, CloseReason::NaturalExit, false, Some(0)));
-    assert!(!manager.sessions.contains_key(pane_id));
-    assert!(!manager.tab_layouts.contains_key(pane_id));
+    assert!(!manager.session_exists(pane_id));
+    assert!(!manager.tabs.layouts.contains_key(pane_id));
     assert!(!manager
-        .tab_order
+        .tabs
+        .order
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .iter()
@@ -93,7 +94,7 @@ fn reap_claim_removes_exact_detached_generation_under_lifecycle() {
     manager.age_unowned_for_test(pane_id, since);
 
     assert!(manager.try_reap_session_for_test(pane_id, &session, since + Duration::from_secs(61)));
-    assert!(!manager.sessions.contains_key(pane_id));
+    assert!(!manager.session_exists(pane_id));
 }
 
 #[test]
@@ -133,7 +134,7 @@ fn layout_only_close_prunes_non_terminal_leaves_and_broadcasts() {
         serde_json::from_str(&rx.try_recv().expect("tab_closed must be broadcast")).unwrap();
     assert_eq!(closed["type"], "tab_closed");
     assert_eq!(closed["pane_id"], tab_id);
-    assert!(!manager.tab_layouts.contains_key(tab_id));
+    assert!(!manager.tabs.layouts.contains_key(tab_id));
 }
 
 #[test]
@@ -155,10 +156,7 @@ fn stale_generation_cannot_replace_or_close_current_session() {
         false,
         Some(0)
     ));
-    assert!(manager
-        .sessions
-        .get(pane_id)
-        .is_some_and(|session| Arc::ptr_eq(session.value(), &current)));
+    assert!(manager.session(pane_id).is_some_and(|session| Arc::ptr_eq(&session, &current)));
 }
 
 #[test]
@@ -343,7 +341,7 @@ fn multi_param_sync_enable_emits_exactly_one_sync_begin() {
 async fn kill_and_remove_notifies_attention_ledger_with_a_single_removal_delta() {
     let manager = Arc::new(SessionManager::new());
     let notifier = Arc::new(NotificationBroadcast::new(
-        Arc::clone(&manager.sync_clients),
+        Arc::clone(&manager.sync.clients),
         manager.event_bus.clone(),
     ));
     manager.register_notifier(Arc::clone(&notifier));
@@ -387,7 +385,7 @@ fn osc_broadcast_setup(
 ) -> (Arc<SessionManager>, Arc<NotificationBroadcast>, mpsc::UnboundedReceiver<String>) {
     let manager = Arc::new(SessionManager::new());
     let notifier = Arc::new(NotificationBroadcast::new(
-        Arc::clone(&manager.sync_clients),
+        Arc::clone(&manager.sync.clients),
         manager.event_bus.clone(),
     ));
     manager.register_notifier(Arc::clone(&notifier));

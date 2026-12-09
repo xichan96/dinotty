@@ -28,7 +28,7 @@ use std::{
 use crate::session::SessionManager;
 
 use super::git::git_command;
-use super::util::{json_err, ssh_session, try_res};
+use super::util::{ssh_session, try_res, ws_err};
 use super::{get_root, normalize_join, PaneQuery};
 
 /// Hard-coded empty tree object, used as the diff base for an unborn HEAD.
@@ -112,13 +112,13 @@ pub async fn workspace_git_changes(
     Query(q): Query<PaneQuery>,
 ) -> Response {
     if ssh_session(&manager, &q.pane_id).is_some() {
-        return json_err(StatusCode::CONFLICT, "git_unavailable_for_backend");
+        return ws_err(StatusCode::CONFLICT, "git_unavailable", "git_unavailable_for_backend");
     }
     let root = try_res!(get_root(&manager, &q.pane_id));
     match tokio::task::spawn_blocking(move || collect_changes(&root)).await {
         Ok(Ok(response)) => Json(response).into_response(),
-        Ok(Err(e)) => json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
-        Err(e) => json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Ok(Err(e)) => ws_err(StatusCode::INTERNAL_SERVER_ERROR, "git_failed", e.to_string()),
+        Err(e) => ws_err(StatusCode::INTERNAL_SERVER_ERROR, "git_failed", e.to_string()),
     }
 }
 
@@ -127,10 +127,10 @@ pub async fn workspace_git_file_diff(
     Query(q): Query<GitFileDiffQuery>,
 ) -> Response {
     if ssh_session(&manager, &q.pane_id).is_some() {
-        return json_err(StatusCode::CONFLICT, "git_unavailable_for_backend");
+        return ws_err(StatusCode::CONFLICT, "git_unavailable", "git_unavailable_for_backend");
     }
     if q.base != "head" {
-        return json_err(StatusCode::BAD_REQUEST, "unsupported base");
+        return ws_err(StatusCode::BAD_REQUEST, "unsupported_base", "unsupported base");
     }
     let root = try_res!(get_root(&manager, &q.pane_id));
     let result = tokio::task::spawn_blocking(move || {
@@ -139,8 +139,8 @@ pub async fn workspace_git_file_diff(
     .await;
     match result {
         Ok(Ok(response)) => Json(response).into_response(),
-        Ok(Err((status, message))) => json_err(status, &message),
-        Err(e) => json_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+        Ok(Err((status, message))) => ws_err(status, "git_failed", message),
+        Err(e) => ws_err(StatusCode::INTERNAL_SERVER_ERROR, "git_failed", e.to_string()),
     }
 }
 

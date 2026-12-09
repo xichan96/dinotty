@@ -8,10 +8,12 @@
     clippy::format_push_string
 )]
 use axum::{
-    extract::{Path, State},
+    extract::{FromRef, Path, State},
     http::StatusCode,
+    middleware,
     response::IntoResponse,
-    Json,
+    routing::{get, post},
+    Json, Router,
 };
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
@@ -22,9 +24,16 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::RwLock;
 use tracing::{error, info};
 
-use crate::settings::config_dir;
+use crate::agent::{self, AgentState};
+use crate::error::AppError;
+use crate::mcp::transport::{self, McpState, SseState};
+use crate::session::SessionManager;
+use crate::settings::{config_dir, SettingsState};
+use crate::workspace;
 
 /// An agent token with capabilities and scopes.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct AgentToken {
     pub id: String,
@@ -34,13 +43,33 @@ pub struct AgentToken {
     pub capabilities: HashSet<String>,
     #[serde(default)]
     pub scopes: HashMap<String, Vec<String>>,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub created_at: u64,
     #[serde(default)]
+    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
     pub expires_at: Option<u64>,
     #[serde(default)]
+    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
     pub last_used_at: Option<u64>,
     #[serde(default)]
     pub description: String,
+}
+
+/// Response of `POST /api/tokens`: the raw token is shown once.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct CreateTokenResponse {
+    pub token: String,
+    pub token_info: AgentToken,
+}
+
+/// Response of `GET /api/tokens`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub struct TokenListResponse {
+    pub tokens: Vec<AgentToken>,
 }
 
 /// Minimal token info stored in request extensions for handler extraction.
@@ -416,11 +445,12 @@ pub async fn sessions_token_middleware(
         if is_ws_upgrade {
             // WS routes are in the outer auth_middleware exempt list, so we can't
             // assume a session cookie was validated. Require explicit token.
-            return (
+            return AppError::new(
                 StatusCode::UNAUTHORIZED,
-                Json(serde_json::json!({"error": {"code": "UNAUTHORIZED", "message": "WS requires Bearer or ?token= query param"}})),
+                "UNAUTHORIZED",
+                "WS requires Bearer or ?token= query param",
             )
-                .into_response();
+            .into_response();
         }
         // HTTP request without token: validate the session cookie directly.
         // These routes are exempt from the outer `auth_middleware`, so the
@@ -429,11 +459,12 @@ pub async fn sessions_token_middleware(
             request.extensions_mut().insert(TokenInfo::global());
             return next.run(request).await;
         }
-        return (
+        return AppError::new(
             StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({"error": {"code": "UNAUTHORIZED", "message": "Missing or invalid credentials"}})),
+            "UNAUTHORIZED",
+            "Missing or invalid credentials",
         )
-            .into_response();
+        .into_response();
     };
 
     // Check global token first
@@ -452,10 +483,7 @@ pub async fn sessions_token_middleware(
             request.extensions_mut().insert(info);
             next.run(request).await
         }
-        None => (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({"error": {"code": "UNAUTHORIZED", "message": "Invalid or expired token"}})),
-        )
+        None => AppError::new(StatusCode::UNAUTHORIZED, "UNAUTHORIZED", "Invalid or expired token")
             .into_response(),
     }
 }
@@ -491,35 +519,35 @@ pub async fn create_token(
 ) -> impl IntoResponse {
     // Check capability
     if !token_info.has_capability("settings:write") {
-        return (
+        return AppError::new(
             StatusCode::FORBIDDEN,
-            Json(
-                serde_json::json!({"error": {"code": "CAPABILITY_DENIED", "message": "Token lacks settings:write capability"}}),
-            ),
-        );
+            "CAPABILITY_DENIED",
+            "Token lacks settings:write capability",
+        )
+        .into_response();
     }
 
     // Validate capabilities
     let valid_caps: HashSet<&str> = ALL_CAPABILITIES.iter().copied().collect();
     for cap in &req.capabilities {
         if !valid_caps.contains(cap.as_str()) {
-            return (
+            return AppError::new(
                 StatusCode::BAD_REQUEST,
-                Json(
-                    serde_json::json!({"error": {"code": "INVALID_REQUEST", "message": format!("unknown capability: {cap}")}}),
-                ),
-            );
+                "INVALID_REQUEST",
+                format!("unknown capability: {cap}"),
+            )
+            .into_response();
         }
     }
 
     match state.create(req.name, req.description, req.capabilities, req.scopes, req.expires_in) {
         Ok((raw, token)) => {
-            (StatusCode::CREATED, Json(serde_json::json!({"token": raw, "token_info": token})))
+            (StatusCode::CREATED, Json(CreateTokenResponse { token: raw, token_info: token }))
+                .into_response()
         }
-        Err(e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({"error": {"code": "INTERNAL_ERROR", "message": e}})),
-        ),
+        Err(e) => {
+            AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", e).into_response()
+        }
     }
 }
 
@@ -528,13 +556,14 @@ pub async fn list_tokens(
     axum::Extension(token_info): axum::Extension<TokenInfo>,
 ) -> impl IntoResponse {
     if !token_info.has_capability("settings:read") {
-        return (
+        return AppError::new(
             StatusCode::FORBIDDEN,
-            Json(serde_json::json!({"error": {"code": "CAPABILITY_DENIED", "message": "Token lacks settings:read capability"}})),
+            "CAPABILITY_DENIED",
+            "Token lacks settings:read capability",
         )
-            .into_response();
+        .into_response();
     }
-    Json(serde_json::json!({"tokens": state.list()})).into_response()
+    Json(TokenListResponse { tokens: state.list() }).into_response()
 }
 
 pub async fn get_token_detail(
@@ -543,19 +572,16 @@ pub async fn get_token_detail(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     if !token_info.has_capability("settings:read") {
-        return (
+        return AppError::new(
             StatusCode::FORBIDDEN,
-            Json(serde_json::json!({"error": {"code": "CAPABILITY_DENIED", "message": "Token lacks settings:read capability"}})),
+            "CAPABILITY_DENIED",
+            "Token lacks settings:read capability",
         )
-            .into_response();
+        .into_response();
     }
     match state.get(&id) {
-        Some(t) => Json(serde_json::json!(t)).into_response(),
-        None => (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({"error": {"code": "NOT_FOUND", "message": "token not found"}})),
-        )
-            .into_response(),
+        Some(t) => Json(t).into_response(),
+        None => AppError::not_found("NOT_FOUND", "token not found").into_response(),
     }
 }
 
@@ -566,19 +592,16 @@ pub async fn update_token(
     Json(req): Json<UpdateTokenRequest>,
 ) -> impl IntoResponse {
     if !token_info.has_capability("settings:write") {
-        return (
+        return AppError::new(
             StatusCode::FORBIDDEN,
-            Json(serde_json::json!({"error": {"code": "CAPABILITY_DENIED", "message": "Token lacks settings:write capability"}})),
+            "CAPABILITY_DENIED",
+            "Token lacks settings:write capability",
         )
-            .into_response();
+        .into_response();
     }
     match state.update(&id, req.name, req.capabilities, req.scopes) {
-        Ok(t) => Json(serde_json::json!(t)).into_response(),
-        Err(e) => (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({"error": {"code": "NOT_FOUND", "message": e}})),
-        )
-            .into_response(),
+        Ok(t) => Json(t).into_response(),
+        Err(e) => AppError::not_found("NOT_FOUND", e).into_response(),
     }
 }
 
@@ -588,20 +611,58 @@ pub async fn revoke_token(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     if !token_info.has_capability("settings:write") {
-        return (
+        return AppError::new(
             StatusCode::FORBIDDEN,
-            Json(serde_json::json!({"error": {"code": "CAPABILITY_DENIED", "message": "Token lacks settings:write capability"}})),
+            "CAPABILITY_DENIED",
+            "Token lacks settings:write capability",
         )
-            .into_response();
+        .into_response();
     }
     match state.revoke(&id) {
         Ok(()) => StatusCode::OK.into_response(),
-        Err(e) => (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({"error": {"code": "NOT_FOUND", "message": e}})),
-        )
-            .into_response(),
+        Err(e) => AppError::not_found("NOT_FOUND", e).into_response(),
     }
+}
+
+/// Routes gated by [`sessions_token_middleware`], shared by every host.
+///
+/// The sessions run/send/read/viewer endpoints, the events socket, token
+/// management, and the MCP transport accept agent tokens, so they sit behind
+/// this middleware instead of the host's outer `auth_middleware`. The layer
+/// wraps only the routes registered before it, which is why the group is built
+/// in one place: a host that mounted one of these routes on its own would
+/// publish it without the auth check.
+///
+/// Unlike the other shared builders this one takes the host state by value:
+/// axum 0.7's `middleware::from_fn` fixes the middleware state to `()`, so the
+/// layer needs the concrete [`SessionsAuthState`]. It is derived from the host
+/// state through `FromRef`, the same adapter the other builders rely on, and
+/// the hosts no longer assemble it by hand.
+pub fn router<S>(state: S) -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+    SessionsAuthState: FromRef<S>,
+    AgentState: FromRef<S>,
+    SettingsState: FromRef<S>,
+    Arc<SessionManager>: FromRef<S>,
+    TokenState: FromRef<S>,
+    McpState: FromRef<S>,
+    Arc<SseState>: FromRef<S>,
+{
+    Router::new()
+        .route("/api/sessions/:pane_id/run", post(agent::sessions_run))
+        .route("/api/sessions/:pane_id/send", post(agent::sessions_send))
+        .route("/api/sessions/:pane_id/read", get(agent::sessions_read))
+        .route("/api/sessions/:pane_id/viewer", post(workspace::open_viewer_handler))
+        .route("/ws/events", get(agent::events_ws_handler))
+        .route("/api/tokens", post(create_token).get(list_tokens))
+        .route("/api/tokens/:id", get(get_token_detail).put(update_token).delete(revoke_token))
+        .route("/mcp/sse", get(transport::mcp_sse_handler))
+        .route("/mcp/message", post(transport::mcp_message_handler))
+        .layer(middleware::from_fn_with_state(
+            SessionsAuthState::from_ref(&state),
+            sessions_token_middleware,
+        ))
 }
 
 #[cfg(test)]

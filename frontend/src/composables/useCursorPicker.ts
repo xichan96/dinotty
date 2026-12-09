@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import { apiUrl, authFetch, getApiBase } from './apiBase'
 import { getActiveLeaf, getEditor } from './useEditorRegistry'
 import { useCursorGroup, type SearchMatch, type PickerItem } from './useCursorGroup'
+import { errorDetail } from '../utils/apiError'
 
 export interface CursorPickerOptions {
   tabs: Ref<Array<{ paneId: string; type: string; activePaneId?: string }>>
@@ -65,18 +66,22 @@ export function useCursorPicker(opts: CursorPickerOptions): CursorPicker {
         body: JSON.stringify({ pane_id: paneId, path: '.', query }),
       })
       if (res.status === 502) {
-        const j = await res.json().catch(() => ({}))
-        const message = j.error ? t('errors.rgNotInstalled') : t('errors.rgNotInstalled')
-        toast.error(message)
+        await res.json().catch(() => null)
+        toast.error(t('errors.rgNotInstalled'))
         return
       }
       if (!res.ok) {
         const j = await res.json().catch(() => ({}))
-        toast.error(j.error || `search failed (${res.status})`)
+        toast.error(errorDetail(j) || `search failed (${res.status})`)
         return
       }
-      const data = await res.json()
-      const matches: SearchMatch[] = data.matches ?? []
+      const data = (await res.json()) as import('../types/generated').SearchResponse
+      const matches: SearchMatch[] = (data.matches ?? []).map((m) => ({
+        filePath: m.file_path,
+        line: m.line,
+        column: m.column,
+        lineText: m.line_text,
+      }))
       if (matches.length === 0) {
         toast.info(t('multiSelect.empty'))
         return

@@ -135,8 +135,7 @@ impl ShutdownCoordinator {
         // Sync-flush the session snapshot before killing sessions so their
         // cwd/layout are captured (mirrors src/main.rs graceful shutdown).
         self.manager.flush_snapshot_sync();
-        let pane_ids: Vec<String> =
-            self.manager.sessions.iter().map(|entry| entry.key().clone()).collect();
+        let pane_ids: Vec<String> = self.manager.session_ids();
         tracing::info!(sessions = pane_ids.len(), "desktop quit terminating sessions");
         for pane_id in pane_ids {
             self.manager.close_session(&pane_id, CloseReason::Shutdown, true, None);
@@ -156,8 +155,7 @@ impl ShutdownCoordinator {
             return;
         }
         self.manager.flush_snapshot_sync();
-        let pane_ids: Vec<String> =
-            self.manager.sessions.iter().map(|entry| entry.key().clone()).collect();
+        let pane_ids: Vec<String> = self.manager.session_ids();
         for pane_id in pane_ids {
             self.manager.close_session(&pane_id, CloseReason::Shutdown, true, None);
         }

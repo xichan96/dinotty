@@ -115,35 +115,6 @@ fn collect_terminal_leaf_ids_recursive(node: &serde_json::Value, ids: &mut Vec<S
     }
 }
 
-/// Recursively ensure every leaf node carries a `kind` field. Leaves without
-/// `kind` are tagged `"terminal"` (backward compatibility). Returns a new tree.
-#[must_use]
-pub fn ensure_leaf_kind(layout: serde_json::Value) -> serde_json::Value {
-    match layout.get("type").and_then(|v| v.as_str()) {
-        Some("leaf") => {
-            if layout.get("kind").is_none() {
-                let mut result = layout;
-                if let Some(obj) = result.as_object_mut() {
-                    obj.insert("kind".to_string(), serde_json::json!("terminal"));
-                }
-                result
-            } else {
-                layout
-            }
-        }
-        Some("split") => {
-            let mut result = layout;
-            if let Some(children) = result.get_mut("children").and_then(|c| c.as_array_mut()) {
-                let new_children: Vec<serde_json::Value> =
-                    children.drain(..).map(ensure_leaf_kind).collect();
-                *children = new_children;
-            }
-            result
-        }
-        _ => layout,
-    }
-}
-
 pub fn first_leaf_id(node: &serde_json::Value) -> Option<String> {
     let node_type = node.get("type")?.as_str()?;
     match node_type {

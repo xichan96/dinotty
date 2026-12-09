@@ -2,15 +2,23 @@ use std::sync::Arc;
 
 use axum::{
     body::Body,
-    extract::{Request, State},
+    extract::{FromRef, Request, State},
     http::{header, HeaderMap, HeaderValue, Response, StatusCode, Uri},
+    response::IntoResponse,
+    routing::get,
+    Router,
 };
 use serde::Serialize;
 
 use crate::auth::{constant_time_eq, session::SessionStore, session_cookie_name};
+use crate::error::AppError;
 
 const MAX_CLIPBOARD_BYTES: usize = 256 * 1024;
 const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");
+
+/// The one place the clipboard path is spelled. Both the route and the host
+/// CORS middlewares (which special-case this path) read it from here.
+pub const ROUTE_PATH: &str = "/api/clipboard";
 
 /// Clipboard read failed or is unavailable on this host.
 #[derive(Debug, Clone, Copy)]
@@ -80,7 +88,7 @@ fn json_response(status: StatusCode, body: String) -> Response<Body> {
 }
 
 fn error_response(status: StatusCode, error: &'static str) -> Response<Body> {
-    json_response(status, format!(r#"{{"error":"{error}"}}"#))
+    AppError::from_status(status, error).no_store().into_response()
 }
 
 fn bearer_is_valid(headers: &HeaderMap, token: &str) -> bool {
@@ -173,6 +181,15 @@ pub async fn get_clipboard(
     }
 }
 
+/// Clipboard route, shared by every host.
+pub fn router<S>() -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+    ClipboardState: FromRef<S>,
+{
+    Router::new().route(ROUTE_PATH, get(get_clipboard))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,7 +238,8 @@ mod tests {
         let response = get_clipboard(State(state("", Ok("secret".into()))), request(&[])).await;
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
         assert_no_store(&response);
-        assert_eq!(response_body(response).await, r#"{"error":"forbidden"}"#);
+        let body = response_body(response).await;
+        assert!(body.contains(r#""message":"forbidden""#), "{body}");
     }
 
     #[tokio::test]
@@ -259,7 +277,10 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         assert_no_store(&response);
-        assert_eq!(response_body(response).await, r#"{"error":"unauthorized"}"#);
+        assert_eq!(
+            response_body(response).await,
+            r#"{"error":{"code":"unauthorized","message":"unauthorized"}}"#
+        );
     }
 
     #[tokio::test]
@@ -334,7 +355,8 @@ mod tests {
         .await;
         assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
         assert_no_store(&response);
-        assert_eq!(response_body(response).await, r#"{"error":"clipboard too large"}"#);
+        let body = response_body(response).await;
+        assert!(body.contains(r#""message":"clipboard too large""#), "{body}");
 
         let response = get_clipboard(
             State(state("token", Err(ClipboardError))),
@@ -343,6 +365,7 @@ mod tests {
         .await;
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_no_store(&response);
-        assert_eq!(response_body(response).await, r#"{"error":"clipboard unavailable"}"#);
+        let body = response_body(response).await;
+        assert!(body.contains(r#""message":"clipboard unavailable""#), "{body}");
     }
 }

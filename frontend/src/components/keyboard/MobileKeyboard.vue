@@ -347,24 +347,21 @@ import {
   KeyboardOff,
 } from 'lucide-vue-next'
 import { useSelectedPath } from '@/composables/useFileNavigation'
-import { shellEscapePath, trailingPathDeleteLen } from '@/utils/shell'
+import { useMobileKeyboardUpload } from '@/composables/useMobileKeyboardUpload'
 import { isTauri } from '@/composables/useTransport'
 import { formatMB, useUpload, type UploadProgress } from '@/composables/useUpload'
 import type { UploadResponse } from '@/types/uploads'
 import { useToast } from 'vue-toastification'
 import { useTextareaMetrics } from '@/composables/useTextareaMetrics'
-import {
-  observeSwipePanelHeightTargets,
-  resolveSwipePanelHeight,
-  useSwipePanel,
-} from '@/composables/useSwipePanel'
+import { useSwipePanel } from '@/composables/useSwipePanel'
+import { useMobileKeyboardViewport } from './useMobileKeyboardViewport'
+import { useMobileKeyboardCommands } from './useMobileKeyboardCommands'
 import { useKeyboardLayout } from '@/composables/useKeyboardLayout'
 import type { KeyboardContext, KeyboardHostEventMap } from '../../../../plugin-api/index'
 import { hasCollapseGuard } from '@/utils/keyboardGuardMode'
 import {
   applyMobileTerminalModifiers,
   emptyMobileTerminalModifiers,
-  isTouchDevice,
   mobileTerminalModifierActive,
   type MobileTerminalModifiers,
 } from '@/utils/terminalInputCore'
@@ -398,12 +395,6 @@ const { uploadFiles, uploadErrorStatus } = useUpload()
 const showHistoryPanel = ref(false)
 const allSuggestions = ref<import('@/composables/useHistory').SuggestionItem[]>([])
 const showFilePicker = ref(false)
-const phoneFileInputRef = ref<HTMLInputElement>()
-const phoneUploading = ref(false)
-const phoneUploadProgress = ref(0)
-const phoneUploadLoaded = ref(0)
-const phoneUploadTotal = ref(0)
-const phoneUploadProcessing = ref(false)
 const barRef = ref<HTMLElement>()
 const swipeContainerRef = ref<HTMLElement>()
 const textInputRef = ref<HTMLTextAreaElement>()
@@ -421,6 +412,20 @@ watch(paneId, () => {
   if (!sendLocked) return
   sendLocked = false
   sendGeneration++
+})
+
+const { applyHeight, updateHeight, armIfSystemKeyboardOpen } = useMobileKeyboardViewport({
+  visible,
+  kbMode,
+  barRef,
+  swipeContainerRef,
+  textInputRef,
+  textInputFocused,
+  guardMode: () => settings.keyboard_guard_mode,
+  resizeTextInput: () => resizeTextInput(),
+  resetTextareaMetrics: () => resetTextareaMetrics(),
+  dismissSystemKeyboard,
+  onViewportResize: (cb) => props.ctx.onViewportResize(cb),
 })
 
 const {
@@ -504,9 +509,9 @@ function onTextInputFocus() {
   textInputFocused.value = true
   // Arm iOS-dismiss detection now if the system keyboard is ALREADY open — e.g.
   // the user moved focus here from the search or preview-address input without
-  // the keyboard closing, so onViewportChange sees no fresh open edge to arm on.
-  // Without this, a later iOS dismiss would not fall back to the shortcut keyboard.
-  if (sysKbOpen) sysKbArmed = true
+  // the keyboard closing, so no fresh open edge will arm it. Without this, a
+  // later iOS dismiss would not fall back to the shortcut keyboard.
+  armIfSystemKeyboardOpen()
   props.ctx.events.emit('typing-change', { focused: true })
   nextTick(resizeTextInput)
 }
@@ -654,290 +659,50 @@ function onSpecial(sp: string) {
   }
 }
 
-function onSuggestionSelect(command: string) {
-  if (!props.ctx.activePaneId.value) return
-  // Clear current input line before inserting suggestion
-  const currentLen = inputBuffer.value.length
-  if (currentLen > 0) {
-    void props.ctx.send('active', '\x15') // Ctrl+U: kill line (works in bash/zsh)
-  }
-  inputBuffer.value = command
-  void props.ctx.send('active', command)
-}
+const {
+  onSuggestionSelect,
+  onSuggestionEdit,
+  onExpandHistory,
+  onHistoryPanelSelect,
+  onHistoryPanelDelete,
+  replaceTextInputRange,
+  insertTextAtCaret,
+  onFilePickerSelect,
+  deleteSelectedOrLogicalLine,
+} = useMobileKeyboardCommands({
+  send: (target, data) => props.ctx.send(target, data),
+  hasActivePane: () => !!props.ctx.activePaneId.value,
+  kbMode,
+  inputBuffer,
+  textInput,
+  textInputRef,
+  resizeTextInput: () => resizeTextInput(),
+  showHistoryPanel,
+  showFilePicker,
+  allSuggestions,
+  fetchSuggestions,
+})
 
-function onSuggestionEdit(command: string) {
-  if (kbMode.value === 'action') {
-    inputBuffer.value = command
-    textInput.value = command
-    nextTick(() => {
-      textInputRef.value?.focus()
-      nextTick(resizeTextInput)
-    })
-  } else {
-    if (props.ctx.activePaneId.value && inputBuffer.value.length > 0) {
-      void props.ctx.send('active', '\x15')
-    }
-    inputBuffer.value = command
-    if (props.ctx.activePaneId.value) void props.ctx.send('active', command)
-  }
-}
-
-async function onExpandHistory() {
-  try {
-    allSuggestions.value = await fetchSuggestions(undefined, 100)
-  } catch {}
-  showHistoryPanel.value = true
-}
-
-function onHistoryPanelSelect(command: string) {
-  showHistoryPanel.value = false
-  if (props.ctx.activePaneId.value && inputBuffer.value.length > 0) {
-    void props.ctx.send('active', '\x15')
-  }
-  inputBuffer.value = command
-  if (props.ctx.activePaneId.value) void props.ctx.send('active', command)
-}
-
-function onHistoryPanelDelete(command: string) {
-  allSuggestions.value = allSuggestions.value.filter((s) => s.command !== command)
-}
-
-function replaceTextInputRange(start: number, end: number, replacement: string) {
-  const el = textInputRef.value
-  const caret = start + replacement.length
-  textInput.value = textInput.value.slice(0, start) + replacement + textInput.value.slice(end)
-  if (el) {
-    nextTick(() => {
-      el.selectionStart = el.selectionEnd = caret
-      el.focus()
-      nextTick(resizeTextInput)
-    })
-  } else {
-    nextTick(resizeTextInput)
-  }
-}
-
-function insertTextAtCaret(text: string) {
-  const el = textInputRef.value
-  const start = el?.selectionStart ?? textInput.value.length
-  const end = el?.selectionEnd ?? start
-  replaceTextInputRange(start, end, text)
-}
-
-function onFilePickerSelect(path: string) {
-  insertTextAtCaret(shellEscapePath(path))
-  showFilePicker.value = false
-}
-
-function openPhoneFilePicker() {
-  if (!phoneUploading.value) phoneFileInputRef.value?.click()
-}
-
-function phoneUploadProgressLabel() {
-  if (phoneUploadProcessing.value) return t('settings.uploads.processing')
-  return `${formatMB(phoneUploadLoaded.value)} / ${formatMB(phoneUploadTotal.value)} MB`
-}
-
-function updatePhoneUploadProgress(p: UploadProgress) {
-  phoneUploadLoaded.value = p.loaded
-  phoneUploadTotal.value = p.total
-  const pct = Math.max(0, Math.min(100, Math.round((p.loaded / p.total) * 100)))
-  phoneUploadProgress.value = pct
-  phoneUploadProcessing.value = pct >= 100
-}
-
-function uploadErrorMessage(err: unknown) {
-  const status = uploadErrorStatus(err)
-  if (status === 413) return t('mobileKb.uploadTooLarge')
-  if (status === 507) return t('settings.uploads.toastDiskFull')
-  return t('mobileKb.uploadFailed')
-}
-
-async function onPhoneFileInputChange(ev: Event) {
-  const input = ev.target as HTMLInputElement
-  const files = Array.from(input.files ?? [])
-  input.value = ''
-  if (!files.length || phoneUploading.value) return
-
-  phoneUploading.value = true
-  phoneUploadProgress.value = 0
-  phoneUploadLoaded.value = 0
-  phoneUploadTotal.value = 0
-  phoneUploadProcessing.value = false
-  try {
-    const data: UploadResponse = await uploadFiles(files, { onProgress: updatePhoneUploadProgress })
-    const paths = data.saved ?? []
-    if (paths.length) insertTextAtCaret(paths.map(shellEscapePath).join(' '))
-    props.ctx.events.emit('upload-status', data as KeyboardHostEventMap['upload-status'])
-    toast.success(t('mobileKb.uploadDone'), { position: resolveResponsiveToastPosition() })
-  } catch (err) {
-    toast.error(uploadErrorMessage(err), { position: resolveResponsiveToastPosition() })
-  } finally {
-    phoneUploading.value = false
-    phoneUploadProgress.value = 0
-    phoneUploadLoaded.value = 0
-    phoneUploadTotal.value = 0
-    phoneUploadProcessing.value = false
-    input.value = ''
-  }
-}
-
-async function onPhonePaste() {
-  if (!pasteSupported.value) return
-  try {
-    const text = await navigator.clipboard.readText()
-    if (text) insertTextAtCaret(text)
-  } catch {
-    // clipboard read may be denied
-  }
-}
-
-function deleteSelectedOrLogicalLine() {
-  const value = textInput.value
-  const el = textInputRef.value
-  const start = el?.selectionStart ?? value.length
-  const end = el?.selectionEnd ?? start
-  if (start !== end) {
-    replaceTextInputRange(start, end, '')
-    return
-  }
-
-  const caret = start
-  const before = value.slice(0, caret)
-  const pathLen = trailingPathDeleteLen(before)
-  if (pathLen > 0) {
-    replaceTextInputRange(caret - pathLen, caret, '')
-    return
-  }
-
-  const lineStart = value.lastIndexOf('\n', caret - 1) + 1
-  // Visual-line delete was considered and deferred; this toolbar uses logical lines.
-  if (lineStart < caret) {
-    replaceTextInputRange(lineStart, caret, '')
-  } else if (caret > 0) {
-    replaceTextInputRange(caret - 1, caret, '')
-  }
-}
-
-let updateHeightRaf = 0
-function applyHeight() {
-  // The reservation band is host-owned (keyboard-plugin-design.md §三 D, Phase 2):
-  // the host measures this root with a ResizeObserver and writes --mkb-height.
-  // This plugin only resolves its own swipe-panel height so the root's rendered
-  // height (and therefore the reported band) is correct.
-  if (!barRef.value) return
-  const mainPanel = barRef.value.querySelector('#mkb-main-panel') as HTMLElement | null
-  const actionPanel = barRef.value.querySelector('#mkb-action-panel') as HTMLElement | null
-  if (swipeContainerRef.value) {
-    const mainH = mainPanel ? mainPanel.scrollHeight : 0
-    const actionH = actionPanel ? actionPanel.scrollHeight : 0
-    swipeContainerRef.value.style.height = `${resolveSwipePanelHeight(kbMode.value, mainH, actionH)}px`
-  }
-}
-function updateHeight() {
-  // Debounce via rAF: visualViewport fires both 'resize' and 'scroll' in rapid
-  // succession on Windows when the keyboard opens/closes, which would otherwise
-  // apply the swipe-panel height twice in one frame.
-  cancelAnimationFrame(updateHeightRaf)
-  updateHeightRaf = requestAnimationFrame(applyHeight)
-}
-
-// Viewport listener for system keyboard detection
-let naturalVH = 0
-let sysKbOpen = false
-// Armed only by a system-keyboard OPEN edge observed while our own text input holds
-// focus. A bare `sysKbOpen` transition is not enough to conclude "the user dismissed
-// the keyboard": iPad Stage Manager, split-view drags and window resizes shrink the
-// visual viewport past the 120px threshold too, and their restore would otherwise
-// read as a dismissal. Cleared on every close edge and on orientation change.
-let sysKbArmed = false
-
-// Root CSS vars are shared by several writers, so compare against the live
-// value rather than a local cache: a redundant documentElement style write
-// invalidates style for the whole app, and the phone IME fires visualViewport
-// events (resize + scroll) for every frame of its show/park animation.
-function setRootVar(name: string, value: string) {
-  const root = document.documentElement
-  if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value)
-}
-
-// Coalesce viewport events to one layout pass per frame. iOS emits resize and
-// scroll back-to-back while the caret is panned; handling each one ran the
-// textarea measure/resize and the bar move again. Only the last sample in a
-// frame matters for the resulting state.
-let viewportFrame = 0
-let pendingViewport: { height: number; offsetTop: number; baseline: number } | null = null
-
-function onViewportChange(info: { height: number; offsetTop: number; baseline: number }) {
-  pendingViewport = info
-  if (viewportFrame) return
-  viewportFrame = requestAnimationFrame(() => {
-    viewportFrame = 0
-    const next = pendingViewport
-    pendingViewport = null
-    if (next) applyViewportChange(next)
-  })
-}
-
-function applyViewportChange(info: { height: number; offsetTop: number; baseline: number }) {
-  const vh = info.height
-  if (vh > naturalVH) naturalVH = vh
-  // Pan-compensated inset: while WebKit's caret pan (offsetTop > 0) is active,
-  // the pan-invariant --sys-kb-height leaves the fixed bar short of the keyboard
-  // top and the input ends up unreachable on iPhone. Anchor to the visual
-  // viewport's live bottom edge instead.
-  const off = info.baseline - (info.offsetTop + vh)
-  const wasSysKbOpen = sysKbOpen
-  sysKbOpen = naturalVH - vh > 120
-  if (sysKbOpen && !wasSysKbOpen) sysKbArmed = textInputFocused.value
-  setRootVar('--kb-open', sysKbOpen || visible.value ? '1' : '0')
-  if (barRef.value) {
-    if (!visible.value) {
-      barRef.value.style.display = 'none'
-    } else if (sysKbOpen && textInputFocused.value) {
-      // System keyboard open with our input focused: show bar, hide panels via v-show
-      barRef.value.style.display = ''
-    } else if (sysKbOpen) {
-      barRef.value.style.display = 'none'
-    } else {
-      barRef.value.style.display = ''
-    }
-    if (!sysKbOpen || textInputFocused.value) {
-      const bottom = `${Math.max(0, off)}px`
-      if (barRef.value.style.bottom !== bottom) barRef.value.style.bottom = bottom
-    }
-  }
-  if (textInputFocused.value) resizeTextInput()
-  updateHeight()
-  // iOS owns dismiss affordances the page cannot intercept: Safari's keyboard-down
-  // button in the input accessory bar, and the Done check in the standalone-PWA
-  // accessory bar. Both hide the system keyboard while leaving our textarea
-  // focused, which strands the UI in typing mode — toolbar shown, shortcut
-  // keyboard hidden, no keyboard at all — and, with the sticky typing guard on,
-  // the terminal cannot take focus either, so there is no way back. Detect the
-  // outcome instead of the button: on an ARMED open→closed edge with our input
-  // still holding focus, run the same path our own dismiss button runs, landing
-  // on the shortcut keyboard. Guarding on activeElement keeps this from
-  // double-firing after our own button, which has already blurred by then.
-  // Touch + collapse-guard gated: this is a behaviour the guard introduces, so
-  // desktop and the off / open_only modes must never reach it.
-  const dismissedByOS = wasSysKbOpen && !sysKbOpen && sysKbArmed
-  if (!sysKbOpen) sysKbArmed = false
-  if (
-    dismissedByOS &&
-    isTouchDevice() &&
-    hasCollapseGuard(settings.keyboard_guard_mode) &&
-    textInputFocused.value &&
-    document.activeElement === textInputRef.value
-  ) {
-    dismissSystemKeyboard()
-  }
-}
+const {
+  phoneFileInputRef,
+  phoneUploading,
+  phoneUploadProgress,
+  phoneUploadProgressLabel,
+  openPhoneFilePicker,
+  onPhoneFileInputChange,
+  onPhonePaste,
+} = useMobileKeyboardUpload({
+  t,
+  toast,
+  uploadFiles,
+  uploadErrorStatus,
+  insertTextAtCaret,
+  emitUploadStatus: (data) => props.ctx.events.emit('upload-status', data),
+  pasteSupported,
+})
 
 watch(visible, (v) => {
   if (!v) Object.assign(modifierModes, emptyMobileTerminalModifiers())
-  setRootVar('--kb-open', v || sysKbOpen ? '1' : '0')
-  nextTick(applyHeight)
 })
 
 watch(globalSelectedPath, () => {
@@ -958,40 +723,7 @@ onMounted(() => {
   componentMounted = true
   fetchSuggestions()
   resetTextInputHeight()
-
-  naturalVH = window.visualViewport?.height ?? 0
-  viewportSub = props.ctx.onViewportResize(onViewportChange)
-  window.addEventListener('orientationchange', onOrientationChange)
-
-  if (barRef.value) {
-    resizeObserver = new ResizeObserver(() => {
-      cancelAnimationFrame(roAf)
-      roAf = requestAnimationFrame(() => updateHeight())
-    })
-    observeSwipePanelHeightTargets(resizeObserver, barRef.value)
-  }
 })
-
-let roAf = 0
-let resizeObserver: ResizeObserver | null = null
-let viewportSub: { dispose(): void } | null = null
-function onOrientationChange() {
-  resetTextareaMetrics()
-  // Disarm SYNCHRONOUSLY: the viewport resize events that a rotation fires arrive
-  // before the 300ms baseline reset below, and against the stale naturalVH a
-  // height change can look like an iOS dismissal. Clearing the arming now means
-  // no dismiss can fire during the rotation window; the timeout re-establishes
-  // the baseline once the new orientation settles.
-  sysKbArmed = false
-  setTimeout(() => {
-    naturalVH = window.visualViewport?.height ?? naturalVH
-    // The baseline just moved, so any pending open-edge arming is stale.
-    sysKbOpen = false
-    sysKbArmed = false
-    if (textInputFocused.value) resizeTextInput()
-    updateHeight()
-  }, 300)
-}
 
 onBeforeUnmount(() => {
   componentMounted = false
@@ -1012,71 +744,10 @@ onBeforeUnmount(() => {
     sendLocked = false
     sendGeneration++
   }
-  viewportSub?.dispose()
-  viewportSub = null
-  if (viewportFrame) {
-    cancelAnimationFrame(viewportFrame)
-    viewportFrame = 0
-  }
-  pendingViewport = null
-  window.removeEventListener('orientationchange', onOrientationChange)
-  resizeObserver?.disconnect()
   unsubThemeMetrics()
   unsubTextMetrics()
   props.ctx.setDesiredHeight(0)
-  setRootVar('--kb-open', '0')
 })
 </script>
 
-<style scoped>
-.mkb-toolbar .mkb-tool-btn {
-  flex: 0 0 auto;
-  width: auto;
-  min-width: 32px;
-  padding: 0 8px;
-}
-
-.mkb-btn-label {
-  font-size: 12px;
-  white-space: nowrap;
-  margin-left: 5px;
-}
-
-.mkb-btn-danger {
-  color: #ff9a9a;
-  border-color: #5a3a3a;
-}
-
-.mkb-upload-progress {
-  position: absolute;
-  right: 12px;
-  bottom: calc(100% + 12vh);
-  z-index: 600;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 132px;
-  padding: 6px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 6px;
-  background: rgba(22, 22, 24, 0.92);
-  color: #d8d8d8;
-  font-size: 11px;
-  pointer-events: none;
-}
-
-.mkb-upload-progress-track {
-  flex: 1;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.mkb-upload-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: #4da3ff;
-  transition: width 0.16s ease;
-}
-</style>
+<style scoped src="./MobileKeyboard.css"></style>

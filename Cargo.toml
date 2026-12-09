@@ -45,12 +45,13 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 dirs = "5"
 dunce = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "gzip", "brotli", "blocking", "json"] }
-tokio-tungstenite = "0.24"
+tokio-tungstenite = "0.30"
 tokio-util = { version = "0.7", features = ["io"] }
 bytes = "1"
 regex = "1.12.3"
 unicode-width = "0.2"
 urlencoding = "2"
+url = "2"
 rand = "0.10.1"
 sha2 = "0.11"
 sha1 = "0.11"
@@ -59,7 +60,7 @@ hmac = "0.13"
 lol_html = "3"
 local-ip-address = "0.6"
 sysinfo = "0.40"
-similar = "2"
+similar = "3"
 syn = { version = "2", features = ["full", "parsing"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 tempfile = "3"
@@ -93,7 +94,7 @@ russh-sftp = "2.3"
 zeroize = { version = "1", features = ["derive"] }
 base64 = "0.22"
 arboard = "3"
-ts-rs = { version = "10", optional = true }
+ts-rs = { version = "12", optional = true }
 
 [package.metadata.deb]
 maintainer = "Dinotty Contributors <noreply@github.com>"
@@ -119,8 +120,11 @@ start = true
 workspace = true
 
 [features]
-default = ["server"]
+default = ["server", "metrics"]
 server = []
+# Operational endpoints at /metrics (see src/metrics.rs). Disable for a build
+# that must not expose them.
+metrics = []
 # Only enable when generating TypeScript bindings; production builds must not
 # include the export code.
 typegen = ["dep:ts-rs"]

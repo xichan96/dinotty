@@ -70,18 +70,6 @@ impl axum::extract::FromRef<AppState> for Arc<ShellProbeService> {
     }
 }
 
-impl axum::extract::FromRef<AppState> for (Arc<SessionManager>, settings::SettingsState) {
-    fn from_ref(state: &AppState) -> Self {
-        (state.manager.clone(), state.settings.clone())
-    }
-}
-
-impl axum::extract::FromRef<AppState> for (Arc<SessionManager>, Arc<FileWatcherState>) {
-    fn from_ref(state: &AppState) -> Self {
-        (state.manager.clone(), state.file_watcher.clone())
-    }
-}
-
 impl axum::extract::FromRef<AppState> for Arc<FileWatcherState> {
     fn from_ref(state: &AppState) -> Self {
         state.file_watcher.clone()
@@ -100,12 +88,6 @@ impl axum::extract::FromRef<AppState> for Arc<NotificationBroadcast> {
     }
 }
 
-impl axum::extract::FromRef<AppState> for (Arc<NotificationBroadcast>, Arc<SessionManager>) {
-    fn from_ref(state: &AppState) -> Self {
-        (state.notifier.clone(), state.manager.clone())
-    }
-}
-
 impl axum::extract::FromRef<AppState> for HistoryState {
     fn from_ref(state: &AppState) -> Self {
         state.history.clone()
@@ -121,36 +103,6 @@ impl axum::extract::FromRef<AppState> for plugin::PluginManagerState {
 impl axum::extract::FromRef<AppState> for plugin::SubscriptionRegistry {
     fn from_ref(state: &AppState) -> Self {
         state.subscriptions.clone()
-    }
-}
-
-impl axum::extract::FromRef<AppState>
-    for (plugin::PluginManagerState, plugin::SubscriptionRegistry)
-{
-    fn from_ref(state: &AppState) -> Self {
-        (state.plugins.clone(), state.subscriptions.clone())
-    }
-}
-
-impl axum::extract::FromRef<AppState>
-    for (plugin::PluginManagerState, settings::SettingsState, plugin::SubscriptionRegistry)
-{
-    fn from_ref(state: &AppState) -> Self {
-        (state.plugins.clone(), state.settings.clone(), state.subscriptions.clone())
-    }
-}
-
-impl axum::extract::FromRef<AppState> for (plugin::PluginManagerState, Arc<SessionManager>) {
-    fn from_ref(state: &AppState) -> Self {
-        (state.plugins.clone(), state.manager.clone())
-    }
-}
-
-impl axum::extract::FromRef<AppState>
-    for (plugin::PluginManagerState, Arc<SessionManager>, workspace_mgmt::WorkspacesState)
-{
-    fn from_ref(state: &AppState) -> Self {
-        (state.plugins.clone(), state.manager.clone(), state.workspaces.clone())
     }
 }
 
@@ -190,37 +142,19 @@ impl axum::extract::FromRef<AppState> for mission_control::MissionControlState {
     }
 }
 
-impl axum::extract::FromRef<AppState> for (workspace_mgmt::WorkspacesState, Arc<SessionManager>) {
-    fn from_ref(state: &AppState) -> Self {
-        (state.workspaces.clone(), state.manager.clone())
-    }
-}
-
-impl axum::extract::FromRef<AppState>
-    for (workspace_mgmt::WorkspacesState, Arc<SessionManager>, settings::SettingsState)
-{
-    fn from_ref(state: &AppState) -> Self {
-        (state.workspaces.clone(), state.manager.clone(), state.settings.clone())
-    }
-}
-
-impl axum::extract::FromRef<AppState>
-    for (workspace_mgmt::WorkspacesState, settings::SettingsState, Arc<SessionManager>)
-{
-    fn from_ref(state: &AppState) -> Self {
-        (state.workspaces.clone(), state.settings.clone(), state.manager.clone())
-    }
-}
-
-impl axum::extract::FromRef<AppState> for (settings::SettingsState, Arc<SessionManager>) {
-    fn from_ref(state: &AppState) -> Self {
-        (state.settings.clone(), state.manager.clone())
-    }
-}
-
 impl axum::extract::FromRef<AppState> for token::TokenState {
     fn from_ref(state: &AppState) -> Self {
         state.tokens.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for token::SessionsAuthState {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            global_token: state.auth_token.clone(),
+            tokens: state.tokens.clone(),
+            sessions: state.sessions.clone(),
+        }
     }
 }
 
@@ -242,10 +176,85 @@ impl axum::extract::FromRef<AppState> for Arc<mcp::transport::SseState> {
     }
 }
 
-impl axum::extract::FromRef<AppState>
-    for (Arc<SessionManager>, workspace_mgmt::WorkspacesState, settings::SettingsState)
-{
+// Named dependency sets (see `dinotty_server::context`); the tuple
+// implementations are gone.
+use dinotty_server::context::{
+    FileWatchCtx, NotificationCtx, PluginCtx, PluginSessionCtx, PluginSettingsCtx, SessionCtx,
+    SyncCtx, TemplateApplyCtx, WorkspacesCtx, WorkspacesSettingsCtx,
+};
+
+impl axum::extract::FromRef<AppState> for SessionCtx {
     fn from_ref(state: &AppState) -> Self {
-        (state.manager.clone(), state.workspaces.clone(), state.settings.clone())
+        Self { manager: state.manager.clone(), settings: state.settings.clone() }
+    }
+}
+
+impl axum::extract::FromRef<AppState> for WorkspacesCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self { workspaces: state.workspaces.clone(), manager: state.manager.clone() }
+    }
+}
+
+impl axum::extract::FromRef<AppState> for WorkspacesSettingsCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            workspaces: state.workspaces.clone(),
+            settings: state.settings.clone(),
+            manager: state.manager.clone(),
+        }
+    }
+}
+
+impl axum::extract::FromRef<AppState> for PluginCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self { plugins: state.plugins.clone(), subscriptions: state.subscriptions.clone() }
+    }
+}
+
+impl axum::extract::FromRef<AppState> for PluginSettingsCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            plugins: state.plugins.clone(),
+            settings: state.settings.clone(),
+            subscriptions: state.subscriptions.clone(),
+        }
+    }
+}
+
+impl axum::extract::FromRef<AppState> for PluginSessionCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self { plugins: state.plugins.clone(), manager: state.manager.clone() }
+    }
+}
+
+impl axum::extract::FromRef<AppState> for TemplateApplyCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            plugins: state.plugins.clone(),
+            manager: state.manager.clone(),
+            workspaces: state.workspaces.clone(),
+        }
+    }
+}
+
+impl axum::extract::FromRef<AppState> for SyncCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            manager: state.manager.clone(),
+            workspaces: state.workspaces.clone(),
+            settings: state.settings.clone(),
+        }
+    }
+}
+
+impl axum::extract::FromRef<AppState> for NotificationCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self { notifier: state.notifier.clone(), manager: state.manager.clone() }
+    }
+}
+
+impl axum::extract::FromRef<AppState> for FileWatchCtx {
+    fn from_ref(state: &AppState) -> Self {
+        Self { manager: state.manager.clone(), watcher: state.file_watcher.clone() }
     }
 }

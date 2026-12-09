@@ -1,14 +1,9 @@
 import { type Ref, nextTick } from 'vue'
 import type { Tab, TerminalTab } from '../types/pane'
 import type { Workspace } from '../types/workspace'
+import { parsePaneLayout } from '../types/pane'
 
-export interface SshConnectResult {
-  tab_id: string
-  pane_id: string
-  layout: any
-  connection_id?: string
-  workspace_id?: string
-}
+export type SshConnectResult = import('./useTabApi').SshTabResult
 
 export interface SshConnectFlowOptions {
   tabs: Ref<Tab[]>
@@ -53,7 +48,11 @@ export function useSshConnectFlow(opts: SshConnectFlowOptions): SshConnectFlowSt
     const resolvedConnectionId =
       result.connection_id ??
       workspaces.value.find((w) => w.id === activeWorkspaceId.value)?.connection_id
-    const resolvedWorkspaceId = result.workspace_id ?? activeWorkspaceId.value ?? undefined
+    // A quick connect answers without a workspace field.
+    const resolvedWorkspaceId =
+      ('workspace_id' in result ? result.workspace_id : null) ??
+      activeWorkspaceId.value ??
+      undefined
 
     const existing = tabs.value.find((t) => t.paneId === result.tab_id)
     if (existing) {
@@ -74,7 +73,15 @@ export function useSshConnectFlow(opts: SshConnectFlowOptions): SshConnectFlowSt
     tabs.value.push({
       type: 'terminal',
       paneId: result.tab_id,
-      layout: ensureSplitRoot(result.layout),
+      layout: ensureSplitRoot(
+        parsePaneLayout(result.layout) ?? {
+          type: 'leaf',
+          paneId: result.pane_id,
+          title: 'Terminal',
+          ratio: 1,
+          zoomed: false,
+        }
+      ),
       activePaneId: result.pane_id,
       paneMru: [result.pane_id],
       broadcastMode: false,

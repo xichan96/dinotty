@@ -2,27 +2,23 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
     response::IntoResponse,
     Json,
 };
 
 use crate::platform::shell_probe::ShellProbeService;
 use crate::session::{SessionManager, SyncMsg};
-use crate::settings::SettingsState;
-use crate::workspace_mgmt::WorkspacesState;
 
 use super::super::service;
-use super::super::types::CreateTabRequest;
+use super::super::types::{CreateTabRequest, CreateTabResponse, TabListResponse};
 use super::shell_error_response;
+use crate::context::{SessionCtx, WorkspacesCtx};
+use crate::error::AppError;
 
 #[allow(clippy::unused_async)]
 pub async fn list_tabs(State(manager): State<Arc<SessionManager>>) -> impl IntoResponse {
     let (tabs, active_pane_id) = manager.tab_list();
-    Json(serde_json::json!({
-        "tabs": tabs,
-        "active_pane_id": active_pane_id,
-    }))
+    Json(TabListResponse { tabs, active_pane_id })
 }
 
 #[derive(serde::Deserialize)]
@@ -38,18 +34,13 @@ pub async fn rename_tab(
 ) -> impl IntoResponse {
     let title = req.title.trim();
     if title.is_empty() {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "title must not be empty" })),
-        )
-            .into_response();
+        return AppError::bad_request("title_empty", "title must not be empty").into_response();
     }
     if manager.rename_tab(&tab_id, title) {
         manager.broadcast_sync(&SyncMsg::TabRenamed { tab_id, title: title.to_string() });
-        Json(serde_json::json!({ "ok": true })).into_response()
+        Json(crate::api::types::OkResponse { ok: true }).into_response()
     } else {
-        (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" })))
-            .into_response()
+        AppError::not_found("tab_not_found", "tab not found").into_response()
     }
 }
 
@@ -62,13 +53,12 @@ pub struct SetTabWorkspaceRequest {
 }
 
 pub async fn set_tab_workspace(
-    State((workspaces, manager)): State<(WorkspacesState, Arc<SessionManager>)>,
+    State(WorkspacesCtx { workspaces, manager }): State<WorkspacesCtx>,
     Path(tab_id): Path<String>,
     Json(req): Json<SetTabWorkspaceRequest>,
 ) -> impl IntoResponse {
     if !manager.has_tab(&tab_id) {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" })))
-            .into_response();
+        return AppError::not_found("tab_not_found", "tab not found").into_response();
     }
 
     // The default workspace is client-owned and not part of the server's
@@ -80,18 +70,15 @@ pub async fn set_tab_workspace(
         Some("__default__") => Some("__default__".to_string()),
         Some(workspace_id) => {
             if workspace_id.trim().is_empty() {
-                return (
-                    StatusCode::BAD_REQUEST,
-                    Json(serde_json::json!({ "error": "workspace_id must not be empty" })),
+                return AppError::bad_request(
+                    "workspace_id_empty",
+                    "workspace_id must not be empty",
                 )
-                    .into_response();
+                .into_response();
             }
             let known = workspaces.read().await.iter().any(|w| w.id == workspace_id);
             if !known {
-                return (
-                    StatusCode::BAD_REQUEST,
-                    Json(serde_json::json!({ "error": "unknown workspace" })),
-                )
+                return AppError::bad_request("unknown_workspace", "unknown workspace")
                     .into_response();
             }
             Some(workspace_id.to_string())
@@ -101,35 +88,33 @@ pub async fn set_tab_workspace(
 
     if manager.set_tab_workspace(&tab_id, workspace_id.clone()) {
         manager.broadcast_sync(&SyncMsg::TabWorkspaceUpdated { tab_id, workspace_id });
-        Json(serde_json::json!({ "ok": true })).into_response()
+        Json(crate::api::types::OkResponse { ok: true }).into_response()
     } else {
         // The tab was removed between the existence check and the mutation.
-        (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "tab not found" })))
-            .into_response()
+        AppError::not_found("tab_not_found", "tab not found").into_response()
     }
 }
 
 pub async fn create_tab(
-    State((manager, settings)): State<(Arc<SessionManager>, SettingsState)>,
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
     State(shell_probe): State<Arc<ShellProbeService>>,
     Json(req): Json<CreateTabRequest>,
 ) -> impl IntoResponse {
     match super::super::service::create_tab(&manager, &settings, &shell_probe, req).await {
-        Ok(outcome) => Json(serde_json::json!({
-            "tab_id": outcome.tab_id,
-            "pane_id": outcome.pane_id,
-            "layout": outcome.layout,
-            "cwd": outcome.cwd,
-        }))
+        Ok(outcome) => Json(CreateTabResponse {
+            tab_id: outcome.tab_id,
+            pane_id: outcome.pane_id,
+            layout: outcome.layout,
+            cwd: outcome.cwd,
+        })
         .into_response(),
         Err(err) => match err {
             service::CreateTabError::Validation(e) => {
-                (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e }))).into_response()
+                AppError::bad_request("invalid_tab_request", e).into_response()
             }
             service::CreateTabError::ShellResolve(e) => shell_error_response(&e),
             service::CreateTabError::PtyCreate(e) => {
-                (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e })))
-                    .into_response()
+                AppError::internal("pty_create_failed", e).into_response()
             }
             service::CreateTabError::SessionDiedEarly { argv_command } => {
                 let message = if argv_command {
@@ -137,8 +122,7 @@ pub async fn create_tab(
                 } else {
                     "session closed before tab creation completed"
                 };
-                (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": message })))
-                    .into_response()
+                AppError::internal("session_died_early", message).into_response()
             }
         },
     }
@@ -162,5 +146,5 @@ pub async fn close_tab(
         manager.broadcast_sync(&SyncMsg::TabClosed { pane_id: tab_id });
     }
 
-    Json(serde_json::json!({ "ok": true })).into_response()
+    Json(crate::api::types::OkResponse { ok: true }).into_response()
 }

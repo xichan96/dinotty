@@ -84,6 +84,17 @@ Set-Location ..
 - **前端**：遵循项目已有的 ESLint / Prettier 配置
 - **文档**：中英文 README 或成对文档需要同步更新；平台行为差异请明确写出 Linux/macOS/Windows
 
+## 前端状态边界（Pinia / composable / API 层）
+
+新增状态或行为时按下面的规则归类，评审时也会看这一条：
+
+- **跨组件的持久状态 → Pinia store**。例如工作区列表、同步 socket 的连接状态、主题偏好：多个组件都要读写，且生命周期长于任何一个组件。
+- **单个组件（或一组组件）生命周期内的行为与资源 → composable**。例如终端实例、拖拽、IME、键盘布局：它持有 DOM、计时器或订阅，组件卸载时应当一起释放。
+- **服务端数据 → API 层 + query composable**。`composables/apiBase.ts` 是唯一的 fetch 出口；具体接口的请求/响应类型来自 `types/generated`，不要手写镜像。组件不直接 `fetch`。
+- **只影响展示的派生值 → `computed`**，不要为了共享它而新建 store。
+
+不确定时优先 composable：它更容易被删除。把它提升为 store 的门槛是“有第二个组件需要写”。
+
 ## Issue
 
 Bug 报告和功能建议请使用 GitHub Issue，中文或英文均可。

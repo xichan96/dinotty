@@ -13,7 +13,10 @@ import { describe, expect, it } from 'vitest'
 // load) is covered by the composable and plugin-bundle contract suites.
 
 const source = readFileSync(join(process.cwd(), 'src/App.vue'), 'utf8')
-const coreSource = readFileSync(join(process.cwd(), 'src/composables/useAppCore.ts'), 'utf8')
+const keyboardSource = readFileSync(
+  join(process.cwd(), 'src/composables/useKeyboardHostState.ts'),
+  'utf8'
+)
 
 describe('App.vue keyboard render contract (Phase 3)', () => {
   it('gates the plugin component slot on the resolved provider component', () => {
@@ -27,7 +30,7 @@ describe('App.vue keyboard render contract (Phase 3)', () => {
   })
 
   it('derives the provider component from the resolved active provider', () => {
-    expect(coreSource).toMatch(
+    expect(keyboardSource).toMatch(
       /const keyboardProviderComponent = computed\(\(\) => activeKeyboardProvider\.value\?\.component\)/
     )
   })

@@ -22,6 +22,7 @@ use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::error::AppError;
 use crate::platform::{
     shell::{self, ShellPreference, ShellResolveError, ShellSpec},
     shell_probe::ShellProbeService,
@@ -33,10 +34,12 @@ use crate::settings::SettingsState;
 use crate::workspace_mgmt;
 
 use super::store::{StoreError, TemplateStore};
-use super::types::{ApplyTemplateBody, Template, TemplateScope};
+use super::types::{ApplyTemplateBody, ApplyTemplateResult, Template, TemplateScope};
+use crate::context::TemplateApplyCtx;
+use crate::session::WireLayout;
 
 fn err_response(status: StatusCode, msg: &str) -> axum::response::Response {
-    (status, Json(json!({ "error": msg }))).into_response()
+    AppError::from_status(status, msg).into_response()
 }
 
 fn shell_err_response(error: &ShellResolveError) -> axum::response::Response {
@@ -44,7 +47,7 @@ fn shell_err_response(error: &ShellResolveError) -> axum::response::Response {
         "wsl_timeout" | "wsl_list_failed" => StatusCode::SERVICE_UNAVAILABLE,
         _ => StatusCode::CONFLICT,
     };
-    (status, Json(json!({ "error": { "code": error.code } }))).into_response()
+    AppError::new(status, error.code, error.detail.clone()).into_response()
 }
 
 fn layout_contains_terminal(layout: &Value) -> bool {
@@ -274,11 +277,7 @@ fn load_template_any_scope(req: &ApplyTemplateBody) -> Result<Template, (StatusC
 
 /// `POST /api/templates/apply`
 pub async fn apply_template(
-    State((plugins, manager, workspaces)): State<(
-        PluginManagerState,
-        Arc<SessionManager>,
-        workspace_mgmt::WorkspacesState,
-    )>,
+    State(TemplateApplyCtx { plugins, manager, workspaces }): State<TemplateApplyCtx>,
     State(settings): State<SettingsState>,
     State(shell_probe): State<Arc<ShellProbeService>>,
     Json(req): Json<ApplyTemplateBody>,
@@ -362,14 +361,14 @@ pub async fn apply_template(
     manager.broadcast_sync(&SyncMsg::TabCreated {
         tab_id: new_tab_id.clone(),
         pane_id: active_pane_id.clone(),
-        layout: Some(layout.clone()),
+        layout: Some(WireLayout::from_value(layout.clone())),
         cwd: effective_cwd.clone(),
         connection_id: connection_id.clone(),
         workspace_id: workspace_id.clone(),
     });
     manager.broadcast_sync(&SyncMsg::LayoutUpdated {
         pane_id: new_tab_id.clone(),
-        layout: layout.clone(),
+        layout: WireLayout::from_value(layout.clone()),
         active_pane_id: active_pane_id.clone(),
     });
 
@@ -378,9 +377,7 @@ pub async fn apply_template(
         let manager_clone = Arc::clone(&manager);
         tokio::task::spawn_blocking(move || {
             for (pane_id, cmd) in startup_commands {
-                let Some(session) =
-                    manager_clone.sessions.get(&pane_id).map(|r| Arc::clone(r.value()))
-                else {
+                let Some(session) = manager_clone.session(&pane_id) else {
                     continue;
                 };
                 let payload = format!("{cmd}\n");
@@ -391,14 +388,14 @@ pub async fn apply_template(
         });
     }
 
-    Json(json!({
-        "tab_id": new_tab_id,
-        "layout": layout,
-        "warnings": warnings,
-        "cwd": effective_cwd,
-        "connection_id": connection_id,
-        "workspace_id": workspace_id,
-    }))
+    Json(ApplyTemplateResult {
+        tab_id: new_tab_id,
+        layout,
+        warnings,
+        cwd: effective_cwd,
+        connection_id,
+        workspace_id,
+    })
     .into_response()
 }
 

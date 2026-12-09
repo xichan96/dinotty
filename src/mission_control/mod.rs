@@ -3,6 +3,8 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 
 /// Direction for `MissionControlOp::Navigate`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum NavDir {
@@ -15,6 +17,8 @@ pub enum NavDir {
 /// Operations the hardware keyboard (or any sync client) can request against
 /// the shared Mission Control state. Tagged so the wire format mirrors the
 /// frontend discriminated union.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum McOp {

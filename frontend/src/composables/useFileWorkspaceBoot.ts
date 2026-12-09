@@ -1,5 +1,6 @@
 import type { Ref } from 'vue'
 import { apiUrl, authFetch, getApiBase } from './apiBase'
+import { errorDetail } from '../utils/apiError'
 import {
   clearFileWorkspaceState,
   loadFileWorkspaceState,
@@ -7,11 +8,7 @@ import {
   type PersistedFileWorkspaceState,
 } from './useFileWorkspaceState'
 import type { DirEntry } from '../components/workspace/TreeRows'
-import {
-  findEditorLeaf,
-  findFirstEditorLeaf,
-  normalizeEditorLayout,
-} from '../types/editorPane'
+import { findEditorLeaf, findFirstEditorLeaf, normalizeEditorLayout } from '../types/editorPane'
 
 /** An API failure that keeps the HTTP status (0 = network/transport) and the
  *  server's JSON `error` detail, so the UI can map it to a localized message
@@ -38,8 +35,7 @@ export function makeWorkspaceError(status: number, detail = '', rel?: string): W
 export async function workspaceErrorFromResponse(res: Response): Promise<WorkspaceError> {
   let detail = ''
   try {
-    const body = (await res.json()) as { error?: unknown }
-    if (typeof body?.error === 'string') detail = body.error
+    detail = errorDetail(await res.json()) ?? ''
   } catch {
     // Non-JSON body (proxy error page, truncated response) — status is enough.
   }
@@ -189,7 +185,7 @@ export function useFileWorkspaceBoot(opts: FileWorkspaceBootOptions): FileWorksp
     const remembered =
       s.activeEditorLeafId && findEditorLeaf(editorLayout.value, s.activeEditorLeafId)
         ? s.activeEditorLeafId
-        : findFirstEditorLeaf(editorLayout.value)?.id ?? null
+        : (findFirstEditorLeaf(editorLayout.value)?.id ?? null)
     activeEditorLeafId.value = remembered
     childCache.value = s.childCache
     expanded.value = s.expanded
@@ -246,8 +242,7 @@ export function useFileWorkspaceBoot(opts: FileWorkspaceBootOptions): FileWorksp
       // shell's cwd (e.g. /home/me/project). Comparing the two would discard
       // every SSH tree on each mount.
       const liveCwd = shellType.value === 'ssh' ? null : await readCurrentCwd()
-      const staleCwd =
-        liveCwd !== null && (!saved.cwdLabel || !sameCwd(saved.cwdLabel, liveCwd))
+      const staleCwd = liveCwd !== null && (!saved.cwdLabel || !sameCwd(saved.cwdLabel, liveCwd))
       if (!staleCwd) {
         applyState(saved)
         try {

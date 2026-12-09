@@ -615,6 +615,84 @@ pub enum StoredTabLayout {
     Unparsed { raw: serde_json::Value, error: LayoutError },
 }
 
+/// A layout on the wire.
+///
+/// A layout the server could parse is sent as the normalized tree; one it could
+/// not (a legacy/unknown node type kept verbatim in `tab_layouts`) is sent as
+/// the stored JSON unchanged. Messages therefore never lose a tab's layout, and
+/// the TypeScript side still sees a `PaneLayout` for the common case; the
+/// frontend's parse boundary handles the rare raw value exactly as it handles
+/// any layout from the server.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(
+    feature = "typegen",
+    ts(export, export_to = "../frontend/src/types/generated/", as = "PaneLayout")
+)]
+// `PaneLayout` is the common case; boxing it would add an allocation to every
+// broadcast for a value that is immediately serialized and dropped.
+#[allow(clippy::large_enum_variant)]
+pub enum WireLayout {
+    Parsed(PaneLayout),
+    Raw(serde_json::Value),
+}
+
+impl Serialize for WireLayout {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Parsed(layout) => layout.serialize(serializer),
+            Self::Raw(raw) => raw.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for WireLayout {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = serde_json::Value::deserialize(deserializer)?;
+        Ok(Self::from_value(raw))
+    }
+}
+
+impl From<PaneLayout> for WireLayout {
+    fn from(layout: PaneLayout) -> Self {
+        Self::Parsed(layout)
+    }
+}
+
+impl From<StoredTabLayout> for WireLayout {
+    fn from(stored: StoredTabLayout) -> Self {
+        match stored {
+            StoredTabLayout::Parsed(layout) => Self::Parsed(layout),
+            StoredTabLayout::Unparsed { raw, .. } => Self::Raw(raw),
+        }
+    }
+}
+
+impl WireLayout {
+    /// Parse a raw value the same way the server stores layouts.
+    #[must_use]
+    pub fn from_value(raw: serde_json::Value) -> Self {
+        StoredTabLayout::from_value(raw).into()
+    }
+
+    /// The JSON form messages carried before this type existed.
+    #[must_use]
+    pub fn to_value(&self) -> serde_json::Value {
+        match self {
+            Self::Parsed(layout) => serde_json::to_value(layout).unwrap_or(serde_json::Value::Null),
+            Self::Raw(raw) => raw.clone(),
+        }
+    }
+
+    #[must_use]
+    pub fn parsed(&self) -> Option<&PaneLayout> {
+        match self {
+            Self::Parsed(layout) => Some(layout),
+            Self::Raw(_) => None,
+        }
+    }
+}
+
 impl StoredTabLayout {
     #[must_use]
     pub fn from_value(raw: serde_json::Value) -> Self {

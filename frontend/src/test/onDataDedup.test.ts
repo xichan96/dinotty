@@ -48,7 +48,9 @@ describe('wheel bypass skips dedup (regression)', () => {
     instance._lastInputData = ''
     instance._lastInputTime = 0
     instance._mobileModifiers = { ctrl: 'off', shift: 'off', alt: 'off', meta: 'off' }
-    instance._emitInput = vi.fn()
+    const input = instance.input as any
+    input.emitInput = vi.fn()
+    instance._emitInput = input.emitInput
     return instance
   }
 

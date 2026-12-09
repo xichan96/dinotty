@@ -48,9 +48,7 @@
             </button>
             <button class="shortcut-btn" @click="toggleRegistry">
               {{
-                registryOpen
-                  ? t('settings.lang.registry.hide')
-                  : t('settings.lang.registry.browse')
+                registryOpen ? t('settings.lang.registry.hide') : t('settings.lang.registry.browse')
               }}
             </button>
           </div>
@@ -344,171 +342,12 @@
         <p v-if="tokenError" class="token-error">{{ tokenError }}</p>
       </section>
 
-      <CollapsibleSection :title="t('settings.group.advancedSecurity')" level="section">
-        <section class="settings-section">
-          <h3>{{ t('settings.ipWhitelist') }}</h3>
-          <div v-for="(ip, idx) in settings.ip_whitelist" :key="idx" class="ip-row">
-            <span class="ip-text">{{ ip }}</span>
-            <button
-              class="icon-btn danger"
-              :aria-label="t('settings.ipWhitelist.remove')"
-              @click="removeIp(idx)"
-            >
-              <X :size="14" />
-            </button>
-          </div>
-          <div class="ip-row mt-8">
-            <input
-              v-model="newIp"
-              type="text"
-              class="token-input"
-              :placeholder="t('settings.ipWhitelist.placeholder')"
-              @keydown.enter="addIp"
-            />
-            <button class="icon-btn" @click="addIp">{{ t('settings.ipWhitelist.add') }}</button>
-          </div>
-          <p class="settings-hint">{{ t('settings.ipWhitelist.hint') }}</p>
-        </section>
-
-        <section class="settings-section">
-          <h3>{{ t('security.authConfig') }}</h3>
-
-          <div class="settings-row">
-            <label>{{ t('security.loginMethod') }}</label>
-            <SegmentedControl
-              class="login-method-control"
-              data-setting="auth.login_method"
-              :model-value="loginMethodValue"
-              :options="loginMethodOptions"
-              :aria-label="t('security.loginMethod')"
-              @update:model-value="onLoginMethodChange"
-            />
-          </div>
-          <p v-if="!hasCodeSubscriber" class="settings-hint">
-            {{ t('security.loginMethodNoSubscriberHint') }}
-          </p>
-          <p v-else class="settings-hint">
-            {{ t('security.loginMethodHint') }}
-          </p>
-
-          <div v-if="showConfirmDialog" class="login-method-confirm">
-            <p class="confirm-title">{{ t('security.loginMethodConfirmTitle') }}</p>
-            <p class="confirm-body">{{ t('security.loginMethodConfirmBody') }}</p>
-            <label class="confirm-checkbox">
-              <input v-model="confirmAcknowledged" type="checkbox" />
-              <span>{{ t('security.loginMethodConfirmAck') }}</span>
-            </label>
-            <div class="confirm-actions">
-              <button class="icon-btn" @click="cancelLoginMethodChange">
-                {{ t('security.loginMethodConfirmCancel') }}
-              </button>
-              <button
-                class="icon-btn"
-                :disabled="!confirmAcknowledged"
-                @click="confirmLoginMethodChange"
-              >
-                {{ t('security.loginMethodConfirmApply') }}
-              </button>
-            </div>
-          </div>
-
-          <div class="settings-row mt-12">
-            <label>{{ t('security.lockoutStrategy') }}</label>
-            <select v-model="settings.auth.lockout_strategy" @change="saveSettings()">
-              <option value="ip">IP</option>
-              <option value="global">Global</option>
-              <option value="off">Off</option>
-            </select>
-          </div>
-
-          <template v-if="settings.auth.lockout_strategy === 'ip'">
-            <div class="settings-row">
-              <label>{{ t('security.lockoutMaxFailures') }}</label>
-              <input
-                v-model.number="settings.auth.lockout_max_failures"
-                type="number"
-                min="1"
-                max="100"
-                class="settings-input-number"
-                @change="saveSettings()"
-              />
-            </div>
-            <div class="settings-row">
-              <label>{{ t('security.lockoutSecs') }}</label>
-              <input
-                v-model.number="settings.auth.lockout_secs"
-                type="number"
-                min="10"
-                max="3600"
-                class="settings-input-number"
-                @change="saveSettings()"
-              />
-            </div>
-          </template>
-
-          <template v-if="settings.auth.lockout_strategy === 'global'">
-            <div class="settings-row">
-              <label>{{ t('security.globalLockoutMaxFailures') }}</label>
-              <input
-                v-model.number="settings.auth.global_lockout_max_failures"
-                type="number"
-                min="1"
-                max="1000"
-                class="settings-input-number"
-                @change="saveSettings()"
-              />
-            </div>
-            <div class="settings-row">
-              <label>{{ t('security.globalLockoutSecs') }}</label>
-              <input
-                v-model.number="settings.auth.global_lockout_secs"
-                type="number"
-                min="10"
-                max="86400"
-                class="settings-input-number"
-                @change="saveSettings()"
-              />
-            </div>
-          </template>
-
-          <div class="settings-row mt-8">
-            <label>{{ t('security.allowedOrigins') }}</label>
-          </div>
-          <textarea
-            class="config-textarea"
-            :value="settings.auth.allowed_origins.join('\n')"
-            :placeholder="t('security.allowedOriginsPlaceholder')"
-            rows="3"
-            @input="onAllowedOriginsInput"
-          ></textarea>
-          <p class="settings-hint">{{ t('security.allowedOriginsHint') }}</p>
-
-          <div class="settings-row mt-8">
-            <label>{{ t('security.trustedProxies') }}</label>
-          </div>
-          <textarea
-            class="config-textarea"
-            :value="settings.auth.trusted_proxies.join('\n')"
-            :placeholder="t('security.trustedProxiesPlaceholder')"
-            rows="3"
-            @input="onTrustedProxiesInput"
-          ></textarea>
-          <p class="settings-hint">{{ t('security.trustedProxiesHint') }}</p>
-
-          <div class="settings-row mt-8">
-            <label>{{ t('security.previewAllowExternal') }}</label>
-            <label class="toggle">
-              <input
-                v-model="settings.preview.allow_external"
-                type="checkbox"
-                @change="saveSettings()"
-              />
-              <span class="toggle-track"><span class="toggle-thumb"></span></span>
-            </label>
-          </div>
-          <p class="settings-hint">{{ t('security.previewAllowExternalHint') }}</p>
-        </section>
-      </CollapsibleSection>
+      <AdvancedSecuritySection
+        :security="security"
+        :settings="settings"
+        :save-settings="saveSettings"
+        :t="t"
+      />
     </div>
 
     <OpenInterfacesSection />
@@ -754,56 +593,13 @@
       </section>
     </div>
 
-    <CollapsibleSection :title="t('settings.log')" level="group">
-      <section class="settings-section">
-        <div class="settings-row">
-          <label>{{ t('settings.log.enabled') }}</label>
-          <label class="toggle">
-            <input v-model="settings.log.enabled" type="checkbox" @change="saveSettings()" />
-            <span class="toggle-track"><span class="toggle-thumb"></span></span>
-          </label>
-        </div>
-        <p class="settings-hint">{{ t('settings.log.hint') }}</p>
-
-        <template v-if="settings.log.enabled">
-          <div class="settings-row mt-12">
-            <label>{{ t('settings.log.path') }}</label>
-            <input
-              v-model="settings.log.path"
-              class="shortcut-input"
-              :placeholder="t('settings.log.pathHint')"
-              @change="saveSettings()"
-            />
-          </div>
-          <div class="settings-row mt-8">
-            <label>{{ t('settings.log.maxSize') }}</label>
-            <input
-              v-model.number="settings.log.max_size_mb"
-              type="number"
-              class="shortcut-input"
-              min="1"
-              max="500"
-              @change="saveSettings()"
-            />
-          </div>
-          <div class="mt-12">
-            <button class="icon-btn" @click="viewLog()">{{ t('settings.log.view') }}</button>
-          </div>
-        </template>
-      </section>
-    </CollapsibleSection>
-
-    <CollapsibleSection :title="t('settings.diagnostics')" level="group">
-      <section class="settings-section">
-        <div class="settings-row">
-          <label>{{ t('settings.diagnostics.panel') }}</label>
-          <button class="icon-btn" type="button" @click="showDebugPanel()">
-            {{ t('settings.diagnostics.show') }}
-          </button>
-        </div>
-        <p class="settings-hint">{{ t('settings.diagnostics.hint') }}</p>
-      </section>
-    </CollapsibleSection>
+    <GeneralDiagnosticsSection
+      :settings="settings"
+      :save-settings="saveSettings"
+      :t="t"
+      :view-log="viewLog"
+      :show-debug-panel="showDebugPanel"
+    />
 
     <!-- Log Viewer Modal -->
     <div v-if="logModalVisible" class="log-modal-overlay" @click.self="logModalVisible = false">
@@ -845,18 +641,15 @@ import { useUploadManagement } from '../../composables/useUploadManagement'
 import { useTokenManagement } from '../../composables/useTokenManagement'
 import { useAccessUrl } from '../../composables/useAccessUrl'
 import { useAutostart } from '../../composables/useAutostart'
+import { useAutostartCard } from '../../composables/useAutostartCard'
+import { useLocalePackSettings } from '../../composables/useLocalePackSettings'
 import { showDebugPanel } from '../../composables/useDebugRecorder'
 import { uiConfirm } from '../../composables/useConfirm'
 import { onAppForegroundGain } from '../../composables/useAppForeground'
-import {
-  installFromRegistry,
-  installLocalePack,
-  loadLocalePacks,
-  loadRegistry,
-  localePacks,
-  removeLocalePack,
-  type RegistryEntry,
-} from '../../composables/useLocalePacks'
+import { useGeneralSecuritySettings } from '../../composables/useGeneralSecuritySettings'
+import { useGeneralShellAppearance } from '../../composables/useGeneralShellAppearance'
+import AdvancedSecuritySection from './AdvancedSecuritySection.vue'
+import GeneralDiagnosticsSection from './GeneralDiagnosticsSection.vue'
 
 const emit = defineEmits<{ 'token-changed': [] }>()
 const props = withDefaults(defineProps<{ visible?: boolean }>(), { visible: true })
@@ -866,192 +659,52 @@ const { isMobile } = useIsMobile()
 const toast = useToast()
 const autostart = useAutostart()
 
-/** Packs that can be selected right now. */
-const installedLocales = computed(() =>
-  localePacks.covers.filter((cover) => cover.tag !== 'en' && cover.tag !== 'zh')
-)
+const {
+  localePacks,
+  loadRegistry,
+  installedLocales,
+  orphanLocale,
+  reloadLocalePacks,
+  packInput,
+  packError,
+  onPackFile,
+  registryOpen,
+  toggleRegistry,
+  installedTags,
+  installPack,
+  removePack,
+} = useLocalePackSettings()
 
-/**
- * The current locale when no pack (and no builtin) offers it any more — the
- * pack was deleted while it was selected. Kept in the list so the `<select>`
- * still shows what is actually stored instead of silently falling back.
- */
-const orphanLocale = computed(() => {
-  const current = settings.locale
-  if (!current || current === 'auto') return ''
-  if (current === 'en' || current === 'zh') return ''
-  if (installedLocales.value.some((cover) => cover.tag === current)) return ''
-  return current
+const {
+  toggleDisabled: autostartToggleDisabled,
+  supportText: autostartSupportText,
+  stateErrorText: autostartStateErrorText,
+  warnings: displayAutostartWarnings,
+  enable: enableAutostart,
+  disable: disableAutostart,
+  onToggle: onAutostartToggle,
+} = useAutostartCard({
+  status: autostart.status,
+  requesting: autostart.requesting,
+  setEnabled: autostart.setEnabled,
+  t,
+  confirm: (message, options) => uiConfirm(message, options),
 })
-
-/** Re-read packs from disk. Does not re-fetch settings; see `useLocalePacks`. */
-async function reloadLocalePacks() {
-  await loadLocalePacks()
-  toast.success(t('settings.lang.reloaded'))
-}
-
-const packInput = ref<HTMLInputElement | null>(null)
-/** Last install/remove failure, shown under the list until the next action. */
-const packError = ref('')
-
-async function onPackFile(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  // Reset first: picking the same file twice in a row must still fire `change`,
-  // which matters right after fixing a pack the server just rejected.
-  input.value = ''
-  if (!file) return
-
-  packError.value = ''
-  const result = await installLocalePack(await file.text(), file.name)
-  if (result.ok) {
-    toast.success(t('settings.lang.imported', { name: result.name, count: result.count }))
-    return
-  }
-  // Kept on screen rather than only toasted: a rejection reason ("invalid JSON
-  // at position 42") is long enough to need reading, and the toast times out.
-  packError.value = t('settings.lang.importFailed', { error: result.error })
-  toast.error(packError.value)
-}
-
-/** The registry is opt-in: most users have none configured, so nothing is
- *  fetched until the section is opened. */
-const registryOpen = ref(false)
-
-async function toggleRegistry() {
-  registryOpen.value = !registryOpen.value
-  if (registryOpen.value && !localePacks.registryLoaded) await loadRegistry()
-}
-
-/** Tags already installed, so the registry list can say so instead of nagging. */
-const installedTags = computed(() => new Set(localePacks.covers.map((cover) => cover.tag)))
-
-async function installPack(entry: RegistryEntry) {
-  packError.value = ''
-  const result = await installFromRegistry(entry)
-  if (result.ok) {
-    toast.success(
-      t('settings.lang.registry.installedToast', { name: result.name, count: result.count })
-    )
-    return
-  }
-  // Same reasoning as a file import: the reason is long enough to need reading.
-  packError.value = t('settings.lang.registry.installFailed', { error: result.error })
-  toast.error(packError.value)
-}
-
-async function removePack(tag: string, name: string) {
-  const confirmed = await uiConfirm(t('settings.lang.confirmRemove', { name }))
-  if (!confirmed) return
-
-  packError.value = ''
-  const result = await removeLocalePack(tag)
-  if (result.ok) {
-    toast.success(t('settings.lang.removed', { name }))
-    return
-  }
-  // Removing the pack the user is currently on would leave the UI on English;
-  // the language setting is left alone on purpose, and the picker keeps showing
-  // it as a dangling entry so the state is visible rather than silent.
-  packError.value = t('settings.lang.removeFailed', { error: result.error })
-  toast.error(packError.value)
-}
-
-const autostartToggleDisabled = computed(() => {
-  const status = autostart.status.value
-  if (!status || autostart.requesting.value || status.state === 'error') return true
-  return status.state === 'onCurrent' ? !status.canDisable : !status.canEnable
-})
-const autostartSupportText = computed(() => {
-  const reason = autostart.status.value?.supportReason
-  return reason ? t(`autostart.support.${reason}`) : ''
-})
-const autostartStateErrorText = computed(() => {
-  const error = autostart.status.value?.stateError
-  return error ? t(`autostart.stateError.${error}`) : ''
-})
-const displayAutostartWarnings = computed(() =>
-  (autostart.status.value?.warnings ?? []).filter(
-    (warning) =>
-      warning !== 'pathMoveBreaksRegistration' &&
-      warning !== 'desktopEnvironmentDependent' &&
-      warning !== 'systemMaySuppress'
-  )
-)
-
-async function confirmPortableAutostart() {
-  const messageKey =
-    autostart.status.value?.packageKind === 'linuxAppImage'
-      ? 'autostart.portableConfirm.appImage'
-      : 'autostart.portableConfirm.windows'
-  return uiConfirm(t(messageKey), { danger: false })
-}
-
-function enableAutostart() {
-  void autostart.setEnabled(true, confirmPortableAutostart)
-}
-
-function disableAutostart() {
-  void autostart.setEnabled(false)
-}
-
-async function onAutostartToggle(event: Event) {
-  const input = event.target as HTMLInputElement
-  await autostart.setEnabled(input.checked, confirmPortableAutostart)
-  input.checked = autostart.status.value?.state === 'onCurrent'
-}
 
 const stopAutostartFocusRefresh = onAppForegroundGain(() => void autostart.refresh())
 onBeforeUnmount(stopAutostartFocusRefresh)
 
-const wsBadgeEffective = computed(() =>
-  resolveWorkspaceBadgeMode(settings.workspace_badge_mode, isMobile.value)
-)
-const wsBadgeModeOptions = computed(() => [
-  { value: 'off', label: t('settings.workspaceBadge.mode.off') },
-  { value: 'tab', label: t('settings.workspaceBadge.mode.tab') },
-  { value: 'icon', label: t('settings.workspaceBadge.mode.icon') },
-  { value: 'both', label: t('settings.workspaceBadge.mode.both') },
-])
-
-function onWsBadgeModeChange(value: string) {
-  settings.workspace_badge_mode = value as WorkspaceBadgeMode
-  saveSettings()
-}
-
-type PreviewPaneKind = 'files' | 'web'
-/** 'window' is a desktop-only mode; the server may hold it from another
- *  client, so web/touch displays the float it would fall back to. */
-const desktopShell = isTauri()
-function previewOpenModeValue(kind: PreviewPaneKind): string {
-  const mode = settings.preview_open_modes?.[kind] ?? 'split'
-  return mode === 'window' && !desktopShell ? 'floating' : mode
-}
-function onPreviewOpenModeChange(kind: PreviewPaneKind, mode: string) {
-  settings.preview_open_modes = {
-    ...settings.preview_open_modes,
-    [kind]: mode as PreviewOpenMode,
-  }
-  saveSettings()
-}
-
-const shellPathInput = ref(settings.shell_path ?? '')
-
-function onShellSelection(selection: { kind: string; distro: string | null }) {
-  settings.shell = selection.kind
-  settings.wsl_distro = selection.kind === 'wsl' ? selection.distro : null
-  if (selection.kind !== 'custom') {
-    settings.shell_path = null
-    shellPathInput.value = ''
-  }
-  saveSettings()
-}
-
-function commitShellPath() {
-  const trimmed = shellPathInput.value.trim()
-  settings.shell_path = trimmed.length > 0 ? trimmed : null
-  saveSettings()
-}
+const {
+  desktopShell,
+  wsBadgeEffective,
+  wsBadgeModeOptions,
+  onWsBadgeModeChange,
+  previewOpenModeValue,
+  onPreviewOpenModeChange,
+  shellPathInput,
+  onShellSelection,
+  commitShellPath,
+} = useGeneralShellAppearance({ settings, saveSettings, isMobile, t })
 
 const upload = useUploadManagement({ settings, saveSettings, toast, t })
 const {
@@ -1109,465 +762,13 @@ watch(
   { immediate: true }
 )
 
-const newIp = ref('')
-
-function onAllowedOriginsInput(e: Event) {
-  const val = (e.target as HTMLTextAreaElement).value
-  settings.auth.allowed_origins = val
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean)
-  saveSettings()
-}
-
-function onTrustedProxiesInput(e: Event) {
-  const val = (e.target as HTMLTextAreaElement).value
-  settings.auth.trusted_proxies = val
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean)
-  saveSettings()
-}
-
-function addIp() {
-  const val = newIp.value.trim()
-  if (!val) return
-  if (!settings.ip_whitelist.includes(val)) {
-    settings.ip_whitelist.push(val)
-  }
-  newIp.value = ''
-}
-
-function removeIp(idx: number) {
-  settings.ip_whitelist.splice(idx, 1)
-}
-
-const hasCodeSubscriber = ref(true)
-const showConfirmDialog = ref(false)
-const confirmAcknowledged = ref(false)
-const pendingLoginMethod = ref<'token' | 'verification_code'>('token')
-const loginMethodValue = ref<'token' | 'verification_code'>('token')
-
-const loginMethodOptions = computed(() => [
-  { value: 'token', label: t('security.loginMethodToken') },
-  { value: 'verification_code', label: t('security.loginMethodVerificationCode') },
-])
-
-async function refreshHasSubscriber() {
-  try {
-    const res = await authFetch(
-      apiUrl('/api/plugins/events/has-subscriber?event=auth.verification_code')
-    )
-    if (!res.ok) return
-    const data = await res.json()
-    hasCodeSubscriber.value = !!data.has_subscriber
-  } catch {
-    hasCodeSubscriber.value = true
-  }
-}
-
-function onLoginMethodChange(next: string) {
-  const current = settings.auth.login_method
-  if (next === current) return
-  if (next === 'token') {
-    settings.auth.login_method = 'token'
-    loginMethodValue.value = 'token'
-    saveSettings()
-    return
-  }
-  if (next === 'verification_code') {
-    if (!hasCodeSubscriber.value) {
-      toast.error(t('security.loginMethodNoSubscriberHint'))
-      loginMethodValue.value = current
-      return
-    }
-    pendingLoginMethod.value = 'verification_code'
-    confirmAcknowledged.value = false
-    showConfirmDialog.value = true
-    loginMethodValue.value = current
-    return
-  }
-  loginMethodValue.value = current
-}
-
-function cancelLoginMethodChange() {
-  showConfirmDialog.value = false
-  pendingLoginMethod.value = 'token'
-  confirmAcknowledged.value = false
-  loginMethodValue.value = settings.auth.login_method
-}
-
-function confirmLoginMethodChange() {
-  if (!confirmAcknowledged.value) return
-  settings.auth.login_method = pendingLoginMethod.value
-  loginMethodValue.value = pendingLoginMethod.value
-  saveSettings()
-  showConfirmDialog.value = false
-}
+const security = useGeneralSecuritySettings({ settings, saveSettings, t, toast })
 
 onMounted(async () => {
   await autostart.refresh()
-  loginMethodValue.value = settings.auth.login_method
-  await refreshHasSubscriber()
+  security.syncLoginMethod()
+  await security.refreshHasSubscriber()
 })
 </script>
 
-<style scoped>
-.lang-packs-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.lang-packs-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.lang-pack-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.lang-pack-row {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.lang-pack-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.lang-pack-name {
-  font-weight: 600;
-}
-
-.lang-pack-tag {
-  font-size: 12px;
-  opacity: 0.6;
-}
-
-.lang-pack-coverage {
-  margin-left: auto;
-  font-size: 12px;
-  opacity: 0.8;
-}
-
-.lang-pack-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Driven by the Import button, never shown. */
-.lang-pack-file {
-  display: none;
-}
-
-.lang-pack-remove {
-  padding: 2px 8px;
-  font-size: 12px;
-}
-
-/* A registry row that is already installed states it instead of offering a
-   button: re-installing is possible via Import, and the common case is
-   "already have it". */
-.lang-pack-installed {
-  margin-left: auto;
-  font-size: 12px;
-  opacity: 0.6;
-}
-
-/* Out-of-date and dropped-entry notes are advisories, not failures: the pack
-   still works, its untranslated keys just fall back to English. */
-.lang-pack-warn,
-.lang-pack-error {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--warn, #d08b28);
-}
-
-.mt-8 {
-  margin-top: 8px;
-}
-.mt-12 {
-  margin-top: 12px;
-}
-
-.token-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.token-input {
-  flex: 1;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--bg-input);
-  color: var(--fg-bright);
-  font-size: 13px;
-  font-family: monospace;
-  outline: none;
-  min-width: 0;
-}
-
-.token-input:focus {
-  border-color: var(--accent);
-}
-
-.icon-btn {
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--bg-input);
-  color: var(--fg);
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.icon-btn:hover {
-  background: var(--bg-hover);
-}
-
-.icon-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.icon-btn.danger {
-  color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
-}
-
-.icon-btn.danger:hover {
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
-}
-
-.ip-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-bottom: 4px;
-}
-
-.ip-text {
-  flex: 1;
-  font-size: 13px;
-  color: var(--fg);
-  font-family: monospace;
-  padding: 4px 2px;
-}
-
-.upload-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin: 10px 0 6px;
-}
-
-.autostart-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-
-.upload-dir-control {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-}
-
-.upload-dir-input {
-  flex: 1;
-  min-width: 0;
-}
-
-.upload-number-input {
-  max-width: 120px;
-}
-
-.token-error,
-.settings-error {
-  color: var(--danger);
-  font-size: 14px;
-  font-weight: 600;
-  margin: 4px 0 0;
-}
-
-.qr-code-wrap {
-  display: flex;
-  justify-content: flex-start;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 12px 0 8px;
-}
-
-.qr-code-wrap canvas {
-  border-radius: 8px;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  padding: 8px;
-}
-
-.qr-refresh-btn {
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-secondary);
-  cursor: pointer;
-  padding: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    color 0.2s,
-    border-color 0.2s;
-}
-
-.qr-refresh-btn:hover {
-  color: var(--text-primary);
-  border-color: var(--text-secondary);
-}
-
-.log-modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-
-.log-modal {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  width: 90vw;
-  max-width: 900px;
-  height: 80vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.log-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-.log-modal-header h3 {
-  margin: 0;
-  font-size: 16px;
-  color: var(--text-primary);
-}
-
-.log-modal-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.log-content {
-  flex: 1;
-  overflow: auto;
-  padding: 16px 20px;
-  margin: 0;
-  font-family: monospace;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-secondary);
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
-.config-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
-  padding: 8px 10px;
-  font-size: 12px;
-  font-family: var(--font-mono);
-  resize: vertical;
-}
-
-.settings-input-number {
-  width: 80px;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
-  padding: 6px 8px;
-  font-size: 12px;
-  text-align: center;
-}
-
-/* match SettingsPanel .settings-row gap rhythm (10px) removed when the wrapping row was dropped */
-.ws-badge-control {
-  margin-bottom: 10px;
-}
-
-.login-method-control {
-  flex: 1;
-  min-width: 0;
-}
-
-.login-method-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-input);
-  margin-top: 10px;
-}
-.confirm-title {
-  font-weight: 600;
-  margin: 0;
-  color: var(--fg-bright);
-  font-size: 13px;
-}
-.confirm-body {
-  margin: 0;
-  font-size: 12px;
-  color: var(--fg-muted);
-  line-height: 1.5;
-}
-.confirm-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--fg);
-}
-.confirm-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-}
-</style>
+<style scoped src="./GeneralTab.css"></style>

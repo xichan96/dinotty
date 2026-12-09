@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createAttentionStore, type AttentionStateEnvelope } from '../attentionReconcile'
+import type { Severity } from '../../types/generated'
 
 function state(
   revision: string,
@@ -14,7 +15,7 @@ function pane(
   paneId: string,
   latestEventSeq: string,
   readThroughSeq: string,
-  severity = 'warning'
+  severity: Severity = 'warning'
 ) {
   return {
     paneId,

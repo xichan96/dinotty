@@ -151,7 +151,7 @@ async fn token_mode_rejects_verification_code_body() -> TestResult {
         .await?;
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
     let body: Value = resp.json().await?;
-    assert_eq!(body.get("error").and_then(Value::as_str), Some("login method mismatch"));
+    assert_eq!(body["error"]["message"].as_str(), Some("login method mismatch"));
     Ok(())
 }
 
@@ -176,7 +176,7 @@ async fn verification_code_mode_rejects_token_body() -> TestResult {
         client.post(format!("{base}/api/auth")).json(&json!({ "token": token })).send().await?;
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
     let body: Value = resp.json().await?;
-    assert_eq!(body.get("error").and_then(Value::as_str), Some("login method mismatch"));
+    assert_eq!(body["error"]["message"].as_str(), Some("login method mismatch"));
     Ok(())
 }
 
@@ -204,7 +204,7 @@ async fn code_too_many_attempts_after_five_mismatches() -> TestResult {
             .await?;
         assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "attempt {i}");
         let body: Value = resp.json().await?;
-        last_error = body.get("error").and_then(Value::as_str).unwrap_or("").to_string();
+        last_error = body["error"]["message"].as_str().unwrap_or("").to_string();
     }
     assert_eq!(last_error, "too many attempts", "5th mismatch should be too_many_attempts");
 
@@ -216,7 +216,7 @@ async fn code_too_many_attempts_after_five_mismatches() -> TestResult {
         .await?;
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
     let body: Value = resp.json().await?;
-    assert_eq!(body.get("error").and_then(Value::as_str), Some("code not found"));
+    assert_eq!(body["error"]["message"].as_str(), Some("code not found"));
     Ok(())
 }
 
@@ -245,6 +245,6 @@ async fn switching_login_method_via_settings_takes_effect() -> TestResult {
         client.post(format!("{base}/api/auth")).json(&json!({ "token": token })).send().await?;
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
     let body: Value = resp.json().await?;
-    assert_eq!(body.get("error").and_then(Value::as_str), Some("login method mismatch"));
+    assert_eq!(body["error"]["message"].as_str(), Some("login method mismatch"));
     Ok(())
 }

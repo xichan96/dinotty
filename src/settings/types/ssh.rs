@@ -1,9 +1,12 @@
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
 
-/// 敏感字符串，Drop 时自动清零内存
+/// A secret string; zeroized on drop.
 #[derive(Clone, Debug, Zeroize)]
 #[zeroize(drop)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[cfg_attr(feature = "typegen", ts(as = "String"))]
 #[derive(Default)]
 pub struct SensitiveString(String);
 
@@ -34,6 +37,8 @@ impl<'de> Deserialize<'de> for SensitiveString {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SshAuthMethod {
@@ -48,6 +53,8 @@ impl Default for SshAuthMethod {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct SshProfile {
     pub id: String,

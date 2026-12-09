@@ -99,7 +99,11 @@ impl EventBus {
 
     /// Publish an event to all subscribers. Silently drops if no receivers.
     pub fn publish(&self, event: BusEvent) {
-        let _ = self.sender.send(event);
+        if self.sender.send(event).is_err() {
+            // No receiver left: the event went nowhere. Surfaced as a metric
+            // so a monitor or webhook that died is visible.
+            crate::metrics::record_event_bus_dropped();
+        }
     }
 }
 

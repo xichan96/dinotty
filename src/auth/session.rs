@@ -14,11 +14,16 @@ const SECS_PER_DAY: u64 = 86_400;
 const CLEANUP_INTERVAL_SECS: u64 = 3600;
 const LAST_USED_WRITE_THROTTLE: Duration = Duration::from_mins(1);
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Clone, Debug, Serialize)]
 pub struct SessionInfo {
     pub id: String,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub created_at: u64,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub last_used: u64,
+    #[cfg_attr(feature = "typegen", ts(type = "string | null"))]
     pub source_ip: Option<IpAddr>,
     pub user_agent: Option<String>,
 }

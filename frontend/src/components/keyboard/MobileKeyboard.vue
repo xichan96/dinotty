@@ -348,6 +348,7 @@ import {
 } from 'lucide-vue-next'
 import { useSelectedPath } from '@/composables/useFileNavigation'
 import { shellEscapePath, textDeletionRange } from '@/utils/shell'
+import { useMobileKeyboardUpload } from '@/composables/useMobileKeyboardUpload'
 import { isTauri } from '@/composables/useTransport'
 import { formatMB, useUpload, type UploadProgress } from '@/composables/useUpload'
 import type { UploadResponse } from '@/types/uploads'
@@ -398,12 +399,6 @@ const { uploadFiles, uploadErrorStatus } = useUpload()
 const showHistoryPanel = ref(false)
 const allSuggestions = ref<import('@/composables/useHistory').SuggestionItem[]>([])
 const showFilePicker = ref(false)
-const phoneFileInputRef = ref<HTMLInputElement>()
-const phoneUploading = ref(false)
-const phoneUploadProgress = ref(0)
-const phoneUploadLoaded = ref(0)
-const phoneUploadTotal = ref(0)
-const phoneUploadProcessing = ref(false)
 const barRef = ref<HTMLElement>()
 const swipeContainerRef = ref<HTMLElement>()
 const textInputRef = ref<HTMLTextAreaElement>()
@@ -729,68 +724,23 @@ function onFilePickerSelect(path: string) {
   showFilePicker.value = false
 }
 
-function openPhoneFilePicker() {
-  if (!phoneUploading.value) phoneFileInputRef.value?.click()
-}
-
-function phoneUploadProgressLabel() {
-  if (phoneUploadProcessing.value) return t('settings.uploads.processing')
-  return `${formatMB(phoneUploadLoaded.value)} / ${formatMB(phoneUploadTotal.value)} MB`
-}
-
-function updatePhoneUploadProgress(p: UploadProgress) {
-  phoneUploadLoaded.value = p.loaded
-  phoneUploadTotal.value = p.total
-  const pct = Math.max(0, Math.min(100, Math.round((p.loaded / p.total) * 100)))
-  phoneUploadProgress.value = pct
-  phoneUploadProcessing.value = pct >= 100
-}
-
-function uploadErrorMessage(err: unknown) {
-  const status = uploadErrorStatus(err)
-  if (status === 413) return t('mobileKb.uploadTooLarge')
-  if (status === 507) return t('settings.uploads.toastDiskFull')
-  return t('mobileKb.uploadFailed')
-}
-
-async function onPhoneFileInputChange(ev: Event) {
-  const input = ev.target as HTMLInputElement
-  const files = Array.from(input.files ?? [])
-  input.value = ''
-  if (!files.length || phoneUploading.value) return
-
-  phoneUploading.value = true
-  phoneUploadProgress.value = 0
-  phoneUploadLoaded.value = 0
-  phoneUploadTotal.value = 0
-  phoneUploadProcessing.value = false
-  try {
-    const data: UploadResponse = await uploadFiles(files, { onProgress: updatePhoneUploadProgress })
-    const paths = data.saved ?? []
-    if (paths.length) insertTextAtCaret(paths.map(shellEscapePath).join(' '))
-    props.ctx.events.emit('upload-status', data as KeyboardHostEventMap['upload-status'])
-    toast.success(t('mobileKb.uploadDone'), { position: resolveResponsiveToastPosition() })
-  } catch (err) {
-    toast.error(uploadErrorMessage(err), { position: resolveResponsiveToastPosition() })
-  } finally {
-    phoneUploading.value = false
-    phoneUploadProgress.value = 0
-    phoneUploadLoaded.value = 0
-    phoneUploadTotal.value = 0
-    phoneUploadProcessing.value = false
-    input.value = ''
-  }
-}
-
-async function onPhonePaste() {
-  if (!pasteSupported.value) return
-  try {
-    const text = await navigator.clipboard.readText()
-    if (text) insertTextAtCaret(text)
-  } catch {
-    // clipboard read may be denied
-  }
-}
+const {
+  phoneFileInputRef,
+  phoneUploading,
+  phoneUploadProgress,
+  phoneUploadProgressLabel,
+  openPhoneFilePicker,
+  onPhoneFileInputChange,
+  onPhonePaste,
+} = useMobileKeyboardUpload({
+  t,
+  toast,
+  uploadFiles,
+  uploadErrorStatus,
+  insertTextAtCaret,
+  emitUploadStatus: (data) => props.ctx.events.emit('upload-status', data),
+  pasteSupported,
+})
 
 function deleteSelectedOrLogicalLine() {
   const value = textInput.value
@@ -1011,55 +961,4 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
-.mkb-toolbar .mkb-tool-btn {
-  flex: 0 0 auto;
-  width: auto;
-  min-width: 32px;
-  padding: 0 8px;
-}
-
-.mkb-btn-label {
-  font-size: 12px;
-  white-space: nowrap;
-  margin-left: 5px;
-}
-
-.mkb-btn-danger {
-  color: #ff9a9a;
-  border-color: #5a3a3a;
-}
-
-.mkb-upload-progress {
-  position: absolute;
-  right: 12px;
-  bottom: calc(100% + 12vh);
-  z-index: 600;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 132px;
-  padding: 6px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 6px;
-  background: rgba(22, 22, 24, 0.92);
-  color: #d8d8d8;
-  font-size: 11px;
-  pointer-events: none;
-}
-
-.mkb-upload-progress-track {
-  flex: 1;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.mkb-upload-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: #4da3ff;
-  transition: width 0.16s ease;
-}
-</style>
+<style scoped src="./MobileKeyboard.css"></style>

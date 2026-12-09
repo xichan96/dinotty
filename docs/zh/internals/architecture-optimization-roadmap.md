@@ -823,6 +823,11 @@ scoped 样式（624 行）移到 `FilePreviewContent.css`，组件用 `<style sc
 
 scoped 样式（964 行）移出组件：`SettingsPanel.css`（451 行）+ `SettingsPanel.parts.css`（513 行），主文件 `@import` 引入，二者均 ≤800。组件用 `<style src="./SettingsPanel.css">`（保持全局作用域）。`SettingsPanel.vue` 1142 → 177；全量 2987 tests 与生产构建通过。
 
+### 2026-12-09 · E1 第二季⑲：MobileKeyboard
+
+- 手机上传/剪贴板粘贴逻辑 → `useMobileKeyboardUpload.ts`；scoped 样式（50 行）→ `MobileKeyboard.css`。
+- `MobileKeyboard.vue` 1065 → 964（<1000）；全量 2987 tests 与生产构建通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

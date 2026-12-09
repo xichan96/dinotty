@@ -1,8 +1,5 @@
-import { ref, shallowReactive, computed, h, watch } from 'vue'
-import { TYPE } from 'vue-toastification'
-import type { ToastInterface } from 'vue-toastification'
+import { ref, shallowReactive, computed, watch } from 'vue'
 import { settings } from './useSettings'
-import { useI18n } from './useI18n'
 import {
   createAttentionStore,
   type AttentionStateEnvelope,
@@ -18,7 +15,14 @@ import {
   type PresentationOutput,
 } from './useNotificationPresentation'
 import { getClientId, onNotification, sendMarkRead } from './useSyncWebSocket'
-import type { MarkReadReason, Severity, SyncClientMsg, SyncMsg } from '../types/generated'
+import {
+  loadNotificationSessionHistory,
+  persistNotificationSessionHistory,
+} from './useNotificationHistory'
+export { NOTIFICATION_SESSION_HISTORY_KEY } from './useNotificationHistory'
+import type { MarkReadReason, SyncClientMsg, SyncMsg } from '../types/generated'
+import { severityRank, type NotificationItem, type NotificationType } from './notificationTypes'
+export type { NotificationItem, NotificationType } from './notificationTypes'
 
 // ── Sound (moved to useNotificationAudio) ──────────────
 export type { SoundConfig } from './useNotificationAudio'
@@ -28,25 +32,10 @@ export {
   __setPresentationEffectsForTest,
 } from './useNotificationAudio'
 import { notificationPresentationEffects, resetPresentationEffects } from './useNotificationAudio'
-
-/** A notification's severity, on the wire and in the UI. */
-export type NotificationType = Severity
+import { resetToastInstanceForTest, showNotificationToast } from './useNotificationToast'
+export { setToastInstance } from './useNotificationToast'
 
 export type { MarkReadReason }
-
-export interface NotificationItem {
-  id: string
-  type: NotificationType
-  paneId?: string
-  title: string | null
-  body: string
-  timestamp: number
-  source?: 'terminal' | 'plugin'
-  eventSeq?: string
-  notifId?: string
-  epoch?: string
-  presentationIdentity?: { kind: 'pane' | 'notif'; id: string }
-}
 
 /** The `bell` and `notify` messages of the sync socket. */
 type LegacyEvent = Extract<SyncMsg, { type: 'bell' | 'notify' }>
@@ -66,104 +55,6 @@ const MAX_SEND_ATTEMPTS = 4
 const PENDING_CAP = 64
 const HISTORY_DEDUP_CAP = 512
 const PANEL_EMPTY_AUTOHIDE_MS = 250
-export const NOTIFICATION_SESSION_HISTORY_KEY = 'dinotty_notification_history_v1'
-
-const notificationTypes = new Set<NotificationType>([
-  'info',
-  'success',
-  'warning',
-  'error',
-  'urgent',
-])
-
-function parseNotificationSessionHistory(raw: string | null): NotificationItem[] {
-  if (raw === null) return []
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed.slice(0, 100).flatMap((value): NotificationItem[] => {
-      if (typeof value !== 'object' || value === null) return []
-      const item = value as Record<string, unknown>
-      if (
-        typeof item.id !== 'string' ||
-        !notificationTypes.has(item.type as NotificationType) ||
-        (item.title !== null && typeof item.title !== 'string') ||
-        typeof item.body !== 'string' ||
-        typeof item.timestamp !== 'number' ||
-        !Number.isFinite(item.timestamp) ||
-        (item.source !== undefined && item.source !== 'terminal' && item.source !== 'plugin') ||
-        (item.paneId !== undefined && typeof item.paneId !== 'string') ||
-        (item.eventSeq !== undefined && typeof item.eventSeq !== 'string') ||
-        (item.notifId !== undefined && typeof item.notifId !== 'string') ||
-        (item.epoch !== undefined && typeof item.epoch !== 'string')
-      )
-        return []
-      return [
-        {
-          id: item.id,
-          type: item.type as NotificationType,
-          paneId: item.paneId as string | undefined,
-          title: item.title,
-          body: item.body,
-          timestamp: item.timestamp,
-          source: item.source as NotificationItem['source'],
-          eventSeq: item.eventSeq as string | undefined,
-          notifId: item.notifId as string | undefined,
-          epoch: item.epoch as string | undefined,
-        },
-      ]
-    })
-  } catch {
-    return []
-  }
-}
-
-function loadNotificationSessionHistory(): NotificationItem[] {
-  if (typeof sessionStorage === 'undefined') return []
-  try {
-    const raw = sessionStorage.getItem(NOTIFICATION_SESSION_HISTORY_KEY)
-    const items = parseNotificationSessionHistory(raw)
-    if (raw !== null && items.length === 0) {
-      sessionStorage.removeItem(NOTIFICATION_SESSION_HISTORY_KEY)
-    }
-    return items
-  } catch {
-    return []
-  }
-}
-
-function persistNotificationSessionHistory(items: NotificationItem[]) {
-  if (typeof sessionStorage === 'undefined') return
-  try {
-    if (items.length === 0) {
-      sessionStorage.removeItem(NOTIFICATION_SESSION_HISTORY_KEY)
-      return
-    }
-    sessionStorage.setItem(
-      NOTIFICATION_SESSION_HISTORY_KEY,
-      JSON.stringify(
-        items.map(
-          ({ id, type, paneId, title, body, timestamp, source, eventSeq, notifId, epoch }) => ({
-            id,
-            type,
-            paneId,
-            title,
-            body,
-            timestamp,
-            source,
-            eventSeq,
-            notifId,
-            epoch,
-          })
-        )
-      )
-    )
-  } catch {
-    // Session storage is an optional reload bridge. The authoritative ledger and
-    // the panel's clear-all recovery path remain available when it is blocked.
-  }
-}
-
 const notifications = ref<NotificationItem[]>(loadNotificationSessionHistory())
 watch(notifications, (items) => persistNotificationSessionHistory(items), {
   deep: true,
@@ -275,7 +166,14 @@ function emitPresentation(item: NotificationItem, output: PresentationOutput, re
   if (output.vibrate && typeof navigator !== 'undefined' && navigator.vibrate) {
     navigator.vibrate(item.type === 'urgent' ? [100, 50, 100, 50, 100] : [100])
   }
-  if (output.showPopup) return showToast(item, retire)
+  if (output.showPopup) {
+    return showNotificationToast(item, retire, {
+      goToPane: goToHandler,
+      openPanel: () => {
+        panelVisible.value = true
+      },
+    })
+  }
 }
 
 type ScheduledNotification = NotificationItem & PresentationEvent
@@ -352,17 +250,6 @@ export function mintNotificationRequestId(): string {
 
 function genId(): string {
   return `notif-${++idCounter}-${Date.now()}`
-}
-
-function severityRank(t: NotificationType): number {
-  const ranks: Record<NotificationType, number> = {
-    info: 0,
-    success: 1,
-    warning: 2,
-    error: 3,
-    urgent: 4,
-  }
-  return ranks[t] ?? 0
 }
 
 /** Returns the highest severity among the given paneIds, or null if none unread. */
@@ -554,35 +441,6 @@ export function pushNotification(opts: {
   presentNotification(item, output)
 }
 
-const toastTypeMap: Record<NotificationType, any> = {
-  info: TYPE.INFO,
-  success: TYPE.SUCCESS,
-  warning: TYPE.WARNING,
-  error: TYPE.ERROR,
-  urgent: TYPE.ERROR,
-}
-
-// Toast instance must be captured from a component setup context (App.vue) and
-// injected here - vue-toastification v2's useToast() called outside component
-// context returns an interface that doesn't reach the mounted container reliably.
-type ToastID = ReturnType<ToastInterface>
-type ToastInstance = ((content: any, options?: any) => ToastID) & {
-  dismiss(id: ToastID): void
-}
-type LegacyToastInstance = (content: any, options?: any) => void
-type StoredToastInstance = ((content: any, options?: any) => ToastID | void) & {
-  dismiss?: (id: ToastID) => void
-}
-
-let toastInstance: StoredToastInstance | null = null
-
-export function setToastInstance(toast: ToastInstance | LegacyToastInstance | null) {
-  toastInstance = toast
-  return () => {
-    if (toastInstance === toast) toastInstance = null
-  }
-}
-
 let goToHandler: ((paneId: string) => void) | null = null
 
 export function setGoToPaneHandler(handler: (paneId: string) => void) {
@@ -605,71 +463,6 @@ export function evaluateActiveRead() {
   const paneId = activeReadContext.getActiveFocusedPaneId()
   if (!paneId) return
   markPaneReadIfUnread(paneId, 'active_observed')
-}
-
-function showToast(item: NotificationItem, retire: () => void) {
-  if (!toastInstance) {
-    console.warn(
-      '[notification] toast instance not set; call setToastInstance() from App.vue setup'
-    )
-    return
-  }
-  const toast = toastInstance
-  const { t } = useI18n()
-  const paneId = item.paneId
-  let dismissToast: (() => void) | undefined
-  let closed = false
-  let dismissRequested = false
-  const children = [
-    item.title ? h('strong', { class: 'notif-toast-title' }, item.title) : null,
-    h('span', { class: 'notif-toast-body' }, item.body),
-    paneId
-      ? h(
-          'button',
-          {
-            class: 'notif-toast-btn',
-            onClick: () => {
-              dismissToast?.()
-              if (goToHandler) {
-                goToHandler(paneId)
-              } else {
-                panelVisible.value = true
-              }
-            },
-          },
-          t('notification.goTo')
-        )
-      : null,
-    h(
-      'button',
-      {
-        class: 'notif-toast-btn',
-        onClick: () => {
-          dismissToast?.()
-          panelVisible.value = true
-        },
-      },
-      t('notification.viewAll')
-    ),
-  ].filter(Boolean)
-  const content = h('div', { class: 'notif-toast-content' }, children)
-  const id = toast(content, {
-    type: toastTypeMap[item.type] ?? TYPE.INFO,
-    timeout: item.type === 'urgent' ? 8000 : 5000,
-    onClose: () => {
-      if (closed) return
-      closed = true
-      retire()
-    },
-  })
-  if (id !== undefined && 'dismiss' in toast && typeof toast.dismiss === 'function') {
-    dismissToast = () => {
-      if (closed || dismissRequested) return
-      dismissRequested = true
-      toast.dismiss?.(id)
-    }
-  }
-  return dismissToast
 }
 
 function cancelPending(requestId: string) {
@@ -903,7 +696,7 @@ export function __resetForTest() {
   idCounter = 0
   requestCounter = 0
   initialized = false
-  toastInstance = null
+  resetToastInstanceForTest()
   goToHandler = null
   activeReadContext = null
   presentationScheduler.clear()

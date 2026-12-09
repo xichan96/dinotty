@@ -4,6 +4,7 @@ mod cwd;
 mod cwd_output;
 mod input;
 mod layout;
+mod layout_registry;
 pub mod ledger;
 mod lifecycle;
 mod manager;
@@ -12,7 +13,9 @@ mod registry;
 mod resize;
 mod restore;
 mod snapshot;
+mod snapshot_debouncer;
 mod snapshot_replay;
+mod sync_fanout;
 mod tab_entry;
 mod types;
 

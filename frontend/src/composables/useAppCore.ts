@@ -50,7 +50,7 @@ import { floatWindowId, resolvePreviewOpenMode } from '../types/floatWindow'
 import { settings } from './useSettings'
 import { useTabLifecycle } from './useTabLifecycle'
 import { useDetachedWindows } from './useDetachedWindows'
-import { usePreviewDockReceiver, type PreviewDockOutcome } from './usePreviewDockReceiver'
+import { usePreviewLauncher } from './usePreviewLauncher'
 import type { PreviewDockRequest } from './previewWindowBridge'
 import { setMcSender, sendMcOp, useMissionControlState } from './useMissionControlState'
 import { ensureCapabilities } from './serverCapabilities'
@@ -907,167 +907,25 @@ export function useAppCore(options: AppCoreOptions) {
   })
 
   // ── Built-in preview floats (files/web) ─────────────────────────────
-  // In-app floats still use one id per kind ('float:files' / 'float:web');
-  // native preview windows are multi-instance (see `openPreviewWindow`). The
-  // rendered float content lives here so the host layer can resolve — and
-  // drop — it.
-  const previewFloatContents = shallowReactive<Record<string, FloatWindowContent>>({})
-
-  function isLiveTerminalLeaf(paneId: string): boolean {
-    for (const tab of tabs.value) {
-      if (tab.type !== 'terminal') continue
-      for (const leaf of getAllLeaves(tab.layout)) {
-        if (paneKind(leaf) === 'terminal' && leaf.paneId === paneId) return true
-      }
-    }
-    return false
-  }
-
-  function getPreviewFloatContent(id: string): FloatWindowContent | undefined {
-    const content = previewFloatContents[id]
-    if (!content) return undefined
-    // A files window is bound to a concrete terminal session; once that leaf is
-    // gone the window is meaningless — return undefined so the host closes it.
-    if (content.kind === 'files' && !isLiveTerminalLeaf(content.sourcePaneId)) return undefined
-    return content
-  }
-
-  function openPreviewFloat(content: FloatWindowContent): void {
-    previewFloatContents[floatWindowId(content)] = content
-    floatWindows.open(floatWindowId(content))
-  }
-
-  function previewOpenModePref(kind: 'files' | 'web'): PreviewOpenMode {
-    return settings.preview_open_modes?.[kind] ?? 'split'
-  }
-
-  /** Built-in previews only; plugins keep their own launcher/window path. */
-  type PreviewWindowContent = Extract<FloatWindowContent, { kind: 'files' | 'web' }>
-
-  /** Open a built-in preview in its own native window. File-browser windows are
-   *  keyed by `sourcePaneId`: reopening the same terminal session focuses its
-   *  window and sends the new path (`preview-window-navigate`), while a
-   *  different workspace/session gets its own window. Every web preview open
-   *  creates a fresh window. Resolves false when the native window could not be
-   *  opened. */
-  async function openPreviewWindow(content: PreviewWindowContent): Promise<boolean> {
-    const args: Record<string, unknown> = {
-      kind: content.kind,
-      title: t(content.kind === 'files' ? 'previewPanel.switchFiles' : 'previewPanel.switchWeb'),
-    }
-    if (content.kind === 'files') {
-      args.sourcePaneId = content.sourcePaneId
-      if (content.initialPath) args.path = content.initialPath
-    } else if (content.initialUrl) {
-      args.url = content.initialUrl
-    }
-    try {
-      await tauriInvoke('open_preview_window', args)
-      return true
-    } catch (error) {
-      console.warn('[preview] failed to open native window', error)
-      return false
-    }
-  }
-
-  /** Open the built-in file/web preview, honoring the per-kind preference (and
-   *  falling back to a split pane on touch). 'floating' opens a draggable
-   *  window; 'window' opens a native desktop window; files previews bind to the
-   *  active terminal session. */
-  function openPreview(
-    kind: 'files' | 'web',
-    payload: PreviewOpenPayload = {},
-    explicit?: PreviewOpenMode
-  ) {
-    const mode = resolvePreviewOpenMode(explicit, previewOpenModePref(kind), isTauri())
-    if (mode === 'split') {
-      openOrFocusPreview(kind, payload)
-      return
-    }
-    if (kind === 'files') {
-      const sourcePaneId = activeTerminalSourcePane.value
-      if (!sourcePaneId) {
-        toast?.warning(t('previewPanel.needActiveTerminal'))
-        return
-      }
-      const tab = activeTab.value
-      const cwd = tab && tab.type === 'terminal' ? (tab.cwd ?? '') : ''
-      const content: PreviewWindowContent = {
-        kind: 'files',
-        sourcePaneId,
-        initialPath: payload.path ?? (cwd || undefined),
-      }
-      if (mode === 'window') {
-        void openPreviewWindow(content).then((opened) => {
-          if (!opened) openPreviewFloat(content)
-        })
-        return
-      }
-      openPreviewFloat(content)
-      return
-    }
-    const content: PreviewWindowContent = { kind: 'web', initialUrl: payload.url }
-    if (mode === 'window') {
-      void openPreviewWindow(content).then((opened) => {
-        if (!opened) openPreviewFloat(content)
-      })
-      return
-    }
-    openPreviewFloat(content)
-  }
-
-  /** Merge a preview window into the current workspace: split the active
-   *  terminal tab so the new pane is bound to its live session. Returns a
-   *  failure reason instead of throwing so the preview window can stay open. */
-  async function dockPreviewWindow(request: PreviewDockRequest): Promise<PreviewDockOutcome> {
-    const tab = activeTab.value
-    if (!tab || tab.type !== 'terminal') return 'no-active-terminal'
-    // Never split a files/web/plugin leaf: the backend binds the new pane's
-    // `sourcePaneId` to the split target, which must be a live terminal.
-    const targetPaneId =
-      activeTerminalLeaf.value?.paneId ??
-      getAllLeaves(tab.layout).find((leaf) => paneKind(leaf) === 'terminal')?.paneId
-    if (!targetPaneId) return 'no-active-terminal'
-
-    const url = request.url?.trim()
-    if (request.kind === 'web' && !url) return 'invalid-target'
-    // A file browser bound to another workspace/session cannot reuse its
-    // absolute path: the new pane is scoped to the target session's root and
-    // would reject paths outside it. Only carry the path when the merge stays
-    // on the same session; otherwise boot at the current workspace root.
-    const sameSession = !!request.sourcePaneId && request.sourcePaneId === targetPaneId
-    const payload =
-      request.kind === 'files'
-        ? { path: sameSession ? (request.path ?? '') : '' }
-        : { url: url ?? '' }
-    const inserted = await splitPane.insertNonTerminalPane(
-      request.kind,
-      payload,
-      'horizontal',
-      targetPaneId
-    )
-    return inserted ? 'ok' : 'insert-failed'
-  }
-
-  /** Listen for preview windows dropped onto the main window. The Rust side
-   *  closes the source window only after the pane exists. */
-  function setupPreviewWindowDockListener(): () => void {
-    return usePreviewDockReceiver({
-      dock: dockPreviewWindow,
-      closeWindow: async (windowLabel) => {
-        await tauriInvoke('close_preview_window', { windowLabel })
-      },
-      notify: (outcome) => {
-        if (outcome === 'no-active-terminal') {
-          toast?.warning(t('previewPanel.needActiveTerminal'))
-        } else if (outcome === 'invalid-target') {
-          toast?.warning(t('previewWindow.dockEmptyTarget'))
-        } else {
-          toast?.warning(t('previewWindow.dockFailed'))
-        }
-      },
-    })
-  }
+  const {
+    previewFloatContents,
+    getPreviewFloatContent,
+    openPreviewFloat,
+    openPreviewWindow,
+    openPreview,
+    dockPreviewWindow,
+    setupPreviewWindowDockListener,
+  } = usePreviewLauncher({
+    tabs,
+    activeTab,
+    activeTerminalLeaf,
+    activeTerminalSourcePane,
+    floatWindows,
+    openOrFocusPreview,
+    splitPane,
+    t,
+    toast,
+  })
 
   // ─── Server switching (Phase B4) ───────────────────────────────────
   //

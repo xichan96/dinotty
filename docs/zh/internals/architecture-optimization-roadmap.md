@@ -859,6 +859,12 @@ scoped 样式（964 行）移出组件：`SettingsPanel.css`（451 行）+ `Sett
 
 工作台 TabBar（含 toolbar-item 插槽、插件/预览更多菜单、溢出翻转）拆到 `AppTabBar.vue`；App 传入 `core` 与本地 `notif`/菜单动作，子组件代理 `scrollTabIntoView`/`hasTab`。`App.vue` 990 → 800（≤800）；appPaneClose 测试改为渲染真实 `AppTabBar`，全量 2987 tests 与生产构建通过。
 
+### 2026-12-09 · E1 第二季㉕：useAppCore ≤800
+
+- 标签/分屏拖拽编排 → `useAppTabDrag.ts`；pane 级事件（标题/shell 元数据、链接、文件点击、插入/运行代码）→ `useAppPaneActions.ts`。
+- 服务器切换共享面（`activeServerIdRef`、picker 开关、`closeAllFloatWindows`）→ `serverPicker.ts`，`useAppCore` 原样 re-export 以保持既有 import。
+- `useAppCore.ts` 988 → 759（≤800）；新增两个特征测试文件（26 tests），全量 3013 tests 与生产构建通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

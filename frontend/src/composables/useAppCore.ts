@@ -14,8 +14,8 @@ import { randomId } from '../utils/id'
 import TabBar from '../components/terminal/TabBar.vue'
 import type { TabInfo } from '../components/terminal/TabBar.vue'
 import TerminalPane from '../components/terminal/TerminalPane.vue'
-import type { Tab, TerminalTab, LeafPane, PaneLayout, DropPosition } from '../types/pane'
-import { getAllLeaves, findLeaf, findFirstLeaf, ensureSplitRoot, paneKind } from '../types/pane'
+import type { Tab } from '../types/pane'
+import { getAllLeaves, findLeaf, ensureSplitRoot } from '../types/pane'
 import { createFrozenSendFn, type SendDataFn } from '../utils/frozenSend'
 import { setTauriWindowTitle, updateDocumentTitle } from '../utils/windowTitle'
 import { getApiBase, markCookieAuthenticated } from './apiBase'
@@ -45,8 +45,6 @@ import { getIsAppForeground, onAppForegroundGain } from './useAppForeground'
 import { usePluginLoader, handlePluginChanged } from './usePluginLoader'
 import { usePluginLauncher } from './usePluginLauncher'
 import { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
-import type { FloatWindowContent, PreviewOpenMode } from '../types/floatWindow'
-import { floatWindowId, resolvePreviewOpenMode } from '../types/floatWindow'
 import { settings } from './useSettings'
 import { useTabLifecycle } from './useTabLifecycle'
 import { useDetachedWindows } from './useDetachedWindows'
@@ -58,13 +56,13 @@ import { usePaneCloseActions } from './usePaneCloseActions'
 import { usePluginActivePane } from './usePluginActivePane'
 import { useTerminalSendFocus } from './useTerminalSendFocus'
 import { useAppShellCallbacks } from './useAppShellCallbacks'
-import type { PreviewOpenPayload } from './usePreviewLauncher'
+import { useAppTabDrag } from './useAppTabDrag'
+import { useAppPaneActions } from './useAppPaneActions'
 import { tabKey } from '../utils/tabKey'
 import type { PreviewDockRequest } from './previewWindowBridge'
 import { setMcSender, sendMcOp, useMissionControlState } from './useMissionControlState'
 import { ensureCapabilities } from './serverCapabilities'
 import { useSplitPane } from './useSplitPane'
-import { setPendingFileReveal } from './pendingFileReveal'
 import { useSyncWebSocket, setPluginChangedHandler } from './useSyncWebSocket'
 import type { SyncClientMsg } from '../types/protocol'
 import { workspaceIdFromPaneId } from '../utils/pluginPaneId'
@@ -85,16 +83,14 @@ import {
   gpuMemHistory,
 } from './useMonitor'
 import {
-  activeServerId,
   registerServerTargetResolver,
   registerSwitchReconnect,
   registerSwitchTeardown,
 } from './activeServer'
+import { activeServerIdRef, closeAllFloatWindows, closeServerPicker } from './serverPicker'
 import { refreshPluginPreview } from './useTabPreview'
 import { useIsMobile } from './useIsMobile'
 import { useWorkspaces, DEFAULT_WORKSPACE_ID, toActiveWorkspaceId } from './useWorkspaces'
-import { shellEscapePath } from '../utils/shell'
-import { buildRunCodeCommand } from '../utils/runCodeCommand'
 import { resolveAbbr, resolveColor } from '../utils/workspaceIcon'
 import { canFixShellErrorInSettings, shellErrorMessage } from '../utils/shellError'
 import {
@@ -112,57 +108,13 @@ import { useNotification } from './useNotification'
 import { useToast } from 'vue-toastification'
 import { storeToRefs } from 'pinia'
 
-// ─── Server switching: shared surface (Phase B4) ────────────────────────────
-//
-// `switchServer()` lives in `activeServer.ts`, which must not import the
-// settings singleton (`useSettings` → `apiBase` → `activeServer` is a cycle).
-// The pieces it needs — the roster lookup, and the UI's view of "which server
-// are we on" — therefore live here, at module scope, where both `useAppCore`
-// and the components can reach them.
-
-/**
- * Reactive mirror of the device-level active server id.
- *
- * `activeServer.ts` keeps `activeServerId()` synchronous and non-reactive — 120
- * synchronous `apiUrl()` call sites depend on that — so UI that has to repaint
- * on a switch keeps its own tracked copy. Updated by the switch hooks below.
- */
-export const activeServerIdRef = ref(activeServerId())
-
-/** Whether the status-bar server picker is showing.
- *
- *  This is the one switch entry - the status bar's chip is the only UI that
- *  opens it. Mission Control cannot host a second one: its open bit is server
- *  state, so it cannot even open while the active server is unreachable, which
- *  is exactly when a switch is needed. */
-export const serverPickerOpen = ref(false)
-
-export function toggleServerPicker(): void {
-  serverPickerOpen.value = !serverPickerOpen.value
-}
-
-export function closeServerPicker(): void {
-  serverPickerOpen.value = false
-}
-
-/**
- * Close every open float window, one at a time, through its own close path.
- *
- * Clearing the registry wholesale is *not* equivalent: every window component
- * has to unmount so its own teardown runs, and geometry is persisted globally
- * under `dinotty:floating-win:<id>` — a window left open by the old server
- * would hand its size and position to the *new* server's window with the same
- * id. Clearing the content registry alongside it drops built-in preview
- * windows (files/web), whose entries are not in the store.
- */
-export function closeAllFloatWindows(
-  store: Pick<ReturnType<typeof usePluginFloatWindowsStore>, 'openIds' | 'close'>,
-  contents: Record<string, FloatWindowContent>
-): void {
-  // Snapshot first: close() mutates openIds, so a live iterator would skip.
-  for (const id of [...store.openIds]) store.close(id)
-  for (const id of Object.keys(contents)) delete contents[id]
-}
+export {
+  activeServerIdRef,
+  serverPickerOpen,
+  toggleServerPicker,
+  closeServerPicker,
+  closeAllFloatWindows,
+} from './serverPicker'
 
 export interface AppCoreOptions {
   session: ReturnType<typeof useSessionStore>
@@ -492,185 +444,25 @@ export function useAppCore(options: AppCoreOptions) {
     showSplitTerminalError: (error) => showShellApiError(error, 'terminal.splitFailed'),
   })
 
-  /** Stable key for tab v-for — uses the first leaf paneId which never changes */
-
-  function onDividerDragEnd(tab: Tab) {
-    if (tab.type === 'terminal') {
-      persist()
-      syncWs.sendLayoutSync(tab.paneId, tab.layout, tab.activePaneId)
-    }
-  }
-
-  function onDropOnTab(srcTabId: string, srcPaneId: string, dstTabId: string, pos: DropPosition) {
-    // Find the active pane in dst tab as the drop target
-    const dstTab = tabs.value.find((t) => t.paneId === dstTabId)
-    if (!dstTab || dstTab.type !== 'terminal') return
-    const direction = pos === 'left' || pos === 'right' ? 'left' : ('right' as const)
-    void splitPane.movePaneToTab(srcTabId, srcPaneId, dstTabId, dstTab.activePaneId, direction)
-  }
-
-  function onDropExtract(srcTabId: string, srcPaneId: string, _targetIndex: number) {
-    void splitPane.promotePaneToTab(srcTabId, srcPaneId)
-  }
-
-  /**
-   * Drag a split pane header out of the main window: promote the pane to a tab
-   * of its own, then open that tab in a native window. The new tab is not
-   * activated locally — it is about to unmount, and flashing it in the main
-   * window first would fight the detached window's attach. A single-pane tab
-   * has no header, so the fallback only guards stale layouts.
-   */
-  async function detachPaneToWindow(srcTabId: string, paneId: string): Promise<void> {
-    const tab = tabs.value.find(
-      (candidate): candidate is TerminalTab =>
-        candidate.type === 'terminal' && candidate.paneId === srcTabId
-    )
-    if (!tab) return
-    if (getAllLeaves(tab.layout).length <= 1) {
-      await detachedWindows.detachTab(srcTabId)
-      return
-    }
-    const newTabId = await splitPane.promotePaneToTab(srcTabId, paneId, { activate: false })
-    if (!newTabId) return
-    const opened = await detachedWindows.detachTab(newTabId)
-    // Keep the extracted pane reachable when the native window could not open.
-    if (!opened) commitLocalActivePane(newTabId)
-  }
-
-  function onMergeTabIntoPane(
-    srcTabId: string,
-    targetPaneId: string,
-    direction: 'left' | 'right' | 'top' | 'bottom'
-  ) {
-    // Mode A: merge whole source tab as subtree into a pane of another tab.
-    const dstTab = tabs.value.find(
-      (t) => t.type === 'terminal' && !!findLeaf(t.layout, targetPaneId)
-    ) as TerminalTab | undefined
-    if (!dstTab) return
-    if (dstTab.paneId === srcTabId) return // self-loop guard
-    void splitPane.moveTabToPane(srcTabId, dstTab.paneId, targetPaneId, direction)
-  }
-
-  function onPaneDragHoverSwitch(e: Event) {
-    const detail = (e as CustomEvent).detail as { tabId: string } | undefined
-    if (!detail?.tabId) return
-    // Switch active tab to allow dropping into its panes
-    const tab = tabs.value.find((t) => t.paneId === detail.tabId)
-    if (!tab) return
-    activePaneId.value = tab.paneId
-  }
+  const {
+    onDividerDragEnd,
+    onDropOnTab,
+    onDropExtract,
+    detachPaneToWindow,
+    onMergeTabIntoPane,
+    onPaneDragHoverSwitch,
+  } = useAppTabDrag({
+    tabs,
+    activePaneId,
+    persist,
+    sendLayoutSync: syncWs.sendLayoutSync,
+    splitPane,
+    detachedWindows,
+    commitLocalActivePane,
+  })
 
   // Wire up toast notification direct-jump handler
   notif.setGoToPaneHandler((paneId: string) => revealPane(paneId))
-
-  function onTitleChange(paneId: string, title: string) {
-    // Find terminal tab containing this leaf pane
-    const tab = tabs.value.find((t) => {
-      if (t.type !== 'terminal') return false
-      return !!findLeaf(t.layout, paneId)
-    }) as TerminalTab | undefined
-    if (tab) {
-      const leaf = findLeaf(tab.layout, paneId)
-      if (leaf) {
-        leaf.title = title || 'Terminal'
-        persist()
-      }
-    }
-  }
-
-  function onShellInfo(paneId: string, shellType: string) {
-    // 步骤1：找到终端 Pane 所属的标签页和叶子节点。
-    let matchingLeaf: LeafPane | null = null
-    for (let tabIndex = 0; tabIndex < tabs.value.length; tabIndex += 1) {
-      const candidateTab = tabs.value[tabIndex]
-      if (candidateTab.type !== 'terminal') continue
-      matchingLeaf = findLeaf(candidateTab.layout, paneId)
-      if (matchingLeaf) break
-    }
-    if (!matchingLeaf || matchingLeaf.shell_type === shellType) return
-
-    // 步骤2：保存后端识别出的 shell，供运行代码等功能生成正确命令。
-    matchingLeaf.shell_type = shellType
-    persist()
-  }
-
-  function onPreviewLink(leafPaneId: string, url: string) {
-    const tab = tabs.value.find((t) => {
-      if (t.type !== 'terminal') return false
-      return !!findLeaf(t.layout, leafPaneId)
-    }) as TerminalTab | undefined
-    if (!tab) return
-
-    const existing = getAllLeaves(tab.layout).find((l) => paneKind(l) === 'web')
-    if (existing) {
-      splitPane.focusPane(existing.paneId)
-      nextTick(() => webRefs[existing.paneId]?.openFromWebUrl(url))
-      return
-    }
-    void splitPane.insertNonTerminalPane('web', { url })
-  }
-
-  function openOrFocusPreview(kind: 'files' | 'web', payload: PreviewOpenPayload = {}) {
-    const tabId = activePaneId.value
-    if (!tabId) return
-    const tab = tabs.value.find((t) => t.paneId === tabId)
-    if (!tab || tab.type !== 'terminal') return
-
-    const leaves = getAllLeaves(tab.layout)
-    const existing = leaves.find((l) => paneKind(l) === kind)
-    if (existing) {
-      splitPane.focusPane(existing.paneId)
-      return
-    }
-    const insert: PreviewOpenPayload =
-      kind === 'files' ? { path: payload.path ?? (tab.cwd || '') } : { url: payload.url }
-    void splitPane.insertNonTerminalPane(kind, insert)
-  }
-
-  async function openPluginPane(pluginId: string): Promise<boolean> {
-    const tabId = activePaneId.value
-    if (!tabId) return false
-    const tab = tabs.value.find((t) => t.paneId === tabId)
-    if (!tab || tab.type !== 'terminal') return false
-
-    const existing = getAllLeaves(tab.layout).find(
-      (l) => paneKind(l) === 'plugin' && l.pluginId === pluginId
-    )
-    if (existing) {
-      splitPane.focusPane(existing.paneId)
-      return true
-    }
-    return splitPane.insertNonTerminalPane('plugin', { pluginId })
-  }
-
-  function onFileClick(path: string, line?: number, column?: number, originPaneId?: string) {
-    // Resolve relative paths against the pane that emitted the click: a
-    // non-active split pane may have a different cwd than the active one.
-    const tab =
-      (originPaneId ? splitPane.findTabByPaneId(originPaneId) : null) ??
-      tabs.value.find((t) => t.paneId === activePaneId.value)
-    if (!tab || tab.type !== 'terminal') return
-
-    const existing = getAllLeaves(tab.layout).find((l) => paneKind(l) === 'files')
-    if (existing) {
-      splitPane.focusPane(existing.paneId)
-      nextTick(() =>
-        filesRefs[existing.paneId]?.openFromTerminal(path, { line, column }, originPaneId)
-      )
-      return
-    }
-    void splitPane
-      .insertNonTerminalPane('files', { path }, 'horizontal', originPaneId)
-      .then((ok) => {
-        if (!ok || (!line && !column)) return
-        // insertNonTerminalPane splits the active tab and makes the new pane
-        // active; the boot flow only has `path`, so stash the position here.
-        const inserted = tabs.value.find((t) => t.paneId === activePaneId.value)
-        if (inserted?.type === 'terminal') {
-          setPendingFileReveal(inserted.activePaneId, { path, line, column })
-        }
-      })
-  }
 
   const {
     getSendFn,
@@ -692,48 +484,27 @@ export function useAppCore(options: AppCoreOptions) {
     appSettings,
   })
 
-  function onTerminalInsertPath(e: Event) {
-    const path = (e as CustomEvent<{ path: string }>).detail?.path
-    if (!path) return
-    const send = getSendFn()
-    if (send) send(shellEscapePath(path) + ' ')
-  }
-
-  function onTerminalInsertText(e: Event) {
-    const text = (e as CustomEvent<{ text: string }>).detail?.text
-    if (!text) return
-    const send = getSendFn()
-    if (send) send(text)
-  }
-
-  function onTerminalRunCode(e: Event) {
-    // 步骤1：读取文件路径和当前活动终端。
-    const path = (e as CustomEvent<{ path: string }>).detail?.path
-    if (!path || !activePaneId.value) return
-
-    let activeTerminalTab: TerminalTab | null = null
-    for (let tabIndex = 0; tabIndex < tabs.value.length; tabIndex += 1) {
-      const candidateTab = tabs.value[tabIndex]
-      if (candidateTab.paneId === activePaneId.value && candidateTab.type === 'terminal') {
-        activeTerminalTab = candidateTab
-        break
-      }
-    }
-    if (!activeTerminalTab) return
-
-    const activeLeaf = findLeaf(activeTerminalTab.layout, activeTerminalTab.activePaneId)
-    const send = getSendFn()
-    if (!activeLeaf || !send) return
-
-    if (activeLeaf.shell_type === 'wsl') {
-      toast.warning(t('terminal.wslRunCodeUnsupported'))
-      return
-    }
-
-    // 步骤2：按活动 shell 生成命令，并发送回车立即执行。
-    const command = buildRunCodeCommand(path, activeLeaf.shell_type ?? '')
-    if (command) send(`${command}\r`)
-  }
+  const {
+    onTitleChange,
+    onShellInfo,
+    onPreviewLink,
+    openOrFocusPreview,
+    openPluginPane,
+    onFileClick,
+    onTerminalInsertPath,
+    onTerminalInsertText,
+    onTerminalRunCode,
+  } = useAppPaneActions({
+    tabs,
+    activePaneId,
+    splitPane,
+    filesRefs,
+    webRefs,
+    persist,
+    getSendFn,
+    toast,
+    t,
+  })
 
   // ── Plugin launcher (openPlugin is needed by palette/actions) ─────
   const floatWindows = usePluginFloatWindowsStore()

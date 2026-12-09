@@ -60,6 +60,7 @@ export {
 import { createTerminalWheel, type TerminalWheel } from './useTerminalWheel'
 import { buildTerminalAppearance, resolveTerminalFontFamily } from './terminalAppearance'
 import { TerminalIme229 } from './terminalIme229'
+import { TerminalTransactions } from './terminalTransactions'
 import { attachImeHeuristic } from '../utils/imeAnchor'
 import { recordImeInput } from '../utils/imeDiagnostics'
 import { setupTerminalDrop } from './useTerminalDrop'
@@ -144,48 +145,6 @@ export class TerminalInstance {
   private _mobileModifiers: MobileTerminalModifiers = emptyMobileTerminalModifiers()
   private _writeQueue: string[] = []
   private _writing = false
-  // Output transaction buffer shared by DEC mode 2026 (sync_begin/sync_end)
-  // and the fit-then-snapshot replay handshake (replay_begin/replay_end). A
-  // depth counter supports nesting: a sync_end arriving mid-replay defers the
-  // flush until replay_end closes the outer transaction. While depth > 0,
-  // server-side Output is held here instead of entering the write pump; on
-  // the outermost end the joined buffer is enqueued as a single write so
-  // xterm sees a coherent stream and doesn't repaint per 32 KiB / per rAF
-  // chunk mid-redraw — and settle-ladder / ResizeObserver cannot interrupt
-  // mid-write (which was the root cause of refresh-misalign P2).
-  //
-  // The 8 MiB cap is a safety net against pathological bursts (an app that
-  // emits a huge sync burst and never sends DECRST, or a snapshot that grows
-  // beyond reason). The server watchdog + SYNC_BUFFER_LIMIT also bound it,
-  // but defense-in-depth on the client is cheap.
-  private _transactionDepth = 0
-  private _transactionBuffer: string[] = []
-  private _transactionBytes = 0
-  private static readonly MAX_TRANSACTION_BYTES = 8 * 1024 * 1024
-  // Snapshot of the (cols, rows) the client requested in its last
-  // SnapshotRequest. Used at replay_end to detect whether the wrapper size
-  // changed mid-replay — if so, the snapshot is encoded at the wrong size and
-  // we should re-request. Null before the first SnapshotRequest is sent.
-  private _snapshotRequestedSize: { cols: number; rows: number } | null = null
-  // Bounded retry for a SnapshotRequest that never produces a replay (lost
-  // request, server-side failure). Without it, the server stays
-  // snapshot_pending and drops every Output chunk, leaving a blank pane until a
-  // hard reload.
-  private _snapshotAttempts = 0
-  private _snapshotRetryTimer: ReturnType<typeof setTimeout> | null = null
-  private static readonly SNAPSHOT_RETRY_MS = 3000
-  private static readonly MAX_SNAPSHOT_ATTEMPTS = 3
-  // Watchdog for a replay/sync transaction that never closes (e.g. ReplayEnd
-  // dropped by a full client channel). While _transactionDepth > 0 every
-  // Output is buffered and never written, so a lost end event wedges the pane.
-  private _transactionWatchdog: ReturnType<typeof setTimeout> | null = null
-  private static readonly TRANSACTION_WATCHDOG_MS = 5000
-  // True between Reconnected and replay_end. While set, _sendResize is
-  // suppressed: the server's atomic_resize_and_snapshot does the PTY resize
-  // in the same critical section as the snapshot, so a client-sent resize
-  // during this window would race it and re-introduce the refresh-misalign.
-  // Cleared on replay_end (or _resetTransaction, defensively).
-  private _snapshotPending = false
   // Watchdog for silent xterm.write() callback loss. xterm.js can drop the
   // write callback without throwing (observed when resize interleaves with a
   // pending write under high output), which strands _writing=true forever.
@@ -246,7 +205,6 @@ export class TerminalInstance {
   private _applyingGrid = false
   private _queuedGrid: { cols: number; rows: number; reason: string } | null = null
   private _fitQueued = false
-  private _hiddenReplay = false
   private static readonly MAX_GRID_COLS = 1000
   private static readonly MAX_GRID_ROWS = 300
   private _followingPeer = false
@@ -289,6 +247,89 @@ export class TerminalInstance {
       })
     }
     return this._ime229
+  }
+
+  private _tx: TerminalTransactions | null = null
+
+  /** Lazily built for the same Object.create test instances. */
+  private get tx(): TerminalTransactions {
+    if (!this._tx) {
+      this._tx = new TerminalTransactions({
+        enqueueWrite: (data) => this._enqueueWrite(data),
+        scheduleSettleResize: () => this._scheduleSettleResize(),
+        scheduleZeroSizeRetry: () => this._scheduleZeroSizeRetry(),
+        applyGrid: (cols, rows, reason) => {
+          this._applyGrid(cols, rows, reason)
+          if (reason === 'replay') {
+            this._lastCols = cols
+            this._lastRows = rows
+          }
+        },
+        paneVisible: () => this._paneVisible(),
+        proposedGrid: () => {
+          if (!this.xterm || !this.fitAddon || !this._wrapper) return null
+          const rect = this._wrapper.getBoundingClientRect()
+          if (rect.width <= 0 || rect.height <= 0) return null
+          const proposed = this.fitAddon.proposeDimensions?.()
+          return {
+            cols: proposed?.cols ?? this.xterm.cols,
+            rows: proposed?.rows ?? this.xterm.rows,
+          }
+        },
+        snapshotGrid: () => {
+          if (!this.xterm || !this.fitAddon || !this._wrapper) return null
+          const rect = this._wrapper.getBoundingClientRect()
+          if (rect.width === 0 || rect.height === 0) return null
+          let cols = this.xterm.cols
+          let rows = this.xterm.rows
+          if (cols < 2 || rows < 2) {
+            markOp('term.fit')
+            try {
+              this.fitAddon.fit()
+              cols = this.xterm.cols
+              rows = this.xterm.rows
+            } catch {
+              return null
+            } finally {
+              markOp('term.fit.done')
+            }
+          }
+          return cols < 2 || rows < 2 ? null : { cols, rows }
+        },
+        sendSnapshot: (cols, rows, claim) => {
+          const msg: ClientMsg = { type: 'snapshot_request', cols, rows, claim }
+          if (this.ws) {
+            try {
+              this.ws.send(JSON.stringify(msg))
+              return true
+            } catch {
+              return false
+            }
+          }
+          if (this._transport) {
+            try {
+              this._transport.send(msg)
+              return true
+            } catch {
+              return false
+            }
+          }
+          return false
+        },
+        markOp,
+        isDestroyed: () => this._destroyed,
+        isOwner: () => this._isOwner,
+        knownOwnerGrid: () => ({ cols: this._knownPtyCols, rows: this._knownPtyRows }),
+        setKnownOwnerGrid: (cols, rows) => {
+          this._knownPtyCols = cols
+          this._knownPtyRows = rows
+        },
+        maybeSendClaim: () => {
+          if (this._claimQueued) this._maybeSendClaim()
+        },
+      })
+    }
+    return this._tx
   }
 
   attach(wrapper: HTMLElement) {
@@ -1008,7 +1049,7 @@ export class TerminalInstance {
       this._claimQueued = false
       return
     }
-    if (this._snapshotPending || this._transactionDepth > 0) {
+    if (this.tx.snapshotPending || this.tx.active) {
       this._claimQueued = true
       return
     }
@@ -1055,7 +1096,7 @@ export class TerminalInstance {
    */
   private _consumeClaimForInput(): SizeClaim | undefined {
     if (!this._claimNeeded && !this._claimQueued) return undefined
-    if (this._snapshotPending || this._transactionDepth > 0) {
+    if (this.tx.snapshotPending || this.tx.active) {
       this._claimQueued = true
       return undefined
     }
@@ -1183,8 +1224,8 @@ export class TerminalInstance {
     for (const h of this._settleTimeouts) clearTimeout(h)
     this._settleTimeouts = []
     this._clearZeroSizeRetry()
-    this._clearSnapshotRetry()
-    this._clearTransactionWatchdog()
+    this.tx.clearSnapshotRetry()
+    this.tx.reset()
     if (this._settleRaf) cancelAnimationFrame(this._settleRaf)
     if (this._peerFollowTimer) {
       clearTimeout(this._peerFollowTimer)
@@ -1220,7 +1261,7 @@ export class TerminalInstance {
     this._textUnsub?.()
     this._writeQueue = []
     this._writing = false
-    this._resetTransaction()
+    this.tx.reset()
     if (this._writeWatchdog) {
       clearTimeout(this._writeWatchdog)
       this._writeWatchdog = null
@@ -1262,8 +1303,8 @@ export class TerminalInstance {
     this._transport.onMessage((msg) => {
       if (this._destroyed || !this.xterm) return
       if (msg.type === 'output') {
-        if (this._transactionDepth > 0) {
-          this._appendToTransaction(msg.data)
+        if (this.tx.active) {
+          this.tx.append(msg.data)
         } else {
           this._enqueueWrite(msg.data)
         }
@@ -1282,11 +1323,11 @@ export class TerminalInstance {
         // Reset sync transaction: the server's sync_active state is not
         // replayed across reconnect — any in-flight SyncBegin is lost.
         // Without this, a post-reconnect SyncEnd would flush a stale buffer.
-        this._resetTransaction()
+        this.tx.reset()
         // Mark that we owe the server a snapshot_request. Suppresses _sendResize
         // until replay_end lands — the server's atomic_resize_and_snapshot
         // owns the PTY resize during this window.
-        this._snapshotPending = true
+        this.tx.expectSnapshot()
         // Re-resolve ownership on every reconnect: only a visible AND focused
         // attach claims. A hidden background reconnect follows the owner.
         this._isOwner = this._shouldClaimOnAttach()
@@ -1304,7 +1345,7 @@ export class TerminalInstance {
         // Kick off the fit-then-snapshot handshake: the zero-size retry
         // path or settle-ladder will call _maybeSendSnapshotRequest once the
         // wrapper converges to a stable non-zero size.
-        this._maybeSendSnapshotRequest()
+        this.tx.maybeSendSnapshotRequest()
         this._scheduleSettleResize()
       } else if (msg.type === 'resize') {
         // Server breaks sync mode before broadcasting Resize (see
@@ -1312,21 +1353,20 @@ export class TerminalInstance {
         // FIFO channel. If a Resize arrives while a transaction is somehow
         // still active (race), flush first so buffered bytes land before the
         // resize changes xterm geometry.
-        if (this._transactionDepth > 0) {
-          this._flushTransaction()
-          this._transactionDepth = 0
+        if (this.tx.active) {
+          this.tx.abort()
         }
         this._followPeerResize(msg.cols, msg.rows)
       } else if (msg.type === 'session_exit') {
         this._handleSessionExit()
       } else if (msg.type === 'sync_begin') {
-        this._handleSyncBegin()
+        this.tx.handleSyncBegin()
       } else if (msg.type === 'sync_end') {
-        this._handleSyncEnd()
+        this.tx.handleSyncEnd()
       } else if (msg.type === 'replay_begin') {
-        this._handleReplayBegin(msg.cols, msg.rows)
+        this.tx.handleReplayBegin(msg.cols, msg.rows)
       } else if (msg.type === 'replay_end') {
-        this._handleReplayEnd()
+        this.tx.handleReplayEnd()
       }
     })
 
@@ -1382,10 +1422,10 @@ export class TerminalInstance {
         this._writing = false
         // Reset transaction: server's sync_active state is not replayed
         // across reconnect — any in-flight SyncBegin is lost.
-        this._resetTransaction()
+        this.tx.reset()
         // Owe the server a snapshot_request; suppress _sendResize until
         // replay_end (see _snapshotPending doc comment).
-        this._snapshotPending = true
+        this.tx.expectSnapshot()
         // Re-resolve ownership on every reconnect: only a visible AND focused
         // attach claims. A hidden background reconnect follows the owner.
         this._isOwner = this._shouldClaimOnAttach()
@@ -1402,11 +1442,11 @@ export class TerminalInstance {
         else this._applyOwnerGrid()
         // Kick off fit-then-snapshot handshake — settle-ladder / zero-size
         // retry will fire _maybeSendSnapshotRequest when the wrapper converges.
-        this._maybeSendSnapshotRequest()
+        this.tx.maybeSendSnapshotRequest()
         this._scheduleSettleResize()
       } else if (msg.type === 'output') {
-        if (this._transactionDepth > 0) {
-          this._appendToTransaction(msg.data)
+        if (this.tx.active) {
+          this.tx.append(msg.data)
         } else {
           this._enqueueWrite(msg.data)
         }
@@ -1421,21 +1461,20 @@ export class TerminalInstance {
         // apply_and_broadcast_resize), so SyncEnd lands before Resize. Flush
         // any residual transaction first to keep buffered bytes ahead of the
         // resize geometry change.
-        if (this._transactionDepth > 0) {
-          this._flushTransaction()
-          this._transactionDepth = 0
+        if (this.tx.active) {
+          this.tx.abort()
         }
         this._followPeerResize(msg.cols, msg.rows)
       } else if (msg.type === 'session_exit') {
         this._handleSessionExit()
       } else if (msg.type === 'sync_begin') {
-        this._handleSyncBegin()
+        this.tx.handleSyncBegin()
       } else if (msg.type === 'sync_end') {
-        this._handleSyncEnd()
+        this.tx.handleSyncEnd()
       } else if (msg.type === 'replay_begin') {
-        this._handleReplayBegin(msg.cols, msg.rows)
+        this.tx.handleReplayBegin(msg.cols, msg.rows)
       } else if (msg.type === 'replay_end') {
-        this._handleReplayEnd()
+        this.tx.handleReplayEnd()
       }
     }
 
@@ -1499,306 +1538,6 @@ export class TerminalInstance {
   // A depth counter supports nesting: a sync_end arriving mid-replay defers
   // the flush until replay_end closes the outer transaction. Stray end
   // events with depth == 0 are no-ops.
-
-  private _handleSyncBegin() {
-    this._beginTransaction()
-  }
-
-  private _handleSyncEnd() {
-    this._endTransaction()
-    // The transaction guard in _doFitAndResize/_settleRefit suppressed
-    // fitting while sync was active. Re-arm the ladder so any wrapper
-    // size change during the sync is applied now that the buffered bytes
-    // have landed.
-    if (this._transactionDepth === 0) {
-      this._scheduleSettleResize()
-    }
-  }
-
-  private _handleReplayBegin(cols: number, rows: number) {
-    // Record the size the server claims the snapshot was encoded at — used
-    // at replay_end to detect whether our wrapper changed mid-replay and we
-    // need to re-request.
-    this._clearSnapshotRetry()
-    this._snapshotRequestedSize = { cols, rows }
-    // Do not overwrite `_knownPtyCols/Rows` here: for a non-owner they track the
-    // current owner's grid, which may have changed after this replay was
-    // encoded. Applying the encoded size to xterm keeps the snapshot coherent;
-    // replay_end will re-request at the owner size if they diverged.
-    this._hiddenReplay = !this._paneVisible()
-    markOp(`term.replay ${cols}x${rows}${this._hiddenReplay ? ' hidden' : ''}`)
-    if (!this._hiddenReplay) {
-      // Never resize a display:none xterm (WebGL renderer freeze suspect).
-      this._applyGrid(cols, rows, 'replay')
-      this._lastCols = cols
-      this._lastRows = rows
-    }
-    this._beginTransaction()
-  }
-
-  private _handleReplayEnd() {
-    const hiddenReplay = this._hiddenReplay
-    this._hiddenReplay = false
-    const encoded = this._snapshotRequestedSize
-    if (hiddenReplay) {
-      // A display:none pane must not resize or repaint its WebGL xterm. Drop
-      // the buffered snapshot (a fresh request is made when it becomes
-      // visible) and consume the transaction without writing it.
-      this._transactionBuffer = []
-      this._transactionBytes = 0
-    }
-    this._endTransaction()
-    let mismatch = false
-    // Compare the wrapper's proposed dimensions (what the next fit would use)
-    // to what the snapshot was encoded at. A mismatch means the wrapper changed
-    // mid-replay, so the snapshot's absolute addressing may be clipped or
-    // wrapped.
-    if (
-      this._isOwner &&
-      this._snapshotRequestedSize &&
-      this.xterm &&
-      this.fitAddon &&
-      this._wrapper
-    ) {
-      const rect = this._wrapper.getBoundingClientRect()
-      if (rect.width > 0 && rect.height > 0) {
-        const proposed = this.fitAddon.proposeDimensions?.()
-        const actualCols = proposed?.cols ?? this.xterm.cols
-        const actualRows = proposed?.rows ?? this.xterm.rows
-        if (
-          actualCols !== this._snapshotRequestedSize.cols ||
-          actualRows !== this._snapshotRequestedSize.rows
-        ) {
-          mismatch = true
-          console.warn(
-            `[dinotty] replay_end size mismatch: snapshot ` +
-              `${this._snapshotRequestedSize.cols}x${this._snapshotRequestedSize.rows}, ` +
-              `wrapper now ${actualCols}x${actualRows} — re-requesting`
-          )
-        }
-      }
-    } else if (
-      !this._isOwner &&
-      this._snapshotRequestedSize &&
-      this._knownPtyCols >= 2 &&
-      (this._snapshotRequestedSize.cols !== this._knownPtyCols ||
-        this._snapshotRequestedSize.rows !== this._knownPtyRows)
-    ) {
-      // A peer claimed after our non-owner replay was encoded. Re-request at
-      // the current owner grid instead of keeping a misaligned snapshot.
-      mismatch = true
-      console.warn(
-        `[dinotty] replay_end owner-grid mismatch: snapshot ` +
-          `${this._snapshotRequestedSize.cols}x${this._snapshotRequestedSize.rows}, ` +
-          `owner now ${this._knownPtyCols}x${this._knownPtyRows} — re-requesting`
-      )
-    }
-    if (hiddenReplay) {
-      // The hidden snapshot was discarded rather than painted. Keep a request
-      // owed so the visible pane gets a coherent replay at its own grid.
-      this._snapshotRequestedSize = null
-      this._snapshotPending = true
-      this._snapshotAttempts = 0
-      markOp(`term.replay.dropped hidden ${encoded?.cols}x${encoded?.rows}`)
-      this._scheduleSettleResize()
-      return
-    }
-    this._snapshotRequestedSize = null
-    this._snapshotPending = false
-    if (mismatch && this._snapshotAttempts < TerminalInstance.MAX_SNAPSHOT_ATTEMPTS) {
-      this._snapshotAttempts++
-      this._snapshotPending = true
-      console.warn(
-        `[dinotty] snapshot re-request ${this._snapshotAttempts}/${TerminalInstance.MAX_SNAPSHOT_ATTEMPTS}`
-      )
-    } else {
-      this._snapshotAttempts = 0
-    }
-    // A claim that arrived during the replay can run now.
-    if (this._claimQueued) this._maybeSendClaim()
-    // Re-arm the ladder: the transaction guard suppressed fitting during
-    // the replay, so any wrapper change during it is now applied (and a
-    // pending re-request is sent at the new geometry).
-    this._scheduleSettleResize()
-  }
-
-  private _beginTransaction() {
-    this._transactionDepth++
-    if (this._transactionDepth === 1) this._armTransactionWatchdog()
-  }
-
-  private _endTransaction() {
-    if (this._transactionDepth === 0) {
-      // Stray end without matching begin. Ignore.
-      return
-    }
-    this._transactionDepth--
-    if (this._transactionDepth === 0) {
-      this._clearTransactionWatchdog()
-      this._flushTransaction()
-    }
-  }
-
-  private _appendToTransaction(data: string) {
-    this._transactionBuffer.push(data)
-    this._transactionBytes += data.length
-    if (this._transactionBytes >= TerminalInstance.MAX_TRANSACTION_BYTES) {
-      // Pathological burst (app emitted >8 MiB inside one transaction without
-      // an end event, or server watchdog force-flushed raw). Bound memory by
-      // flushing early; depth stays >0 so subsequent Output still diverts
-      // into a fresh buffer until the matching end arrives.
-      this._flushTransaction()
-    }
-  }
-
-  private _flushTransaction() {
-    if (this._transactionBuffer.length === 0) return
-    const merged = this._transactionBuffer.join('')
-    this._transactionBuffer = []
-    this._transactionBytes = 0
-    this._enqueueWrite(merged)
-  }
-
-  private _resetTransaction() {
-    this._clearTransactionWatchdog()
-    this._clearSnapshotRetry()
-    this._transactionDepth = 0
-    this._transactionBuffer = []
-    this._transactionBytes = 0
-    this._snapshotRequestedSize = null
-    this._snapshotPending = false
-    this._snapshotAttempts = 0
-  }
-
-  /// Force-advance a transaction that never received its end event. A dropped
-  /// ReplayEnd/SyncEnd (full client channel, buggy app) leaves depth > 0 and
-  /// every subsequent Output buffered forever — the pane looks frozen until a
-  /// reload. Flush what we have and resume live output.
-  private _armTransactionWatchdog() {
-    if (this._transactionWatchdog) return
-    this._transactionWatchdog = setTimeout(() => {
-      this._transactionWatchdog = null
-      if (this._destroyed || this._transactionDepth === 0) return
-      console.warn(
-        `[dinotty] transaction watchdog fired at depth ${this._transactionDepth}; flushing partial buffer`
-      )
-      this._transactionDepth = 0
-      this._flushTransaction()
-      this._snapshotRequestedSize = null
-      this._snapshotPending = false
-      this._scheduleSettleResize()
-    }, TerminalInstance.TRANSACTION_WATCHDOG_MS)
-  }
-
-  private _clearTransactionWatchdog() {
-    if (this._transactionWatchdog) {
-      clearTimeout(this._transactionWatchdog)
-      this._transactionWatchdog = null
-    }
-  }
-
-  private _clearSnapshotRetry() {
-    if (this._snapshotRetryTimer) {
-      clearTimeout(this._snapshotRetryTimer)
-      this._snapshotRetryTimer = null
-    }
-  }
-
-  /// Retry a SnapshotRequest that produced no replay. The server drops every
-  /// Output chunk for a pending client, so a lost request is a permanently
-  /// blank pane without this. Bounded attempts; after that, give up on the
-  /// snapshot window and let normal resize/output resume.
-  private _armSnapshotRetry() {
-    this._clearSnapshotRetry()
-    this._snapshotRetryTimer = setTimeout(() => {
-      this._snapshotRetryTimer = null
-      if (this._destroyed || !this._snapshotPending) return
-      if (this._snapshotAttempts >= TerminalInstance.MAX_SNAPSHOT_ATTEMPTS) {
-        console.warn(
-          `[dinotty] snapshot_request timed out after ${TerminalInstance.MAX_SNAPSHOT_ATTEMPTS} attempts; resuming live output`
-        )
-        this._snapshotRequestedSize = null
-        this._snapshotPending = false
-        this._scheduleSettleResize()
-        return
-      }
-      this._snapshotAttempts++
-      // Clear the in-flight guard so _maybeSendSnapshotRequest can fire again.
-      this._snapshotRequestedSize = null
-      this._maybeSendSnapshotRequest()
-      if (!this._snapshotRequestedSize) {
-        // Wrapper is still collapsed or xterm is not ready; keep the zero-size
-        // retry alive so the next recovery attempts the request again.
-        this._scheduleZeroSizeRetry()
-      }
-    }, TerminalInstance.SNAPSHOT_RETRY_MS)
-  }
-
-  /// Send a snapshot_request to the server after the wrapper has converged to
-  /// a stable non-zero size. The server will reply with replay_begin → chunks
-  /// → replay_end. We do NOT enqueue a resize to the PTY here — the server's
-  /// atomic_resize_and_snapshot does the PTY resize in the same critical
-  /// section as the snapshot, which is what makes the snapshot's dimensions
-  /// match the client's actual geometry (the root fix for refresh-misalign).
-  ///
-  /// Idempotent: if _snapshotRequestedSize is already set (a request is in
-  /// flight, waiting on replay_begin), bail. _doFitAndResize also calls this
-  /// when the wrapper recovers from a 0×0 collapse so the zero-size retry
-  /// path eventually fires the request.
-  private _maybeSendSnapshotRequest() {
-    if (this._destroyed || !this.xterm || !this.fitAddon || !this._wrapper) return
-    if (!this._snapshotPending) return
-    if (this._snapshotRequestedSize) return
-    const rect = this._wrapper.getBoundingClientRect()
-    if (rect.width === 0 || rect.height === 0) {
-      // Still collapsed — _doFitAndResize's zero-size retry will call us
-      // again when the wrapper recovers. Bail without sending.
-      return
-    }
-    let cols = this.xterm.cols
-    let rows = this.xterm.rows
-    if (cols < 2 || rows < 2) {
-      // xterm hasn't been fit yet — do one fit now to read cols/rows.
-      markOp('term.fit')
-      try {
-        this.fitAddon.fit()
-        cols = this.xterm.cols
-        rows = this.xterm.rows
-      } catch {
-        return
-      } finally {
-        markOp('term.fit.done')
-      }
-    }
-    if (cols < 2 || rows < 2) return
-    this._snapshotRequestedSize = { cols, rows }
-    const msg: ClientMsg = { type: 'snapshot_request', cols, rows, claim: this._isOwner }
-    if (this._isOwner) {
-      this._knownPtyCols = cols
-      this._knownPtyRows = rows
-    }
-    let sent = false
-    if (this.ws) {
-      try {
-        this.ws.send(JSON.stringify(msg))
-        sent = true
-      } catch {
-        sent = false
-      }
-    } else if (this._transport) {
-      try {
-        this._transport.send(msg)
-        sent = true
-      } catch {
-        sent = false
-      }
-    }
-    if (sent) {
-      this._armSnapshotRetry()
-    } else {
-      this._snapshotRequestedSize = null
-    }
-  }
 
   private _processWriteQueue() {
     if (!this.xterm || this._writeQueue.length === 0) {
@@ -1932,7 +1671,7 @@ export class TerminalInstance {
     // atomic_resize_and_snapshot does the PTY resize in lockstep with the
     // snapshot encode. A client resize here would race it and re-introduce
     // the refresh-misalign the handshake is meant to fix.
-    if (this._snapshotPending) return false
+    if (this.tx.snapshotPending) return false
     const resizeMsg: ClientMsg = { type: 'resize', cols, rows }
     if (this._transport) {
       if (!this._transportConnected) return false
@@ -2023,7 +1762,7 @@ export class TerminalInstance {
     // Skip settling during a sync/replay transaction — buffered Output is
     // encoded at the current xterm geometry and a mid-transaction fit would
     // shift geometry under it. sync_end / replay_end re-arms the ladder.
-    if (this._transactionDepth > 0) return null
+    if (this.tx.active) return null
     // A non-owner with a known owner grid must never fall back to fitting the
     // local wrapper (that flickers between local and owner size).
     const hasOwnerGrid = this._knownPtyCols >= 2 && this._knownPtyRows >= 2
@@ -2033,7 +1772,7 @@ export class TerminalInstance {
         ? this._applyOwnerGrid()
         : this._fitLocal()
     if (!dims) return null
-    if (this._snapshotPending) this._maybeSendSnapshotRequest()
+    if (this.tx.snapshotPending) this.tx.maybeSendSnapshotRequest()
     if (this._claimQueued) this._maybeSendClaim()
     if (this._isOwner && (dims.cols !== this._knownPtyCols || dims.rows !== this._knownPtyRows)) {
       this._sendResize(dims.cols, dims.rows)
@@ -2222,7 +1961,7 @@ export class TerminalInstance {
     // would change geometry out from under it. sync_end / replay_end will
     // re-arm the settle-ladder so the wrapper's post-transaction size is
     // applied as soon as the transaction closes.
-    if (this._transactionDepth > 0) return
+    if (this.tx.active) return
     const hasOwnerGrid = this._knownPtyCols >= 2 && this._knownPtyRows >= 2
     const dims = this._isOwner
       ? this._fitLocal()
@@ -2235,7 +1974,7 @@ export class TerminalInstance {
     // — bails if a request is already in flight. This must run even when the
     // geometry did not change: a recovered 0×0 wrapper often lands back on the
     // previous size, and the old early return here stranded the pane blank.
-    if (this._snapshotPending) this._maybeSendSnapshotRequest()
+    if (this.tx.snapshotPending) this.tx.maybeSendSnapshotRequest()
     if (this._claimQueued) this._maybeSendClaim()
     // A non-owner only follows; it never resizes the PTY.
     if (!this._isOwner) return

@@ -95,24 +95,23 @@ impl Server {
         let port = free_loopback_port()?;
         let user_home = home.path().join("home");
         let xdg_config = home.path().join("xdg-config");
+        let config_dir = home.path().join("config");
         create_dir(&user_home)?;
         create_dir(&xdg_config)?;
-
-        // Where `settings::config_dir` lands under the environment below.
-        #[cfg(target_os = "macos")]
-        let config_dir = user_home.join("Library/Application Support/dinotty");
-        #[cfg(not(target_os = "macos"))]
-        let config_dir = xdg_config.join("dinotty");
+        create_dir(&config_dir)?;
 
         let mut command = Command::new(env!("CARGO_BIN_EXE_dinotty-server"));
         command
             .args(["--port", &port.to_string()])
             .current_dir(&user_home)
-            // The server finds its home and its configuration directory
-            // through these, which keeps everything it writes inside `home`.
+            // The server finds its home through these and its configuration
+            // directory through the explicit override: the platform location
+            // (`dirs::config_dir`) cannot be redirected by the other variables
+            // on Windows, where it resolves the roaming AppData folder.
             .env("HOME", &user_home)
             .env("USERPROFILE", &user_home)
             .env("XDG_CONFIG_HOME", &xdg_config)
+            .env("DINOTTY_CONFIG_DIR", &config_dir)
             .env("DINOTTY_TOKEN", TOKEN)
             .stdin(Stdio::null())
             .stdout(Stdio::from(fs::File::create(home.path().join("server.out.log"))?))

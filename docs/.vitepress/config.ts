@@ -72,6 +72,7 @@ const zhSidebar = [
       {
         text: '内部机制',
         items: [
+          { text: '开发地图与模块所有者', link: '/zh/internals/dev-map' },
           { text: 'Event Bus', link: '/zh/internals/event-bus' },
           { text: 'Token 权限系统', link: '/zh/internals/token-system' },
           { text: '审计与 Webhook', link: '/zh/internals/audit-webhook' },
@@ -146,6 +147,7 @@ const enSidebar = [
       {
         text: 'Internals',
         items: [
+          { text: 'Developer Map & Module Owners', link: '/en/internals/dev-map' },
           { text: 'Event Bus', link: '/en/internals/event-bus' },
           { text: 'Token Permission System', link: '/en/internals/token-system' },
           { text: 'Audit Log & Webhook', link: '/en/internals/audit-webhook' },

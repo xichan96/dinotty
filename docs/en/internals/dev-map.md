@@ -1,61 +1,107 @@
-# Dinotty dev map (for worktree agents)
+# Developer Map and Module Owners
 
-Main repo checkout (this machine): **`/Users/CHENXI/rust/dinotty`**
-User/home: `cvte` / `/Users/CHENXI` (skill docs that say `/Users/talentc` are from another
-machine — translate paths to `/Users/CHENXI`).
+This page is the long-term architecture guide for contributors and coding
+agents. It lists where the main responsibilities live, who owns each core
+module, and who should give the second review. Keep it free of machine-specific
+paths and transient line numbers; update the owner table in the same PR when a
+core module moves or changes hands.
 
-This file is a **shared one-shot briefing** so worktree agents don't re-explore the project.
-Read the full design at `docs/en/internals/float-previews.md` (absolute path, main repo —
-worktrees won't have repo docs).
+The bus-factor work is roadmap item I5. The companion rule — every core-module
+PR needs a non-author review — is in the root
+[CONTRIBUTING.md](https://github.com/xichan96/dinotty/blob/dev/CONTRIBUTING.md).
 
-## Product
+## Runtime shape
 
-dinotty = a terminal/workspace web app. Rust backend (`src/`, crate `dinotty-server`,
-axum, WebSocket `/ws/sync`) + Vue 3 + TS + Pinia frontend (`frontend/src`). Pane kinds:
-`terminal | plugin | files | web` (frontend `frontend/src/types/pane.ts:5`). Tabs are
-`TerminalTab` holding a split layout of leaves; `PaneContent.vue` dispatches leaf kind →
-component. Workspace REST APIs are keyed by a terminal pane_id (the "sourcePaneId").
+Dinotty is a terminal and workspace app:
 
-## Layout / key files (frontend)
+- **Server** (`src/`, crate `dinotty-server`): axum HTTP/WS, PTY and SSH
+  sessions, terminal and sync sockets, plugins, settings, workspace files, auth
+  and tokens.
+- **Desktop shell** (`src-tauri/`): Tauri commands, the embedded server
+  composition root, windows, tray, autostart, and platform-specific code.
+- **CLI** (`cli/`): the `dinotty` command-line client.
+- **Frontend** (`frontend/src/`): Vue 3 + TypeScript + Pinia. A tab holds a
+  recursive split layout of leaves; each leaf is a pane of kind
+  `terminal | plugin | files | web`.
 
-- `frontend/src/types/pane.ts` — `PaneKind`, `LeafPane` (payload `path`/`url`/`pluginId`/
-  `sourcePaneId`), layout helpers `findLeaf`/`getAllLeaves`/`ensureSplitRoot`.
-- `frontend/src/types/editorPane.ts`, `types/floatWindow.ts` (NEW), `types/upload.ts`.
-- `frontend/src/App.vue` — top-level workbench; mounts `PluginFloatWindowHost` (~368) and
-  `PluginOverlayHost` (~367); the Monitor menu (~85-103) opens file/web previews.
-- `frontend/src/components/split/PaneContent.vue` — leaf dispatcher (kind→component, ~1-49).
-- `frontend/src/components/split/SplitContainer.vue` — recursive split-tree renderer.
-- `frontend/src/components/plugin/` — `PluginFloatWindow.vue` (float chrome),
-  `PluginFloatWindowHost.vue` (layer), `PluginView.vue` (plugin body).
-- `frontend/src/components/preview/FileWorkspacePreview.vue` (~1100 lines; the file browser),
-  `WebPreview.vue` (~563; web browser iframe), `DevToolsPanel.vue`, `FilePickerModal.vue`.
-- `frontend/src/components/workspace/TreeRows.ts`, `gitDecorations.ts`.
-- `frontend/src/components/settings/PluginsTab.vue`, `GeneralTab.vue`.
-- `frontend/src/composables/useAppCore.ts` — central wiring: `openOrFocusPreview(kind)`,
-  `onFileClick`, `onPreviewLink`, `registerTermRef`, launcher assembly (~781-794).
-- `frontend/src/composables/usePluginLauncher.ts` — plugin open (tab/floating/pane).
-- `frontend/src/composables/useSplitPane.ts` — `insertNonTerminalPane(kind,payload)` → REST.
-- `frontend/src/composables/useSettings.ts` — `SettingsData` (~61), settings reactive store,
-  `saveSettings`. Rust mirror under `src/settings/types/` (`#[serde(default)]`).
-- `frontend/src/composables/usePluginLoader.ts` — plugin load/ctx; `useEditorRegistry.ts`
-  (module singletons `activeLeaf`/`registerEditor`), `useCursorGroup.ts`.
-- `frontend/src/stores/pluginFloatWindows.ts` — float pinia store (`Map<string,number>`).
-- `frontend/src/utils/pluginPaneId.ts` (`workspaceIdFromPaneId`, `floatPaneId`),
-  `utils/hostPluginViews.ts` (`HOST_PLUGIN_VIEWS`).
-- i18n catalogs: `frontend/src/composables/i18n/en.ts`, `zh.ts`.
+Both HTTP hosts mount the same domain route builders from `src/`. The desktop
+host adds only its own routes (static assets, native handlers) and explicit
+overrides; `tests/router_parity.rs` and `tests/openapi_parity.rs` keep the two
+hosts and `docs/openapi.yaml` in agreement.
 
-## Conventions / traps
+## Repository layout
 
-- Tests: `frontend/src/test/*.test.ts` + `composables/__tests__/` (vitest). Frontend tests run
-  with `npm test` (cwd `frontend`) — **no npx**; a fresh worktree needs
-  `cd frontend && npm install --registry https://registry.npmmirror.com` first.
-- Do not touch the user's running dinotty (port 8999 desktop app / any server). Test instances
-  run with `DINOTTY_CONFIG_SUFFIX=-<name> DINOTTY_TOKEN=<token> <bin> --port 589xx`.
-- Commits: Conventional Commits, no Co-Authored-By trailer, no push.
-- Worktrees lack `.claude/doc` and repo docs; cross-read the main repo by absolute path.
+| Path | Responsibility |
+| --- | --- |
+| `src/` | Server library and binary: routes, sessions, WebSockets, plugins, settings, workspace, auth, tokens, persistence |
+| `src-tauri/` | Desktop shell: Tauri commands, embedded server composition root, windows/tray/autostart |
+| `cli/` | CLI client |
+| `frontend/src/` | Vue UI, composables, stores, generated wire types |
+| `tests/` | Integration and contract tests (router/OpenAPI parity, token scope, SSH smoke, terminal socket) |
+| `docs/` | Chinese (`docs/zh/`) and English (`docs/en/`) documentation; ADRs in `docs/adr/` |
+| `scripts/` | Type generation, generated-artifact checks, test layers, coverage |
 
-## The change (summary)
+## Core modules and owners
 
-Make `files`/`web` panes openable as floating windows **without converting them to plugins**,
-by generalizing the plugin float chrome/host/store to host `FloatWindowContent` entries.
-Full spec + decisions + file list + risks: **`/Users/CHENXI/rust/dinotty/docs/en/internals/float-previews.md`** — read it first; verify the file:line anchors there against the worktree before editing.
+Owners are responsible for direction and final review. The second reader is the
+person expected to review (and eventually be able to change) that module
+independently. `TBD` means no second reader has been assigned yet — do not
+invent names; fill the cell when a contributor actually takes the role.
+
+| Module | Main paths | Responsibility | Owner | Second reader |
+| --- | --- | --- | --- | --- |
+| Session lifecycle | `src/session/` | `SessionManager` composition, `SessionRegistry`, `LayoutRegistry`, `SyncFanout`, snapshots, restore, lock order | @xichan96 | TBD |
+| WebSockets | `src/ws/` | Terminal socket, sync socket, message types and dispatch, Mission Control fan-out | @xichan96 | TBD |
+| Plugins | `src/plugin/` | Install/update, exec, storage, managed processes, plugin workspace API | @xichan96 | TBD |
+| Settings | `src/settings/` | Settings IO and migrations, themes, locales, remote servers | @xichan96 | TBD |
+| Workspace | `src/workspace/`, `src/workspace_mgmt/` | File browser/editor API, upload, git, remote mirror, workspace registry | @xichan96 | TBD |
+| Auth and tokens | `src/auth/`, `src/token.rs` | Login and session auth, token capabilities and path scope, middleware | @xichan96 | TBD |
+| Desktop / Tauri | `src-tauri/src/` | Tauri commands, embedded server router, autostart, windows, tray, platform code | @xichan96 | TBD |
+| Frontend terminal | `frontend/src/composables/useTerminal.ts`, `frontend/src/composables/terminal*.ts`, `frontend/src/components/terminal/` | xterm assembly, input/IME, grid ownership, write pump, touch selection | @xichan96 | TBD |
+| Frontend app shell | `frontend/src/composables/`, `frontend/src/App.vue`, `frontend/src/stores/` | Tab/pane orchestration, previews, settings and plugin UI wiring | @xichan96 | TBD |
+
+[`.github/CODEOWNERS`](https://github.com/xichan96/dinotty/blob/dev/.github/CODEOWNERS)
+mirrors these paths. When a module gains a second reader, update both this table
+and `CODEOWNERS` in the same PR.
+
+## Where a change usually goes
+
+| Change | Start here | Also update |
+| --- | --- | --- |
+| New HTTP route | Domain router under `src/<domain>/router.rs` | Both composition roots merge it automatically; add `tests/router_parity.rs` and `docs/openapi.yaml` coverage |
+| New WS message | `src/ws/types.rs` and the socket handler | Run `scripts/gen-types.sh`; update `frontend/src/types/generated/` and consumers |
+| New setting | Rust settings types plus a migration/version bump | `frontend/src/composables/useSettings.ts`; regenerate types if exported |
+| New pane kind | `src/session/pane_layout.rs` | `frontend/src/types/pane.ts`, `components/split/PaneContent.vue`, `useSplitPane` |
+| Desktop-only command | `src-tauri/src/commands/` | Keep host-local route/handler lists explicit so parity tests stay exact |
+| Session or lock behavior | `src/session/` and [session registry design](./session-registry.md) | Add or extend concurrency and lock-order tests before changing behavior |
+
+## Conventions and traps
+
+- **Tests**: `cargo test --workspace --all-targets` and
+  `pnpm --dir frontend test`. Use pnpm, not npx. CI uses Node.js 20; a newer
+  local Node may show environment-specific vitest failures.
+- **Test placement**: integration tests live in `tests/`; unit tests live next
+  to the code they test as `*_tests.rs` (or `tests.rs` for a module), not as
+  large inline `#[cfg(test)] mod tests` blocks.
+- **Generated types**: commit the output of `scripts/gen-types.sh`. CI fails on
+  any regeneration diff, including a new uncommitted file.
+- **Contracts**: a route or message change is not complete until the parity
+  test, generated types, and `docs/openapi.yaml` agree.
+- **Lint**: no new whole-file `#![allow(...)]`; use item-level `#[expect]` with
+  a reason. Platform-specific code is verified by CI, not only by a local
+  macOS build.
+- **Isolated instances**: never touch a running Dinotty instance (including
+  port 8999). Use a `589xx` port with `DINOTTY_CONFIG_SUFFIX`; see
+  [CONTRIBUTING.md](https://github.com/xichan96/dinotty/blob/dev/CONTRIBUTING.md).
+- **Docs**: keep `docs/zh/` and `docs/en/` page sets in sync; run
+  `node docs/scripts/check-bilingual-docs.mjs` and `pnpm docs:build`.
+- **Commits**: Conventional Commits, English, no assistant attribution.
+
+## Related docs
+
+- [Session registry design](./session-registry.md)
+- [Event bus](./event-bus.md)
+- [Token permission system](./token-system.md)
+- [Testing, coverage, and flaky tests](./testing.md)
+- [Persistence inventory](./persistence-inventory.md)
+- [Architecture optimization roadmap](../../zh/internals/architecture-optimization-roadmap.md)

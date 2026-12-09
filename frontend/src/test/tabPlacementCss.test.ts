@@ -6,6 +6,10 @@ import { describe, expect, it } from 'vitest'
 const css = readFileSync(resolve(process.cwd(), 'src/styles/layout.css'), 'utf8')
 const baseCss = readFileSync(resolve(process.cwd(), 'src/styles/base.css'), 'utf8')
 const tabBarSource = readFileSync(
+  resolve(process.cwd(), 'src/components/terminal/TabBar.css'),
+  'utf8'
+)
+const tabBarMarkup = readFileSync(
   resolve(process.cwd(), 'src/components/terminal/TabBar.vue'),
   'utf8'
 )
@@ -105,7 +109,7 @@ describe('vertical toolbar compaction', () => {
   it('wraps the tab bar controls in a container that is invisible to layout by default', () => {
     // display: contents makes the wrapper generate no box, so the horizontal
     // placements lay out exactly as they did before the wrapper existed.
-    expect(tabBarSource).toMatch(/<div class="tab-bar-tools">/)
+    expect(tabBarMarkup).toMatch(/<div class="tab-bar-tools">/)
     expect(css).toMatch(/\.tab-bar-tools\s*{[^}]*display:\s*contents;/s)
   })
 
@@ -237,8 +241,8 @@ describe('vertical dropdown containment', () => {
   })
 
   it('measures the available side room before opening the new-tab menu', () => {
-    expect(tabBarSource).toMatch(/newMenuOverflowFlip/)
-    expect(tabBarSource).toMatch(/'overflow-flip': newMenuOverflowFlip/)
+    expect(tabBarMarkup).toMatch(/newMenuOverflowFlip/)
+    expect(tabBarMarkup).toMatch(/'overflow-flip': newMenuOverflowFlip/)
   })
 
   it('measures against the sidebar, not the button, when deciding to flip', () => {

@@ -865,6 +865,12 @@ scoped 样式（964 行）移出组件：`SettingsPanel.css`（451 行）+ `Sett
 - 服务器切换共享面（`activeServerIdRef`、picker 开关、`closeAllFloatWindows`）→ `serverPicker.ts`，`useAppCore` 原样 re-export 以保持既有 import。
 - `useAppCore.ts` 988 → 759（≤800）；新增两个特征测试文件（26 tests），全量 3013 tests 与生产构建通过。
 
+### 2026-12-09 · E1 第二季㉖：MobileKeyboard ≤800
+
+- 视口/系统键盘检测（swipe 面板高度、visualViewport 订阅、iOS 关闭边沿、旋转基线、根 CSS 变量）→ `useMobileKeyboardViewport.ts`。
+- 候选/历史/光标区间命令（清行、插入、删除逻辑行、文件选择）→ `useMobileKeyboardCommands.ts`。
+- `MobileKeyboard.vue` 964 → 753（≤800）；新增视口状态机与命令特征测试（15 tests），全量 3002 tests 与生产构建通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

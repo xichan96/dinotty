@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getDOMPurify, getMarked } from '../composables/useFileEditor'
 import {
@@ -162,8 +163,7 @@ describe('heading ids and anchors', function headingSuite() {
   })
 
   it('leaves external links alone', function ignoresExternal() {
-    document.body.innerHTML =
-      '<div id="preview"><a href="https://example.com">out</a></div>'
+    document.body.innerHTML = '<div id="preview"><a href="https://example.com">out</a></div>'
     const root = document.getElementById('preview') as HTMLElement
     root.addEventListener('click', clickHandlerFor())
 

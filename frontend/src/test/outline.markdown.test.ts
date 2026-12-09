@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Marked } from 'marked'
 import { assignHeadingIds, slugifyHeading } from '../composables/markdownEnhance'

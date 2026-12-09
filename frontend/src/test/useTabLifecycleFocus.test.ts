@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { nextTick, ref, shallowRef } from 'vue'
 import type { Tab } from '../types/pane'
 import type { Workspace } from '../types/workspace'
@@ -69,8 +69,8 @@ function setup(termRefs: Record<string, TermRefStub>) {
   })
 }
 
-function termRef(): TermRefStub & { focus: ReturnType<typeof vi.fn> } {
-  return { focus: vi.fn(), blur: vi.fn(), fit: vi.fn(), isComposing: () => false }
+function termRef(): TermRefStub & { focus: Mock<() => void> } {
+  return { focus: vi.fn<() => void>(), blur: vi.fn(), fit: vi.fn(), isComposing: () => false }
 }
 
 async function flushFocus() {

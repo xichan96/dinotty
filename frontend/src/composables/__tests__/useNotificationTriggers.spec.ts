@@ -110,11 +110,8 @@ function raised(overrides: Record<string, unknown> = {}) {
 
 function createToastSpy() {
   let nextId = 0
-  const toast = vi.fn(() => `toast-${++nextId}`) as ReturnType<typeof vi.fn> & {
-    dismiss: ReturnType<typeof vi.fn>
-  }
-  toast.dismiss = vi.fn()
-  return toast
+  const toast = vi.fn((_content: any, _options?: any) => `toast-${++nextId}`)
+  return Object.assign(toast, { dismiss: vi.fn() })
 }
 
 beforeEach(() => {

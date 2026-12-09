@@ -54,11 +54,15 @@ function probeBody(authFetch: ReturnType<typeof mockHub>): unknown {
  * produces (`has_token`, never `token`).
  */
 function mockHubWithRoster(servers: unknown[]) {
-  const authFetch = vi.fn(async (url: string) => {
-    if (String(url).endsWith(PROBE_PATH)) {
-      return { ok: true, status: 200, json: async () => ({ reachable: true }) }
+  const authFetch = vi.fn(async (_url: string, _init?: RequestInit) => {
+    if (String(_url).endsWith(PROBE_PATH)) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ reachable: true }),
+      } as unknown as Response
     }
-    return { ok: true, status: 200, json: async () => servers }
+    return { ok: true, status: 200, json: async () => servers } as unknown as Response
   })
   vi.doMock('../composables/apiBase', () => ({
     authFetch,
@@ -223,9 +227,8 @@ describe('switchServer', () => {
         { id: 'lab', name: 'Lab board', url: 'http://192.168.1.9:58901', has_token: true },
         { id: 'attic', name: 'Attic', url: 'http://192.168.1.10:58901', has_token: false },
       ])
-      const { useRemoteServers, refreshRemoteServers } = await import(
-        '../composables/useRemoteServers'
-      )
+      const { useRemoteServers, refreshRemoteServers } =
+        await import('../composables/useRemoteServers')
       await refreshRemoteServers()
       const { servers } = useRemoteServers()
       active.registerServerTargetResolver((id) => {

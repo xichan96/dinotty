@@ -21,16 +21,9 @@ export default defineConfig({
     // DOMPurify reads elements through the getters of the native DOM
     // prototypes. happy-dom does not implement them the way a browser does, and
     // under it the sanitizer fails open: it keeps `<script>` and `onerror`.
-    // The tests that render through it run in jsdom instead.
-    environmentMatchGlobs: [
-      ['src/test/*arkdown*.test.ts', 'jsdom'],
-      ['src/test/*ffice*.test.ts', 'jsdom'],
-      ['src/test/File{Viewer,PreviewContent}*.test.ts', 'jsdom'],
-      [
-        'src/test/{csvPreview,editorPaneBuffers,ipynb,PluginsTab,PreviewWindowApp,useFileEditor*,useFileViewerPresenter}*.test.ts',
-        'jsdom',
-      ],
-    ],
+    // The tests that render through it run in jsdom instead; vitest 4 removed
+    // `environmentMatchGlobs`, so each of those files opts in with a
+    // `// @vitest-environment jsdom` docblock.
     globals: true,
     include: ['src/**/*.{test,spec}.ts'],
     setupFiles: ['src/test/helpers/i18n-preload.ts'],

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getDOMPurify, getMarked } from '../composables/useFileEditor'
 import { renderMermaidBlocks } from '../composables/mermaidPreview'

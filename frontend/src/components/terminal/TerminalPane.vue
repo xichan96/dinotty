@@ -99,7 +99,8 @@ import type { Terminal } from '@xterm/xterm'
 import { TerminalInstance } from '../../composables/useTerminal'
 import type { MobileTerminalModifiers } from '../../utils/terminalInput'
 import { copyToClipboard } from '../../utils/clipboard'
-import { readClipboardWithFallback } from '../../utils/clipboardFallback'
+import { useTerminalContextMenu } from '../../composables/useTerminalContextMenu'
+import { useTerminalPaneControls } from '../../composables/useTerminalPaneControls'
 import { readText as readClipboardText } from '@tauri-apps/plugin-clipboard-manager'
 import { isTauri, tauriInvoke } from '../../composables/useTransport'
 import { apiUrl, authFetch, getApiBase } from '../../composables/apiBase'
@@ -177,7 +178,6 @@ const {
 })
 
 let terminal: TerminalInstance | null = null
-let pendingFocus = false
 let paneAlive = true
 let insertQueue = Promise.resolve()
 const searchVisible = ref(false)
@@ -198,10 +198,6 @@ const {
 } = useUploadProgress({ t, uploadErrorStatus })
 
 // Context menu state
-const menuVisible = ref(false)
-const menuX = ref(0)
-const menuY = ref(0)
-const menuSelectedText = ref('')
 
 // Long-press state (mobile)
 let longPressTimer: ReturnType<typeof setTimeout> | null = null
@@ -237,17 +233,11 @@ const EDGE_SCROLL_ZONE_CELLS = 1.5
 const EDGE_SCROLL_INTERVAL_MS = 60
 
 // Link context menu state
-const linkType = ref<'file' | 'link'>()
-const linkTarget = ref<string>()
 // Position parsed from a `file:line:col` terminal link; applies only to the
 // link that produced the current menu.
-let linkLine: number | undefined
-let linkColumn: number | undefined
 // Last URL the pointer hovered. Right-click consults it so the single
 // context menu is link-aware; cleared on leave and on menu close (#306).
-const hoveredLinkUrl = ref<string | null>(null)
 // Last file path the pointer hovered — same right-click duty for file links.
-const hoveredFilePath = ref<string | null>(null)
 
 const DT8_TOUCH_DEBUG =
   import.meta.env.DEV &&
@@ -258,164 +248,58 @@ function debugTouchSelect(branch: string, data: Record<string, unknown>) {
   if (DT8_TOUCH_DEBUG) console.debug('[dt8-touch-select]', branch, data)
 }
 
-function getTerminal() {
-  return terminal
-}
+const getTerminal = () => terminal
+const {
+  pendingFocus,
+  focus,
+  blur,
+  fit,
+  isComposing,
+  sendData,
+  setVirtualModifiers,
+  pasteFromClipboard,
+  setOutputListener,
+  toggleSearch,
+  scrollToBottom,
+  adjustFontSize,
+  resetFontSize,
+} = useTerminalPaneControls({
+  getTerminal: () => terminal,
+  paneAlive: { value: paneAlive } as any,
+  searchVisible,
+  scrollPos,
+})
 
-function focus() {
-  if (terminal?.xterm) {
-    pendingFocus = false
-    terminal.focus()
-    return
-  }
-  pendingFocus = true
-}
-
-function blur() {
-  pendingFocus = false
-  terminal?.blur()
-}
-
-function fit() {
-  terminal?.fit()
-}
-
-function isComposing(): boolean {
-  return terminal?.isComposing ?? false
-}
-
-function sendData(data: string, force?: boolean) {
-  return terminal?.sendData(data, force)
-}
-
-function setVirtualModifiers(modifiers: MobileTerminalModifiers) {
-  terminal?.setVirtualModifiers(modifiers)
-}
-
-function pasteFromClipboard(text: string, autoEnter = false, focusTerminal = true): boolean {
-  if (!paneAlive || !terminal || !text) return false
-  if (focusTerminal) terminal.focus()
-  terminal.pasteText(text)
-  if (autoEnter && !/[\r\n]/.test(text)) terminal.sendInput('\r')
-  return true
-}
-
-function setOutputListener(cb: ((data: string) => void) | null) {
-  if (terminal) terminal.onRawOutput = cb
-}
-
-function toggleSearch() {
-  searchVisible.value = !searchVisible.value
-}
-
-function scrollToBottom() {
-  terminal?.xterm?.scrollToBottom()
-  scrollPos.value?.kick()
-}
-
-function adjustFontSize(delta: number) {
-  terminal?.adjustFontSize(delta)
-}
-
-function resetFontSize() {
-  terminal?.resetFontSize()
-}
-
-function onContextMenu(e: MouseEvent) {
-  if (!terminal) return
-  const text = terminal.getSelection()
-  if (terminal.isMouseModeEnabled() && !text) return
-  menuSelectedText.value = text
-  menuX.value = e.clientX
-  menuY.value = e.clientY
-  // Right-clicking a hovered link makes the single context menu link-aware
-  // instead of showing the generic variant (#306).
-  if (hoveredLinkUrl.value) {
-    linkType.value = 'link'
-    linkTarget.value = hoveredLinkUrl.value
-  } else if (hoveredFilePath.value) {
-    linkType.value = 'file'
-    linkTarget.value = hoveredFilePath.value
-    // Hovering only carries the path, so a previously clicked line/column must
-    // not leak into this menu.
-    linkLine = undefined
-    linkColumn = undefined
-  }
-  menuVisible.value = true
-}
-
-function closeMenu() {
-  menuVisible.value = false
-  handlesVisible.value = false
-  linkType.value = undefined
-  linkTarget.value = undefined
-  linkLine = undefined
-  linkColumn = undefined
-  hoveredLinkUrl.value = null
-  hoveredFilePath.value = null
-  nextTick(() => terminal?.focus())
-}
-
-function onMenuCopy() {
-  // copy already handled in TerminalContextMenu
-}
-
-async function onMenuPaste() {
-  if (!terminal) return
-  // Focus before reading so the browser associates the clipboard access with
-  // the terminal pane; some Linux browsers reject readText when focus is on the
-  // just-closed context menu or the body.
-  terminal.focus()
-
-  const { text, source } = await readClipboardWithFallback()
-
-  if (text === null) {
-    toast.error(t('mobileKb.pasteFailed'), { position: resolveResponsiveToastPosition() })
-    return
-  }
-  if (text === '') {
-    toast.info(t('mobileKb.clipboardEmpty'), { position: resolveResponsiveToastPosition() })
-    return
-  }
-  pasteFromClipboard(text, false)
-  if (source === 'host') {
-    console.info('[TerminalPane] Pasted from host clipboard fallback')
-  }
-}
-
-function onMenuSelectAll() {
-  terminal?.selectAll()
-}
-
-function onMenuOpenFile(path: string) {
-  emit('fileClick', path, linkLine, linkColumn)
-}
-
-function onMenuOpenLink(url: string) {
-  emit('previewLink', url)
-}
-
-function onMenuOpenInBrowser(url: string) {
-  void openUrlInSystemBrowser(url)
-}
-
-/** Desktop-only: reveal a terminal path in the OS file manager. Resolves the
- *  raw terminal text (may be ~/…, ./…, or outside the workspace) to its local
- *  absolute form first — this only makes sense for local sessions; the menu
- *  item is hidden for SSH panes and remote servers. */
-async function onMenuRevealFile(path: string) {
-  try {
-    await getApiBase()
-    const q = new URLSearchParams({ pane_id: props.paneId, path })
-    const res = await authFetch(apiUrl(`/api/workspace/resolve_abs?${q}`))
-    if (!res.ok) throw new Error(`resolve_abs ${res.status}`)
-    const { abs } = (await res.json()) as { abs: string }
-    await tauriInvoke('reveal_path', { path: abs })
-  } catch (err) {
-    console.warn('[TerminalPane] reveal in file manager failed:', err)
-    toast.error(t('terminal.revealFailed'), { position: resolveResponsiveToastPosition() })
-  }
-}
+const {
+  menuVisible,
+  menuX,
+  menuY,
+  menuSelectedText,
+  linkType,
+  linkTarget,
+  hoveredLinkUrl,
+  hoveredFilePath,
+  onContextMenu,
+  closeMenu,
+  onMenuCopy,
+  onMenuPaste,
+  onMenuSelectAll,
+  onMenuOpenFile,
+  onMenuOpenLink,
+  onMenuOpenInBrowser,
+  onMenuRevealFile,
+  setPreviewLinkTarget,
+  setFileLinkTarget,
+} = useTerminalContextMenu({
+  paneId: props.paneId,
+  getTerminal: () => terminal,
+  pasteFromClipboard: (text, autoEnter, focusTerminal) =>
+    pasteFromClipboard(text, autoEnter, focusTerminal),
+  emitFileClick: (path, line, column) => emit('fileClick', path, line, column),
+  emitPreviewLink: (url) => emit('previewLink', url),
+  toast,
+  t,
+})
 
 // Cached cell dimensions for touch selection
 let cachedCellW = 0
@@ -1010,33 +894,17 @@ onMounted(() => {
   self.onReconnect = () => emit('reconnect')
   self.onFileClick = (target, x, y) => {
     emit('linkActivate')
-    linkType.value = 'file'
-    linkTarget.value = target.path
-    linkLine = target.line
-    linkColumn = target.column
+    setFileLinkTarget(target.path, target.line, target.column)
     if (x != null && y != null) {
       menuX.value = x
       menuY.value = y
     }
-    menuSelectedText.value = ''
-    menuVisible.value = true
   }
   self.onPreviewLink = (url, x, y) => {
     emit('linkActivate')
-    linkType.value = 'link'
-    linkTarget.value = url
-    if (x != null && y != null) {
-      menuX.value = x
-      menuY.value = y
-    }
-    menuSelectedText.value = ''
-    menuVisible.value = true
+    setPreviewLinkTarget(url, x, y)
   }
-  // Primary link activation opens directly instead of showing the menu,
-  // so left-click and right-click no longer produce two menu variants (#306).
-  // It opens in the in-app web preview (server-side proxy), not the device's
-  // browser: that is the only way `localhost` links mean the server's machine,
-  // which matters when the client is a phone or tablet (#306).
+  // Primary link activation opens directly instead of showing the menu (#306).
   self.onPreviewLinkOpen = (url) => {
     emit('linkActivate')
     try {
@@ -1094,8 +962,8 @@ onMounted(() => {
     if (wrapperRef.value) {
       terminal!.attach(wrapperRef.value)
       if (terminal!.xterm) scrollPos.value = useScrollPosition(terminal!.xterm)
-      if (pendingFocus) {
-        pendingFocus = false
+      if (pendingFocus.value) {
+        pendingFocus.value = false
         terminal!.focus()
       }
     }
@@ -1128,116 +996,4 @@ defineExpose({
 })
 </script>
 
-<style scoped>
-.terminal-pane-container {
-  width: 100%;
-  flex: 1;
-  min-height: 0;
-  position: relative;
-}
-.terminal-pane {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-}
-/* Hide xterm's native viewport scrollbar - the custom .terminal-scrollbar
- * handles scrollback navigation. Without this, mobile browsers render two
- * scrollbars side-by-side, and the native one steals wheel events that
- * should drive xterm's own scroll pipeline (and thus the _writePinnedToBottom
- * flag), so the viewport snaps back to the bottom on every AI output batch. */
-.terminal-pane :deep(.xterm-viewport) {
-  overflow-y: hidden;
-}
-
-.terminal-upload-progress {
-  position: fixed;
-  right: 16px;
-  bottom: 20vh;
-  z-index: 600;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 180px;
-  padding: 7px 9px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-surface);
-  color: var(--fg);
-  font-size: 12px;
-  pointer-events: none;
-}
-
-.terminal-upload-progress-track {
-  flex: 1;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--bg-hover);
-}
-
-.terminal-upload-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: #4da3ff;
-  transition: width 0.16s ease;
-}
-
-.back-to-bottom-pill {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 5;
-  pointer-events: auto;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  color: var(--fg);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
-}
-
-.back-to-bottom-pill:hover {
-  background: var(--bg-hover);
-}
-
-.terminal-scrollbar {
-  position: absolute;
-  top: 4px;
-  right: 2px;
-  bottom: 4px;
-  width: var(--terminal-scrollbar-width, 8px);
-  z-index: 5;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-}
-
-.terminal-scrollbar.is-active {
-  opacity: 1;
-}
-
-/* Rail never captures touches (would swallow terminal scroll / trigger long-press on the
-   dead strip); only the visible thumb is targetable. */
-.terminal-scrollbar-thumb {
-  position: absolute;
-  left: 1px;
-  right: 1px;
-  min-height: 24px;
-  border-radius: 999px;
-  background: var(--scrollbar-thumb);
-  border: 1px solid var(--border);
-  pointer-events: none;
-}
-
-.terminal-scrollbar.is-active .terminal-scrollbar-thumb {
-  pointer-events: auto;
-}
-</style>
+<style scoped src="./TerminalPane.css"></style>

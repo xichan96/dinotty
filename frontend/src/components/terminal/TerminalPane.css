@@ -1,0 +1,111 @@
+.terminal-pane-container {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.terminal-pane {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+/* Hide xterm's native viewport scrollbar - the custom .terminal-scrollbar
+ * handles scrollback navigation. Without this, mobile browsers render two
+ * scrollbars side-by-side, and the native one steals wheel events that
+ * should drive xterm's own scroll pipeline (and thus the _writePinnedToBottom
+ * flag), so the viewport snaps back to the bottom on every AI output batch. */
+.terminal-pane :deep(.xterm-viewport) {
+  overflow-y: hidden;
+}
+
+.terminal-upload-progress {
+  position: fixed;
+  right: 16px;
+  bottom: 20vh;
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 180px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--fg);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.terminal-upload-progress-track {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-hover);
+}
+
+.terminal-upload-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #4da3ff;
+  transition: width 0.16s ease;
+}
+
+.back-to-bottom-pill {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  pointer-events: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.back-to-bottom-pill:hover {
+  background: var(--bg-hover);
+}
+
+.terminal-scrollbar {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  bottom: 4px;
+  width: var(--terminal-scrollbar-width, 8px);
+  z-index: 5;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.terminal-scrollbar.is-active {
+  opacity: 1;
+}
+
+/* Rail never captures touches (would swallow terminal scroll / trigger long-press on the
+   dead strip); only the visible thumb is targetable. */
+.terminal-scrollbar-thumb {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  min-height: 24px;
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+  border: 1px solid var(--border);
+  pointer-events: none;
+}
+
+.terminal-scrollbar.is-active .terminal-scrollbar-thumb {
+  pointer-events: auto;
+}

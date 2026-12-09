@@ -269,7 +269,10 @@ import { copyToClipboard } from '../../utils/clipboard'
 import { usePaneResize } from '../../composables/usePaneResize'
 import { useFileNavigation, useSelectedPath } from '../../composables/useFileNavigation'
 import { useFileWorkspaceLayout } from '../../composables/useFileWorkspaceLayout'
-import { useFileWatch } from '../../composables/useFileWatch'
+import { useFileWorkspaceWatch } from '../../composables/useFileWorkspaceWatch'
+import { useFileWorkspaceContextActions } from '../../composables/useFileWorkspaceContextActions'
+import { useFileWorkspaceNavigation } from '../../composables/useFileWorkspaceNavigation'
+import { useFileWorkspaceUpload } from '../../composables/useFileWorkspaceUpload'
 import { useEditorSplit } from '../../composables/useEditorSplit'
 import { setActiveLeaf, getEditorPaneState } from '../../composables/useEditorRegistry'
 import { provideTabBufferStore } from '../../composables/useTabBufferStore'
@@ -639,40 +642,17 @@ watch(nav.canGoBack, (v) => emit('update:canGoBack', v), { immediate: true })
 watch(nav.canGoForward, (v) => emit('update:canGoForward', v), { immediate: true })
 
 // --- File Watch ---
-/** SSH panes have no local watcher behind them; don't open a socket at all. */
-const canWatch = computed(() => !isSsh.value)
-
-/** After a local reconnect, catch up on anything missed while offline. */
-async function refreshAfterWatchReconnect() {
-  const dirs = [...new Set(['', ...expanded.value])]
-  await Promise.all(
-    dirs.map(async (dir) => {
-      try {
-        const entries = await fetchList(dir)
-        childCache.value = { ...childCache.value, [dir]: entries }
-      } catch {}
-    })
-  )
-  await tree.fetchGitStatus()
-}
-
-const fileWatch = useFileWatch({
-  paneId: () => apiPaneId.value,
+const { connectTreeWatchSocket, disconnectTreeWatchSocket } = useFileWorkspaceWatch({
+  apiPaneId,
+  isSsh,
   cwdLabel,
   expanded,
   childCache,
   fetchList,
-  canWatch: () => canWatch.value,
-  onFileChanged: tabs.onWatchedFileChanged,
-  onFileDeleted: tabs.onWatchedFileDeleted,
-  onReconnected: () => void refreshAfterWatchReconnect(),
+  fetchGitStatus: tree.fetchGitStatus,
+  onWatchedFileChanged: tabs.onWatchedFileChanged,
+  onWatchedFileDeleted: tabs.onWatchedFileDeleted,
 })
-
-/** Boot connects through this, so SSH never even schedules a watcher. */
-function connectTreeWatchSocket() {
-  if (!canWatch.value) return
-  return fileWatch.connectTreeWatchSocket()
-}
 
 const {
   reloadAll,
@@ -701,7 +681,7 @@ const {
   onSelectFile: tabs.selectFile,
   onSelectDir: tabs.selectDir,
   connectTreeWatchSocket,
-  disconnectTreeWatchSocket: fileWatch.disconnectTreeWatchSocket,
+  disconnectTreeWatchSocket,
   fetchGitStatus: tree.fetchGitStatus,
 })
 
@@ -783,7 +763,6 @@ const collapseToggleTitle = computed(() => {
   const collapsed = layout.narrow.value ? !layout.drawerOpen.value : treeCollapsed.value
   return collapsed ? t('previewPanel.expandTree') : t('previewPanel.collapseTree')
 })
-
 function toggleTreeVisibility() {
   if (layout.narrow.value) layout.toggleDrawer()
   else treeCollapsed.value = !treeCollapsed.value
@@ -804,24 +783,14 @@ const deleteConfirmMessage = computed(() => {
   return info.discardNeeded ? `${t('filePreview.discardChanges')}\n\n${base}` : base
 })
 
-function ctxToggleBookmark() {
-  if (!ctxMenu.contextMenu.value) return
-  const { rel, isDir } = ctxMenu.contextMenu.value
-  ctxMenu.closeContextMenu()
-  const targetRel = rel || selectedRel.value
-  if (!targetRel) return
-  const name = targetRel.split('/').pop() || targetRel
-  workspaceBookmarks.toggleBookmark(name, ops.absolutePath(targetRel), isDir)
-}
-
-function ctxOpenToSide() {
-  const rel = ctxMenu.contextMenu.value?.rel || selectedRel.value
-  if (!rel) return
-  const isDir = ctxMenu.contextMenu.value?.isDir ?? false
-  ctxMenu.closeContextMenu()
-  tabs.openInNewPane(rel, isDir)
-}
-
+const { ctxToggleBookmark, ctxOpenToSide } = useFileWorkspaceContextActions({
+  contextMenu: ctxMenu.contextMenu,
+  selectedRel,
+  closeContextMenu: ctxMenu.closeContextMenu,
+  toggleBookmark: (name, path, isDir) => workspaceBookmarks.toggleBookmark(name, path, isDir),
+  absolutePath: (rel) => ops.absolutePath(rel),
+  openInNewPane: (rel, isDir) => tabs.openInNewPane(rel, isDir),
+})
 function isInternalTreeMove(ev: DragEvent): boolean {
   const types = ev.dataTransfer?.types
   if (!types) return false
@@ -829,37 +798,26 @@ function isInternalTreeMove(ev: DragEvent): boolean {
     ? types.includes('application/x-tree-move')
     : (types as any).contains('application/x-tree-move')
 }
-
 function onWorkspaceDragEnter(ev: DragEvent) {
   if (isInternalTreeMove(ev)) return
   ops.onWorkspaceDragEnter()
 }
-
 function onWorkspaceDrop(ev: DragEvent) {
   if (isInternalTreeMove(ev)) return
   ops.onWorkspaceDrop(ev)
 }
 
 // --- Navigation ---
-async function doGoBack() {
-  if (!nav.canGoBack.value) return
-  const entry = nav.goBack()
-  if (!entry) return
-  await tree.ensureParentsExpanded(entry.rel)
-  if (entry.isDir) tabs.selectDir(entry.rel)
-  else await tabs.selectFile(entry.rel)
-  await tree.scrollSelectedIntoView()
-}
-
-async function doGoForward() {
-  if (!nav.canGoForward.value) return
-  const entry = nav.goForward()
-  if (!entry) return
-  await tree.ensureParentsExpanded(entry.rel)
-  if (entry.isDir) tabs.selectDir(entry.rel)
-  else await tabs.selectFile(entry.rel)
-  await tree.scrollSelectedIntoView()
-}
+const { doGoBack, doGoForward } = useFileWorkspaceNavigation({
+  canGoBack: () => nav.canGoBack.value,
+  canGoForward: () => nav.canGoForward.value,
+  goBack: () => nav.goBack(),
+  goForward: () => nav.goForward(),
+  ensureParentsExpanded: (rel) => tree.ensureParentsExpanded(rel),
+  scrollSelectedIntoView: () => tree.scrollSelectedIntoView(),
+  selectDir: (rel) => tabs.selectDir(rel),
+  selectFile: (rel) => tabs.selectFile(rel),
+})
 
 // --- Tree interactions ---
 function bumpTreePointerTs() {
@@ -870,26 +828,10 @@ function tryOpenFilePinned(rel: string) {
   void tabs.selectFile(rel, { pin: true })
 }
 
-async function onUploadToDir(dir: string, ev: DragEvent) {
-  const items = ev.dataTransfer?.items
-  if (!items) return
-  const allFiles: { file: File; path: string }[] = []
-  const promises: Promise<void>[] = []
-  for (let i = 0; i < items.length; i++) {
-    const entry = items[i].webkitGetAsEntry?.()
-    if (entry)
-      promises.push(
-        ops.traverseEntry(entry, '').then((files) => {
-          allFiles.push(...files)
-        })
-      )
-  }
-  try {
-    await Promise.all(promises)
-  } catch {}
-  if (!allFiles.length) return
-  await ops.uploadFiles(allFiles, dir)
-}
+const { onUploadToDir } = useFileWorkspaceUpload({
+  traverseEntry: (entry, base) => ops.traverseEntry(entry as never, base),
+  uploadFiles: (files, dir) => ops.uploadFiles(files, dir),
+})
 
 function onSwipeAction(payload: { rel: string; action: string }) {
   const { rel, action } = payload
@@ -1010,7 +952,7 @@ onBeforeUnmount(() => {
     setEditorSplitForCursorGroup(null)
     setActiveLeaf(null)
   }
-  fileWatch.disconnectTreeWatchSocket()
+  disconnectTreeWatchSocket()
 })
 
 /** Absolute path of the current selection, or the browser root when nothing is

@@ -946,4 +946,49 @@ print -r -- "incappendhistorytime=${options[incappendhistorytime]}"
         assert!(output.contains(&format!("after_histfile={}", custom_history.display())));
         assert!(output.contains("user_zdotdir=unset"));
     }
+
+    /// End-to-end check of the DSR/CPR path: the child asks for the cursor
+    /// position and must receive the terminal's reply through the PTY.
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn dsr_query_is_answered_on_the_pty_input() {
+        if !std::path::Path::new("/bin/sh").is_file() {
+            return;
+        }
+        let manager = std::sync::Arc::new(crate::session::SessionManager::new());
+        let script = r#"stty raw -echo
+printf '\033[6n'
+reply=$(dd bs=1 count=6 2>/dev/null)
+stty sane
+if [ "$reply" = "$(printf '\033[1;1R')" ]; then printf 'CPR_OK\n'; else printf 'CPR_BAD\n'; fi
+exit 0"#;
+        let (session, _) = super::create_session(
+            &manager,
+            "dsr-reply-pane",
+            None,
+            None,
+            None,
+            Some(vec!["/bin/sh".to_string(), "-c".to_string(), script.to_string()]),
+            None,
+        )
+        .expect("create session");
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            let screen =
+                session.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner).snapshot();
+            if screen.contains("CPR_OK") {
+                break;
+            }
+            assert!(
+                !screen.contains("CPR_BAD"),
+                "child received a malformed cursor position report: {screen:?}"
+            );
+            assert!(
+                std::time::Instant::now() < deadline,
+                "child never received a cursor position report: {screen:?}"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    }
 }

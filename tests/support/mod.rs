@@ -162,6 +162,11 @@ impl Server {
         self.config_dir.join("known_hosts")
     }
 
+    /// The `tokens.json` of the server: the on-disk token records.
+    pub fn tokens_path(&self) -> PathBuf {
+        self.config_dir.join("tokens.json")
+    }
+
     pub async fn login_cookie(&self) -> TestResult<String> {
         let response = self
             .http

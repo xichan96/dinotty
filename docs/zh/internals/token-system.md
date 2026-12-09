@@ -105,7 +105,8 @@ GET /api/tokens
 Authorization: Bearer <global-token>
 ```
 
-返回所有 Token 的信息（不含原始 token 值）。
+返回所有 Token 的信息（不含原始 token 值）。服务端 `tokens.json` 中的
+`token_hash` 不会离开服务端：list、详情、创建、更新接口的响应都不包含它。
 
 ### 查看 Token 详情
 

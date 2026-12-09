@@ -736,6 +736,12 @@ DEC 2026 sync 与 replay 事务（深度计数、8 MiB 上限、watchdog、snaps
 
 `useTerminal.ts` 2271 → 2010。
 
+### 2026-12-09 · E1 第二季④：useTerminal 写队列与视口跟随
+
+xterm 写队列（64 块/4 MiB 上限、每帧 4 块、32 KiB 分片、1s watchdog、视口 pin/unpin）移进 `terminalWritePump.ts`；host 注入 write/atBottom/scroll/frame/markOp。旧测试的 `_enqueueWrite`/`_writePinnedToBottom` 通过兼容 shim 与 `pump` API 适配；新增 `terminalWritePump.test.ts`（顺序、上限、帧让出、pin 自愈、watchdog、reset）。
+
+`useTerminal.ts` 2010 → 1883。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

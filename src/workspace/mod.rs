@@ -7,6 +7,7 @@
 mod git;
 mod git_changes;
 mod handlers;
+mod mutations;
 mod preview_ws;
 mod remote;
 mod router;

@@ -1,4 +1,7 @@
+use super::sync_mc::navigate_tab_in_workspace;
 use super::*;
+use crate::mission_control::NavDir;
+use crate::session::TabInfo;
 use crate::workspace_mgmt::Workspace;
 
 fn tab(tab_id: &str, cwd: Option<&str>, connection_id: Option<&str>) -> TabInfo {

@@ -63,6 +63,7 @@ import { TerminalIme229 } from './terminalIme229'
 import { TerminalTransactions } from './terminalTransactions'
 import { TerminalWritePump } from './terminalWritePump'
 import { TerminalOwnership } from './terminalOwnership'
+import { TerminalGrid } from './terminalGrid'
 import { attachImeHeuristic } from '../utils/imeAnchor'
 import { recordImeInput } from '../utils/imeDiagnostics'
 import { setupTerminalDrop } from './useTerminalDrop'
@@ -131,54 +132,20 @@ export class TerminalInstance {
   private _resizeObserver: ResizeObserver | null = null
   private _themeUnsub: (() => void) | null = null
   private _textUnsub: (() => void) | null = null
-  private _refitRaf: number = 0
-  private _lastCols = 0
-  private _lastRows = 0
   private _lastInputData = ''
   private _lastInputTime = 0
   private _symCredits: Array<{ data: string; src: 0 | 1; at: number }> = []
   private _inputTextarea: HTMLTextAreaElement | null = null
-  private _ime229: TerminalIme229 | null = null
-  // IME composition state. Tracked via compositionstart/compositionend on the
-  // xterm textarea so focusActive() can avoid .focus()/.blur()/.fit() during
-  // composition - those calls interrupt the IME session and cause xterm's
-  // diff-fallback to leak preedit text as raw input.
   private _composing = false
-  private _mobileModifiers: MobileTerminalModifiers = emptyMobileTerminalModifiers()
+  private _ime229: TerminalIme229 | null = null
   touchMoved = false
   inTouchSelection = false
   selStartRow = 0
   selStartCol = 0
+  private _mobileModifiers: MobileTerminalModifiers = emptyMobileTerminalModifiers()
   private _visibilityHandler: (() => void) | null = null
-  private _settleTimeouts: ReturnType<typeof setTimeout>[] = []
-  private _settleRaf: number = 0
-  private _settleGeneration: number = 0
-  // Zero-size watchdog: when the wrapper collapses to 0×0 (cold reload flex
-  // chain collapse, hidden tab becoming visible, mobile keyboard
-  // dismissing) the settle-ladder [50,120,250,450,700]ms can sample 0×0 at
-  // every tick and give up. ResizeObserver should fire when the wrapper
-  // recovers, but browsers occasionally fail to recompute an active
-  // percent-based flex chain, leaving the terminal permanently 0×0 until
-  // an external reflow (drag/refresh). This retry polls every 250ms for up
-  // to 30s as a safety net — _refit is idempotent so the cost is trivial
-  // when the wrapper is already non-zero.
-  private _zeroSizeRetryTimer: ReturnType<typeof setTimeout> | null = null
-  private _zeroSizeRetries = 0
-  private static readonly ZERO_SIZE_RETRY_MS = 250
-  private static readonly ZERO_SIZE_MAX_RETRIES = 120
   private _transportConnected = false
   private _forceWebSocket = false
-  // Resize reentrancy guard. xterm's WebGL renderer must not be resized
-  // re-entrantly; queue the latest request and apply it after the current one
-  // returns. Also used to keep hidden (display:none) panes untouched.
-  private _applyingGrid = false
-  private _queuedGrid: { cols: number; rows: number; reason: string } | null = null
-  private _fitQueued = false
-  private static readonly MAX_GRID_COLS = 1000
-  private static readonly MAX_GRID_ROWS = 300
-  private _followingPeer = false
-  private _peerFollowGen = 0
-  private _peerFollowTimer: ReturnType<typeof setTimeout> | null = null
   private _wheel: TerminalWheel | null = null
   private _dropCleanup: (() => void) | null = null
   private _overlayCtl: ReturnType<typeof createTerminalOverlay> | null = null
@@ -226,14 +193,8 @@ export class TerminalInstance {
       this._tx = new TerminalTransactions({
         enqueueWrite: (data) => this._enqueueWrite(data),
         scheduleSettleResize: () => this._scheduleSettleResize(),
-        scheduleZeroSizeRetry: () => this._scheduleZeroSizeRetry(),
-        applyGrid: (cols, rows, reason) => {
-          this._applyGrid(cols, rows, reason)
-          if (reason === 'replay') {
-            this._lastCols = cols
-            this._lastRows = rows
-          }
-        },
+        scheduleZeroSizeRetry: () => this.grid.scheduleZeroSizeRetry(),
+        applyGrid: (cols, rows, reason) => this.grid.applyGrid(cols, rows, reason),
         paneVisible: () => this._paneVisible(),
         proposedGrid: () => {
           if (!this.xterm || !this.fitAddon || !this._wrapper) return null
@@ -361,6 +322,27 @@ export class TerminalInstance {
       })
     }
     return this._own
+  }
+
+  private _grid: TerminalGrid | null = null
+
+  private get grid(): TerminalGrid {
+    if (!this._grid) {
+      this._grid = new TerminalGrid({
+        xterm: () => this.xterm,
+        fitAddon: () => this.fitAddon,
+        wrapper: () => this._wrapper,
+        ownership: () => this.own,
+        transactions: () => this.tx,
+        pump: () => this.pump,
+        paneVisible: () => this._paneVisible(),
+        isDestroyed: () => this._destroyed,
+        isMouseModeEnabled: () => this.isMouseModeEnabled(),
+        markOp,
+        sendResize: (cols, rows) => this._sendResize(cols, rows),
+      })
+    }
+    return this._grid
   }
 
   /** False for panes in an inactive tab (display:none) or a collapsed flex. */
@@ -786,7 +768,7 @@ export class TerminalInstance {
     )
 
     // Sample a short settle series while the renderer and DOM layout converge.
-    this._scheduleSettleResize()
+    this.grid.scheduleSettleResize()
 
     this.xterm.onTitleChange((title) => {
       if (this._suppressTitleChange) return
@@ -843,7 +825,7 @@ export class TerminalInstance {
     }
 
     this._visibilityHandler = () => {
-      if (!document.hidden) this._doFitAndResize(true)
+      if (!document.hidden) this.grid.doFitAndResize(true)
     }
     document.addEventListener('visibilitychange', this._visibilityHandler)
 
@@ -1062,21 +1044,10 @@ export class TerminalInstance {
     if (this._destroyed) return
     this._destroyed = true
     if (this._reconnectTimer) clearTimeout(this._reconnectTimer)
-    for (const h of this._settleTimeouts) clearTimeout(h)
-    this._settleTimeouts = []
-    this._clearZeroSizeRetry()
     this.tx.clearSnapshotRetry()
     this.tx.reset()
-    if (this._settleRaf) cancelAnimationFrame(this._settleRaf)
-    if (this._peerFollowTimer) {
-      clearTimeout(this._peerFollowTimer)
-      this._peerFollowTimer = null
-    }
-    this._settleGeneration++
-    this._peerFollowGen++
-    this._followingPeer = false
     this.own.dispose()
-    if (this._refitRaf) cancelAnimationFrame(this._refitRaf)
+    this.grid.cancelTimers()
     this._resizeObserver?.disconnect()
     if (this._visibilityHandler) {
       document.removeEventListener('visibilitychange', this._visibilityHandler)
@@ -1127,8 +1098,8 @@ export class TerminalInstance {
       this._transportConnected = true
       this.onConnect?.()
       this.own.resetForConnect()
-      this._doFitAndResize(true)
-      this._scheduleSettleResize()
+      this.grid.doFitAndResize(true)
+      this.grid.scheduleSettleResize()
     })
 
     this._transport.onMessage((msg) => {
@@ -1162,13 +1133,13 @@ export class TerminalInstance {
         // attach claims. A hidden background reconnect follows the owner.
         this.own.setReconnected(this.own.shouldClaimOnAttach(), msg.cols, msg.rows)
         this.pump.pin()
-        if (this.own.isOwner) this._doFitAndResize(true)
-        else this._applyOwnerGrid()
+        if (this.own.isOwner) this.grid.doFitAndResize(true)
+        else this.grid.applyOwnerGrid()
         // Kick off the fit-then-snapshot handshake: the zero-size retry
         // path or settle-ladder will call _maybeSendSnapshotRequest once the
         // wrapper converges to a stable non-zero size.
         this.tx.maybeSendSnapshotRequest()
-        this._scheduleSettleResize()
+        this.grid.scheduleSettleResize()
       } else if (msg.type === 'resize') {
         // Server breaks sync mode before broadcasting Resize (see
         // apply_and_broadcast_resize), so SyncEnd lands before Resize in the
@@ -1178,7 +1149,7 @@ export class TerminalInstance {
         if (this.tx.active) {
           this.tx.abort()
         }
-        this._followPeerResize(msg.cols, msg.rows)
+        this.grid.followPeerResize(msg.cols, msg.rows)
       } else if (msg.type === 'session_exit') {
         this._handleSessionExit()
       } else if (msg.type === 'sync_begin') {
@@ -1217,8 +1188,8 @@ export class TerminalInstance {
       this._overlayCtl?.hide()
       this.onConnect?.()
       this.own.resetForConnect()
-      this._doFitAndResize(true)
-      this._scheduleSettleResize()
+      this.grid.doFitAndResize(true)
+      this.grid.scheduleSettleResize()
     }
 
     this.ws.onmessage = (e) => {
@@ -1251,12 +1222,12 @@ export class TerminalInstance {
         // attach claims. A hidden background reconnect follows the owner.
         this.own.setReconnected(this.own.shouldClaimOnAttach(), msg.cols, msg.rows)
         this.pump.pin()
-        if (this.own.isOwner) this._doFitAndResize(true)
-        else this._applyOwnerGrid()
+        if (this.own.isOwner) this.grid.doFitAndResize(true)
+        else this.grid.applyOwnerGrid()
         // Kick off fit-then-snapshot handshake — settle-ladder / zero-size
         // retry will fire _maybeSendSnapshotRequest when the wrapper converges.
         this.tx.maybeSendSnapshotRequest()
-        this._scheduleSettleResize()
+        this.grid.scheduleSettleResize()
       } else if (msg.type === 'output') {
         if (this.tx.active) {
           this.tx.append(msg.data)
@@ -1277,7 +1248,7 @@ export class TerminalInstance {
         if (this.tx.active) {
           this.tx.abort()
         }
-        this._followPeerResize(msg.cols, msg.rows)
+        this.grid.followPeerResize(msg.cols, msg.rows)
       } else if (msg.type === 'session_exit') {
         this._handleSessionExit()
       } else if (msg.type === 'sync_begin') {
@@ -1337,12 +1308,32 @@ export class TerminalInstance {
   }
 
   _refit() {
-    if (!this.fitAddon || !this._wrapper) return
-    if (this._refitRaf) return
-    this._refitRaf = requestAnimationFrame(() => {
-      this._refitRaf = 0
-      this._doFitAndResize()
-    })
+    this.grid.refit()
+  }
+
+  // Thin delegates kept for existing tests and internal call sites.
+  private _scheduleSettleResize() {
+    this.grid.scheduleSettleResize()
+  }
+
+  private _followPeerResize(cols: number, rows: number) {
+    this.grid.followPeerResize(cols, rows)
+  }
+
+  private _settleRefit() {
+    return this.grid.settleRefit()
+  }
+
+  private _doFitAndResize(force = false) {
+    this.grid.doFitAndResize(force)
+  }
+
+  private _applyOwnerGrid() {
+    return this.grid.applyOwnerGrid()
+  }
+
+  private _fitLocal() {
+    return this.grid.fitLocal()
   }
 
   private _sendResize(cols: number, rows: number): boolean {
@@ -1366,299 +1357,6 @@ export class TerminalInstance {
     this.own.setKnownGrid(cols, rows)
     recordThrottled('term.resize.send', { cols, rows }, 250)
     return true
-  }
-
-  private _followPeerResize(cols: number, rows: number) {
-    if (this._destroyed || !this.xterm || !this.fitAddon) return
-    if (cols < 2 || rows < 2) return
-    // The peer claimed ownership. Follow its grid; the next trusted input on
-    // this device reclaims. Cancel any pending claim from a previous gesture so
-    // it cannot fire after the peer's claim and start a reclaim race.
-    this.own.setPeerGrid(cols, rows)
-    recordThrottled(
-      'term.resize.peer',
-      { cols, rows, visible: this._paneVisible(), owner: this.own.isOwner },
-      250
-    )
-    // Do not resize a display:none xterm. The grid is applied when the pane
-    // becomes visible (settle ladder / focus / first input).
-    if (!this._paneVisible()) {
-      this._followingPeer = false
-      this._peerFollowGen++
-      if (this._peerFollowTimer) {
-        clearTimeout(this._peerFollowTimer)
-        this._peerFollowTimer = null
-      }
-      return
-    }
-    if (this._refitRaf) {
-      cancelAnimationFrame(this._refitRaf)
-      this._refitRaf = 0
-    }
-    for (const h of this._settleTimeouts) clearTimeout(h)
-    this._settleTimeouts = []
-    if (this._settleRaf) {
-      cancelAnimationFrame(this._settleRaf)
-      this._settleRaf = 0
-    }
-    this._settleGeneration++
-    this._applyGrid(cols, rows, 'peer')
-    const heightChanged = rows !== this._lastRows
-    this._lastCols = cols
-    this._lastRows = rows
-    if (heightChanged && !this.isMouseModeEnabled()) {
-      markOp('term.scroll')
-      this.xterm.scrollToBottom()
-      markOp('term.scroll.done')
-      this.pump.pin()
-    }
-    const gen = ++this._peerFollowGen
-    this._followingPeer = true
-    if (this._peerFollowTimer) {
-      clearTimeout(this._peerFollowTimer)
-      this._peerFollowTimer = null
-    }
-    this._peerFollowTimer = window.setTimeout(() => {
-      this._peerFollowTimer = null
-      if (this._destroyed || gen !== this._peerFollowGen) return
-      this._followingPeer = false
-      // Refit to this device's local wrapper. Ownership is unchanged: a
-      // follower cannot reclaim by settling alone.
-      this._settleRefit()
-    }, 500) as unknown as ReturnType<typeof setTimeout>
-  }
-
-  private _settleRefit(): TerminalFit | null {
-    if (this._followingPeer) return null
-    if (this._destroyed || !this.fitAddon || !this.xterm || !this._wrapper) return null
-    // Skip settling during a sync/replay transaction — buffered Output is
-    // encoded at the current xterm geometry and a mid-transaction fit would
-    // shift geometry under it. sync_end / replay_end re-arms the ladder.
-    if (this.tx.active) return null
-    // A non-owner with a known owner grid must never fall back to fitting the
-    // local wrapper (that flickers between local and owner size).
-    const hasOwnerGrid = this.own.knownCols >= 2 && this.own.knownRows >= 2
-    const dims = this.own.isOwner
-      ? this._fitLocal()
-      : hasOwnerGrid
-        ? this._applyOwnerGrid()
-        : this._fitLocal()
-    if (!dims) return null
-    if (this.tx.snapshotPending) this.tx.maybeSendSnapshotRequest()
-    this.own.maybeSendQueued()
-    if (
-      this.own.isOwner &&
-      (dims.cols !== this.own.knownCols || dims.rows !== this.own.knownRows)
-    ) {
-      this._sendResize(dims.cols, dims.rows)
-    }
-    return dims
-  }
-
-  /** Fit to this device's wrapper. Returns whether the grid actually moved. */
-  private _fitLocal(): TerminalFit | null {
-    if (!this.fitAddon || !this.xterm || !this._wrapper) return null
-    const rect = this._wrapper.getBoundingClientRect()
-    if (rect.width === 0 || rect.height === 0) {
-      // Flex chain collapsed (cold reload, hidden tab, mobile keyboard).
-      // settle-ladder samples 0×0 at every tick and gives up after 700ms;
-      // poll until the wrapper recovers so we don't strand the terminal at
-      // blank until an external reflow (drag/refresh).
-      this._scheduleZeroSizeRetry()
-      return null
-    }
-    // Refuse a pathological layout before fit() resizes xterm: an unbounded
-    // wrapper feedback loop would otherwise allocate an enormous WebGL canvas.
-    const proposed = this.fitAddon.proposeDimensions?.()
-    if (
-      proposed &&
-      (proposed.cols > TerminalInstance.MAX_GRID_COLS ||
-        proposed.rows > TerminalInstance.MAX_GRID_ROWS)
-    ) {
-      console.warn(
-        `[dinotty] refusing oversized fit ${proposed.cols}x${proposed.rows}; wrapper may be unbounded`
-      )
-      return null
-    }
-    if (this._applyingGrid) {
-      this._fitQueued = true
-      return null
-    }
-    this._clearZeroSizeRetry()
-    this._applyingGrid = true
-    markOp(`term.fit ${this.xterm.cols}x${this.xterm.rows}`)
-    try {
-      this.fitAddon.fit()
-    } catch {
-      return null
-    } finally {
-      this._applyingGrid = false
-      markOp(`term.fit.done ${this.xterm?.cols}x${this.xterm?.rows}`)
-    }
-    const cols = this.xterm.cols
-    const rows = this.xterm.rows
-    if (cols < 2 || rows < 2) return null
-    const changed = cols !== this._lastCols || rows !== this._lastRows
-    const heightChanged = rows !== this._lastRows
-    this._lastCols = cols
-    this._lastRows = rows
-    if (heightChanged && !this.isMouseModeEnabled()) {
-      markOp('term.scroll')
-      this.xterm.scrollToBottom()
-      markOp('term.scroll.done')
-      this.pump.pin()
-    }
-    if (this._fitQueued) {
-      this._fitQueued = false
-      this._refit()
-    }
-    return { cols, rows, changed }
-  }
-
-  /**
-   * Single entry point for direct `xterm.resize` calls. Serializes re-entrant
-   * requests and leaves hidden panes alone: resizing a display:none xterm (the
-   * WebGL renderer in particular) is the suspected freeze trigger.
-   */
-  private _applyGrid(cols: number, rows: number, reason: string): boolean {
-    if (!this.xterm) return false
-    if (cols < 2 || rows < 2) return false
-    if (cols > TerminalInstance.MAX_GRID_COLS || rows > TerminalInstance.MAX_GRID_ROWS) {
-      console.warn(
-        `[dinotty] refusing oversized terminal grid ${cols}x${rows} (${reason}); wrapper may be unbounded`
-      )
-      return false
-    }
-    if (!this._paneVisible()) return false
-    if (this._applyingGrid) {
-      this._queuedGrid = { cols, rows, reason }
-      return false
-    }
-    this._applyingGrid = true
-    let changed = false
-    markOp(`term.resize ${cols}x${rows} ${reason}`)
-    try {
-      if (this.xterm.cols !== cols || this.xterm.rows !== rows) {
-        this.xterm.resize(cols, rows)
-        changed = true
-      }
-    } catch {
-      changed = false
-    } finally {
-      this._applyingGrid = false
-      markOp(`term.resize.done ${cols}x${rows} ${reason}`)
-    }
-    const queued = this._queuedGrid
-    this._queuedGrid = null
-    if (queued) this._applyGrid(queued.cols, queued.rows, queued.reason)
-    return changed
-  }
-
-  /** Apply the owner's grid to a non-owner pane (letterbox / follow). */
-  private _applyOwnerGrid(): TerminalFit | null {
-    if (!this.xterm) return null
-    if (this.own.knownCols < 2 || this.own.knownRows < 2) return null
-    // Never resize a display:none pane. The hidden WebGL canvas is the
-    // suspected freeze trigger; apply the grid when the pane becomes visible.
-    if (!this._paneVisible()) return null
-    const cols = this.own.knownCols
-    const rows = this.own.knownRows
-    const changed = cols !== this._lastCols || rows !== this._lastRows
-    if (this.xterm.cols === cols && this.xterm.rows === rows) {
-      this._lastCols = cols
-      this._lastRows = rows
-      return { cols, rows, changed }
-    }
-    const heightChanged = rows !== this._lastRows
-    if (!this._applyGrid(cols, rows, 'owner')) return null
-    this._lastCols = cols
-    this._lastRows = rows
-    if (heightChanged && !this.isMouseModeEnabled()) {
-      this.xterm.scrollToBottom()
-      this.pump.pin()
-    }
-    return { cols, rows, changed }
-  }
-
-  private _scheduleSettleResize() {
-    for (const h of this._settleTimeouts) clearTimeout(h)
-    this._settleTimeouts = []
-    if (this._settleRaf) cancelAnimationFrame(this._settleRaf)
-    this._settleRaf = 0
-    const generation = ++this._settleGeneration
-    const sample = () => {
-      if (this._destroyed || generation !== this._settleGeneration) return
-      this._settleRefit()
-    }
-    this._settleRaf = requestAnimationFrame(() => {
-      this._settleRaf = 0
-      sample()
-    })
-    for (const delay of [50, 120, 250, 450, 700]) {
-      this._settleTimeouts.push(setTimeout(sample, delay))
-    }
-  }
-
-  // Schedule a zero-size retry. Called when _doFitAndResize or _settleRefit
-  // see rect.width === 0 || rect.height === 0. The retry goes through
-  // _refit → _doFitAndResize, so it reuses the existing dedup rAF path
-  // and cancels itself once the wrapper becomes non-zero.
-  private _scheduleZeroSizeRetry() {
-    if (this._zeroSizeRetryTimer) return
-    if (this._zeroSizeRetries >= TerminalInstance.ZERO_SIZE_MAX_RETRIES) {
-      console.warn(
-        `[dinotty] terminal wrapper still 0×0 after ${this._zeroSizeRetries} retries (~${Math.round((this._zeroSizeRetries * TerminalInstance.ZERO_SIZE_RETRY_MS) / 1000)}s); giving up, will recover on next ResizeObserver event`
-      )
-      this._zeroSizeRetries = 0
-      return
-    }
-    this._zeroSizeRetries++
-    this._zeroSizeRetryTimer = setTimeout(() => {
-      this._zeroSizeRetryTimer = null
-      if (this._destroyed) return
-      this._refit()
-    }, TerminalInstance.ZERO_SIZE_RETRY_MS) as unknown as ReturnType<typeof setTimeout>
-  }
-
-  private _clearZeroSizeRetry() {
-    if (this._zeroSizeRetryTimer) {
-      clearTimeout(this._zeroSizeRetryTimer)
-      this._zeroSizeRetryTimer = null
-    }
-    this._zeroSizeRetries = 0
-  }
-
-  private _doFitAndResize(force = false) {
-    if (this._followingPeer) return
-    if (!this.fitAddon || !this.xterm || !this._wrapper) return
-    // Skip fitting during a sync/replay transaction: the buffered Output
-    // was encoded at the current xterm geometry, and a mid-transaction fit
-    // would change geometry out from under it. sync_end / replay_end will
-    // re-arm the settle-ladder so the wrapper's post-transaction size is
-    // applied as soon as the transaction closes.
-    if (this.tx.active) return
-    const hasOwnerGrid = this.own.knownCols >= 2 && this.own.knownRows >= 2
-    const dims = this.own.isOwner
-      ? this._fitLocal()
-      : hasOwnerGrid
-        ? this._applyOwnerGrid()
-        : this._fitLocal()
-    if (!dims) return
-    // If we owe the server a snapshot_request (Reconnected arrived while the
-    // wrapper was 0×0), fire it now that the wrapper has recovered. Idempotent
-    // — bails if a request is already in flight. This must run even when the
-    // geometry did not change: a recovered 0×0 wrapper often lands back on the
-    // previous size, and the old early return here stranded the pane blank.
-    if (this.tx.snapshotPending) this.tx.maybeSendSnapshotRequest()
-    this.own.maybeSendQueued()
-    // A non-owner only follows; it never resizes the PTY.
-    if (!this.own.isOwner) return
-    if (!force && !dims.changed) return
-    // No frontend debounce: rAF coalesces frame-rate (in _refit), the
-    // geometry guard above skips no-op frames, and the server's 25ms debounce
-    // is the single wire-rate throttle. Stacking a frontend debounce on top
-    // added latency without further compression.
-    this._sendResize(dims.cols, dims.rows)
   }
 
   isMouseModeEnabled(): boolean {

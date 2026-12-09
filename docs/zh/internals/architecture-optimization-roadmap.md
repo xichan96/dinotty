@@ -748,6 +748,12 @@ PTY 尺寸所有权状态机（手势触发安装、claim 去抖/排队、native
 
 `useTerminal.ts` 1883 → 1685。
 
+### 2026-12-09 · E1 第二季⑥：useTerminal 尺寸与 fit 控制器
+
+本地 fit、owner-grid 采纳、settle 阶梯（rAF + 50/120/250/450/700ms）、0×0 重试、peer-follow 窗口、网格上限与重入序列化移进 `terminalGrid.ts`；host 注入 xterm/fitAddon/wrapper、ownership、transactions、pump、可见性/鼠标模式/发送 resize。组件保留 thin delegates 兼容既有测试。
+
+`useTerminal.ts` 1685 → 1383。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

@@ -154,6 +154,39 @@ If a change touches request/response shapes, update the Rust and TypeScript
 sides together, including contract tests. Do not introduce file-wide
 `#![allow(...)]` attributes without explaining why in the PR.
 
+## Second-reader review
+
+Dinotty is reducing its bus factor. A PR that changes a **core module** must be
+approved by at least one reviewer who is not the author; self-approval does not
+count. Reviewers should check the parts that are easiest to miss: cross-end
+contracts, lock order and concurrency, platform-specific code, migration paths,
+and whether tests cover the new behavior.
+
+Core modules:
+
+| Module | Paths |
+| --- | --- |
+| Session lifecycle, layout, snapshots | `src/session/` |
+| Terminal and sync WebSockets | `src/ws/` |
+| Plugins | `src/plugin/` |
+| Settings, themes, locales | `src/settings/` |
+| Workspace and workspace management | `src/workspace/`, `src/workspace_mgmt/` |
+| Auth and tokens | `src/auth/`, `src/token.rs` |
+| Desktop shell and Tauri commands | `src-tauri/src/` |
+| Terminal frontend | `frontend/src/composables/useTerminal.ts`, `frontend/src/composables/terminal*.ts`, `frontend/src/components/terminal/` |
+| Frontend app shell and composables | `frontend/src/composables/`, `frontend/src/App.vue`, `frontend/src/stores/` |
+
+The module owner and the suggested second reader for each module are listed in
+[`docs/en/internals/dev-map.md`](docs/en/internals/dev-map.md) (owner table in
+Chinese: [`docs/zh/internals/dev-map.md`](docs/zh/internals/dev-map.md)) and
+mirrored in [`.github/CODEOWNERS`](.github/CODEOWNERS).
+
+If no second reviewer is available yet, say so in the PR, keep the change
+visible for a follow-up review, and update the owner table rather than
+silently treating self-review as a second read. When a contributor
+independently changes and reviews a core module, add them as that module's
+second reader in the same PR. This is tracked as roadmap item I5.
+
 ## Questions
 
 Bug reports and feature requests are welcome via

@@ -537,7 +537,7 @@
 
 1. **Tauri 2.13 桌面手工验收**（待办 6）：v0.32.5 已于 2026-12-09 发布，只剩桌面手工验收待补。
 2. **I5 持续项**：规则与 owner 表已就位，但所有核心模块的第二读者仍是“待指定”。需要至少一名非原作者实际完成一次核心模块的评审或独立改动后回填；在此之前 bus factor 并未真正下降。
-3. **settings / templates 类型生成**：按 [类型生成设计](./type-generation-design.md) 5.2 不在 D1 / D4 的验收范围；如需推进应另立条目，而不是视为未完成项。
+3. **settings / templates 类型生成**：wire 类型已由 ts-rs 生成（`frontend/src/types/generated/Settings.ts`、`Template.ts` 等，见 [类型生成设计](./type-generation-design.md) 5.2），不再是待办；其余未类型化的 REST 子集仍按待办第 4 条处理。
 4. **下一次 patch 发版**：v0.32.5 之后的下一版，具体版本号按发布流程确定。
 5. **`src-tauri/src/autostart.rs` >800 行**：由并行 PR 拆分，不在本分支范围内。
 
@@ -1373,7 +1373,7 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 1. ✅ F4 已完成（v0.4 复核）：`src/`、`src-tauri/src`、`cli/src` 的生产代码整文件 `unwrap`/`expect` 豁免均为 0，仅剩 4 处限定在 `cfg(test)` 的豁免。复核方法见“CI 回归修复”一节；此前的“26 → 1 → 0”是单行 grep 的少算，曾两次被误报为完成。
 2. ✅ B1 已完成（2026-12-06）：ADR 0001 Follow-up 里的相同路径全部进了共享 builder，两个组合根只剩 auth / token / `/api/settings` / `/api/info` 与静态资源，按设计保留 host-local。此后新增路由一律进对应域的 builder，两端各 `merge` 一次；parity 测试会拦住只挂一端或又手挂的写法。
 3. ✅ C2 已完成（2026-12-09）：`src/ws/types.rs` 的 `layout` 改用 `PaneLayout`，snapshot 用 `StoredTabLayout`，`frontend/src/types/pane.ts` 已派生自 `types/generated`；第 5、6 步的强类型化与清理均已落地。设计见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
-4. ✅ D1 / D4 已完成（2026-12-06）：两个 socket 的上、下行消息都由生成物定义，`ServerMsg<'a>` 的 spike 通过；前端 `protocol.ts` 以及第二批里已有生成类型的镜像（attention、notification、workspace、tabs 列表）都已切换并通过 `vue-tsc`；`frontend/src/types/pane.ts` 的客户端模型已随 C2 完成。其余 REST 请求与响应体、设置、模板的类型化（见[类型生成设计](./type-generation-design.md) 5.2）不在 D1 / D4 的验收范围内，如需推进另立条目。
+4. ✅ D1 / D4 已完成（2026-12-06）：两个 socket 的上、下行消息都由生成物定义，`ServerMsg<'a>` 的 spike 通过；前端 `protocol.ts` 以及第二批里已有生成类型的镜像（attention、notification、workspace、tabs 列表）都已切换并通过 `vue-tsc`；`frontend/src/types/pane.ts` 的客户端模型已随 C2 完成。设置与模板的 wire 类型此后也已由 ts-rs 生成（`frontend/src/types/generated/` 下的 `Settings.ts`、`Template.ts`、`TemplateListResponse.ts`、`ApplyTemplateBody.ts`、`CreateTemplateResponse.ts` 等），前端 `settingsTypes.ts` 的 `SettingsData` 已派生自生成的 `Settings`，因此这两块无需另立条目。仍不在 D1 / D4 验收范围内的是尚未类型化的其余 REST 请求与响应体（多数 handler 用 `json!` 手拼，见[类型生成设计](./type-generation-design.md) 5.2），如需推进仍应另立条目。
 5. ✅ `plugin_storage_set` 的序列化失败路径已由 panic 改为返回 500 `storage_encode_failed`（`src/plugin/storage.rs`），属已接受的失败路径行为变化。
 6. **Tauri 2.13 桌面手工验收**：v0.32.5 已于 2026-12-09 发布（tag 与 GitHub release 均已存在），其余升级与修复均已包含；只剩 Tauri 2.13 的桌面手工验收待补。
 7. ✅ vitest 已升到 4、`@vitejs/plugin-vue` 已升到 6（#519），前端全量测试与生产构建通过。

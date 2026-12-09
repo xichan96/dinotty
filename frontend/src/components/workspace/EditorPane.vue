@@ -143,22 +143,11 @@ import {
 import { useCursorGroup, isCursorBroadcasting } from '../../composables/useCursorGroup'
 import { clearDiffTarget, useDiffTarget } from '../../composables/useDiffView'
 import { useTabBufferStore, type TabBuffer } from '../../composables/useTabBufferStore'
-import {
-  endTabDrag,
-  getTabDrag,
-  isTabDragEvent,
-  tabDropPosition,
-} from '../../composables/useEditorTabDrag'
 import type { EditorLeafPane } from '../../types/editorPane'
-import {
-  getActiveTab,
-  savedTabs,
-  tabsExcept,
-  tabsRightOf,
-  type EditorTab,
-} from '../../types/editorTabs'
+import { getActiveTab } from '../../types/editorTabs'
 import type { EditorDropPosition } from '../../composables/useEditorSplit'
-import type { TabMenuCommand } from './EditorTabContextMenu.vue'
+import { useEditorPaneDrop } from './useEditorPaneDrop'
+import { useEditorTabActions } from './useEditorTabActions'
 import FilePreviewContent from './FilePreviewContent.vue'
 import OutlinePanel from './OutlinePanel.vue'
 import EditorTabBar from './EditorTabBar.vue'
@@ -207,8 +196,25 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const buffers = useTabBufferStore()
 
-const dropZone = ref<DropPosition | null>(null)
-const draggingTab = ref(false)
+const { dropZone, dropHint, onPaneDragOver, onPaneDragLeave, onPaneDrop } = useEditorPaneDrop({
+  leafId: () => props.leaf.id,
+  t,
+  onMoveTab: (sourceLeafId, tabId, targetLeafId) =>
+    emit('move-tab', sourceLeafId, tabId, targetLeafId),
+  onSplitTab: (sourceLeafId, tabId, targetLeafId, position) =>
+    emit('split-tab', sourceLeafId, tabId, targetLeafId, position),
+  onFileDrop: (leafId, rel, position) => emit('file-drop', leafId, rel, position),
+})
+
+const { requestCloseTab, onTabCommand } = useEditorTabActions({
+  leaf: () => props.leaf,
+  t,
+  buffers,
+  onCloseTab: (leafId, tabId) => emit('close-tab', leafId, tabId),
+  onCloseTabs: (leafId, tabIds) => emit('close-tabs', leafId, tabIds),
+  onSetTabPreview: (leafId, tabId, preview) => emit('set-tab-preview', leafId, tabId, preview),
+  onCopyTabPath: (leafId, tabId) => emit('copy-tab-path', leafId, tabId),
+})
 
 const activeTab = computed(() => getActiveTab(props.leaf))
 const activeFilePath = computed(() => activeTab.value?.filePath ?? null)
@@ -238,13 +244,6 @@ watch(
     }
   }
 )
-
-const dropHint = computed(() => {
-  if (draggingTab.value) {
-    return dropZone.value === 'center' ? t('editorTabs.dropMoveHere') : t('editorTabs.dropSplit')
-  }
-  return dropZone.value === 'center' ? t('filePreview.dropReplace') : t('filePreview.dropSplit')
-})
 
 // --- Per-pane file state (the active tab's live buffer) ---
 const meta = ref<any | null>(null)
@@ -570,160 +569,6 @@ async function onSaveEditor(): Promise<void> {
     meta.value = { ...meta.value, content: result.content, truncated: false, message: undefined }
   }
   if (editor.editorText.value === result.content) diskChanged.value = false
-}
-
-// --- Tab actions ---
-function requestCloseTab(tabId: string): void {
-  const tab = props.leaf.tabs.find((item) => item.id === tabId)
-  if (!tab) return
-  if (!buffers.isDirty(tab)) {
-    emit('close-tab', props.leaf.id, tabId)
-    return
-  }
-  void uiConfirm(t('editorTabs.confirmClose', { name: baseName(tab.filePath) }), {
-    title: t('editorTabs.confirmCloseTitle'),
-    confirmText: t('editorTabs.discardClose'),
-    cancelText: t('filePreview.cancel'),
-  }).then((ok) => {
-    if (ok) emit('close-tab', props.leaf.id, tabId)
-  })
-}
-
-function closeMany(tabs: EditorTab[], title: string): void {
-  if (!tabs.length) return
-  const dirty = tabs.filter((tab) => buffers.isDirty(tab)).length
-  const run = () =>
-    emit(
-      'close-tabs',
-      props.leaf.id,
-      tabs.map((tab) => tab.id)
-    )
-  if (!dirty) {
-    run()
-    return
-  }
-  void uiConfirm(t('editorTabs.confirmCloseMany', { count: tabs.length, dirty }), {
-    title,
-    confirmText: t('editorTabs.discardClose'),
-    cancelText: t('filePreview.cancel'),
-  }).then((ok) => {
-    if (ok) run()
-  })
-}
-
-function onTabCommand(tabId: string, command: TabMenuCommand): void {
-  const tab = props.leaf.tabs.find((item) => item.id === tabId)
-  if (!tab) return
-  switch (command) {
-    case 'close':
-      requestCloseTab(tabId)
-      break
-    case 'toggle-preview':
-      emit('set-tab-preview', props.leaf.id, tabId, !tab.preview)
-      break
-    case 'close-others':
-      closeMany(tabsExcept(props.leaf, tabId), t('editorTabs.closeOthers'))
-      break
-    case 'close-right':
-      closeMany(tabsRightOf(props.leaf, tabId), t('editorTabs.closeRight'))
-      break
-    case 'close-saved': {
-      const saved = savedTabs(props.leaf, (item) => buffers.isDirty(item))
-      if (saved.length)
-        emit(
-          'close-tabs',
-          props.leaf.id,
-          saved.map((item) => item.id)
-        )
-      break
-    }
-    case 'copy-path':
-      emit('copy-tab-path', props.leaf.id, tabId)
-      break
-  }
-}
-
-function baseName(path: string): string {
-  return path.split('/').pop() || path
-}
-
-// --- Drop handling ---
-function getDropPosition(ev: DragEvent): DropPosition {
-  const el = ev.currentTarget as HTMLElement
-  const rect = el.getBoundingClientRect()
-  const x = ev.clientX - rect.left
-  const y = ev.clientY - rect.top
-  const edge = Math.min(Math.min(rect.width, rect.height) * 0.25, 40)
-  if (x < edge) return 'left'
-  if (x > rect.width - edge) return 'right'
-  if (y < edge) return 'top'
-  if (y > rect.height - edge) return 'bottom'
-  return 'center'
-}
-
-function isTreeMoveDrag(ev: DragEvent): boolean {
-  const types = ev.dataTransfer?.types
-  if (!types) return false
-  return types.includes
-    ? types.includes('application/x-tree-move')
-    : (types as any).contains('application/x-tree-move')
-}
-
-function onPaneDragOver(ev: DragEvent) {
-  if (isTabDragEvent(ev)) {
-    const drag = getTabDrag()
-    if (!drag) return
-    ev.dataTransfer!.dropEffect = 'move'
-    draggingTab.value = true
-    const position = tabDropPosition(
-      (ev.currentTarget as HTMLElement).getBoundingClientRect(),
-      ev.clientX,
-      ev.clientY
-    )
-    dropZone.value = drag.leafId === props.leaf.id && position === 'center' ? null : position
-    return
-  }
-  if (!isTreeMoveDrag(ev)) return
-  draggingTab.value = false
-  ev.dataTransfer!.dropEffect = 'copy'
-  dropZone.value = getDropPosition(ev)
-}
-
-function onPaneDragLeave(ev: DragEvent) {
-  const next = ev.relatedTarget as Node | null
-  if (next && (ev.currentTarget as HTMLElement).contains(next)) return
-  dropZone.value = null
-  draggingTab.value = false
-}
-
-function onPaneDrop(ev: DragEvent) {
-  const position = dropZone.value ?? getDropPosition(ev)
-  dropZone.value = null
-  draggingTab.value = false
-
-  if (isTabDragEvent(ev)) {
-    const drag = getTabDrag()
-    if (!drag) return
-    endTabDrag()
-    if (position === 'center') {
-      if (drag.leafId !== props.leaf.id) {
-        emit('move-tab', drag.leafId, drag.tabId, props.leaf.id)
-      }
-      return
-    }
-    emit(
-      'split-tab',
-      drag.leafId,
-      drag.tabId,
-      props.leaf.id,
-      position as Exclude<EditorDropPosition, 'center'>
-    )
-    return
-  }
-
-  const rel = ev.dataTransfer?.getData('application/x-tree-move')
-  if (!rel) return
-  emit('file-drop', props.leaf.id, rel, position)
 }
 
 // Expose this pane's live state to FileWorkspacePreview (navigation guards,

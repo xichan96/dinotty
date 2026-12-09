@@ -46,6 +46,7 @@ vi.mock('../composables/useTerminalWheel', () => ({
 }))
 
 import { TerminalInstance, setActivePaneId } from '../composables/useTerminal'
+import { SNAPSHOT_RETRY_MS, TRANSACTION_WATCHDOG_MS } from '../composables/terminalTransactions'
 
 interface FakeTerm {
   term: any
@@ -209,12 +210,12 @@ describe('size ownership', () => {
     term._knownPtyCols = 80
     term._knownPtyRows = 24
 
-    term._handleReplayBegin(80, 24)
+    term.tx.handleReplayBegin(80, 24)
     term._maybeSendClaim()
     expect(term._claimQueued).toBe(true)
     expect(send).not.toHaveBeenCalled()
 
-    term._handleReplayEnd()
+    term.tx.handleReplayEnd()
 
     expect(term._claimQueued).toBe(false)
     expect(term._isOwner).toBe(true)
@@ -223,10 +224,10 @@ describe('size ownership', () => {
 
   it('snapshot request carries the ownership claim', () => {
     const { term, send } = makeTerm(120, 40)
-    term._snapshotPending = true
+    term.tx.snapshotPending = true
     term._isOwner = true
 
-    term._maybeSendSnapshotRequest()
+    term.tx.maybeSendSnapshotRequest()
 
     expect(lastSent(send)).toMatchObject({
       type: 'snapshot_request',
@@ -238,10 +239,10 @@ describe('size ownership', () => {
 
   it('a non-owner snapshot request does not claim', () => {
     const { term, send } = makeTerm(120, 40)
-    term._snapshotPending = true
+    term.tx.snapshotPending = true
     term._isOwner = false
 
-    term._maybeSendSnapshotRequest()
+    term.tx.maybeSendSnapshotRequest()
 
     expect(lastSent(send)).toMatchObject({
       type: 'snapshot_request',
@@ -288,15 +289,15 @@ describe('hidden panes', () => {
 
   it('drops a replay received while hidden and keeps a snapshot owed', () => {
     const { term, xterm } = makeTerm(120, 40, false)
-    term._snapshotPending = true
+    term.tx.snapshotPending = true
 
-    term._handleReplayBegin(80, 24)
-    term._appendToTransaction('snapshot-bytes')
-    term._handleReplayEnd()
+    term.tx.handleReplayBegin(80, 24)
+    term.tx.append('snapshot-bytes')
+    term.tx.handleReplayEnd()
 
     expect(xterm.resize).not.toHaveBeenCalled()
-    expect(term._transactionBuffer).toEqual([])
-    expect(term._snapshotPending).toBe(true)
+    expect(term.tx.bufferedChunks).toBe(0)
+    expect(term.tx.snapshotPending).toBe(true)
   })
 
   it('refuses a pathological grid before touching xterm', () => {
@@ -312,19 +313,19 @@ describe('hidden panes', () => {
 describe('snapshot handshake recovery', () => {
   it('retries a snapshot_request that produces no replay', async () => {
     const { term, send } = makeTerm()
-    term._snapshotPending = true
-    term._maybeSendSnapshotRequest()
+    term.tx.snapshotPending = true
+    term.tx.maybeSendSnapshotRequest()
     expect(send).toHaveBeenCalledTimes(1)
 
-    await vi.advanceTimersByTimeAsync((TerminalInstance as any).SNAPSHOT_RETRY_MS)
+    await vi.advanceTimersByTimeAsync(SNAPSHOT_RETRY_MS)
 
     expect(send).toHaveBeenCalledTimes(2)
-    expect(term._snapshotAttempts).toBe(1)
+    expect(term.tx.attemptCount).toBe(1)
   })
 
   it('sends a pending snapshot request even when the recovered wrapper has the previous geometry', () => {
     const { term, send } = makeTerm(120, 40)
-    term._snapshotPending = true
+    term.tx.snapshotPending = true
 
     term._doFitAndResize()
 
@@ -334,42 +335,42 @@ describe('snapshot handshake recovery', () => {
   it('the owner re-requests when the wrapper changed during a replay', () => {
     const { term } = makeTerm(120, 40)
     term._isOwner = true
-    term._snapshotPending = true
+    term.tx.snapshotPending = true
 
-    term._handleReplayBegin(80, 24)
-    term._handleReplayEnd()
+    term.tx.handleReplayBegin(80, 24)
+    term.tx.handleReplayEnd()
 
-    expect(term._snapshotPending).toBe(true)
-    expect(term._snapshotAttempts).toBe(1)
+    expect(term.tx.snapshotPending).toBe(true)
+    expect(term.tx.attemptCount).toBe(1)
     expect(term._scheduleSettleResize).toHaveBeenCalled()
   })
 
   it('a non-owner accepts a replay already encoded at the owner grid', () => {
     const { term } = makeTerm(120, 40)
     term._isOwner = false
-    term._snapshotPending = true
+    term.tx.snapshotPending = true
     term._knownPtyCols = 80
     term._knownPtyRows = 24
 
-    term._handleReplayBegin(80, 24)
-    term._handleReplayEnd()
+    term.tx.handleReplayBegin(80, 24)
+    term.tx.handleReplayEnd()
 
-    expect(term._snapshotPending).toBe(false)
-    expect(term._snapshotAttempts).toBe(0)
+    expect(term.tx.snapshotPending).toBe(false)
+    expect(term.tx.attemptCount).toBe(0)
   })
 
   it('a non-owner re-requests when the owner grid changed during its replay', () => {
     const { term } = makeTerm(120, 40)
     term._isOwner = false
-    term._snapshotPending = true
+    term.tx.snapshotPending = true
     term._knownPtyCols = 100
     term._knownPtyRows = 30
 
-    term._handleReplayBegin(80, 24)
-    term._handleReplayEnd()
+    term.tx.handleReplayBegin(80, 24)
+    term.tx.handleReplayEnd()
 
-    expect(term._snapshotPending).toBe(true)
-    expect(term._snapshotAttempts).toBe(1)
+    expect(term.tx.snapshotPending).toBe(true)
+    expect(term.tx.attemptCount).toBe(1)
   })
 })
 
@@ -378,13 +379,13 @@ describe('transaction watchdog', () => {
     const { term } = makeTerm()
     const enqueue = vi.spyOn(term, '_enqueueWrite').mockImplementation(() => {})
 
-    term._beginTransaction()
-    term._appendToTransaction('partial-snapshot')
-    expect(term._transactionDepth).toBe(1)
+    term.tx.begin()
+    term.tx.append('partial-snapshot')
+    expect(term.tx.depthCount).toBe(1)
 
-    await vi.advanceTimersByTimeAsync((TerminalInstance as any).TRANSACTION_WATCHDOG_MS)
+    await vi.advanceTimersByTimeAsync(TRANSACTION_WATCHDOG_MS)
 
-    expect(term._transactionDepth).toBe(0)
+    expect(term.tx.depthCount).toBe(0)
     expect(enqueue).toHaveBeenCalledWith('partial-snapshot')
   })
 })

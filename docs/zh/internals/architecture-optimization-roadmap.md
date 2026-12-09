@@ -730,6 +730,12 @@ keyCode 229 的 snapshot/diff 状态机（baseline、inputData、fallback timer�
 
 `useTerminal.ts` 2342 → 2271。
 
+### 2026-12-09 · E1 第二季③：useTerminal 输出事务
+
+DEC 2026 sync 与 replay 事务（深度计数、8 MiB 上限、watchdog、snapshot 请求/重试、hidden replay 丢弃、尺寸不匹配重发）移进 `terminalTransactions.ts`；host 注入写队列、settle/zero-size 调度、grid 应用、可见性、拟合格子、snapshot 发送与 owner 尺寸。测试改用 `term.tx` API，新增 `terminalTransactions.test.ts`（嵌套 flush、abort、hidden replay、snapshot 重试上限、watchdog、reset）。
+
+`useTerminal.ts` 2271 → 2010。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

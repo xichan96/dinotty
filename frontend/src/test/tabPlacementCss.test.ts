@@ -13,7 +13,7 @@ const tabBarMarkup = readFileSync(
   resolve(process.cwd(), 'src/components/terminal/TabBar.vue'),
   'utf8'
 )
-const appSource = readFileSync(resolve(process.cwd(), 'src/App.vue'), 'utf8')
+const appSource = readFileSync(resolve(process.cwd(), 'src/App.css'), 'utf8')
 const sideMenuSource = readFileSync(
   resolve(process.cwd(), 'src/utils/tabBarSideMenu.ts'),
   'utf8'

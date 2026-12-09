@@ -778,6 +778,15 @@ xterm onData 处理（IME 救援、WKWebView 重放去重、shift-symbol 配对�
 
 内置 files/web 预览的 split/float/native-window 选择、float content 注册、docking 与窗口拖入监听移进 `usePreviewLauncher.ts`；useAppCore 只接线。`useAppCore.ts` 1488 → 1346（后续继续拆 server switching / template dialogs 等）。
 
+### 2026-12-09 · E1 第二季⑪：useAppCore 服务切换 / 键盘宿主 / 模板与关闭回调
+
+- `useServerSwitchHooks.ts`：server 切换 teardown/reconnect 注册与 `waitForSyncOpen`。
+- `useKeyboardHostState.ts`：键盘宿主 refs/computeds、provider 解析、active terminal leaf、term/files/web refs 与 SSH 回调占位。
+- `useTemplateDialogs.ts`、`usePaneCloseActions.ts`、`usePluginActivePane.ts`、`useTerminalSendFocus.ts`、`useAppShellCallbacks.ts`、`utils/tabKey.ts`：模板弹窗、关闭确认、插件活动 pane、发送/焦点/字号、reload/login/settings 回调。
+- 测试迁移：monitor mock 补齐 refs，键盘渲染 contract 改读新模块。
+
+`useAppCore.ts` 1488 → 988（<1000）。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

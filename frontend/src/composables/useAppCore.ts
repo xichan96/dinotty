@@ -51,6 +51,15 @@ import { settings } from './useSettings'
 import { useTabLifecycle } from './useTabLifecycle'
 import { useDetachedWindows } from './useDetachedWindows'
 import { usePreviewLauncher } from './usePreviewLauncher'
+import { useServerSwitchHooks } from './useServerSwitchHooks'
+import { useKeyboardHostState } from './useKeyboardHostState'
+import { useTemplateDialogs } from './useTemplateDialogs'
+import { usePaneCloseActions } from './usePaneCloseActions'
+import { usePluginActivePane } from './usePluginActivePane'
+import { useTerminalSendFocus } from './useTerminalSendFocus'
+import { useAppShellCallbacks } from './useAppShellCallbacks'
+import type { PreviewOpenPayload } from './usePreviewLauncher'
+import { tabKey } from '../utils/tabKey'
 import type { PreviewDockRequest } from './previewWindowBridge'
 import { setMcSender, sendMcOp, useMissionControlState } from './useMissionControlState'
 import { ensureCapabilities } from './serverCapabilities'
@@ -190,72 +199,33 @@ export function useAppCore(options: AppCoreOptions) {
   const presentationSettings = useNotificationPresentation().settings
   const isMobile = useIsMobile().isMobile
 
-  // ── Keyboard host state (owned here so useAppCore's terminal-focus helpers
-  // can read it; useAppKeyboard consumes these refs and owns the behavior). ──
-  const kbTyping = ref(false)
-  const terminalImeFocused = ref(false)
-  const mobileInputGuideVisible = ref(false)
-  const systemActionKeyboardOpen = ref(false)
-  const kbDebugEnabled = ref(false)
-  function syncKbDebugFlag() {
-    kbDebugEnabled.value = /kbdebug/i.test(location.search + location.hash)
-  }
-  // #ime-debug turns on the gated IME-anchor recorder (utils/imeDiagnostics).
-  // Reports for Windows IME bugs can then be captured without DevTools.
-  const imeDebugEnabled = ref(false)
-  function syncImeDebugFlag() {
-    imeDebugEnabled.value = syncImeDiagnosticsFromLocation(location.search, location.hash)
-  }
-  // The desktop app's URL is not user-editable, so the hash switch has a
-  // keyboard twin: Ctrl/Cmd+Shift+Alt+I toggles the recorder + overlay.
-  function toggleImeDebug() {
-    const next = !isImeDiagnosticsEnabled()
-    setImeDiagnosticsEnabled(next)
-    imeDebugEnabled.value = next
-  }
-
-  initHostKeyboardProviders()
-  const { providers: keyboardProviders, resolveActive: resolveActiveKeyboardProvider } =
-    useKeyboardProviders()
-  const effectiveMobileInputMode = computed<MobileInputMode>(() => {
-    const providerId = resolveActiveKeyboardProvider(appSettings.mobile_input_mode)
-    return providerId === SYSTEM_KEYBOARD_ID ? 'system' : 'builtin'
-  })
-  const activeTerminalLeaf = computed(() => {
-    const tab = activeTab.value
-    if (!tab || tab.type !== 'terminal') return null
-    const leaf = findLeaf(tab.layout, tab.activePaneId)
-    return leaf && paneKind(leaf) === 'terminal' ? leaf : null
-  })
-  const hasActiveTerminalLeaf = computed(() => activeTerminalLeaf.value !== null)
-  /** Terminal leaf the built-in file-browser float window binds to; null when
-   *  the active context is not a terminal pane (split-pane previews, plugin
-   *  tabs). */
-  const activeTerminalSourcePane = computed(() => activeTerminalLeaf.value?.paneId ?? null)
-  const activeKeyboardProvider = computed(() => {
-    const providerId = resolveActiveKeyboardProvider(appSettings.mobile_input_mode)
-    return keyboardProviders.value.get(providerId)
-  })
-  const keyboardProviderComponent = computed(() => activeKeyboardProvider.value?.component)
-  const persistentSystemToolbar = computed(
-    () =>
-      effectiveMobileInputMode.value === 'system' &&
-      isMobile.value &&
-      appSettings.system_toolbar_mode === 'persistent_mobile'
-  )
-  const systemToolbarVisible = computed(
-    () => hasActiveTerminalLeaf.value && (kbVisible.value || persistentSystemToolbar.value)
-  )
-  const keyboardHostRef = ref<ComponentPublicInstance | null>(null)
-  const systemToolbarRef = ref<ComponentPublicInstance | null>(null)
-
-  const termRefs = shallowReactive<Record<string, InstanceType<typeof TerminalPane>>>({})
-  const filesRefs = shallowReactive<Record<string, any>>({})
-  const webRefs = shallowReactive<Record<string, any>>({})
-
-  const onSshConnectRef = shallowRef<(result: SshConnectResult) => Promise<void>>(async () => {
-    throw new Error('onSshConnect not wired')
-  })
+  const {
+    kbTyping,
+    terminalImeFocused,
+    mobileInputGuideVisible,
+    systemActionKeyboardOpen,
+    kbDebugEnabled,
+    syncKbDebugFlag,
+    imeDebugEnabled,
+    syncImeDebugFlag,
+    toggleImeDebug,
+    keyboardProviders,
+    resolveActiveKeyboardProvider,
+    effectiveMobileInputMode,
+    activeTerminalLeaf,
+    hasActiveTerminalLeaf,
+    activeTerminalSourcePane,
+    activeKeyboardProvider,
+    keyboardProviderComponent,
+    persistentSystemToolbar,
+    systemToolbarVisible,
+    keyboardHostRef,
+    systemToolbarRef,
+    termRefs,
+    filesRefs,
+    webRefs,
+    onSshConnectRef,
+  } = useKeyboardHostState({ appSettings, activeTab, kbVisible, isMobile })
 
   let sendSyncFn: (msg: SyncClientMsg) => void = () => {}
 
@@ -277,31 +247,6 @@ export function useAppCore(options: AppCoreOptions) {
   const { loadedPlugins, loadAll, unloadPlugin, getPluginContext, pluginList, allCommands } =
     usePluginLoader()
 
-  function showShellApiError(error: unknown, fallbackKey: string) {
-    const message = shellErrorMessage(error, t, fallbackKey)
-    if (!canFixShellErrorInSettings(error)) {
-      toast.error(message)
-      return
-    }
-
-    toast.error(
-      h('div', { class: 'notif-toast-content' }, [
-        h('span', { class: 'notif-toast-body' }, message),
-        h(
-          'button',
-          {
-            class: 'notif-toast-btn',
-            onClick: () => {
-              settingsOpen.value = true
-            },
-          },
-          t('settings.title')
-        ),
-      ]),
-      { timeout: 8000 }
-    )
-  }
-
   // ── Workspace filtering ──────────────────────────────────────────
   const {
     workspaces,
@@ -314,9 +259,6 @@ export function useAppCore(options: AppCoreOptions) {
     cancelPendingWorkspaceActivation,
   } = useWorkspaces()
 
-  function workspaceIdOfTab(tab: Tab): string | null {
-    return workspaceIdOfTabPure(tab, matchWorkspace)
-  }
   const activeWorkspaceAbbr = computed(() =>
     activeWorkspace.value ? resolveAbbr(activeWorkspace.value) : ''
   )
@@ -374,7 +316,7 @@ export function useAppCore(options: AppCoreOptions) {
     matchWorkspace,
     activateWorkspace,
     cancelPendingWorkspaceActivation,
-    workspaceIdOfTab,
+    workspaceIdOfTab: (tab: Tab) => workspaceIdOfTabPure(tab, matchWorkspace),
     activeWorkspacePath,
     notif,
     termRefs,
@@ -395,7 +337,7 @@ export function useAppCore(options: AppCoreOptions) {
     tabs,
     activePaneId,
     activeWorkspaceId,
-    workspaceIdOfTab,
+    workspaceIdOfTab: (tab: Tab) => workspaceIdOfTabPure(tab, matchWorkspace),
     visibleTabList,
     commitLocalActivePane,
     focusActive,
@@ -447,19 +389,6 @@ export function useAppCore(options: AppCoreOptions) {
     return tab.title
   })
 
-  function adjustActiveTerminalFontSize(delta: number) {
-    if (!activePaneId.value) return
-    const tab = tabs.value.find((t) => t.paneId === activePaneId.value)
-    if (!tab || tab.type !== 'terminal') return
-    const ref = termRefs[tab.activePaneId]
-    if (!ref) return
-    if (delta === 0) {
-      ref.resetFontSize()
-    } else {
-      ref.adjustFontSize(delta)
-    }
-  }
-
   // Capture plugin preview when active tab changes to a plugin tab (handles initial load)
   // and remember the last terminal cwd so plugins can derive a default working directory
   // even when a non-terminal tab (e.g. a plugin tab) is currently active.
@@ -508,6 +437,18 @@ export function useAppCore(options: AppCoreOptions) {
       await newTab()
     },
   })
+
+  const { reloadApp, onLoginSuccess, onOpenSettingsRequest, onTokenChanged, showShellApiError } =
+    useAppShellCallbacks({
+      ui,
+      settingsOpen,
+      detachedStore,
+      settingsStore,
+      loadAll,
+      syncWs,
+      toast,
+      t,
+    })
   sendSyncFn = syncWs.sendSync
   // Wire MC ops from overview components to the sync WS. Components call
   // `sendMcOp` (from useMissionControlState) which routes through this sender.
@@ -551,26 +492,7 @@ export function useAppCore(options: AppCoreOptions) {
     showSplitTerminalError: (error) => showShellApiError(error, 'terminal.splitFailed'),
   })
 
-  function registerTermRef(paneId: string, el: any) {
-    if (!el) return
-    if (typeof el.setOutputListener === 'function') {
-      termRefs[paneId] = el
-      el.setOutputListener((data: string) => {
-        outputListeners.forEach((cb) => cb(paneId, data))
-      })
-    } else if (typeof el.openFromTerminal === 'function') {
-      filesRefs[paneId] = el
-    } else if (typeof el.openFromWebUrl === 'function') {
-      webRefs[paneId] = el
-    }
-  }
-
   /** Stable key for tab v-for — uses the first leaf paneId which never changes */
-  function tabKey(tab: Tab): string {
-    if (tab.type !== 'terminal') return tab.paneId
-    const leaf = findFirstLeaf(tab.layout)
-    return leaf ? leaf.paneId : tab.paneId
-  }
 
   function onDividerDragEnd(tab: Tab) {
     if (tab.type === 'terminal') {
@@ -688,15 +610,6 @@ export function useAppCore(options: AppCoreOptions) {
     void splitPane.insertNonTerminalPane('web', { url })
   }
 
-  function reloadApp() {
-    window.location.reload()
-  }
-
-  interface PreviewOpenPayload {
-    path?: string
-    url?: string
-  }
-
   function openOrFocusPreview(kind: 'files' | 'web', payload: PreviewOpenPayload = {}) {
     const tabId = activePaneId.value
     if (!tabId) return
@@ -759,83 +672,25 @@ export function useAppCore(options: AppCoreOptions) {
       })
   }
 
-  function getSendFn(): SendDataFn | null {
-    if (!activePaneId.value) return null
-    const tab = tabs.value.find((t) => t.paneId === activePaneId.value)
-    if (!tab || tab.type !== 'terminal') return null
-    const activeLeaf = findLeaf(tab.layout, tab.activePaneId)
-    if (!activeLeaf || paneKind(activeLeaf) !== 'terminal') return null
-    const paneId = activeLeaf.paneId
-    if (!termRefs[paneId]) return null
-    const broadcastMode = tab.broadcastMode
-    const frozenLeaves = broadcastMode
-      ? getAllLeaves(tab.layout).filter((leaf) => paneKind(leaf) === 'terminal')
-      : []
-    const recipientIds = [
-      paneId,
-      ...frozenLeaves.filter((leaf) => leaf.paneId !== paneId).map((leaf) => leaf.paneId),
-    ]
-    return createFrozenSendFn(
-      recipientIds.map((recipientId) =>
-        recipientId === paneId
-          ? (data: string) => termRefs[recipientId]?.sendData(data)
-          : (data: string) => termRefs[recipientId]?.sendData(data, true)
-      ),
-      broadcastMode && recipientIds.length > 1 ? () => tab.broadcastActivity++ : undefined
-    )
-  }
-
-  function getActiveTerminalRef() {
-    const paneId = activeTerminalLeaf.value?.paneId
-    return paneId ? (termRefs[paneId] ?? null) : null
-  }
-
-  function canRestoreSystemInputFocus() {
-    return !(
-      isTouchDevice() &&
-      effectiveMobileInputMode.value === 'system' &&
-      hasOpenGuard(appSettings.keyboard_guard_mode) &&
-      !terminalImeFocused.value
-    )
-  }
-
-  function focusSystemInput(authorizeOpen = false) {
-    if (
-      effectiveMobileInputMode.value !== 'system' ||
-      systemActionKeyboardOpen.value ||
-      !hasActiveTerminalLeaf.value ||
-      (!authorizeOpen && !canRestoreSystemInputFocus())
-    )
-      return
-    terminalImeFocused.value = true
-    setKbTypingLock(false)
-    getActiveTerminalRef()?.focus()
-  }
-
-  function pasteActiveTerminal(text: string) {
-    if (!text) return
-    getActiveTerminalRef()?.pasteFromClipboard(
-      text,
-      false,
-      !systemActionKeyboardOpen.value && canRestoreSystemInputFocus()
-    )
-  }
-
-  async function onLoginSuccess() {
-    markCookieAuthenticated()
-    ui.setAuthenticated(true)
-    await getApiBase()
-    // The Rust process still owns any windows from before a reload, and tabs
-    // are about to arrive: rebuild the filter before they mount their panes.
-    await detachedStore.refreshFromRust()
-    // Drop an active-server id the hub no longer lists before anything reads
-    // settings, tabs or the sync socket through its relay prefix.
-    await reconcileActiveServer()
-    await settingsStore.load()
-    void loadAll()
-    void syncWs.connectSyncWS()
-    initMonitorHistory()
-  }
+  const {
+    getSendFn,
+    getActiveTerminalRef,
+    canRestoreSystemInputFocus,
+    focusSystemInput,
+    pasteActiveTerminal,
+    adjustActiveTerminalFontSize,
+    registerTermRef,
+  } = useTerminalSendFocus({
+    activePaneId,
+    tabs,
+    termRefs,
+    activeTerminalLeaf,
+    effectiveMobileInputMode,
+    systemActionKeyboardOpen,
+    hasActiveTerminalLeaf,
+    terminalImeFocused,
+    appSettings,
+  })
 
   function onTerminalInsertPath(e: Event) {
     const path = (e as CustomEvent<{ path: string }>).detail?.path
@@ -880,15 +735,6 @@ export function useAppCore(options: AppCoreOptions) {
     if (command) send(`${command}\r`)
   }
 
-  function onOpenSettingsRequest() {
-    settingsOpen.value = true
-  }
-
-  function onTokenChanged() {
-    syncWs.closeWs()
-    syncWs.connectSyncWS()
-  }
-
   // ── Plugin launcher (openPlugin is needed by palette/actions) ─────
   const floatWindows = usePluginFloatWindowsStore()
   const { openPlugin } = usePluginLauncher({
@@ -927,255 +773,51 @@ export function useAppCore(options: AppCoreOptions) {
     toast,
   })
 
-  // ─── Server switching (Phase B4) ───────────────────────────────────
-  //
-  // `switchServer()` itself lives in `activeServer.ts`, which must stay free of
-  // the `apiBase` import cycle, so the subsystems it has to tear down and bring
-  // back up register themselves here. Hooks run in registration order, so the
-  // order of the calls below *is* the teardown order from "切换时的 teardown
-  // 顺序" in the design doc (steps 2-6) followed by the bring-up order (8-9).
-  // Step 1 (the reachability probe) and step 7 (persisting the id) belong to
-  // `switchServer` itself, which brackets the two hook runs.
-
-  /** Mission Control's open bit at the moment of the switch. The mirror is
-   *  reset in step 6, so step 9 needs it captured beforehand. */
-  let mcOpenBeforeSwitch = false
-
-  /** Resolves a roster id for the pre-switch probe. It returns the id alone:
-   *  the hub looks the entry up itself, because the token never reaches the
-   *  client. Only `name`/`url` ride along, and only for error messages.
-   *
-   *  Reads the *hub's* roster (`useRemoteServers`), not the active server's
-   *  settings payload. The two differ the moment we are on a remote server,
-   *  and they differ again the moment the manager saves: a PUT updates the
-   *  hub's roster immediately but leaves this client's `settings` copy stale,
-   *  so resolving against it would refuse to switch to a server the user had
-   *  just added. `relayPrefix()` builds `/__srv/<id>` and the *hub* resolves
-   *  that id, which makes the hub's roster the only authority on whether it
-   *  exists. */
-  registerServerTargetResolver((id) => {
-    const srv = useRemoteServers().servers.value.find((s) => s.id === id)
-    return srv && !srv.local ? { id: srv.id, name: srv.name, url: srv.url } : null
+  useServerSwitchHooks({
+    persistNow,
+    session,
+    activePaneId,
+    nextTick,
+    syncWs,
+    floatWindows,
+    previewFloatContents,
+    closeAllFloatWindows,
+    loadedPlugins,
+    unloadPlugin,
+    monitorData,
+    cpuHistory,
+    memHistory,
+    netRxHistory,
+    netTxHistory,
+    gpuUtilHistory,
+    gpuMemHistory,
+    notif,
+    activeServerIdRef,
+    closeServerPicker,
+    settingsStore,
+    loadAll,
+    toast,
   })
 
-  // ── Steps 2-6: teardown, all of it still under the *old* server id ──
+  const {
+    saveTemplateVisible,
+    saveTemplateSourceTabId,
+    saveTemplateSourceLayout,
+    openSaveTemplateDialog,
+    onTemplateSaved,
+    templatePickerVisible,
+    onTemplateApplied,
+  } = useTemplateDialogs({ tabs, applyTemplate, t, toast, showShellApiError })
 
-  // Step 2 - flush the old server's tabs to disk. Must happen before the id
-  // moves, or the write lands in the new server's namespace
-  // (`scopedKey('dinotty_tabs')` reads the active id).
-  registerSwitchTeardown(() => {
-    persistNow()
+  const { onClosePane, onConfirmClose } = usePaneCloseActions({
+    tabs,
+    appSettings,
+    splitPane,
+    closeTab,
+    ui,
   })
 
-  // Step 3 - drop the session's panes. Their unmount runs
-  // `transport.disconnect()` for every TerminalPane; awaiting the tick means
-  // the old panes are gone before the new server's arrive.
-  registerSwitchTeardown(async () => {
-    session.setTabs([])
-    activePaneId.value = null
-    await nextTick()
-  })
-
-  // Step 4 - drop the sync socket. It must not auto-reconnect: the old socket
-  // belongs to the old server, and a reconnect racing step 9 would re-open it
-  // against the wrong server (or leak a second one).
-  registerSwitchTeardown(() => {
-    syncWs.closeWs()
-  })
-
-  // Step 5 - float windows and the per-server state that outlives the
-  // component tree.
-  registerSwitchTeardown(async () => {
-    closeAllFloatWindows(floatWindows, previewFloatContents)
-    // Let the host unmount each window so its own teardown runs before the new
-    // server mounts anything.
-    await nextTick()
-    // Unload every plugin module: they were activated against the old server,
-    // and a full unload is what removes their injected CSS and closes the
-    // workspace-watch sockets they opened. Without `stopUiProcesses` this is
-    // local-only — we leave the old server silently, never sending it a
-    // shutdown it did not ask for. `loadAll()` in step 8 re-populates the
-    // registry from the new server.
-    for (const id of [...loadedPlugins.keys()]) await unloadPlugin(id)
-    // Monitor samples, histories and notifications all describe the old
-    // server. Clearing the list re-persists the session history as empty.
-    monitorData.value = null
-    cpuHistory.value = []
-    memHistory.value = []
-    netRxHistory.value = []
-    netTxHistory.value = []
-    gpuUtilHistory.value = []
-    gpuMemHistory.value = []
-    notif.notifications.value = []
-  })
-
-  // Step 6 - reset the Mission Control mirror. It is a module-level singleton,
-  // so without this the new server would open showing the old server's
-  // selection.
-  registerSwitchTeardown(() => {
-    const mc = useMissionControlState()
-    mcOpenBeforeSwitch = mc.open
-    mc.open = false
-    mc.selectedWorkspaceId = null
-    mc.selectedTabId = null
-    mc.selectedTabTitle = null
-    // The mirror is now a leftover, not a reading: `synced` is what the
-    // older-server downgrade consults before turning a `set` into a `toggle`,
-    // and a `toggle` sent on a guess would close another device's overview.
-    // The new server's `mc_snapshot` sets it again.
-    mc.synced = false
-  })
-
-  // ── Steps 8-9: bring-up against the new server ──
-
-  registerSwitchReconnect(async () => {
-    // The UI mirror is updated here rather than in `switchServer` so a failing
-    // bring-up cannot leave it claiming a server we never reached.
-    activeServerIdRef.value = activeServerId()
-    closeServerPicker()
-    // Everything below is addressed to the hub, and the hub is where this
-    // session is actually authenticated (loopback bypass in the desktop app,
-    // the hub cookie in the browser). Without this the new id has no session
-    // flag, `hasAuthToken()` is false, and `loadSettings()` below early-returns
-    // — leaving the old server's settings in place for the next PUT to write
-    // to the new server.
-    markCookieAuthenticated()
-    // Which calls the new server understands. Asked here rather than on first
-    // use so a click never waits on it, and re-asked on every switch because
-    // the map is keyed by server id - the answer that matters is this one's.
-    void ensureCapabilities()
-    // Step 8 - `settings` is a global singleton ref, so it still holds the old
-    // server's values.
-    await settingsStore.load()
-    // The switched-to server is in the roster by definition: `switchServer`
-    // refuses an id the resolver cannot find, and the probe passed with the
-    // token we hold. Recording it keeps the switchers' lock icon honest now
-    // that it is no longer inferred from a relayed settings payload.
-    markServerVerified(activeServerId())
-    void loadAll()
-  })
-
-  registerSwitchReconnect(async () => {
-    // Step 9 - reconnect, then restore Mission Control on the new server.
-    syncWs.connectSyncWS()
-    if (!mcOpenBeforeSwitch) return
-    mcOpenBeforeSwitch = false
-    // `sendSync` silently drops the op while the socket is CONNECTING, so the
-    // Set has to wait for the channel. The `syncConnected` *flag* is not enough
-    // to test: step 4 closed the old socket, and its `onclose` may not have
-    // flipped the flag back yet, so it can still read `true` here while the
-    // only socket is the new, unopened one. `isConnected()` asks the socket.
-    if (!(await waitForSyncOpen())) {
-      console.warn('[activeServer] sync socket did not come up; Mission Control stays closed')
-      return
-    }
-    sendMcOp({ kind: 'set', open: true })
-  })
-
-  /** Resolve `true` once the sync socket is OPEN, or `false` after ~5s. */
-  async function waitForSyncOpen(attempts = 25, intervalMs = 200): Promise<boolean> {
-    for (let i = 0; i < attempts; i++) {
-      if (syncWs.isConnected()) return true
-      await new Promise((resolve) => setTimeout(resolve, intervalMs))
-    }
-    return syncWs.isConnected()
-  }
-
-  // ─── Save as Template dialog ───────────────────────────────────────
-  const saveTemplateVisible = ref(false)
-  const saveTemplateSourceTabId = ref('')
-  const saveTemplateSourceLayout = computed<PaneLayout | null>(() => {
-    const tab = tabs.value.find((t) => t.paneId === saveTemplateSourceTabId.value)
-    if (!tab || tab.type !== 'terminal') return null
-    return tab.layout
-  })
-
-  function openSaveTemplateDialog(tabId: string) {
-    const tab = tabs.value.find((t) => t.paneId === tabId)
-    if (!tab || tab.type !== 'terminal') return
-    saveTemplateSourceTabId.value = tabId
-    saveTemplateVisible.value = true
-  }
-
-  function onTemplateSaved(_templateId: string) {
-    toast?.success(t('template.savedToast'))
-  }
-
-  // ─── Apply Template dialog ───────────────────────────────────────────
-  const templatePickerVisible = ref(false)
-
-  async function onTemplateApplied(
-    templateId: string,
-    scope: 'workspace' | 'global',
-    workspaceId?: string
-  ) {
-    try {
-      const result = await applyTemplate(templateId, workspaceId)
-      if (!result) return
-      if (result.warnings.length > 0) {
-        toast?.warning(
-          t('template.applyWarningsToast').replace('{n}', String(result.warnings.length))
-        )
-      } else {
-        toast?.success(t('template.applyToast'))
-      }
-    } catch (e: unknown) {
-      showShellApiError(e, 'template.applyFailed')
-    }
-    void scope
-  }
-
-  async function onClosePane(tabId: string, paneId: string) {
-    const tab = tabs.value.find((t) => t.paneId === tabId)
-    if (!tab) return
-
-    if (tab.type !== 'terminal') {
-      const closed = await splitPane.closePane(paneId)
-      if (!closed) await closeTab(tabId)
-      return
-    }
-
-    // Files, web previews, and plugins are view-only panes: closing one does
-    // not terminate a PTY. Do not show the terminal-session confirmation for
-    // these panes, even when the tab-close confirmation preference is enabled.
-    const leaf = findLeaf(tab.layout, paneId)
-    if (leaf && paneKind(leaf) !== 'terminal') {
-      const closed = await splitPane.closePane(paneId)
-      if (!closed) await closeTab(tabId)
-      return
-    }
-
-    if (appSettings.confirm_before_close_tab === false) {
-      const closed = await splitPane.closePane(paneId)
-      if (!closed) await closeTab(tabId)
-      return
-    }
-
-    ui.requestClosePane(tabId, paneId)
-  }
-
-  async function onConfirmClose(tabId: string, paneId: string | null) {
-    if (paneId) {
-      const closed = await splitPane.closePane(paneId)
-      if (!closed && tabId) {
-        await closeTab(tabId)
-      }
-    } else if (tabId) {
-      await closeTab(tabId)
-    }
-    ui.cancelClose()
-  }
-
-  // The plugin-facing active pane: the focused leaf inside the active terminal
-  // tab, or the top-level active pane id when that tab is not a terminal.
-  const pluginActivePaneId = computed(() => {
-    const tab = tabs.value.find((t) => t.paneId === activePaneId.value)
-    return tab?.type === 'terminal' ? tab.activePaneId : activePaneId.value
-  })
-  const pluginActivePaneListeners = new Set<(paneId: string | null) => void>()
-  watch(pluginActivePaneId, (paneId) => {
-    for (const listener of pluginActivePaneListeners) listener(paneId)
-  })
+  const { pluginActivePaneId, pluginActivePaneListeners } = usePluginActivePane(tabs, activePaneId)
 
   return {
     // stores / shared refs
@@ -1233,7 +875,7 @@ export function useAppCore(options: AppCoreOptions) {
     matchWorkspace,
     activateWorkspace,
     cancelPendingWorkspaceActivation,
-    workspaceIdOfTab,
+    workspaceIdOfTab: (tab: Tab) => workspaceIdOfTabPure(tab, matchWorkspace),
     activeWorkspaceAbbr,
     activeWorkspaceColor,
     // tab metadata

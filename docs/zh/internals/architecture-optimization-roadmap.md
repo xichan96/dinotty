@@ -807,6 +807,14 @@ scoped 样式（557 行）移到 `PluginsTab.css`，组件用 `<style scoped src
 
 `TerminalPane.vue` 1243 → 999（<1000）；全量 2987 tests 与生产构建通过。
 
+### 2026-12-09 · E1 第二季⑯：TabBar
+
+- scoped 样式（349 行）→ `TabBar.css`。
+- tab 重命名编辑状态/生命周期 → `useTabRename.ts`；侧向菜单开关/flip 状态 → `useTabBarMenuState.ts`；右键菜单项构造 → `utils/tabContextItems.ts`。
+- `tabPlacementCss` 测试拆分 CSS 与模板来源。
+
+`TabBar.vue` 1218 → 784（≤800）；全量 2987 tests 与生产构建通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

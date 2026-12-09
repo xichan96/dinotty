@@ -273,8 +273,11 @@ import { useFileWorkspaceWatch } from '../../composables/useFileWorkspaceWatch'
 import { useFileWorkspaceContextActions } from '../../composables/useFileWorkspaceContextActions'
 import { useFileWorkspaceNavigation } from '../../composables/useFileWorkspaceNavigation'
 import { useFileWorkspaceUpload } from '../../composables/useFileWorkspaceUpload'
+import { useFileWorkspaceShell } from '../../composables/useFileWorkspaceShell'
+import { useFileWorkspaceDisplay } from '../../composables/useFileWorkspaceDisplay'
 import { useEditorSplit } from '../../composables/useEditorSplit'
-import { setActiveLeaf, getEditorPaneState } from '../../composables/useEditorRegistry'
+import { setActiveLeaf } from '../../composables/useEditorRegistry'
+import { useFileWorkspaceActiveEditor } from '../../composables/useFileWorkspaceActiveEditor'
 import { provideTabBufferStore } from '../../composables/useTabBufferStore'
 import { saveFileWorkspaceState } from '../../composables/useFileWorkspaceState'
 import { setEditorSplitForCursorGroup } from '../../composables/useCursorGroup'
@@ -385,36 +388,8 @@ const editorSplit = useEditorSplit({
 })
 const { selectedPath: globalSelectedPath } = useSelectedPath()
 
-// Live state of the active pane, exposed by EditorPane via the registry.
-const activeHandle = computed(() => {
-  const leafId = editorSplit.activeLeaf.value?.id
-  return leafId ? getEditorPaneState(leafId) : null
-})
-const activeDirty = computed(() => activeHandle.value?.isDirty() ?? false)
-const activeEditorText = computed({
-  get: () => activeHandle.value?.editorText.value ?? '',
-  set: (v: string) => {
-    const state = activeHandle.value
-    if (state) state.editorText.value = v
-  },
-})
-const activeEditorBaseline = computed({
-  get: () => activeHandle.value?.editorBaseline.value ?? '',
-  set: (v: string) => {
-    const state = activeHandle.value
-    if (state) state.editorBaseline.value = v
-  },
-})
-// Mirror of the active pane's meta for ops/context-menu plumbing that still
-// consumes a single ref. Never written back to the pane.
-const meta = ref<any | null>(null)
-watch(
-  [activeHandle, () => activeHandle.value?.meta.value],
-  () => {
-    meta.value = activeHandle.value?.meta.value ?? null
-  },
-  { immediate: true }
-)
+const { activeHandle, activeDirty, activeEditorText, activeEditorBaseline, meta } =
+  useFileWorkspaceActiveEditor(editorSplit)
 
 // Keep selectedRel in sync with active editor pane. When focus moves to a
 // different pane (or the displayed file is deleted), the tree highlight
@@ -439,12 +414,6 @@ watch(
 
 // Forward declarations keep the extraction order readable: these closures are
 // only invoked after setup has finished constructing every composable.
-function parentRelPath(rel: string): string {
-  return ops.parentRelPath(rel)
-}
-function ensureChildren(rel: string): Promise<void> {
-  return tree.ensureChildren(rel)
-}
 async function fetchList(rel: string): Promise<DirEntry[]> {
   return tree.fetchList(rel)
 }
@@ -487,8 +456,8 @@ const {
   selectedIsDir,
   childCache,
   expanded,
-  parentRelPath,
-  ensureChildren,
+  parentRelPath: (rel) => ops.parentRelPath(rel),
+  ensureChildren: (rel) => tree.ensureChildren(rel),
   onSelectFile: tabs.selectFile,
   onSelectDir: tabs.selectDir,
   onPathRenamed: tabs.rewriteOpenTabs,
@@ -504,7 +473,7 @@ const ops = useFileOperations({
   expanded,
   inlineCreate,
   cwdLabel,
-  ensureChildren,
+  ensureChildren: (rel) => tree.ensureChildren(rel),
   emit: (event, path) => emit(event, path),
   t,
 })
@@ -531,8 +500,8 @@ const ctxMenu = useTreeContextMenu({
   narrow: layout.narrow,
   isSsh,
   absolutePath: ops.absolutePath,
-  parentRelPath: ops.parentRelPath,
-  ensureChildren,
+  parentRelPath: (rel) => ops.parentRelPath(rel),
+  ensureChildren: (rel) => tree.ensureChildren(rel),
   deleteSelected: ops.deleteSelected,
   onSelectFile: tabs.selectFile,
   onSelectDir: tabs.selectDir,
@@ -677,7 +646,7 @@ const {
   editorLayout: editorSplit.editorLayout,
   activeEditorLeafId: editorSplit.activeEditorLeafId,
   activeLeaf: editorSplit.activeLeaf,
-  ensureChildren,
+  ensureChildren: (rel) => tree.ensureChildren(rel),
   onSelectFile: tabs.selectFile,
   onSelectDir: tabs.selectDir,
   connectTreeWatchSocket,
@@ -690,97 +659,30 @@ const {
  * rename reselects and delete reselects call `selectFile` directly, so they
  * never arrive here and never prompt.
  */
-async function openFromTerminal(
-  path: string,
-  reveal?: { line?: number; column?: number },
-  resolvePaneId?: string
-): Promise<void> {
-  const rel = await openFromTerminalFromBoot(path, resolvePaneId)
-  await tree.scrollSelectedIntoView()
-  if (rel && reveal?.line) revealFileAt(rel, reveal.line, reveal.column)
-}
-
-/**
- * Retry the operation behind the visible error. A failed directory listing is
- * retried for that directory; anything else (resolve/boot) reloads the tree.
- */
-async function retryPreviewErr() {
-  const err = previewErr.value
-  if (!err) return
-  previewErr.value = null
-  const rel = err.rel ?? ''
-  if (!rel) {
-    await reloadAll()
-    return
-  }
-  const next = { ...childCache.value }
-  delete next[rel]
-  childCache.value = next
-  try {
-    await tree.ensureChildren(rel)
-  } catch (e) {
-    previewErr.value = withWorkspaceErrorRel(e, rel)
-  }
-}
-
 // --- Computed ---
-const previewErrText = computed(() => {
-  switch (workspaceErrorKind(previewErr.value)) {
-    case 'forbidden':
-      return t('filePreview.errPermission')
-    case 'notFound':
-      return t('filePreview.errNotFound')
-    case 'network':
-      return t('filePreview.errNetwork')
-    default:
-      return t('filePreview.errUnknown')
-  }
-})
-
-const cwdShort = computed(() => {
-  const s = cwdLabel.value
-  if (s.length <= 36) return s
-  return '…' + s.slice(-34)
-})
-
-const inlineCreateForTree = computed(() => inlineCreate.value ?? undefined)
-
-const inlineInputPlaceholder = computed(() => {
-  if (!inlineCreate.value) return ''
-  return inlineCreate.value.kind === 'dir' ? t('filePreview.nameFolder') : t('filePreview.nameFile')
-})
-
-/** On narrow panes the tree is a drawer that exists independently of the
- *  desktop collapse flag; otherwise it follows that flag as before. */
-const treeVisible = computed(() => !treeCollapsed.value || layout.narrow.value)
-
-const collapseIcon = computed(() => {
-  const collapsed = layout.narrow.value ? !layout.drawerOpen.value : treeCollapsed.value
-  return collapsed ? PanelLeftOpen : PanelLeftClose
-})
-
-const collapseToggleTitle = computed(() => {
-  const collapsed = layout.narrow.value ? !layout.drawerOpen.value : treeCollapsed.value
-  return collapsed ? t('previewPanel.expandTree') : t('previewPanel.collapseTree')
-})
-function toggleTreeVisibility() {
-  if (layout.narrow.value) layout.toggleDrawer()
-  else treeCollapsed.value = !treeCollapsed.value
-}
-
-const ctxIsBookmarked = computed(() => {
-  const rel = ctxMenu.contextMenu.value?.rel || selectedRel.value
-  if (!rel) return false
-  return workspaceBookmarks.isBookmarked(ops.absolutePath(rel))
-})
-
-const deleteConfirmMessage = computed(() => {
-  const info = ctxMenu.deleteConfirm.value
-  if (!info) return ''
-  const base = info.isDir
-    ? t('filePreview.confirmDeleteFolder')
-    : t('filePreview.confirmDeleteFile')
-  return info.discardNeeded ? `${t('filePreview.discardChanges')}\n\n${base}` : base
+const {
+  previewErrText,
+  cwdShort,
+  inlineCreateForTree,
+  inlineInputPlaceholder,
+  treeVisible,
+  collapseIcon,
+  collapseToggleTitle,
+  toggleTreeVisibility,
+  ctxIsBookmarked,
+  deleteConfirmMessage,
+} = useFileWorkspaceDisplay({
+  t,
+  previewErr,
+  cwdLabel,
+  inlineCreate,
+  treeCollapsed,
+  layout,
+  contextMenu: ctxMenu.contextMenu,
+  deleteConfirm: ctxMenu.deleteConfirm,
+  selectedRel,
+  isBookmarked: (path) => workspaceBookmarks.isBookmarked(path),
+  absolutePath: (rel) => ops.absolutePath(rel),
 })
 
 const { ctxToggleBookmark, ctxOpenToSide } = useFileWorkspaceContextActions({
@@ -791,22 +693,6 @@ const { ctxToggleBookmark, ctxOpenToSide } = useFileWorkspaceContextActions({
   absolutePath: (rel) => ops.absolutePath(rel),
   openInNewPane: (rel, isDir) => tabs.openInNewPane(rel, isDir),
 })
-function isInternalTreeMove(ev: DragEvent): boolean {
-  const types = ev.dataTransfer?.types
-  if (!types) return false
-  return types.includes
-    ? types.includes('application/x-tree-move')
-    : (types as any).contains('application/x-tree-move')
-}
-function onWorkspaceDragEnter(ev: DragEvent) {
-  if (isInternalTreeMove(ev)) return
-  ops.onWorkspaceDragEnter()
-}
-function onWorkspaceDrop(ev: DragEvent) {
-  if (isInternalTreeMove(ev)) return
-  ops.onWorkspaceDrop(ev)
-}
-
 // --- Navigation ---
 const { doGoBack, doGoForward } = useFileWorkspaceNavigation({
   canGoBack: () => nav.canGoBack.value,
@@ -820,153 +706,67 @@ const { doGoBack, doGoForward } = useFileWorkspaceNavigation({
 })
 
 // --- Tree interactions ---
-function bumpTreePointerTs() {
-  lastTreePointerTs.value = Date.now()
-}
-
-function tryOpenFilePinned(rel: string) {
-  void tabs.selectFile(rel, { pin: true })
-}
 
 const { onUploadToDir } = useFileWorkspaceUpload({
   traverseEntry: (entry, base) => ops.traverseEntry(entry as never, base),
   uploadFiles: (files, dir) => ops.uploadFiles(files, dir),
 })
 
-function onSwipeAction(payload: { rel: string; action: string }) {
-  const { rel, action } = payload
-  const absPath = ops.absolutePath(rel)
-  if (action === 'copy-path') {
-    void copyToClipboard(absPath)
-  } else if (action === 'insert-to-terminal') {
-    window.dispatchEvent(
-      new CustomEvent('terminal-insert-path', {
-        detail: { path: absPath },
-      })
-    )
-  }
-}
-
-function close() {
-  emit('close')
-}
-
-function onRecentSelect(path: string) {
-  recentDropdownOpen.value = false
-  void openFromTerminal(path)
-}
-
-// --- Keyboard ---
-function onEditorSaveKeydown(e: KeyboardEvent) {
-  if (ctxMenu.contextMenu.value && e.key === 'Escape') {
-    e.preventDefault()
-    ctxMenu.closeContextMenu()
-    return
-  }
-}
-
-function onCloseContextScroll() {
-  if (ctxMenu.contextMenu.value) ctxMenu.contextMenu.value = null
-}
-
-// --- Watchers ---
-/** Persist the pane state together with the left-list mode (the boot capture
- *  belongs to the shared seam and does not know about the changes view). */
-function saveStateFor(paneId: string) {
-  const state = captureState()
-  state.leftView = leftViewMode.value
-  saveFileWorkspaceState(paneId, state)
-}
-
-watch(
-  () => props.paneId,
-  (_newId, oldId) => {
-    if (oldId) saveStateFor(oldId)
-  },
-  { flush: 'sync' }
-)
-
-watch(
-  () => [props.visible, props.paneId, props.inLeaf],
-  async () => {
-    if (!props.visible || !props.paneId) return
-    await boot()
-    // Boot restores editor/tree state but deliberately ignores leftView.
-    restoreLeftView()
-    // A freshly inserted files pane only carries its path; consume the
-    // line/column stashed by the terminal link click after boot opened it.
-    const pending = takePendingFileReveal(props.paneId)
-    if (pending) await openFromTerminal(pending.path, pending)
-  },
-  { immediate: true }
-)
-
-// --- Lifecycle ---
 const { startDrag } = usePaneResize('.file-workspace', layout.direction)
 
-function onWindowResize() {
-  layout.onResize()
-  layout.clampTreePaneWidth(fileWorkspaceBodyRef.value)
-}
-
-function registerNavigator() {
-  if (!apiPaneId.value) return
-  registerWorkspaceNavigator({
-    paneId: apiPaneId.value,
-    openFile: async (rel, line, column) => {
-      await onSearchOpenFile(rel, line)
-      revealFileAt(rel, line, column)
-    },
-  })
-}
-
-watch(apiPaneId, (paneId, previous) => {
-  if (previous) unregisterWorkspaceNavigator(previous)
-  if (paneId) registerNavigator()
+const {
+  openFromTerminal,
+  retryPreviewErr,
+  onSwipeAction,
+  close,
+  onRecentSelect,
+  onWorkspaceDragEnter,
+  onWorkspaceDrop,
+  bumpTreePointerTs,
+  tryOpenFilePinned,
+  getCurrentPath,
+  focus,
+} = useFileWorkspaceShell({
+  paneId: toRef(props, 'paneId'),
+  visible: toRef(props, 'visible'),
+  inLeaf: toRef(props, 'inLeaf'),
+  isWindow: toRef(props, 'isWindow'),
+  apiPaneId,
+  cwdLabel,
+  selectedRel,
+  rootEl,
+  bodyRef: fileWorkspaceBodyRef,
+  layout,
+  ops,
+  editorSplit,
+  setEditorSplitForCursorGroup,
+  setActiveLeaf,
+  leftViewMode,
+  captureState,
+  saveFileWorkspaceState,
+  boot,
+  restoreLeftView,
+  takePendingFileReveal,
+  openFromTerminalFromBoot,
+  scrollSelectedIntoView: () => tree.scrollSelectedIntoView(),
+  previewErr,
+  reloadAll,
+  childCache,
+  ensureChildren: (rel) => tree.ensureChildren(rel),
+  revealFileAt,
+  onSearchOpenFile,
+  selectFilePinned: (rel) => void tabs.selectFile(rel, { pin: true }),
+  recentDropdownOpen,
+  emitClose: () => emit('close'),
+  hasContextMenu: () => ctxMenu.contextMenu.value != null,
+  closeContextMenu: ctxMenu.closeContextMenu,
+  getApiBase,
+  disconnectTreeWatch: disconnectTreeWatchSocket,
+  onWorkspaceSearchKeydown,
+  lastTreePointerTs,
+  markWorkspaceDragEnter: () => ops.onWorkspaceDragEnter(),
+  markWorkspaceDrop: (event) => ops.onWorkspaceDrop(event),
 })
-
-onMounted(() => {
-  registerNavigator()
-  window.addEventListener('resize', onWindowResize)
-  window.addEventListener('keydown', onWorkspaceSearchKeydown)
-  void nextTick(() => layout.clampTreePaneWidth(fileWorkspaceBodyRef.value))
-  if (!props.isWindow) {
-    window.addEventListener('keydown', onEditorSaveKeydown, true)
-    window.addEventListener('scroll', onCloseContextScroll, true)
-    ops.setActiveWorkspace()
-    setEditorSplitForCursorGroup(editorSplit)
-  }
-  void getApiBase()
-})
-
-onBeforeUnmount(() => {
-  if (apiPaneId.value) unregisterWorkspaceNavigator(apiPaneId.value)
-  if (props.paneId) saveStateFor(props.paneId)
-  window.removeEventListener('resize', onWindowResize)
-  window.removeEventListener('keydown', onWorkspaceSearchKeydown)
-  if (!props.isWindow) {
-    window.removeEventListener('keydown', onEditorSaveKeydown, true)
-    window.removeEventListener('scroll', onCloseContextScroll, true)
-    ops.teardownWorkspaceDragDrop()
-    ops.clearActiveWorkspace()
-    setEditorSplitForCursorGroup(null)
-    setActiveLeaf(null)
-  }
-  disconnectTreeWatchSocket()
-})
-
-/** Absolute path of the current selection, or the browser root when nothing is
- *  selected. Used by the native window shell to carry its location when it is
- *  docked back into the main window. Empty before boot. */
-function getCurrentPath(): string {
-  if (!cwdLabel.value) return ''
-  return ops.absolutePath(selectedRel.value ?? '')
-}
-
-/** Move DOM focus into the file pane when the pane is activated. */
-function focus() {
-  rootEl.value?.focus()
-}
 
 defineExpose({
   focus,

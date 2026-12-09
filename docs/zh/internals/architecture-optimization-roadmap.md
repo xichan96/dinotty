@@ -799,6 +799,14 @@ xterm onData 处理（IME 救援、WKWebView 重放去重、shift-symbol 配对�
 
 scoped 样式（557 行）移到 `PluginsTab.css`，组件用 `<style scoped src>` 引入；模板/脚本与测试不变。`PluginsTab.vue` 1313 → 755（≤800）。
 
+### 2026-12-09 · E1 第二季⑭：TerminalPane
+
+- 右键菜单状态/动作（选区感知、链接/文件 hover、粘贴回退、reveal、链接激活）→ `useTerminalContextMenu.ts`。
+- 公共控制面（focus/blur/fit/input/modifiers/paste/search/字号）→ `useTerminalPaneControls.ts`。
+- scoped 样式（111 行）→ `TerminalPane.css`。
+
+`TerminalPane.vue` 1243 → 999（<1000）；全量 2987 tests 与生产构建通过。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

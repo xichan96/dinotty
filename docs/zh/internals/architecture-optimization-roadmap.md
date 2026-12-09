@@ -833,6 +833,10 @@ scoped 样式（964 行）移出组件：`SettingsPanel.css`（451 行）+ `Sett
 - tree watch 接线 → `useFileWorkspaceWatch.ts`；前进/后退导航 → `useFileWorkspaceNavigation.ts`；目录上传 → `useFileWorkspaceUpload.ts`；右键书签/侧开 → `useFileWorkspaceContextActions.ts`。
 - `FileWorkspacePreview.vue` 1056 → 998（<1000）；全量 2987 tests 与生产构建通过。
 
+### 2026-12-09 · E1 第二季⑱：App.vue 样式拆分
+
+全局样式块（162 行）移到 `App.css`，组件 `<style src>` 引入。`App.vue` 1153 → 990（<1000；脚本/模板仍为壳层编排，≤800 留待后续 pass）。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

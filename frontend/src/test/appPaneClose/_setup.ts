@@ -453,6 +453,7 @@ export async function mountWithTabs(options: { realKeyboard?: boolean } = {}) {
     global: {
       plugins: [createPinia()],
       stubs: {
+        AppTabBar: false,
         SplitContainer: SplitContainerStub,
         TabBar: TabBarStub,
         ConfirmCloseDialog: ConfirmCloseDialogStub,

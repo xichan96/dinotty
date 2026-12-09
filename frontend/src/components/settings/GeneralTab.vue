@@ -848,6 +848,8 @@ import { useLocalePackSettings } from '../../composables/useLocalePackSettings'
 import { showDebugPanel } from '../../composables/useDebugRecorder'
 import { uiConfirm } from '../../composables/useConfirm'
 import { onAppForegroundGain } from '../../composables/useAppForeground'
+import { useGeneralSecuritySettings } from '../../composables/useGeneralSecuritySettings'
+import { useGeneralShellAppearance } from '../../composables/useGeneralShellAppearance'
 
 const emit = defineEmits<{ 'token-changed': [] }>()
 const props = withDefaults(defineProps<{ visible?: boolean }>(), { visible: true })
@@ -892,54 +894,17 @@ const {
 const stopAutostartFocusRefresh = onAppForegroundGain(() => void autostart.refresh())
 onBeforeUnmount(stopAutostartFocusRefresh)
 
-const wsBadgeEffective = computed(() =>
-  resolveWorkspaceBadgeMode(settings.workspace_badge_mode, isMobile.value)
-)
-const wsBadgeModeOptions = computed(() => [
-  { value: 'off', label: t('settings.workspaceBadge.mode.off') },
-  { value: 'tab', label: t('settings.workspaceBadge.mode.tab') },
-  { value: 'icon', label: t('settings.workspaceBadge.mode.icon') },
-  { value: 'both', label: t('settings.workspaceBadge.mode.both') },
-])
-
-function onWsBadgeModeChange(value: string) {
-  settings.workspace_badge_mode = value as WorkspaceBadgeMode
-  saveSettings()
-}
-
-type PreviewPaneKind = 'files' | 'web'
-/** 'window' is a desktop-only mode; the server may hold it from another
- *  client, so web/touch displays the float it would fall back to. */
-const desktopShell = isTauri()
-function previewOpenModeValue(kind: PreviewPaneKind): string {
-  const mode = settings.preview_open_modes?.[kind] ?? 'split'
-  return mode === 'window' && !desktopShell ? 'floating' : mode
-}
-function onPreviewOpenModeChange(kind: PreviewPaneKind, mode: string) {
-  settings.preview_open_modes = {
-    ...settings.preview_open_modes,
-    [kind]: mode as PreviewOpenMode,
-  }
-  saveSettings()
-}
-
-const shellPathInput = ref(settings.shell_path ?? '')
-
-function onShellSelection(selection: { kind: string; distro: string | null }) {
-  settings.shell = selection.kind
-  settings.wsl_distro = selection.kind === 'wsl' ? selection.distro : null
-  if (selection.kind !== 'custom') {
-    settings.shell_path = null
-    shellPathInput.value = ''
-  }
-  saveSettings()
-}
-
-function commitShellPath() {
-  const trimmed = shellPathInput.value.trim()
-  settings.shell_path = trimmed.length > 0 ? trimmed : null
-  saveSettings()
-}
+const {
+  desktopShell,
+  wsBadgeEffective,
+  wsBadgeModeOptions,
+  onWsBadgeModeChange,
+  previewOpenModeValue,
+  onPreviewOpenModeChange,
+  shellPathInput,
+  onShellSelection,
+  commitShellPath,
+} = useGeneralShellAppearance({ settings, saveSettings, isMobile, t })
 
 const upload = useUploadManagement({ settings, saveSettings, toast, t })
 const {
@@ -997,465 +962,30 @@ watch(
   { immediate: true }
 )
 
-const newIp = ref('')
-
-function onAllowedOriginsInput(e: Event) {
-  const val = (e.target as HTMLTextAreaElement).value
-  settings.auth.allowed_origins = val
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean)
-  saveSettings()
-}
-
-function onTrustedProxiesInput(e: Event) {
-  const val = (e.target as HTMLTextAreaElement).value
-  settings.auth.trusted_proxies = val
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean)
-  saveSettings()
-}
-
-function addIp() {
-  const val = newIp.value.trim()
-  if (!val) return
-  if (!settings.ip_whitelist.includes(val)) {
-    settings.ip_whitelist.push(val)
-  }
-  newIp.value = ''
-}
-
-function removeIp(idx: number) {
-  settings.ip_whitelist.splice(idx, 1)
-}
-
-const hasCodeSubscriber = ref(true)
-const showConfirmDialog = ref(false)
-const confirmAcknowledged = ref(false)
-const pendingLoginMethod = ref<'token' | 'verification_code'>('token')
-const loginMethodValue = ref<'token' | 'verification_code'>('token')
-
-const loginMethodOptions = computed(() => [
-  { value: 'token', label: t('security.loginMethodToken') },
-  { value: 'verification_code', label: t('security.loginMethodVerificationCode') },
-])
-
-async function refreshHasSubscriber() {
-  try {
-    const res = await authFetch(
-      apiUrl('/api/plugins/events/has-subscriber?event=auth.verification_code')
-    )
-    if (!res.ok) return
-    const data = await res.json()
-    hasCodeSubscriber.value = !!data.has_subscriber
-  } catch {
-    hasCodeSubscriber.value = true
-  }
-}
-
-function onLoginMethodChange(next: string) {
-  const current = settings.auth.login_method
-  if (next === current) return
-  if (next === 'token') {
-    settings.auth.login_method = 'token'
-    loginMethodValue.value = 'token'
-    saveSettings()
-    return
-  }
-  if (next === 'verification_code') {
-    if (!hasCodeSubscriber.value) {
-      toast.error(t('security.loginMethodNoSubscriberHint'))
-      loginMethodValue.value = current
-      return
-    }
-    pendingLoginMethod.value = 'verification_code'
-    confirmAcknowledged.value = false
-    showConfirmDialog.value = true
-    loginMethodValue.value = current
-    return
-  }
-  loginMethodValue.value = current
-}
-
-function cancelLoginMethodChange() {
-  showConfirmDialog.value = false
-  pendingLoginMethod.value = 'token'
-  confirmAcknowledged.value = false
-  loginMethodValue.value = settings.auth.login_method
-}
-
-function confirmLoginMethodChange() {
-  if (!confirmAcknowledged.value) return
-  settings.auth.login_method = pendingLoginMethod.value
-  loginMethodValue.value = pendingLoginMethod.value
-  saveSettings()
-  showConfirmDialog.value = false
-}
+const {
+  newIp,
+  onAllowedOriginsInput,
+  onTrustedProxiesInput,
+  addIp,
+  removeIp,
+  hasCodeSubscriber,
+  showConfirmDialog,
+  confirmAcknowledged,
+  pendingLoginMethod,
+  loginMethodValue,
+  loginMethodOptions,
+  refreshHasSubscriber,
+  onLoginMethodChange,
+  cancelLoginMethodChange,
+  confirmLoginMethodChange,
+  syncLoginMethod,
+} = useGeneralSecuritySettings({ settings, saveSettings, t, toast })
 
 onMounted(async () => {
   await autostart.refresh()
-  loginMethodValue.value = settings.auth.login_method
+  syncLoginMethod()
   await refreshHasSubscriber()
 })
 </script>
 
-<style scoped>
-.lang-packs-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.lang-packs-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.lang-pack-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.lang-pack-row {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.lang-pack-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.lang-pack-name {
-  font-weight: 600;
-}
-
-.lang-pack-tag {
-  font-size: 12px;
-  opacity: 0.6;
-}
-
-.lang-pack-coverage {
-  margin-left: auto;
-  font-size: 12px;
-  opacity: 0.8;
-}
-
-.lang-pack-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Driven by the Import button, never shown. */
-.lang-pack-file {
-  display: none;
-}
-
-.lang-pack-remove {
-  padding: 2px 8px;
-  font-size: 12px;
-}
-
-/* A registry row that is already installed states it instead of offering a
-   button: re-installing is possible via Import, and the common case is
-   "already have it". */
-.lang-pack-installed {
-  margin-left: auto;
-  font-size: 12px;
-  opacity: 0.6;
-}
-
-/* Out-of-date and dropped-entry notes are advisories, not failures: the pack
-   still works, its untranslated keys just fall back to English. */
-.lang-pack-warn,
-.lang-pack-error {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--warn, #d08b28);
-}
-
-.mt-8 {
-  margin-top: 8px;
-}
-.mt-12 {
-  margin-top: 12px;
-}
-
-.token-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.token-input {
-  flex: 1;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--bg-input);
-  color: var(--fg-bright);
-  font-size: 13px;
-  font-family: monospace;
-  outline: none;
-  min-width: 0;
-}
-
-.token-input:focus {
-  border-color: var(--accent);
-}
-
-.icon-btn {
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--bg-input);
-  color: var(--fg);
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.icon-btn:hover {
-  background: var(--bg-hover);
-}
-
-.icon-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.icon-btn.danger {
-  color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
-}
-
-.icon-btn.danger:hover {
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
-}
-
-.ip-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-bottom: 4px;
-}
-
-.ip-text {
-  flex: 1;
-  font-size: 13px;
-  color: var(--fg);
-  font-family: monospace;
-  padding: 4px 2px;
-}
-
-.upload-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin: 10px 0 6px;
-}
-
-.autostart-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-
-.upload-dir-control {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-}
-
-.upload-dir-input {
-  flex: 1;
-  min-width: 0;
-}
-
-.upload-number-input {
-  max-width: 120px;
-}
-
-.token-error,
-.settings-error {
-  color: var(--danger);
-  font-size: 14px;
-  font-weight: 600;
-  margin: 4px 0 0;
-}
-
-.qr-code-wrap {
-  display: flex;
-  justify-content: flex-start;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 12px 0 8px;
-}
-
-.qr-code-wrap canvas {
-  border-radius: 8px;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  padding: 8px;
-}
-
-.qr-refresh-btn {
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-secondary);
-  cursor: pointer;
-  padding: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    color 0.2s,
-    border-color 0.2s;
-}
-
-.qr-refresh-btn:hover {
-  color: var(--text-primary);
-  border-color: var(--text-secondary);
-}
-
-.log-modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-
-.log-modal {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  width: 90vw;
-  max-width: 900px;
-  height: 80vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.log-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-.log-modal-header h3 {
-  margin: 0;
-  font-size: 16px;
-  color: var(--text-primary);
-}
-
-.log-modal-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.log-content {
-  flex: 1;
-  overflow: auto;
-  padding: 16px 20px;
-  margin: 0;
-  font-family: monospace;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-secondary);
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
-.config-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
-  padding: 8px 10px;
-  font-size: 12px;
-  font-family: var(--font-mono);
-  resize: vertical;
-}
-
-.settings-input-number {
-  width: 80px;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
-  padding: 6px 8px;
-  font-size: 12px;
-  text-align: center;
-}
-
-/* match SettingsPanel .settings-row gap rhythm (10px) removed when the wrapping row was dropped */
-.ws-badge-control {
-  margin-bottom: 10px;
-}
-
-.login-method-control {
-  flex: 1;
-  min-width: 0;
-}
-
-.login-method-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-input);
-  margin-top: 10px;
-}
-.confirm-title {
-  font-weight: 600;
-  margin: 0;
-  color: var(--fg-bright);
-  font-size: 13px;
-}
-.confirm-body {
-  margin: 0;
-  font-size: 12px;
-  color: var(--fg-muted);
-  line-height: 1.5;
-}
-.confirm-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--fg);
-}
-.confirm-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-}
-</style>
+<style scoped src="./GeneralTab.css"></style>

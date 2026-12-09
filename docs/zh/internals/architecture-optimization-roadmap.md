@@ -1289,12 +1289,12 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 
 ### 待办
 
-1. F4 已完成（v0.4 复核）：`src/`、`src-tauri/src`、`cli/src` 的生产代码整文件 `unwrap`/`expect` 豁免均为 0，仅剩 4 处限定在 `cfg(test)` 的豁免。复核方法见“CI 回归修复”一节；此前的“26 → 1 → 0”是单行 grep 的少算，曾两次被误报为完成。
-2. B1 已完成（2026-12-06）：ADR 0001 Follow-up 里的相同路径全部进了共享 builder，两个组合根只剩 auth / token / `/api/settings` / `/api/info` 与静态资源，按设计保留 host-local。此后新增路由一律进对应域的 builder，两端各 `merge` 一次；parity 测试会拦住只挂一端或又手挂的写法。
-3. C2 剩余：第 6 步清理（删除 `ensure_leaf_kind`、前端的归一化兜底）和第 5 步后半（消息里的 `layout` 字段强类型、前端改用生成类型）。各步骤状态与切换约束见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
-4. D1 / D4 已完成（2026-12-06）：两个 socket 的上、下行消息都由生成物定义，`ServerMsg<'a>` 的 spike 通过；前端 `protocol.ts` 以及第二批里已有生成类型的镜像（attention、notification、workspace、tabs 列表）都已切换并通过 `vue-tsc`。仍待处理的：其余 REST 请求与响应体（多数是 `json!` 手拼的响应，要先在 Rust 侧定类型）、设置、模板（见[类型生成设计](./type-generation-design.md) 5.2），以及 `frontend/src/types/pane.ts` 的客户端模型（并入 C2 第 5 步后半）。
-5. `plugin_storage_set` 的序列化失败路径由 panic 改为返回 500，属失败路径行为变化，需确认接受。
-6. 发 PATCH 版本：`dev` 上在 v0.32.4 之后累积了 SSH 冒烟测试、RSA 密钥登录的修复（v0.32.4 里就存在）、`known_hosts` 的三处修复、前端 62 条漏洞的清除、Tauri 2.13 与一批依赖升级，以及“终端 socket 的重复循环”和“前端的错误进了服务端日志”两节的改动。Tauri 升级之后，桌面应用在发版前要手动跑一遍。
+1. ✅ F4 已完成（v0.4 复核）：`src/`、`src-tauri/src`、`cli/src` 的生产代码整文件 `unwrap`/`expect` 豁免均为 0，仅剩 4 处限定在 `cfg(test)` 的豁免。复核方法见“CI 回归修复”一节；此前的“26 → 1 → 0”是单行 grep 的少算，曾两次被误报为完成。
+2. ✅ B1 已完成（2026-12-06）：ADR 0001 Follow-up 里的相同路径全部进了共享 builder，两个组合根只剩 auth / token / `/api/settings` / `/api/info` 与静态资源，按设计保留 host-local。此后新增路由一律进对应域的 builder，两端各 `merge` 一次；parity 测试会拦住只挂一端或又手挂的写法。
+3. ✅ C2 已完成（2026-12-09）：`src/ws/types.rs` 的 `layout` 改用 `PaneLayout`，snapshot 用 `StoredTabLayout`，`frontend/src/types/pane.ts` 已派生自 `types/generated`；第 5、6 步的强类型化与清理均已落地。设计见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
+4. ✅ D1 / D4 已完成（2026-12-06）：两个 socket 的上、下行消息都由生成物定义，`ServerMsg<'a>` 的 spike 通过；前端 `protocol.ts` 以及第二批里已有生成类型的镜像（attention、notification、workspace、tabs 列表）都已切换并通过 `vue-tsc`；`frontend/src/types/pane.ts` 的客户端模型已随 C2 完成。其余 REST 请求与响应体、设置、模板的类型化（见[类型生成设计](./type-generation-design.md) 5.2）不在 D1 / D4 的验收范围内，如需推进另立条目。
+5. ✅ `plugin_storage_set` 的序列化失败路径已由 panic 改为返回 500 `storage_encode_failed`（`src/plugin/storage.rs`），属已接受的失败路径行为变化。
+6. ✅ v0.32.5 已于 2026-12-09 发布（tag 与 GitHub release 均已存在）。`dev` 上自 v0.32.4 之后累积的 SSH 冒烟测试、RSA 密钥登录修复、`known_hosts` 三处修复、前端 62 条漏洞清除、Tauri 2.13 与一批依赖升级，以及“终端 socket 的重复循环”和“前端的错误进了服务端日志”两节的改动均已包含。唯一未完成的是 **Tauri 2.13 桌面手工验收**，待补。
 7. vitest 2 → 新的大版本，之后才能升 @vitejs/plugin-vue 6（见“处理 Dependabot 的 19 个 PR”一节）。
 8. portable-pty 0.9：先弄清 Windows 上 shell 退出为什么不再被检测到，再升级。
 9. **sessions 私有化 / 真封装（独立设计，不在 C1 内做）**：`sessions` 是聚合根（`src/` 约 103 处、`src-tauri/` 17 处引用），与 `active_pane_id`、spawn 预留、`unowned_since` 回收、每会话锁的协调必须在同一临界区。C1 只拆出了三个侧关注点；若要给会话表建立可强制执行的不变量（例如只能经注册表插入/移除，绕开 lifecycle 的路径归零），需要把 map 私有化并迁移约 120 处读取点，属独立设计，需单独评估与分批 PR。仅包一层 `Deref` 无收益：`DashMap` 的插入/删除仍然可达。

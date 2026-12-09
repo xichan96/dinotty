@@ -774,6 +774,10 @@ xterm onData 处理（IME 救援、WKWebView 重放去重、shift-symbol 配对�
 
 `OutlinePanel.vue` 1494 → 755（≤800）。
 
+### 2026-12-09 · E1 第二季⑩：useAppCore 预览启动器
+
+内置 files/web 预览的 split/float/native-window 选择、float content 注册、docking 与窗口拖入监听移进 `usePreviewLauncher.ts`；useAppCore 只接线。`useAppCore.ts` 1488 → 1346（后续继续拆 server switching / template dialogs 等）。
+
 ### 2026-12-08 · 文档批：H1 / H2 / I3 / D3（文档部分）
 
 - **H1**：新增 `docs/zh|en/internals/persistence-inventory.md`，登记 settings、session 快照、token、workspaces、模板、主题、语言包、shell 历史、审计日志、插件存储与运行日志的位置、版本/迁移、写入方式与损坏行为；附“原子写只用于并发可读数据”“只有快照做损坏隔离”“新增带版本数据必须带迁移与旧样本测试”三条约定。

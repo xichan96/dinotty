@@ -1,9 +1,21 @@
-import { defineComponent, ref, h, onMounted, nextTick, watch } from 'vue'
+import { defineComponent, ref, h } from 'vue'
 import type { VNode } from 'vue'
 import { useI18n } from '../../composables/useI18n'
 import { setInternalDrag, clearInternalDrag } from '../../composables/internalDragState'
 import { fileTypeGlyph } from './fileTypeIcons'
 import { folderIconUrl } from './folderIcons'
+import { TreeInlineInput } from './TreeInlineInput'
+import {
+  clearHoverExpand,
+  installDragCleanup,
+  isHoverExpandTarget,
+  leftElement,
+  scheduleHoverExpand,
+  stopAutoScroll,
+  updateAutoScroll,
+} from './treeDragHelpers'
+
+export { TreeInlineInput }
 
 function hasType(dt: DataTransfer | undefined | null, type: string): boolean {
   if (!dt) return false
@@ -89,199 +101,6 @@ export function absJoinWorkspaceRoot(root: string, rel: string): string {
   }
   return r + '/' + parts.join('/')
 }
-
-// --- Drag-and-drop helpers -------------------------------------------------
-// TreeRows recurses, so the hover timer and the auto-scroll loop must live at
-// module scope: the row being hovered can belong to a different recursion
-// instance than the row being dragged.
-
-const HOVER_EXPAND_MS = 600
-const AUTOSCROLL_EDGE_PX = 24
-
-let hoverExpandTimer: ReturnType<typeof setTimeout> | null = null
-let hoverExpandRel: string | null = null
-let dragCleanupInstalled = false
-
-function clearHoverExpand() {
-  if (hoverExpandTimer) clearTimeout(hoverExpandTimer)
-  hoverExpandTimer = null
-  hoverExpandRel = null
-}
-
-function scheduleHoverExpand(rel: string, isExpanded: boolean, expand: () => void) {
-  if (isExpanded) {
-    clearHoverExpand()
-    return
-  }
-  if (hoverExpandRel === rel && hoverExpandTimer) return
-  clearHoverExpand()
-  hoverExpandRel = rel
-  hoverExpandTimer = setTimeout(() => {
-    hoverExpandTimer = null
-    hoverExpandRel = null
-    expand()
-  }, HOVER_EXPAND_MS)
-}
-
-let autoScrollFrame: number | null = null
-let autoScrollEl: HTMLElement | null = null
-let autoScrollSpeed = 0
-
-function findScrollContainer(el: HTMLElement): HTMLElement | null {
-  const wrap = el.closest('.file-workspace-tree-wrap')
-  if (wrap instanceof HTMLElement) return wrap
-  let node = el.parentElement
-  while (node) {
-    const overflowY = getComputedStyle(node).overflowY
-    if (/(auto|scroll)/.test(overflowY) && node.scrollHeight > node.clientHeight) return node
-    node = node.parentElement
-  }
-  return null
-}
-
-function stopAutoScroll() {
-  if (autoScrollFrame !== null) cancelAnimationFrame(autoScrollFrame)
-  autoScrollFrame = null
-  autoScrollEl = null
-  autoScrollSpeed = 0
-}
-
-function autoScrollTick() {
-  autoScrollFrame = null
-  if (!autoScrollEl) return
-  autoScrollEl.scrollTop += autoScrollSpeed
-  autoScrollFrame = requestAnimationFrame(autoScrollTick)
-}
-
-function updateAutoScroll(clientY: number, sourceEl: HTMLElement) {
-  const container = findScrollContainer(sourceEl)
-  if (!container) {
-    stopAutoScroll()
-    return
-  }
-  const rect = container.getBoundingClientRect()
-  let speed = 0
-  if (clientY < rect.top + AUTOSCROLL_EDGE_PX) {
-    speed = -Math.ceil((rect.top + AUTOSCROLL_EDGE_PX - clientY) / 4)
-  } else if (clientY > rect.bottom - AUTOSCROLL_EDGE_PX) {
-    speed = Math.ceil((clientY - (rect.bottom - AUTOSCROLL_EDGE_PX)) / 4)
-  }
-  if (!speed) {
-    stopAutoScroll()
-    return
-  }
-  autoScrollEl = container
-  autoScrollSpeed = Math.max(-18, Math.min(18, speed))
-  if (autoScrollFrame === null) autoScrollFrame = requestAnimationFrame(autoScrollTick)
-}
-
-function installDragCleanup() {
-  if (dragCleanupInstalled) return
-  dragCleanupInstalled = true
-  const cleanup = () => {
-    clearHoverExpand()
-    stopAutoScroll()
-  }
-  document.addEventListener('dragend', cleanup, true)
-  document.addEventListener('drop', cleanup, true)
-}
-
-function leftElement(ev: DragEvent): boolean {
-  const to = ev.relatedTarget as Node | null
-  return !to || !(ev.currentTarget as HTMLElement).contains(to)
-}
-
-export const TreeInlineInput = defineComponent({
-  name: 'TreeInlineInput',
-  props: {
-    placeholder: { type: String, default: '' },
-    /** Prefilled text (rename starts with the current name). */
-    initialValue: { type: String, default: '' },
-    /** Commit failed: keep the row mounted and show this next to the input. */
-    error: { type: String, default: '' },
-  },
-  emits: ['commit', 'cancel'],
-  setup(props, { emit }) {
-    const model = ref(props.initialValue)
-    const inputRef = ref<HTMLInputElement | null>(null)
-    const composing = ref(false)
-    // Once a decision is made the input is about to unmount; a trailing blur
-    // must not emit a second commit/cancel pair.
-    let finished = false
-    // A failed async commit re-arms the input so Enter/blur can retry.
-    watch(
-      () => props.error,
-      (err) => {
-        if (err) finished = false
-      }
-    )
-    onMounted(() =>
-      nextTick(() => {
-        const el = inputRef.value
-        if (!el) return
-        el.focus()
-        el.setSelectionRange(el.value.length, el.value.length)
-      })
-    )
-
-    function commit() {
-      if (finished) return
-      finished = true
-      const name = model.value.trim()
-      if (name) emit('commit', name)
-      else emit('cancel')
-    }
-
-    function cancel() {
-      if (finished) return
-      finished = true
-      emit('cancel')
-    }
-
-    return () =>
-      h('span', { class: 'tree-inline-field' }, [
-        h('input', {
-          ref: inputRef,
-          class: 'tree-inline-input',
-          type: 'text',
-          autocomplete: 'off',
-          spellcheck: false,
-          placeholder: props.placeholder,
-          value: model.value,
-          onInput: (e: Event) => {
-            model.value = (e.target as HTMLInputElement).value
-          },
-          onCompositionstart: () => {
-            composing.value = true
-          },
-          onCompositionend: (e: CompositionEvent) => {
-            composing.value = false
-            model.value = (e.target as HTMLInputElement).value
-          },
-          onKeydown: (e: KeyboardEvent) => {
-            // Enter/Escape while an IME candidate window is open belongs to the
-            // IME, not to us — committing here would submit a half-typed name.
-            if (composing.value || e.isComposing) return
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              commit()
-            }
-            if (e.key === 'Escape') {
-              e.preventDefault()
-              cancel()
-            }
-          },
-          onBlur: () => {
-            if (composing.value) return
-            commit()
-          },
-        }),
-        props.error
-          ? h('span', { class: 'tree-inline-error', title: props.error }, props.error)
-          : null,
-      ])
-  },
-})
 
 export const TreeRows = defineComponent({
   name: 'TreeRows',
@@ -559,7 +378,7 @@ export const TreeRows = defineComponent({
                     'drop-target-upload'
                   )
                   if (leftElement(ev)) {
-                    if (hoverExpandRel === rel) clearHoverExpand()
+                    if (isHoverExpandTarget(rel)) clearHoverExpand()
                   }
                 },
                 onDrop: (ev: DragEvent) => {

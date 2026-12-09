@@ -9,7 +9,7 @@
 | 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
 | 目标读者 | 维护者、贡献者、后续接手的 agent |
 | 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
-| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。<br>v0.11（2026-12-06）：记录 B1 收尾（共享 builder 全部就位）与 D1 / D4 落地（前端改用生成类型），并更新待办 2、4。<br>v0.12（2026-12-09）：E1 第二季收尾（12 个目标文件全部 <1000，11 个 ≤800；useTerminal 972）；新增 C5 / E5，登记前端剩余 2 个、后端 3 个生产代码 >1000 的文件及收尾验收，并统一第 5 节的行数统计口径。 |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。<br>v0.11（2026-12-06）：记录 B1 收尾（共享 builder 全部就位）与 D1 / D4 落地（前端改用生成类型），并更新待办 2、4。<br>v0.12（2026-12-09）：E1 第二季收尾（12 个目标文件全部 <1000，11 个 ≤800；useTerminal 972）；新增 C5 / E5，登记前端剩余 2 个、后端 3 个生产代码 >1000 的文件及收尾验收，并统一第 5 节的行数统计口径。<br>v0.13（2026-12-09）：E5 完成 #511–本批（StatusBar、ServerManagerDialog、EditorPane、TreeRows 等），前端 >1000 行文件清零，按实测刷新 E5 证据与第 5 节两行基线。 |
 
 ---
 
@@ -252,7 +252,7 @@
 
 #### E5 · 前端大文件收尾（P2 / M）
 
-- **证据（2026-12-09）**：E1 第二季完成后，12 个目标文件全部 <1000（11 个 ≤800，`useTerminal.ts` 972）。仍有 2 个非测试、非词条文件 >1000：`components/terminal/StatusBar.vue` 1012、`components/server/ServerManagerDialog.vue` 1007。另有 14 个在 800–1000 行：`useNotification.ts` 996、`IpynbPreview.vue` 995、`useTerminal.ts` 972、`CsvPreview.vue` 971、`usePluginLoader.ts` 965、`useSyncWebSocket.ts` 955、`useDebugRecorder.ts` 949、`EditorPane.vue` 911、`TreeRows.ts` 892、`SshHostsPanel.vue` 891、`ThemeManager.vue` 874、`useSettings.ts` 863、`useSplitPane.ts` 854、`WorkspaceOverview.vue` 816。`i18n/en.ts` / `i18n/zh.ts` 是词条字典，`*.test.ts` / `*.spec.ts` / `__tests__/**` 是测试，均不计入。
+- **证据（2026-12-09）**：E5 已完成 #511–本批（EditorPane / TreeRows）：`StatusBar.vue` 1012 → 296、`ServerManagerDialog.vue` 1007 → 474，`EditorPane.vue` 911 → 756、`TreeRows.ts` 892 → 711，`useNotification`、`CsvPreview`、`usePluginLoader`、`useSyncWebSocket`、`useDebugRecorder` 等 800–1000 行文件也已拆分。当前前端非测试、非词条文件 >1000 行为 0；仍 >800 的只剩 6 个：`useTerminal.ts` 972、`SshHostsPanel.vue` 891、`ThemeManager.vue` 874、`useSettings.ts` 863、`useSplitPane.ts` 854、`WorkspaceOverview.vue` 816。`i18n/en.ts` / `i18n/zh.ts` 是词条字典，`*.test.ts` / `*.spec.ts` / `__tests__/**` 是测试，均不计入。
 - **影响**：`StatusBar` 同时承担状态派生、通知角标与菜单；`ServerManagerDialog` 同时承担服务器增删改、凭据与中继配置。两处都是多特性交汇点，改动冲突概率高；800–1000 行区间里的 `useNotification`、`useSyncWebSocket`、`usePluginLoader` 也承担跨面板职责，值得优先观察。
 - **方案**：
   1. 先把 `StatusBar.vue` 的状态派生/通知角标/菜单拆分，补齐现有外观与交互测试。
@@ -454,8 +454,8 @@
 | 前端单测在 Linux CI | 否 | 是（必需检查） | CI 配置 |
 | Rust workspace 检查 | Linux 仅根包 | `--workspace --all-targets` | CI 配置 |
 | 整文件 `unwrap` allow | 35 个（33 个非测试；v0.3 修正，v0.2 漏计 9 个多行写法） | 0（测试除外；`opt/f4-proxy` 已达成） | `grep` + CI `-D warnings` |
-| > 1000 行前端文件（不含词条与测试） | 2 个（StatusBar 1012、ServerManagerDialog 1007；E1 前为 7 个 / 最大 2552） | 0 | 脚本统计（口径见下） |
-| 800–1000 行前端文件 | 14 个（含 E1 保留的 useTerminal 972） | 每季度下降 | 脚本统计（口径见下） |
+| > 1000 行前端文件（不含词条与测试） | 0 个（E5 #511–本批已清零；E1 前为 7 个 / 最大 2552） | 0 | 脚本统计（口径见下） |
+| 800–1000 行前端文件 | 6 个（useTerminal 972、SshHostsPanel 891、ThemeManager 874、useSettings 863、useSplitPane 854、WorkspaceOverview 816） | 每季度下降 | 脚本统计（口径见下） |
 | > 1000 行 Rust 生产文件 | 3 个（manager 1676、session/mod 1177、src-tauri/main 约 1047） | 0（目标 ≤800） | 脚本统计（口径见下） |
 | > 1000 行 Rust 文件（含内联测试） | 9 个 | 登记生产部分；不为指标外移测试 | 脚本统计（口径见下） |
 | 依赖安全扫描 | 无 | `cargo-deny` + Dependabot | CI |

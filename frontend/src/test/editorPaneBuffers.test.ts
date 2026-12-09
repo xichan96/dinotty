@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+
+const confirmMock = vi.hoisted(() => vi.fn(async () => true))
+vi.mock('../composables/useConfirm', () => ({ uiConfirm: confirmMock }))
 import { defineComponent, h, nextTick, reactive } from 'vue'
 import EditorPane from '../components/workspace/EditorPane.vue'
 import { useEditorSplit } from '../composables/useEditorSplit'
@@ -320,6 +323,141 @@ describe('EditorPane tab buffers', () => {
 
     expect(wrapper.emitted('move-tab')).toEqual([['leaf-other', 'y', 'leaf-1']])
     expect(wrapper.emitted('split-tab')).toBeUndefined()
+  })
+})
+
+describe('EditorPane tab commands and file drops', () => {
+  let wrapper: ReturnType<typeof mountPane> | null = null
+
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub)
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    })
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+    endTabDrag()
+    confirmMock.mockClear()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    document.body.replaceChildren()
+  })
+
+  function emitCommand(tabId: string, command: string) {
+    wrapper!.findComponent(TabBarStub).vm.$emit('command', tabId, command)
+  }
+
+  it('closes the other tabs and tabs to the right through the context-menu commands', () => {
+    const a = createEditorTab('src/a.ts')
+    const b = createEditorTab('src/b.ts')
+    const c = createEditorTab('src/c.ts')
+    const leaf = leafWithTabs([a, b, c], a)
+    const store = createTabBufferStore()
+    seedBuffer(store, a, 'alpha')
+    seedBuffer(store, b, 'beta')
+    seedBuffer(store, c, 'gamma')
+
+    wrapper = mountPane(leaf, store)
+
+    emitCommand(b.id, 'close-others')
+    expect(wrapper.emitted('close-tabs')).toEqual([['leaf-1', [a.id, c.id]]])
+
+    emitCommand(a.id, 'close-right')
+    const calls = wrapper.emitted('close-tabs') ?? []
+    expect(calls[calls.length - 1]).toEqual(['leaf-1', [b.id, c.id]])
+  })
+
+  it('closes only saved tabs, leaving the dirty one alone', () => {
+    const a = createEditorTab('src/a.ts')
+    const b = createEditorTab('src/b.ts')
+    const leaf = leafWithTabs([a, b], a)
+    const store = createTabBufferStore()
+    seedBuffer(store, a, 'alpha')
+    const dirty = seedBuffer(store, b, 'beta')
+    dirty.text = 'beta edited'
+
+    wrapper = mountPane(leaf, store)
+
+    emitCommand(a.id, 'close-saved')
+    expect(wrapper.emitted('close-tabs')).toEqual([['leaf-1', [a.id]]])
+  })
+
+  it('toggles preview state and copies the tab path', () => {
+    const a = createEditorTab('src/a.ts')
+    const leaf = leafWithTabs([a], a)
+    const store = createTabBufferStore()
+    seedBuffer(store, a, 'alpha')
+
+    wrapper = mountPane(leaf, store)
+
+    emitCommand(a.id, 'toggle-preview')
+    expect(wrapper.emitted('set-tab-preview')).toEqual([['leaf-1', a.id, true]])
+
+    emitCommand(a.id, 'copy-path')
+    expect(wrapper.emitted('copy-tab-path')).toEqual([['leaf-1', a.id]])
+  })
+
+  it('asks before closing a dirty tab and only closes on confirm', async () => {
+    const a = createEditorTab('src/a.ts')
+    const leaf = leafWithTabs([a], a)
+    const store = createTabBufferStore()
+    const dirty = seedBuffer(store, a, 'alpha')
+    dirty.text = 'alpha edited'
+    confirmMock.mockResolvedValueOnce(false)
+
+    wrapper = mountPane(leaf, store)
+    wrapper.findComponent(TabBarStub).vm.$emit('request-close', a.id)
+    await flushPromises()
+
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('close-tab')).toBeUndefined()
+
+    confirmMock.mockResolvedValueOnce(true)
+    wrapper.findComponent(TabBarStub).vm.$emit('request-close', a.id)
+    await flushPromises()
+    expect(wrapper.emitted('close-tab')).toEqual([['leaf-1', a.id]])
+  })
+
+  it('emits file-drop when a tree entry is dropped on the pane', async () => {
+    const a = createEditorTab('src/a.ts')
+    const leaf = leafWithTabs([a], a)
+    const store = createTabBufferStore()
+    seedBuffer(store, a, 'alpha')
+
+    wrapper = mountPane(leaf, store)
+
+    const rect = {
+      left: 0,
+      top: 0,
+      width: 200,
+      height: 200,
+      right: 200,
+      bottom: 200,
+      x: 0,
+      y: 0,
+      toJSON() {
+        return {}
+      },
+    } as DOMRect
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(rect)
+
+    const dataTransfer = {
+      types: ['application/x-tree-move'],
+      dropEffect: '',
+      setData() {},
+      getData: () => 'src/dropped.ts',
+    }
+    const pane = wrapper.find('.editor-pane')
+
+    await pane.trigger('dragover', { dataTransfer, clientX: 100, clientY: 100 })
+    expect(wrapper.find('.editor-pane-drop-zone.zone-center').exists()).toBe(true)
+    await pane.trigger('drop', { dataTransfer, clientX: 100, clientY: 100 })
+
+    expect(wrapper.emitted('file-drop')).toEqual([['leaf-1', 'src/dropped.ts', 'center']])
   })
 })
 

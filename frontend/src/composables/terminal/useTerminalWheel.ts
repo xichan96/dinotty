@@ -1,5 +1,9 @@
 import type { Terminal as XTerm } from '@xterm/xterm'
-import { computeWheelPlan, type TrackingWheelState, type WheelPlanInput } from '../shared/computeWheelPlan'
+import {
+  computeWheelPlan,
+  type TrackingWheelState,
+  type WheelPlanInput,
+} from '../shared/computeWheelPlan'
 import { settings } from '../settings/useSettings'
 
 export interface WheelHost {
@@ -23,6 +27,9 @@ export function createTerminalWheel(host: WheelHost): TerminalWheel {
   let wheelRowHeightWarned = false
   let wheelUpAccumulated = 0
   let wheelUpResetTimer: ReturnType<typeof setTimeout> | null = null
+  // Sub-row carry for the direct viewport-scroll path, so touch momentum
+  // deltas smaller than one row are not dropped.
+  let directScrollRemainder = 0
 
   function isAtBottom(): boolean {
     const xt = host.getXterm()
@@ -65,8 +72,34 @@ export function createTerminalWheel(host: WheelHost): TerminalWheel {
   function sendWheelEvent(deltaY: number, clientX: number, clientY: number, deltaMode = 0) {
     const xt = host.getXterm()
     if (!xt || deltaY === 0) return
+
+    // xterm 6 moved normal-buffer wheel scrolling into an internal
+    // SmoothScrollableElement that is a descendant of `.xterm`. A synthetic
+    // event dispatched on `.xterm` never reaches it (events do not travel down),
+    // and Chromium's legacy `wheelDeltaY` on synthetic events also inverts the
+    // direction. Drive the normal buffer through the public API instead; alt
+    // screen (arrow conversion) and mouse reporting still listen on `.xterm`,
+    // so those keep the synthetic dispatch below.
+    if (
+      xt.buffer.active.type === 'normal' &&
+      !host.isMouseModeEnabled() &&
+      (deltaMode === 0 || deltaMode === 1)
+    ) {
+      const rowHeight = getWheelRowHeight()
+      if (rowHeight > 0) {
+        directScrollRemainder += deltaMode === 1 ? deltaY : deltaY / rowHeight
+        const lines = Math.trunc(directScrollRemainder)
+        if (lines !== 0) {
+          directScrollRemainder -= lines
+          xt.scrollLines(lines)
+        }
+        return
+      }
+    }
+
     const xtermEl = xt.element
     if (!xtermEl) return
+    directScrollRemainder = 0
 
     // Synthetic dispatches must never re-enter the adaptive-wheel planner.
     bypass = true
@@ -181,6 +214,7 @@ export function createTerminalWheel(host: WheelHost): TerminalWheel {
       wheelUpResetTimer = null
     }
     wheelUpAccumulated = 0
+    directScrollRemainder = 0
   }
 
   function isBypassActive() {

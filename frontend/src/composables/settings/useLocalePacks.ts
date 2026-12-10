@@ -1,8 +1,8 @@
 import { reactive } from 'vue'
-import { apiUrl, authFetch } from './apiBase'
-import { errorDetail } from '../utils/apiError'
-import { parseLocalePack, type PackParseResult } from './i18n/localePack'
-import { referenceKeys, setInstalledPacks } from './i18n/tables'
+import { apiUrl, authFetch } from '../apiBase'
+import { errorDetail } from '../../utils/apiError'
+import { parseLocalePack, type PackParseResult } from '../i18n/localePack'
+import { referenceKeys, setInstalledPacks } from '../i18n/tables'
 
 /**
  * Language packs installed on this Dinotty instance.

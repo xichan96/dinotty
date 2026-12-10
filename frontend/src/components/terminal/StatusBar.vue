@@ -71,7 +71,7 @@ import {
   gpuMemHistory,
 } from '../../composables/useMonitor'
 import { useIsMobile } from '../../composables/useIsMobile'
-import { useSettings } from '../../composables/useSettings'
+import { useSettings } from '../../composables/settings/useSettings'
 import { usePaneWarning } from '../../composables/layout/usePaneWarning'
 import { useStatusBarItemsStore } from '../../stores/statusBarItems'
 import { usePluginMonitorStore } from '../../stores/pluginMonitor'

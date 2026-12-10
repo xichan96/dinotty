@@ -6,7 +6,7 @@ import {
   keyEventMatchesBinding,
   type KeyBinding,
   type KeyBindingDef,
-} from '../utils/keybindingCatalog'
+} from '../../utils/keybindingCatalog'
 import { settings } from './useSettings'
 
 export { defs, keyBindingDefs, terminalKeyBindingDefs, appKeyBindingDefs, keyEventMatchesBinding }

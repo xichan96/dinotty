@@ -14,8 +14,8 @@ vi.mock('../composables/useSyncWebSocket', () => ({
 }))
 
 // saveSettings performs a full settings PUT; no-op it (PluginView imports it).
-vi.mock('../composables/useSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/useSettings')>()
+vi.mock('../composables/settings/useSettings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/settings/useSettings')>()
   return { ...actual, saveSettings: vi.fn() }
 })
 

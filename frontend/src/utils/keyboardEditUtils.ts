@@ -1,5 +1,5 @@
 import { watch, type WatchHandle } from 'vue'
-import type { ActionKey } from '../composables/useSettings'
+import type { ActionKey } from '../composables/settings/useSettings'
 import { isAgentIconEnabled } from './agentShortcutIcon'
 
 /** Resolve whether an action key should append Enter, based on its send payload. */

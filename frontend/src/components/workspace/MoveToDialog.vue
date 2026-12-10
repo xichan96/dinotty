@@ -42,7 +42,7 @@ export function canMoveInto(dirRel: string, sourceRel: string): boolean {
 import { computed, ref, watch } from 'vue'
 import { CornerLeftUp, Folder } from 'lucide-vue-next'
 import BaseDialog from '../ui/BaseDialog.vue'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import {
   asWorkspaceError,
   workspaceErrorKind,

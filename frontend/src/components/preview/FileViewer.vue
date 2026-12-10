@@ -67,7 +67,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RotateCw } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { apiUrl, authFetch, getApiBase, getAuthToken } from '../../composables/apiBase'
 import { errorDetail } from '../../utils/apiError'
 import { isTauri } from '../../composables/useTransport'

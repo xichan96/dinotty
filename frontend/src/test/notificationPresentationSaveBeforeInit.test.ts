@@ -14,7 +14,7 @@ import {
   loadSettings,
   saveSettings,
   settings,
-} from '../composables/useSettings'
+} from '../composables/settings/useSettings'
 
 describe('notification presentation save boundary before presentation init', () => {
   const loadedChannels = { sound: false, vibration: true, panel: false, tab_indicator: true }

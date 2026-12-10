@@ -273,10 +273,10 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { Play, Plus, X } from 'lucide-vue-next'
-import { useSettings } from '../../composables/useSettings'
+import { useSettings } from '../../composables/settings/useSettings'
 import CollapsibleSection from './CollapsibleSection.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import {
   playSound,
   getBuiltinSoundNames,

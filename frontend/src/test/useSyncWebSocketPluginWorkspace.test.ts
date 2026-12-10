@@ -59,7 +59,7 @@ vi.mock('../composables/workspace/useWorkspaceApi', () => ({
 
 import { useSyncWebSocket } from '../composables/useSyncWebSocket'
 import { useWorkspaces } from '../composables/workspace/useWorkspaces'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import { useSessionStore } from '../stores/sessionStore'
 
 function leaf(paneId: string): PaneLayout {

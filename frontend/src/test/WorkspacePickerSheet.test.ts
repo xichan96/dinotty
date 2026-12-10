@@ -29,7 +29,7 @@ vi.mock('../components/WorkspaceBadge.vue', () => ({
 }))
 
 // Predictable labels so assertions do not depend on the active UI locale.
-vi.mock('../composables/useI18n', () => ({
+vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({
     t: (key: string, params?: Record<string, string | number>) =>
       params?.count === undefined ? key : `${key}:${params.count}`,

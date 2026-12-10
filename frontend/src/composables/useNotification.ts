@@ -1,5 +1,5 @@
 import { ref, shallowReactive, computed, watch } from 'vue'
-import { settings } from './useSettings'
+import { settings } from './settings/useSettings'
 import {
   createAttentionStore,
   type AttentionStateEnvelope,

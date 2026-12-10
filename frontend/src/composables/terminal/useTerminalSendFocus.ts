@@ -11,8 +11,8 @@ import {
   FONT_SIZE_MIN,
   getEffectiveText,
   setOverride,
-} from '../useDeviceTextSettings'
-import type { MobileInputMode } from '../useSettings'
+} from '../settings/useDeviceTextSettings'
+import type { MobileInputMode } from '../settings/useSettings'
 import TerminalPane from '../../components/terminal/TerminalPane.vue'
 
 export interface SendFocusDeps {

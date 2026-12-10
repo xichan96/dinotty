@@ -64,7 +64,7 @@ import PluginView from '../plugin/PluginView.vue'
 import FileWorkspacePreview from '../preview/FileWorkspacePreview.vue'
 import WebPreview from '../preview/WebPreview.vue'
 import { usePluginLoader } from '../../composables/plugin/usePluginLoader'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { workspaceIdFromPaneId } from '../../utils/pluginPaneId'
 
 const props = defineProps<{

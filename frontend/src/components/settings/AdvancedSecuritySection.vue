@@ -170,7 +170,7 @@
 import { X } from 'lucide-vue-next'
 import CollapsibleSection from './CollapsibleSection.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
-import type { useGeneralSecuritySettings } from '../../composables/useGeneralSecuritySettings'
+import type { useGeneralSecuritySettings } from '../../composables/settings/useGeneralSecuritySettings'
 
 const props = defineProps<{
   security: ReturnType<typeof useGeneralSecuritySettings>

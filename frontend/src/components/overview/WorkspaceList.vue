@@ -143,7 +143,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, onUnmounted } from 'vue'
 import { Plus, Pencil, Trash2, GripVertical, Search, X } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { uiConfirm } from '../../composables/useConfirm'
 import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../composables/workspace/useWorkspaces'
 import type { Workspace } from '../../types/workspace'

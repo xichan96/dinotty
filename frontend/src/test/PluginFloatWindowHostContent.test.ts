@@ -9,8 +9,8 @@ vi.mock('../composables/useSyncWebSocket', () => ({
   onSuggestions: () => () => {},
 }))
 
-vi.mock('../composables/useSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/useSettings')>()
+vi.mock('../composables/settings/useSettings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/settings/useSettings')>()
   return { ...actual, saveSettings: vi.fn() }
 })
 

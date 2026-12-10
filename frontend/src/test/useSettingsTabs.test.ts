@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
-import { useSettingsTabs } from '../composables/useSettingsTabs'
+import { useSettingsTabs } from '../composables/settings/useSettingsTabs'
 import { useUiStore } from '../stores/uiStore'
 
 const ids = ['general', 'appearance', 'keyboard', 'plugins', 'monitor', 'notification', 'about']

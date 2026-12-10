@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ActionKey, SystemKeyboardConfig } from '../composables/useSettings'
+import type { ActionKey, SystemKeyboardConfig } from '../composables/settings/useSettings'
 import {
   MAX_SYSTEM_PINNED,
   MAX_SYSTEM_PAGES,

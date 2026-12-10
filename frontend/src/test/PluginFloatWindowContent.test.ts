@@ -12,8 +12,8 @@ vi.mock('../composables/useSyncWebSocket', () => ({
   onSuggestions: () => () => {},
 }))
 
-vi.mock('../composables/useSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/useSettings')>()
+vi.mock('../composables/settings/useSettings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/settings/useSettings')>()
   return { ...actual, saveSettings: vi.fn() }
 })
 
@@ -21,7 +21,7 @@ import PluginFloatWindow from '../components/plugin/PluginFloatWindow.vue'
 import FileWorkspacePreview from '../components/preview/FileWorkspacePreview.vue'
 import WebPreview from '../components/preview/WebPreview.vue'
 import { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import type { FloatWindowContent } from '../types/floatWindow'
 
 // Shallow mount so the heavy preview internals (editor split, workspace boot,

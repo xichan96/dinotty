@@ -278,8 +278,8 @@ import {
   Copy,
   ExternalLink,
 } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
-import { useKeybindings } from '../../composables/useKeybindings'
+import { useI18n } from '../../composables/settings/useI18n'
+import { useKeybindings } from '../../composables/settings/useKeybindings'
 import { useSettingsStore } from '../../stores'
 import { resolveWorkspaceBadgeMode } from '../../composables/useWorkspaceBadgeMode'
 import { uiConfirm } from '../../composables/useConfirm'

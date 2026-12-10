@@ -83,7 +83,7 @@ vi.mock('../utils/openExternalUrl', () => ({
 }))
 
 import { useDetachedTab } from '../composables/layout/useDetachedTab'
-import { t } from '../composables/useI18n'
+import { t } from '../composables/settings/useI18n'
 import { useSessionStore } from '../stores/sessionStore'
 import type { TerminalTab } from '../types/pane'
 

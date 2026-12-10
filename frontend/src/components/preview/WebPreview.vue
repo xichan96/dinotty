@@ -100,12 +100,12 @@ import {
   urlToPreviewSrc,
 } from '../../utils/previewRouting'
 import { apiUrl, getApiBase } from '../../composables/apiBase'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { useWebBookmarks } from '../../composables/useWebBookmarks'
 import { useDevTools } from '../../composables/useDevTools'
 import { useRecentUrls } from '../../composables/useRecentAccess'
 import { markOp } from '../../composables/useDebugRecorder'
-import { settings } from '../../composables/useSettings'
+import { settings } from '../../composables/settings/useSettings'
 import {
   ChevronLeft,
   ChevronRight,

@@ -4,9 +4,9 @@ import type {
   KeyboardHostEventMap,
   KeyboardIncomingEventMap,
 } from '../../../plugin-api/index'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import { useHistory } from '../composables/useHistory'
-import { useI18n } from '../composables/useI18n'
+import { useI18n } from '../composables/settings/useI18n'
 import { useSelectedPath } from '../composables/workspace/useFileNavigation'
 
 export const KEYBOARD_API_VERSION = 1

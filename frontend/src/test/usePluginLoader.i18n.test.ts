@@ -9,7 +9,7 @@ vi.mock('../composables/apiBase', () => ({
 }))
 
 import { usePluginLoader } from '../composables/plugin/usePluginLoader'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 
 describe('plugin locale context', () => {
   beforeEach(() => {

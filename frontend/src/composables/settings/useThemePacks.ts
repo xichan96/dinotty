@@ -1,14 +1,14 @@
 import { reactive } from 'vue'
-import { apiUrl, authFetch } from './apiBase'
-import { errorDetail } from '../utils/apiError'
-import { parseThemeFile } from '../utils/themeImport'
+import { apiUrl, authFetch } from '../apiBase'
+import { errorDetail } from '../../utils/apiError'
+import { parseThemeFile } from '../../utils/themeImport'
 import {
   buildInstallPayload,
   isValidThemeId,
   MAX_THEME_BYTES,
   themeIdFromFilename,
-} from '../utils/themePack'
-import type { ThemeColors } from './useDeviceThemeSelection'
+} from '../../utils/themePack'
+import type { ThemeColors } from '../useDeviceThemeSelection'
 
 /**
  * Theme files installed on this Dinotty instance.

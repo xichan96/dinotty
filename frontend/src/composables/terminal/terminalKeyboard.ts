@@ -2,9 +2,9 @@
 // Ctrl+Shift+C/V, Windows copy and virtual-Meta copy/paste, and the shared
 // shortcut handler. Extracted from useTerminal.attach.
 import type { Terminal as XTerm } from '@xterm/xterm'
-import { settings } from '../useSettings'
+import { settings } from '../settings/useSettings'
 import { isTauri } from '../useTransport'
-import { useKeybindings } from '../useKeybindings'
+import { useKeybindings } from '../settings/useKeybindings'
 import { hasTouchHardware, handleTerminalShortcutKeydown } from '../../utils/terminalInput'
 import { copyToClipboard, readClipboardText } from '../../utils/clipboard'
 import { isWindowsClient } from '../../utils/clientPlatform'

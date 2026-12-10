@@ -5,7 +5,7 @@ const hook = vi.hoisted(() => ({
   bookmarks: [] as { id: string; url: string; name: string }[],
 }))
 
-vi.mock('../composables/useI18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }))
+vi.mock('../composables/settings/useI18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }))
 vi.mock('../composables/usePrompt', () => ({ uiPrompt: vi.fn(async () => null) }))
 vi.mock('../composables/useDevTools', async () => {
   const { ref, computed } = await import('vue')
@@ -48,7 +48,7 @@ vi.mock('../components/preview/WebPreview.vue', () => ({
 
 import PaneContent from '../components/split/PaneContent.vue'
 import AddressDropdown from '../components/preview/AddressDropdown.vue'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 
 describe('web pane focus bridge', () => {
   beforeEach(() => {

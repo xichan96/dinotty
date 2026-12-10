@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import KeyboardTab from '../components/settings/KeyboardTab.vue'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import { useKeyboardProviders } from '../composables/useKeyboardProviders'
 import { loadedPlugins } from '../composables/plugin/usePluginLoader'
 

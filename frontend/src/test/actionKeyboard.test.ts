@@ -13,7 +13,7 @@ import {
   settings,
   type ActionKey,
   type ActionKeyboardConfig,
-} from '../composables/useSettings'
+} from '../composables/settings/useSettings'
 import { actionKeyToKeyDef } from '../utils/actionKeyDef'
 import {
   APP_ACTIONS,

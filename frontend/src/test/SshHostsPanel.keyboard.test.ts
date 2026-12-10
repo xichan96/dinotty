@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { SshProfile } from '../composables/useSettings'
+import type { SshProfile } from '../composables/settings/useSettings'
 
 const tabApiMocks = vi.hoisted(() => ({
   apiCreateSshTab: vi.fn(),
@@ -22,14 +22,14 @@ vi.mock('../composables/layout/useTabApi', () => ({
   apiCreateSshQuickTab: tabApiMocks.apiCreateSshQuickTab,
 }))
 
-vi.mock('../composables/useSettings', async () => {
+vi.mock('../composables/settings/useSettings', async () => {
   return {
     settings: settingsMocks.settings,
     saveSettings: settingsMocks.saveSettings,
   }
 })
 
-vi.mock('../composables/useI18n', () => ({
+vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({
     t: (key: string) => key,
   }),

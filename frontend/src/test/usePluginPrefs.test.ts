@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   plugin_prefs: undefined as any,
 }))
 
-vi.mock('../composables/useSettings', () => ({
+vi.mock('../composables/settings/useSettings', () => ({
   useSettings: () => ({ settings: state, saveSettings: mocks.saveSettings }),
 }))
 

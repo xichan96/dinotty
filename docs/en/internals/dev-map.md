@@ -70,7 +70,7 @@ and `CODEOWNERS` in the same PR.
 | --- | --- | --- |
 | New HTTP route | Domain router under `src/<domain>/router.rs` | Both composition roots merge it automatically; add `tests/router_parity.rs` and `docs/openapi.yaml` coverage |
 | New WS message | `src/ws/types.rs` and the socket handler | Run `scripts/gen-types.sh`; update `frontend/src/types/generated/` and consumers |
-| New setting | Rust settings types plus a migration/version bump | `frontend/src/composables/useSettings.ts`; regenerate types if exported |
+| New setting | Rust settings types plus a migration/version bump | `frontend/src/composables/settings/useSettings.ts`; regenerate types if exported |
 | New pane kind | `src/session/pane_layout.rs` | `frontend/src/types/pane.ts`, `components/split/PaneContent.vue`, `useSplitPane` |
 | Desktop-only command | `src-tauri/src/commands/` | Keep host-local route/handler lists explicit so parity tests stay exact |
 | Session or lock behavior | `src/session/` and [session registry design](./session-registry.md) | Add or extend concurrency and lock-order tests before changing behavior |

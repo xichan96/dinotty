@@ -5,7 +5,7 @@ import {
   type ActionBottomCluster,
   type ActionKey,
   type SettingsData,
-} from './useSettings'
+} from './settings/useSettings'
 import { actionKeyToKeyDef, mapActionKeys } from '../utils/actionKeyDef'
 import { Keyboard, SquareTerminal } from 'lucide-vue-next'
 import type { KeyDef } from '../components/keyboard/mkbTypes'

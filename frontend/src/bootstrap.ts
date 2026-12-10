@@ -9,8 +9,8 @@ import './styles/layout.css'
 import './styles/mission-control.css'
 import './styles/mobile-keyboard.css'
 import { installHostBridge } from './keyboard/installHostBridge'
-import { loadLocale, normalizeLocale } from './composables/useI18n'
-import { settings } from './composables/useSettings'
+import { loadLocale, normalizeLocale } from './composables/settings/useI18n'
+import { settings } from './composables/settings/useSettings'
 import { installErrorReporting, reportVueError } from './utils/errorReport'
 
 /**

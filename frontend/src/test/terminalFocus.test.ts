@@ -9,7 +9,7 @@ const settingsState = vi.hoisted(() => ({
   keyboard_guard_mode: 'auto' as string,
 }))
 
-vi.mock('../composables/useSettings', () => ({ settings: settingsState }))
+vi.mock('../composables/settings/useSettings', () => ({ settings: settingsState }))
 vi.mock('../utils/terminalInput', () => ({ isTouchDevice: mocks.touch }))
 vi.mock('../utils/keyboardGuardMode', () => ({ hasOpenGuard: mocks.guard }))
 

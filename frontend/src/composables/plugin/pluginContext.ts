@@ -27,7 +27,7 @@ import {
 } from '../../api/plugins'
 import { subscribe as eventSubscribe, emit as eventEmit } from '../useEventBridge'
 import type { SyncEvent } from '../../types/protocol'
-import { useI18n } from '../useI18n'
+import { useI18n } from '../settings/useI18n'
 import { pluginCommands, pluginQuickPicks, pluginWatchSockets } from './pluginLoaderState'
 import type { PluginContext, ProcessInfo } from './pluginLoaderTypes'
 

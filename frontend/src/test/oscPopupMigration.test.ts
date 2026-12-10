@@ -10,7 +10,7 @@ vi.mock('../composables/apiBase', () => ({
 }))
 vi.mock('../composables/useTransport', () => ({ isTauri: () => false }))
 
-import { __resetSettingsLoadStateForTest, loadSettings, settings } from '../composables/useSettings'
+import { __resetSettingsLoadStateForTest, loadSettings, settings } from '../composables/settings/useSettings'
 import {
   __resetNotificationPresentationForTest,
   useNotificationPresentation,

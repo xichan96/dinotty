@@ -1,5 +1,5 @@
-import { useSettings } from './useSettings'
-import type { RecentEntry } from './useSettings'
+import { useSettings } from './settings/useSettings'
+import type { RecentEntry } from './settings/useSettings'
 
 const MAX_RECENT = 50
 let debounceTimer: ReturnType<typeof setTimeout> | null = null

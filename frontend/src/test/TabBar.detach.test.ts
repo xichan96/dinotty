@@ -19,7 +19,7 @@ vi.mock('vue-toastification', () => ({
 import TabBar from '../components/terminal/TabBar.vue'
 import type { TabInfo } from '../components/terminal/TabBar.vue'
 import { useSessionStore } from '../stores/sessionStore'
-import { t } from '../composables/useI18n'
+import { t } from '../composables/settings/useI18n'
 import type { PaneKind, TerminalTab } from '../types/pane'
 
 function terminalTabWithLeaves(kinds: PaneKind[]): TerminalTab {

@@ -112,7 +112,7 @@
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { AlertCircle, Check, KeyRound, Server, X } from 'lucide-vue-next'
 import { useIsMobile } from '../../composables/useIsMobile'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { switchServer, type SwitchFailure } from '../../composables/activeServer'
 import {
   omitKey,

@@ -5,7 +5,7 @@ import {
   type ActionKey,
   type SettingsData,
   type SystemKeyboardConfig,
-} from './useSettings'
+} from './settings/useSettings'
 import { useSystemKeyboardGesture } from './useSystemKeyboardGesture'
 import { useKeyEditRecording } from './useKeyEditRecording'
 import { actionKeyToKeyDef } from '../utils/actionKeyDef'

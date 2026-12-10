@@ -5,8 +5,8 @@ import { defineComponent } from 'vue'
 
 // saveSettings performs a full settings PUT; no-op it so toggles don't hit the
 // network. Keep the rest of the module (settings is read by useI18n).
-vi.mock('../composables/useSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/useSettings')>()
+vi.mock('../composables/settings/useSettings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/settings/useSettings')>()
   return { ...actual, saveSettings: vi.fn() }
 })
 

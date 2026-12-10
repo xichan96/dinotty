@@ -2,7 +2,7 @@ import type { Component } from 'vue'
 import ClaudeLogo from '../components/icons/ClaudeLogo.vue'
 import CodexLogo from '../components/icons/CodexLogo.vue'
 import OpencodeLogo from '../components/icons/OpencodeLogo.vue'
-import type { ActionKey } from '../composables/useSettings'
+import type { ActionKey } from '../composables/settings/useSettings'
 
 export type AgentShortcutName = 'claude' | 'codex' | 'opencode'
 

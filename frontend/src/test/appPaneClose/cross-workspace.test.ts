@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mountWithTabs, mocks, SplitContainerStub, TabBarStub, localStorageMock } from './_setup'
-import { settings } from '../../composables/useSettings'
+import { settings } from '../../composables/settings/useSettings'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useWorkspaces } from '../../composables/workspace/useWorkspaces'
 import type { Tab } from '../../types/pane'

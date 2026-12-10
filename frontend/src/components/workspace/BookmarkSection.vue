@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import { Star, GripVertical } from 'lucide-vue-next'
 import { useWorkspaceBookmarks } from '../../composables/workspace/useWorkspaceBookmarks'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 
 const emit = defineEmits<{
   navigate: [path: string]

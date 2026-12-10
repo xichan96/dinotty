@@ -119,7 +119,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
 import { Bug, Trash2, X, Globe } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import type { ConsoleEntry, NetworkEntry } from '../../composables/useDevTools'
 
 const props = defineProps<{

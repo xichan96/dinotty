@@ -14,7 +14,7 @@
 import { computed } from 'vue'
 import { useUiStore } from '../../stores/uiStore'
 import { useSessionStore } from '../../stores/sessionStore'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { findFirstLeaf } from '../../types/pane'
 import ConfirmModal from './ConfirmModal.vue'
 

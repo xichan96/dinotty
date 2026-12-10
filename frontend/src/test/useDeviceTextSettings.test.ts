@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import {
   FONT_SIZE_MAX,
   getEffectiveText,
@@ -8,7 +8,7 @@ import {
   resetOverride,
   setOverride,
   useDeviceTextSettings,
-} from '../composables/useDeviceTextSettings'
+} from '../composables/settings/useDeviceTextSettings'
 
 const KEY = 'dinotty_device_text_overrides_v1'
 

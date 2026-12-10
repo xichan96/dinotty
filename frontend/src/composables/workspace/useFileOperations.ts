@@ -3,7 +3,7 @@ import { getApiBase, apiUrl, authFetch, getAuthToken } from '../apiBase'
 import { uiConfirm } from '../useConfirm'
 import { uiAlert } from '../useAlert'
 import { isTauri, tauriInvoke } from '../useTransport'
-import { settings } from '../useSettings'
+import { settings } from '../settings/useSettings'
 import { postMultipartWithProgress, uploadErrorStatus, uploadErrorText } from '../useUpload'
 import {
   addTask as addUploadTask,

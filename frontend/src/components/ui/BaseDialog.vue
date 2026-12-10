@@ -51,7 +51,7 @@
 import { computed, onMounted, onUnmounted, ref, type StyleValue } from 'vue'
 import { X } from 'lucide-vue-next'
 import { useDialogStack } from '../../composables/useDialogStack'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import '../../styles/dialog.css'
 
 const props = withDefaults(

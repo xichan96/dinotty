@@ -20,7 +20,7 @@ import { setActivePaneId } from '../terminal/useTerminal'
 import { isTauri, tauriInvoke } from '../useTransport'
 import { setTauriWindowTitle } from '../../utils/windowTitle'
 import { openUrlInSystemBrowser } from '../../utils/openExternalUrl'
-import { useI18n } from '../useI18n'
+import { useI18n } from '../settings/useI18n'
 
 type LoadResult = 'ok' | 'not-found'
 

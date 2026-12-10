@@ -16,7 +16,7 @@ vi.stubGlobal('location', { protocol: 'http:', host: 'localhost' })
 vi.mock('vue-toastification', () => ({
   TYPE: { INFO: 'info', SUCCESS: 'success', WARNING: 'warning', ERROR: 'error' },
 }))
-vi.mock('../useI18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('../settings/useI18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('../useTransport', () => ({ isTauri: () => false }))
 
 const syncMock = vi.hoisted(() => ({
@@ -31,7 +31,7 @@ vi.mock('../useSyncWebSocket', () => ({
   },
 }))
 
-import { settings } from '../useSettings'
+import { settings } from '../settings/useSettings'
 import {
   __dispatchServerMessageForTest,
   __pendingPresentationCountForTest,

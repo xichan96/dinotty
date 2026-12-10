@@ -1,4 +1,4 @@
-import { terminalKeyBindingDefs, useKeybindings } from '../composables/useKeybindings'
+import { terminalKeyBindingDefs, useKeybindings } from '../composables/settings/useKeybindings'
 import { trailingPathDeleteLen } from './shell'
 import { terminalKeybindingMatches } from './terminalInputCore'
 

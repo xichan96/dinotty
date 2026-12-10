@@ -6,7 +6,7 @@ import { useViewportResize } from './layout/useViewportResize'
 import { useViewportPanLock } from './useViewportPanLock'
 import { useOverlayKeyboardBroadcast } from './useOverlayKeyboardBroadcast'
 import { useKeyboardOverlap } from './useKeyboardOverlap'
-import { imeKeyboardOverlapPx, type MobileInputMode } from './useSettings'
+import { imeKeyboardOverlapPx, type MobileInputMode } from './settings/useSettings'
 import {
   isTouchDevice,
   isKbTypingLocked,

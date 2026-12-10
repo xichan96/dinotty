@@ -1,7 +1,7 @@
 // General settings: IP whitelist / trusted proxies / allowed origins and the
 // login-method switch with its verification-code-subscriber guard.
 import { computed, ref } from 'vue'
-import { authFetch, apiUrl } from './apiBase'
+import { authFetch, apiUrl } from '../apiBase'
 
 type LoginMethod = 'token' | 'verification_code'
 

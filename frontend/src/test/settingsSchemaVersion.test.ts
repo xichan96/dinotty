@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SETTINGS_SCHEMA_VERSION } from '../composables/settingsTypes'
+import { SETTINGS_SCHEMA_VERSION } from '../composables/settings/settingsTypes'
 
 describe('settings schema version', () => {
   // Guardrail: read the contract comment on SETTINGS_SCHEMA_VERSION in

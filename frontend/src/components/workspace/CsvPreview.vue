@@ -331,7 +331,7 @@ import {
   Trash2,
   X,
 } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { useCsvFilter } from '../../composables/workspace/useCsvFilter'
 import { useCsvEncoding } from '../../composables/workspace/useCsvEncoding'
 import { useCsvTable } from '../../composables/workspace/useCsvTable'

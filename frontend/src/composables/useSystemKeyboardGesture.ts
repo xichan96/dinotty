@@ -7,7 +7,7 @@ import {
   type ActionKey,
   type SettingsData,
   type SystemKeyboardConfig,
-} from './useSettings'
+} from './settings/useSettings'
 import { akResolveDropIndex } from './useActionKeyboardGesture'
 import {
   createOrderedKeyRegistry,

@@ -17,7 +17,7 @@ import {
   loadSettings,
   saveSettings,
   settings,
-} from '../composables/useSettings'
+} from '../composables/settings/useSettings'
 
 const V1_KEY = 'dinotty.device-keyboard.v1'
 const V2_KEY = 'dinotty.device-keyboard.v2'

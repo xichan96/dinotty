@@ -1,6 +1,6 @@
 import { computed, watch } from 'vue'
 import { settings } from './useSettings'
-import { tableFor, loadLocale, type Locale } from './i18n/tables'
+import { tableFor, loadLocale, type Locale } from '../i18n/tables'
 
 export type { Locale }
 export { loadLocale }

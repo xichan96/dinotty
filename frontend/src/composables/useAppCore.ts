@@ -21,7 +21,7 @@ import { setTauriWindowTitle, updateDocumentTitle } from '../utils/windowTitle'
 import { getApiBase, markCookieAuthenticated } from './apiBase'
 import { isTauri, tauriInvoke } from './useTransport'
 import { isTouchDevice, setKbTypingLock } from './terminal/useTerminal'
-import { useI18n } from './useI18n'
+import { useI18n } from './settings/useI18n'
 import { hasOpenGuard } from '../utils/keyboardGuardMode'
 import {
   isImeDiagnosticsEnabled,
@@ -45,7 +45,7 @@ import { getIsAppForeground, onAppForegroundGain } from './useAppForeground'
 import { usePluginLoader, handlePluginChanged } from './plugin/usePluginLoader'
 import { usePluginLauncher } from './plugin/usePluginLauncher'
 import { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
-import { settings } from './useSettings'
+import { settings } from './settings/useSettings'
 import { useTabLifecycle } from './layout/useTabLifecycle'
 import { useDetachedWindows } from './layout/useDetachedWindows'
 import { usePreviewLauncher } from './workspace/usePreviewLauncher'
@@ -98,7 +98,7 @@ import {
   SYSTEM_KEYBOARD_ID,
   useKeyboardProviders,
 } from './useKeyboardProviders'
-import type { MobileInputMode } from './useSettings'
+import type { MobileInputMode } from './settings/useSettings'
 import { useSessionStore } from '../stores/sessionStore'
 import { useUiStore } from '../stores/uiStore'
 import { useSettingsStore } from '../stores/settingsStore'

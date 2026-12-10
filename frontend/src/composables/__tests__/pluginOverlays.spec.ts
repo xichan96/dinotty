@@ -6,7 +6,7 @@ import {
   MAX_OVERLAY_FAILURES,
   type RegisteredOverlay,
 } from '../../stores/pluginOverlays'
-import { settings } from '../useSettings'
+import { settings } from '../settings/useSettings'
 import type { OverlayContribution } from '../../../../plugin-api/index'
 
 const stub = defineComponent({ render: () => null })

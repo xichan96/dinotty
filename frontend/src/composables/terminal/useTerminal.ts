@@ -4,7 +4,7 @@ import type { SearchAddon } from '@xterm/addon-search'
 import type { ClientMsg, SizeClaim } from '../../types/protocol'
 import { isTauri, type TransportOptions } from '../useTransport'
 import { markOp, recordThrottled } from '../useDebugRecorder'
-import { onThemeChange } from '../useSettings'
+import { onThemeChange } from '../settings/useSettings'
 import {
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
@@ -12,7 +12,7 @@ import {
   onEffectiveTextChange,
   resetOverride,
   setOverride,
-} from '../useDeviceTextSettings'
+} from '../settings/useDeviceTextSettings'
 import { copyToClipboard } from '../../utils/clipboard'
 import { setupTouchScroll } from '../../utils/touchScroll'
 import {

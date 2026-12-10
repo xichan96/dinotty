@@ -14,8 +14,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useSettings, type MobileInputMode } from '../../composables/useSettings'
-import { useI18n } from '../../composables/useI18n'
+import { useSettings, type MobileInputMode } from '../../composables/settings/useSettings'
+import { useI18n } from '../../composables/settings/useI18n'
 import { usePluginLoader } from '../../composables/plugin/usePluginLoader'
 import {
   BUILTIN_KEYBOARD_ID,

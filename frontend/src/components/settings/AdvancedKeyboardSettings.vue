@@ -56,8 +56,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { imeKeyboardOverlapPx, useSettings } from '../../composables/useSettings'
-import { useI18n } from '../../composables/useI18n'
+import { imeKeyboardOverlapPx, useSettings } from '../../composables/settings/useSettings'
+import { useI18n } from '../../composables/settings/useI18n'
 import { normalizeQuickSendThreshold } from '../../utils/keyboardEditUtils'
 import type { KeyboardGuardMode } from '../../utils/keyboardGuardMode'
 import CollapsibleSection from './CollapsibleSection.vue'

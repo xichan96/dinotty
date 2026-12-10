@@ -1,6 +1,6 @@
 import { nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
-import { useI18n } from '../useI18n'
+import { useI18n } from '../settings/useI18n'
 import { getDOMPurify, getMarked, rewriteImageSrcs } from './useFileEditor'
 import { enhanceMarkdownBlocks, handleMarkdownPreviewClick, loadHighlight } from './markdownEnhance'
 import { mimeText, type IpynbParseResult } from '../../utils/ipynb'

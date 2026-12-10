@@ -1,4 +1,4 @@
-import type { WorkspaceBadgeMode } from './useSettings'
+import type { WorkspaceBadgeMode } from './settings/useSettings'
 
 export interface ResolvedWorkspaceBadgeMode {
   mode: WorkspaceBadgeMode

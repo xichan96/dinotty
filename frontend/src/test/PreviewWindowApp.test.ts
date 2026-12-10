@@ -44,7 +44,7 @@ vi.mock('../stores/settingsStore', () => ({
   useSettingsStore: () => ({ load: vi.fn(async () => {}), applyTheme: vi.fn() }),
 }))
 
-vi.mock('../composables/useThemePacks', () => ({
+vi.mock('../composables/settings/useThemePacks', () => ({
   loadThemePacks: vi.fn(),
 }))
 

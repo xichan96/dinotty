@@ -40,7 +40,7 @@ vi.mock('../composables/plugin/usePluginLoader', () => ({
   }),
 }))
 
-vi.mock('../composables/useMarketplace', async () => {
+vi.mock('../composables/plugin/useMarketplace', async () => {
   const { ref } = await import('vue')
   return {
     useMarketplace: () => ({

@@ -5,9 +5,9 @@ const hook = vi.hoisted(() => ({
   bookmarks: [] as { id: string; url: string; name: string }[],
 }))
 
-vi.mock('../composables/useI18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }))
-vi.mock('../composables/usePrompt', () => ({ uiPrompt: vi.fn(async () => null) }))
-vi.mock('../composables/useDevTools', async () => {
+vi.mock('../composables/settings/useI18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }))
+vi.mock('../composables/ui/usePrompt', () => ({ uiPrompt: vi.fn(async () => null) }))
+vi.mock('../composables/system/useDevTools', async () => {
   const { ref, computed } = await import('vue')
   return {
     useDevTools: () => ({
@@ -21,7 +21,7 @@ vi.mock('../composables/useDevTools', async () => {
     }),
   }
 })
-vi.mock('../composables/useWebBookmarks', async () => {
+vi.mock('../composables/workspace/useWebBookmarks', async () => {
   const { ref } = await import('vue')
   return {
     useWebBookmarks: () => ({
@@ -32,7 +32,7 @@ vi.mock('../composables/useWebBookmarks', async () => {
     }),
   }
 })
-vi.mock('../composables/useRecentAccess', () => ({
+vi.mock('../composables/workspace/useRecentAccess', () => ({
   useRecentUrls: () => ({ removeUrl: vi.fn(), recordUrl: vi.fn() }),
 }))
 
@@ -48,7 +48,7 @@ vi.mock('../components/preview/WebPreview.vue', () => ({
 
 import PaneContent from '../components/split/PaneContent.vue'
 import AddressDropdown from '../components/preview/AddressDropdown.vue'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 
 describe('web pane focus bridge', () => {
   beforeEach(() => {

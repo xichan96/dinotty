@@ -148,15 +148,15 @@ import {
   Radio,
   Monitor,
 } from 'lucide-vue-next'
-import { useSettings } from '../../composables/useSettings'
-import { useI18n } from '../../composables/useI18n'
-import { useKeybindings } from '../../composables/useKeybindings'
+import { useSettings } from '../../composables/settings/useSettings'
+import { useI18n } from '../../composables/settings/useI18n'
+import { useKeybindings } from '../../composables/settings/useKeybindings'
 import { copyToClipboard } from '../../utils/clipboard'
 import { randomId } from '../../utils/id'
 import { useToast } from 'vue-toastification'
 import { resolveResponsiveToastPosition } from '../../utils/toastPosition'
-import { isTauri } from '../../composables/useTransport'
-import { isLocalActive } from '../../composables/activeServer'
+import { isTauri } from '../../composables/app/useTransport'
+import { isLocalActive } from '../../composables/remote/activeServer'
 import { revealInFileManagerKey } from '../../utils/clientPlatform'
 
 const props = defineProps<{

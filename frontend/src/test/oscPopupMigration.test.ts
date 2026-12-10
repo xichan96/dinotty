@@ -2,20 +2,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const apiMocks = vi.hoisted(() => ({ authFetch: vi.fn() }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: apiMocks.authFetch,
   getApiBase: vi.fn(async () => ''),
   hasAuthToken: () => true,
 }))
-vi.mock('../composables/useTransport', () => ({ isTauri: () => false }))
+vi.mock('../composables/app/useTransport', () => ({ isTauri: () => false }))
 
-import { __resetSettingsLoadStateForTest, loadSettings, settings } from '../composables/useSettings'
+import { __resetSettingsLoadStateForTest, loadSettings, settings } from '../composables/settings/useSettings'
 import {
   __resetNotificationPresentationForTest,
   useNotificationPresentation,
   presentationGate,
-} from '../composables/useNotificationPresentation'
+} from '../composables/notification/useNotificationPresentation'
 
 class MemoryStorage implements Storage {
   private values = new Map<string, string>()

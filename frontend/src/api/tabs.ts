@@ -1,4 +1,4 @@
-import { authFetch, apiUrl } from '../composables/apiBase'
+import { authFetch, apiUrl } from '../composables/shared/apiBase'
 import { apiErrorFromResponse, errorDetail } from '../utils/apiError'
 import type {
   ClosePaneResponse,

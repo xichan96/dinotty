@@ -291,7 +291,9 @@ fn parse_bind_addr(value: &str) -> IpAddr {
     })
 }
 
-async fn server_info(State(state): State<AppState>) -> Json<serde_json::Value> {
+async fn server_info(
+    State(state): State<AppState>,
+) -> Json<dinotty_server::api::info::InfoResponse> {
     // Shared with the Tauri host's copy so the two cannot drift; see
     // `api::info` for why `settings_version` is part of the payload.
     Json(dinotty_server::api::info::info_payload(

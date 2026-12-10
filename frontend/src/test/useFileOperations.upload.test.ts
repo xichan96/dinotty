@@ -10,37 +10,37 @@ const mocks = vi.hoisted(() => ({
   uiAlert: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: mocks.getApiBase,
   apiUrl: mocks.apiUrl,
   getAuthToken: () => 'token',
 }))
 
-vi.mock('../composables/useUpload', async () => {
-  const actual = await vi.importActual<typeof import('../composables/useUpload')>(
-    '../composables/useUpload'
+vi.mock('../composables/workspace/useUpload', async () => {
+  const actual = await vi.importActual<typeof import('../composables/workspace/useUpload')>(
+    '../composables/workspace/useUpload'
   )
   return { ...actual, postMultipartWithProgress: mocks.postMultipart }
 })
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
   tauriInvoke: vi.fn(),
 }))
 
-vi.mock('../composables/useSettings', () => ({
+vi.mock('../composables/settings/useSettings', () => ({
   settings: { upload_file_cap_mb: 1 },
 }))
 
-vi.mock('../composables/useConfirm', () => ({
+vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: mocks.uiConfirm,
 }))
 
-vi.mock('../composables/useAlert', () => ({
+vi.mock('../composables/ui/useAlert', () => ({
   uiAlert: mocks.uiAlert,
 }))
 
-import { useFileOperations } from '../composables/useFileOperations'
+import { useFileOperations } from '../composables/workspace/useFileOperations'
 
 const t = (key: string, params?: Record<string, string | number>) => {
   const table: Record<string, string> = {

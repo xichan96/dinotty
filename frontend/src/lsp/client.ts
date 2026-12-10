@@ -1,5 +1,5 @@
 import * as monaco from 'monaco-editor'
-import { apiUrl, authFetch, getApiBase, wsUrl } from '../composables/apiBase'
+import { apiUrl, authFetch, getApiBase, wsUrl } from '../composables/shared/apiBase'
 import { ensureModel } from './modelRegistry'
 
 const SUPPORTED = new Set(['rust', 'typescript', 'javascript', 'python', 'go'])

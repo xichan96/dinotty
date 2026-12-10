@@ -8,15 +8,15 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
   setWorkspace: vi.fn(async (_tabId: string, _workspaceId: string | null) => {}),
 }))
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.tauri,
   tauriInvoke: mocks.invoke,
 }))
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiSetTabWorkspace: mocks.setWorkspace,
 }))
 
-import { useDetachedWindows } from '../composables/useDetachedWindows'
+import { useDetachedWindows } from '../composables/layout/useDetachedWindows'
 import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
 
 function terminalTab(paneId: string): TerminalTab {

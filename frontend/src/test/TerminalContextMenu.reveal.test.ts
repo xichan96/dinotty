@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ isTauri: vi.fn(() => false), isLocalActive: vi.fn(() => true) }))
 
-vi.mock('../composables/useTransport', () => ({ isTauri: mocks.isTauri }))
-vi.mock('../composables/activeServer', () => ({ isLocalActive: mocks.isLocalActive }))
-vi.mock('../composables/useSettings', () => ({
+vi.mock('../composables/app/useTransport', () => ({ isTauri: mocks.isTauri }))
+vi.mock('../composables/remote/activeServer', () => ({ isLocalActive: mocks.isLocalActive }))
+vi.mock('../composables/settings/useSettings', () => ({
   useSettings: () => ({ settings: { bookmarks: [] }, saveSettings: vi.fn() }),
 }))
-vi.mock('../composables/useI18n', () => ({
+vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({
     t: (key: string) =>
       ({
@@ -21,7 +21,7 @@ vi.mock('../composables/useI18n', () => ({
       })[key] ?? key,
   }),
 }))
-vi.mock('../composables/useKeybindings', () => ({
+vi.mock('../composables/settings/useKeybindings', () => ({
   useKeybindings: () => ({
     getBinding: () => ({ key: '' }),
     formatBinding: () => [],

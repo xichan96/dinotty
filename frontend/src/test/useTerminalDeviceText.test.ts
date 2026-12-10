@@ -58,7 +58,7 @@ vi.mock('@xterm/addon-webgl', () => ({
   },
 }))
 vi.mock('@xterm/addon-search', () => ({ SearchAddon: class {} }))
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: mocks.isTauri,
   createTransport: () => ({
     onConnect() {},
@@ -74,7 +74,7 @@ vi.mock('../utils/clientPlatform', () => ({
   isWindowsClient: false,
   isMacClient: false,
 }))
-vi.mock('../composables/useTerminalWheel', () => ({
+vi.mock('../composables/terminal/useTerminalWheel', () => ({
   createTerminalWheel: () => ({
     setup: vi.fn(),
     cleanup: vi.fn(),
@@ -83,14 +83,14 @@ vi.mock('../composables/useTerminalWheel', () => ({
   }),
 }))
 
-import { TerminalInstance } from '../composables/useTerminal'
-import { settings, notifyTextChange } from '../composables/useSettings'
+import { TerminalInstance } from '../composables/terminal/useTerminal'
+import { settings, notifyTextChange } from '../composables/settings/useSettings'
 import {
   getEffectiveText,
   resetAllOverrides,
   resetOverride,
   setOverride,
-} from '../composables/useDeviceTextSettings'
+} from '../composables/settings/useDeviceTextSettings'
 
 class MemoryStorage implements Storage {
   private data = new Map<string, string>()

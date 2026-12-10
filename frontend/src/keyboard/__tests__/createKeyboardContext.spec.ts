@@ -5,15 +5,15 @@ import { nextTick, ref } from 'vue'
 // useSyncWebSocket -> usePluginLoader cycle (same known issue as
 // terminalInput.spec.ts; onEvent is undefined when the cycle is entered
 // via useSettings first).
-vi.mock('../../composables/useEventBridge', () => ({
+vi.mock('../../composables/app/useEventBridge', () => ({
   subscribe: vi.fn(() => ({ dispose() {} })),
   emit: vi.fn(),
 }))
 
 // Capture history fetch URLs so the limit-passthrough test can assert the
 // query string; other tests are unaffected (they never call fetchSuggestions).
-vi.mock('../../composables/apiBase', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../composables/apiBase')>()
+vi.mock('../../composables/shared/apiBase', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../composables/shared/apiBase')>()
   return {
     ...actual,
     authFetch: vi.fn(async () => ({ ok: true, json: async () => [] })),
@@ -21,8 +21,8 @@ vi.mock('../../composables/apiBase', async (importOriginal) => {
 })
 
 import { createKeyboardContext, KEYBOARD_API_VERSION } from '../createKeyboardContext'
-import { settings } from '../../composables/useSettings'
-import { useHistory } from '../../composables/useHistory'
+import { settings } from '../../composables/settings/useSettings'
+import { useHistory } from '../../composables/keyboard/useHistory'
 
 function makeDeps() {
   return {
@@ -173,7 +173,7 @@ describe('createKeyboardContext', () => {
   })
 
   it('history.fetchSuggestions forwards the limit to the host history query', async () => {
-    const { authFetch, apiUrl } = await import('../../composables/apiBase')
+    const { authFetch, apiUrl } = await import('../../composables/shared/apiBase')
     vi.mocked(authFetch).mockClear()
     const ctx = createKeyboardContext(deps)
 

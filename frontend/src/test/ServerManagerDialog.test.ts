@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 
 const mobile = vi.hoisted(() => ({ isMobile: false }))
 
-vi.mock('../composables/useIsMobile', async () => {
+vi.mock('../composables/ui/useIsMobile', async () => {
   const { computed } = await import('vue')
   return {
     useIsMobile: () => ({ isMobile: computed(() => mobile.isMobile) }),
@@ -18,18 +18,18 @@ vi.mock('../composables/useIsMobile', async () => {
   }
 })
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: mocks.authFetch,
   hubApiUrl: (p: string) => p,
 }))
 
-vi.mock('../composables/activeServer', () => ({
+vi.mock('../composables/remote/activeServer', () => ({
   LOCAL_SERVER_ID: '__local__',
   activeServerId: () => mocks.activeId,
   switchServer: mocks.switchServer,
 }))
 
-vi.mock('../composables/useConfirm', () => ({
+vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: mocks.uiConfirm,
 }))
 
@@ -38,12 +38,12 @@ vi.mock('vue-toastification', () => ({
 }))
 
 import ServerManagerDialog from '../components/server/ServerManagerDialog.vue'
-import { refreshRemoteServers } from '../composables/useRemoteServers'
+import { refreshRemoteServers } from '../composables/remote/useRemoteServers'
 import {
   closeServerManager,
   managerOpen,
   openServerManager,
-} from '../composables/useRemoteServerAdmin'
+} from '../composables/remote/useRemoteServerAdmin'
 
 function jsonResponse(body: unknown, status = 200) {
   return { ok: status < 400, status, json: async () => body }

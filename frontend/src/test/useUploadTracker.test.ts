@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { runWithConcurrency, useUploadTracker } from '../composables/useUploadTracker'
+import { runWithConcurrency, useUploadTracker } from '../composables/workspace/useUploadTracker'
 
 describe('useUploadTracker', () => {
   beforeEach(() => {

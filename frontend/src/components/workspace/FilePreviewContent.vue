@@ -323,20 +323,20 @@
 
 <script setup lang="ts">
 import { ref, computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
-import { useI18n } from '../../composables/useI18n'
-import { apiUrl, authFetch, getAuthToken } from '../../composables/apiBase'
-import { isTauri } from '../../composables/useTransport'
+import { useI18n } from '../../composables/settings/useI18n'
+import { apiUrl, authFetch, getAuthToken } from '../../composables/shared/apiBase'
+import { isTauri } from '../../composables/app/useTransport'
 import { isCsvPreviewFile } from '../../utils/csvPreview'
 import {
   injectBaseHref,
   injectFragmentNavigation,
   rewriteHtmlPreview,
 } from '../../utils/htmlPreview'
-import { renderMermaidBlocks } from '../../composables/mermaidPreview'
+import { renderMermaidBlocks } from '../../composables/workspace/mermaidPreview'
 import {
   enhanceMarkdownBlocks,
   handleMarkdownPreviewClick,
-} from '../../composables/markdownEnhance'
+} from '../../composables/workspace/markdownEnhance'
 import CsvPreview from './CsvPreview.vue'
 import ImagePreview from './ImagePreview.vue'
 import { isIpynbFile as isIpynbPath } from '../../utils/ipynb'

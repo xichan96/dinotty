@@ -2,7 +2,7 @@ import { nextTick, onBeforeUnmount, onMounted, watch, type ComputedRef, type Ref
 import {
   observeSwipePanelHeightTargets,
   resolveSwipePanelHeight,
-} from '@/composables/useSwipePanel'
+} from '@/composables/layout/useSwipePanel'
 import { hasCollapseGuard, type KeyboardGuardMode } from '@/utils/keyboardGuardMode'
 import { isTouchDevice } from '@/utils/terminalInputCore'
 

@@ -8,7 +8,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { usePaneDrag } from '../../composables/paneDragContext'
+import { usePaneDrag } from '../../composables/layout/paneDragContext'
 
 const drag = usePaneDrag()
 

@@ -42,6 +42,18 @@ jobs:
         working-directory: frontend
         run: pnpm install --frozen-lockfile
 
+      # Cheap architecture ratchets. They run here to reuse this checkout
+      # instead of queueing another runner.
+      - name: Check file sizes
+        run: python3 scripts/check_file_sizes.py
+
+      # Circular imports, unresolvable imports and the components/composables/
+      # api layering. Existing debt is frozen in
+      # frontend/.dependency-cruiser-known-violations.json.
+      - name: Check import boundaries
+        working-directory: frontend
+        run: pnpm exec depcruise src
+
       - name: Lint
         working-directory: frontend
         run: pnpm lint

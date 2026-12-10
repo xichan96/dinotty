@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { useEditorSplit } from '../composables/useEditorSplit'
+import { useEditorSplit } from '../composables/workspace/useEditorSplit'
 import { getAllEditorLeaves, type EditorPaneLayout } from '../types/editorPane'
 import { getActiveTab } from '../types/editorTabs'
 

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { nextTick, ref, shallowRef } from 'vue'
 import type { Tab } from '../types/pane'
 import type { Workspace } from '../types/workspace'
@@ -7,21 +7,21 @@ const api = vi.hoisted(() => ({
   activatePane: vi.fn(async () => {}),
 }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiActivatePane: api.activatePane,
   apiCloseTab: vi.fn(),
   apiCreateTab: vi.fn(),
   apiCreateSshTab: vi.fn(),
   apiGetPaneCwd: vi.fn(),
 }))
-vi.mock('../composables/useTemplateApi', () => ({
+vi.mock('../composables/workspace/useTemplateApi', () => ({
   apiApplyTemplate: vi.fn(),
 }))
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   isKbTypingLocked: () => false,
 }))
 
-import { useTabLifecycle } from '../composables/useTabLifecycle'
+import { useTabLifecycle } from '../composables/layout/useTabLifecycle'
 import { TAB_TITLE_INPUT_CLASS } from '../utils/renameFocusGuard'
 
 function terminalTab(): Tab {
@@ -69,8 +69,8 @@ function setup(termRefs: Record<string, TermRefStub>) {
   })
 }
 
-function termRef(): TermRefStub & { focus: ReturnType<typeof vi.fn> } {
-  return { focus: vi.fn(), blur: vi.fn(), fit: vi.fn(), isComposing: () => false }
+function termRef(): TermRefStub & { focus: Mock<() => void> } {
+  return { focus: vi.fn<() => void>(), blur: vi.fn(), fit: vi.fn(), isComposing: () => false }
 }
 
 async function flushFocus() {

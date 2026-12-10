@@ -31,7 +31,7 @@ const hoisted = vi.hoisted(() => ({
   closeServerPicker: vi.fn(),
 }))
 
-vi.mock('../composables/useMissionControlState', () => ({
+vi.mock('../composables/layout/useMissionControlState', () => ({
   useMissionControlState: () => ({
     open: true,
     selectedWorkspaceId: null,
@@ -41,7 +41,7 @@ vi.mock('../composables/useMissionControlState', () => ({
   sendMcOp: hoisted.sendMcOp,
 }))
 
-vi.mock('../composables/useAppCore', async () => {
+vi.mock('../composables/app/useAppCore', async () => {
   const { ref } = await import('vue')
   const serverPickerOpen = ref(false)
   return {

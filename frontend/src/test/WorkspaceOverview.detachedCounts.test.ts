@@ -29,12 +29,12 @@ const hoisted = vi.hoisted(() => ({
   sendMcOp: vi.fn(),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => true,
   tauriInvoke: hoisted.invoke,
 }))
 
-vi.mock('../composables/useMissionControlState', () => ({
+vi.mock('../composables/layout/useMissionControlState', () => ({
   useMissionControlState: () => ({
     open: true,
     selectedWorkspaceId: null,
@@ -44,7 +44,7 @@ vi.mock('../composables/useMissionControlState', () => ({
   sendMcOp: hoisted.sendMcOp,
 }))
 
-vi.mock('../composables/useAppCore', async () => {
+vi.mock('../composables/app/useAppCore', async () => {
   const { ref } = await import('vue')
   return {
     serverPickerOpen: ref(false),
@@ -53,11 +53,11 @@ vi.mock('../composables/useAppCore', async () => {
   }
 })
 
-vi.mock('../composables/useConfirm', () => ({ uiConfirm: vi.fn() }))
+vi.mock('../composables/ui/useConfirm', () => ({ uiConfirm: vi.fn() }))
 
 import WorkspaceOverview from '../components/overview/WorkspaceOverview.vue'
 import WorkspaceList from '../components/overview/WorkspaceList.vue'
-import { DEFAULT_WORKSPACE_ID } from '../composables/useWorkspaces'
+import { DEFAULT_WORKSPACE_ID } from '../composables/workspace/useWorkspaces'
 import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { useUiStore } from '../stores/uiStore'

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import type { LoadedPlugin } from '../composables/usePluginLoader'
+import type { LoadedPlugin } from '../composables/plugin/usePluginLoader'
 import type { PaneLayout, Tab } from '../types/pane'
-import { resolvePluginOpenMode, usePluginLauncher } from '../composables/usePluginLauncher'
+import { resolvePluginOpenMode, usePluginLauncher } from '../composables/plugin/usePluginLauncher'
 
 const mocks = vi.hoisted(() => ({
   apiCreatePluginTab: vi.fn(),
@@ -11,11 +11,11 @@ const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
 }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiCreatePluginTab: mocks.apiCreatePluginTab,
 }))
 
-vi.mock('../composables/useIsMobile', () => ({
+vi.mock('../composables/ui/useIsMobile', () => ({
   isTouchDevice: mocks.isTouchDevice,
 }))
 

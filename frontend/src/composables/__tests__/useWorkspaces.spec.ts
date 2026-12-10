@@ -5,8 +5,8 @@ import {
   toActiveWorkspaceId,
   useWorkspaces,
   workspaceBasename,
-} from '../useWorkspaces'
-import { settings } from '../useSettings'
+} from '../workspace/useWorkspaces'
+import { settings } from '../settings/useSettings'
 import type { Workspace } from '../../types/workspace'
 import type { TerminalTab } from '../../types/pane'
 import type { TabInfo } from '../../components/terminal/TabBar.vue'

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { useAppTabDrag } from '../composables/useAppTabDrag'
+import { useAppTabDrag } from '../composables/layout/useAppTabDrag'
 import type { Tab, TerminalTab } from '../types/pane'
 
 /**

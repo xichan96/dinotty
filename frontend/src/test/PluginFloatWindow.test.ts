@@ -7,23 +7,23 @@ import { defineComponent, h, nextTick } from 'vue'
 // -> useHistory -> useSyncWebSocket forms a circular import; useHistory calls
 // onSuggestions at module scope, so the real useSyncWebSocket is in a temporal
 // dead zone by the time it is reached. Stub the module to break the cycle.
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onEvent: () => () => {},
   getClientId: () => null,
   onSuggestions: () => () => {},
 }))
 
 // saveSettings performs a full settings PUT; no-op it (PluginView imports it).
-vi.mock('../composables/useSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/useSettings')>()
+vi.mock('../composables/settings/useSettings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/settings/useSettings')>()
   return { ...actual, saveSettings: vi.fn() }
 })
 
 import PluginFloatWindow from '../components/plugin/PluginFloatWindow.vue'
 import PluginView from '../components/plugin/PluginView.vue'
-import { loadedPlugins } from '../composables/usePluginLoader'
+import { loadedPlugins } from '../composables/plugin/usePluginLoader'
 import { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
-import type { LoadedPlugin, PluginContext } from '../composables/usePluginLoader'
+import type { LoadedPlugin, PluginContext } from '../composables/plugin/usePluginLoader'
 
 const raf = () => new Promise((r) => requestAnimationFrame(r))
 const fakeApi = {} as PluginContext

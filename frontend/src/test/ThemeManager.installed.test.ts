@@ -4,13 +4,13 @@ const mocks = vi.hoisted(() => ({
   authFetch: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: mocks.authFetch,
   getApiBase: vi.fn(async () => ''),
   hasAuthToken: () => true,
 }))
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
   tauriInvoke: vi.fn(),
 }))
@@ -18,9 +18,9 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
 import { flushPromises, mount } from '@vue/test-utils'
 import ThemeManager from '../components/settings/ThemeManager.vue'
-import { settings } from '../composables/useSettings'
-import { clearThemeSelection, getThemeSelection } from '../composables/useDeviceThemeSelection'
-import { themePacks, type InstalledTheme } from '../composables/useThemePacks'
+import { settings } from '../composables/settings/useSettings'
+import { clearThemeSelection, getThemeSelection } from '../composables/ui/useDeviceThemeSelection'
+import { themePacks, type InstalledTheme } from '../composables/settings/useThemePacks'
 
 function jsonResponse(body: unknown, status = 200): Response {
   return {

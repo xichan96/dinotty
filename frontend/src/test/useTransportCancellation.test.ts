@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { TauriIpcTransport } from '../composables/useTransport'
+import { TauriIpcTransport } from '../composables/app/useTransport'
 
 function deferred<T>() {
   let resolve!: (value: T) => void

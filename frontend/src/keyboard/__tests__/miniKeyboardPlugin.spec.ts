@@ -6,12 +6,12 @@ import { nextTick, ref, type Component } from 'vue'
 import * as hostVue from 'vue'
 import { installHostBridge } from '../installHostBridge'
 import { createKeyboardContext } from '../createKeyboardContext'
-import { settings } from '../../composables/useSettings'
+import { settings } from '../../composables/settings/useSettings'
 
 // Breaks the settings -> ... -> usePluginLoader -> useEventBridge ->
 // useSyncWebSocket -> usePluginLoader cycle (known issue, same as
 // createKeyboardContext.spec.ts).
-vi.mock('../../composables/useEventBridge', () => ({
+vi.mock('../../composables/app/useEventBridge', () => ({
   subscribe: vi.fn(() => ({ dispose() {} })),
   emit: vi.fn(),
 }))

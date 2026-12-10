@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({
   getApiBase: vi.fn().mockResolvedValue(''),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: api.authFetch,
   getApiBase: api.getApiBase,
   apiUrl: (path: string) => path,
@@ -22,8 +22,8 @@ import {
   usePluginLoader,
   type LoadedPlugin,
   type PluginManifest,
-} from '../composables/usePluginLoader'
-import { useKeyboardProviders } from '../composables/useKeyboardProviders'
+} from '../composables/plugin/usePluginLoader'
+import { useKeyboardProviders } from '../composables/keyboard/useKeyboardProviders'
 import { usePluginOverlaysStore } from '../stores/pluginOverlays'
 
 function loadedPlugin(manifest: PluginManifest): LoadedPlugin {

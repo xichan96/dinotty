@@ -2,21 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DETACHED_DOCK_TARGET_EVENT,
   DETACHED_DOCK_TARGET_REQUEST_EVENT,
-} from '../composables/detachedWindowBridge'
+} from '../composables/layout/detachedWindowBridge'
 import {
   PREVIEW_DOCK_TARGET_EVENT,
   PREVIEW_DOCK_TARGET_REQUEST_EVENT,
-} from '../composables/previewWindowBridge'
+} from '../composables/workspace/previewWindowBridge'
 
 const mocks = vi.hoisted(() => ({
   tauri: true,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.tauri,
 }))
 
-import { useDockTargetReporter } from '../composables/useDockTargetReporter'
+import { useDockTargetReporter } from '../composables/ui/useDockTargetReporter'
 
 type Handler = (event: {
   payload?: { tab_id?: string; request_id?: string; requestId?: string }

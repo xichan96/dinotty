@@ -4,7 +4,7 @@
  * source position stays accurate without a second parse of the document.
  */
 import type { Token, Tokens } from 'marked'
-import { slugifyHeading } from '../composables/markdownEnhance'
+import { slugifyHeading } from '../composables/workspace/markdownEnhance'
 import type { OutlineItem } from '../types/outline'
 
 interface HeadingSeed {

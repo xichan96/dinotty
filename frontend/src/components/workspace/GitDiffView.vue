@@ -132,10 +132,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as monaco from 'monaco-editor'
-import { useI18n } from '../../composables/useI18n'
-import { onThemeChange } from '../../composables/useSettings'
-import { clearDiffTarget, useDiffEpoch } from '../../composables/useDiffView'
-import { useGitFileDiff } from '../../composables/useGitFileDiff'
+import { useI18n } from '../../composables/settings/useI18n'
+import { onThemeChange } from '../../composables/settings/useSettings'
+import { clearDiffTarget, useDiffEpoch } from '../../composables/workspace/useDiffView'
+import { useGitFileDiff } from '../../composables/workspace/useGitFileDiff'
 import type { DiffTarget, WorkspaceGitFileDiffResponse } from '../../types/workspaceChanges'
 import {
   SIDE_BY_SIDE_MIN_WIDTH,

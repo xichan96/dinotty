@@ -31,13 +31,13 @@ const clipboardMocks = vi.hoisted(() => ({
 
 const externalUrlMocks = vi.hoisted(() => ({ openUrlInSystemBrowser: vi.fn() }))
 
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   TerminalInstance: paneMocks.TerminalInstance,
   setKbTypingLock: () => {},
 }))
-vi.mock('../composables/useAppForeground', () => ({ getIsAppForeground: () => false }))
-vi.mock('../composables/useNotification', () => ({ markPaneReadIfUnread: vi.fn() }))
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useAppForeground', () => ({ getIsAppForeground: () => false }))
+vi.mock('../composables/notification/useNotification', () => ({ markPaneReadIfUnread: vi.fn() }))
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: clipboardMocks.isTauri,
   createTransport: vi.fn(),
 }))
@@ -57,7 +57,7 @@ vi.mock('vue-toastification', () => ({
 }))
 
 import TerminalPane from '../components/terminal/TerminalPane.vue'
-import { useSplitPane } from '../composables/useSplitPane'
+import { useSplitPane } from '../composables/layout/useSplitPane'
 import type { Tab } from '../types/pane'
 
 function mountPane() {

@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { authFetch } from '../composables/apiBase'
+import { authFetch } from '../composables/shared/apiBase'
 import {
   useWorkspaceSearch,
   type WorkspaceSearchMatch,
-} from '../composables/useWorkspaceSearch'
+} from '../composables/workspace/useWorkspaceSearch'
 
 // The composable only talks to the backend through authFetch; mocking apiBase
 // keeps the test independent of Tauri/browser transport details.
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: vi.fn().mockResolvedValue(''),
   apiUrl: (path: string) => path,
   authFetch: vi.fn(),

@@ -105,15 +105,15 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { ChevronDown, ChevronRight } from 'lucide-vue-next'
 import FileGlyph from './FileGlyph.vue'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import {
   changeStatusLetter,
   formatChangeCount,
   isStagedChange,
   type ChangesGroup,
 } from '../../utils/changeGroups'
-import type { WorkspaceError } from '../../composables/useFileWorkspaceBoot'
-import type { WorkspaceChangesState } from '../../composables/useWorkspaceChanges'
+import type { WorkspaceError } from '../../composables/workspace/useFileWorkspaceBoot'
+import type { WorkspaceChangesState } from '../../composables/workspace/useWorkspaceChanges'
 import type { WorkspaceChangeFile, WorkspaceChangesResponse } from '../../types/workspaceChanges'
 
 const props = defineProps<{

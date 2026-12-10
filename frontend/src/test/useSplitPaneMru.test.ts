@@ -12,24 +12,24 @@ const triggers = vi.hoisted(() => ({
 }))
 const termLock = vi.hoisted(() => ({ locked: false }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiSplitPane: api.split,
   apiClosePane: api.close,
 }))
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   setActivePaneId: vi.fn(),
   setKbTypingLock: () => {},
   isKbTypingLocked: () => termLock.locked,
 }))
-vi.mock('../composables/useAppForeground', () => ({
+vi.mock('../composables/app/useAppForeground', () => ({
   getIsAppForeground: () => triggers.foreground,
 }))
-vi.mock('../composables/useNotification', () => ({
+vi.mock('../composables/notification/useNotification', () => ({
   markPaneReadIfUnread: triggers.markPaneReadIfUnread,
 }))
 
-import { useSplitPane } from '../composables/useSplitPane'
-import { setActivePaneId } from '../composables/useTerminal'
+import { useSplitPane } from '../composables/layout/useSplitPane'
+import { setActivePaneId } from '../composables/terminal/useTerminal'
 
 function leaf(paneId: string): PaneLayout {
   return { type: 'leaf', paneId, title: paneId, ratio: 1, zoomed: false }

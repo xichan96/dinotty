@@ -187,13 +187,14 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useToast } from 'vue-toastification'
 import { AlertTriangle, Check, LoaderCircle, RefreshCw, Sparkles } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
-import { apiUrl, authFetch, getApiBase } from '../../composables/apiBase'
-import { getIsAppForeground, onAppForegroundGain } from '../../composables/useAppForeground'
-import { useSettings } from '../../composables/useSettings'
-import { useUpdateCheck } from '../../composables/useUpdateCheck'
-import { isTauri } from '../../composables/useTransport'
+import { useI18n } from '../../composables/settings/useI18n'
+import { apiUrl, authFetch, getApiBase } from '../../composables/shared/apiBase'
+import { getIsAppForeground, onAppForegroundGain } from '../../composables/app/useAppForeground'
+import { useSettings } from '../../composables/settings/useSettings'
+import { useUpdateCheck } from '../../composables/system/useUpdateCheck'
+import { isTauri } from '../../composables/app/useTransport'
 import { openExternalUrl, openReleaseAssetUrl } from '../../utils/openExternalUrl'
+import type { InfoResponse } from '../../types/generated'
 
 const emit = defineEmits<{
   'open-about': []
@@ -261,7 +262,7 @@ async function loadInfo() {
   try {
     await getApiBase()
     const res = await authFetch(apiUrl('/api/info'))
-    const data = await res.json()
+    const data: Partial<InfoResponse> = await res.json()
     info.value = {
       version: data.version || '',
       repo_url: data.repo_url || '',

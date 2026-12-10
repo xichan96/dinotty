@@ -2,7 +2,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../composables/useUpload', () => ({
+vi.mock('../composables/workspace/useUpload', () => ({
   formatMB: (bytes: number) => (bytes / 1048576).toFixed(1),
   useUpload: () => ({
     uploadFiles: vi.fn(),
@@ -10,7 +10,7 @@ vi.mock('../composables/useUpload', () => ({
   }),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
 }))
 
@@ -19,7 +19,7 @@ vi.mock('vue-toastification', () => ({
   useToast: () => ({ error: vi.fn(), success: vi.fn() }),
 }))
 
-vi.mock('../composables/useHistory', async () => {
+vi.mock('../composables/keyboard/useHistory', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useHistory: () => ({
@@ -30,7 +30,7 @@ vi.mock('../composables/useHistory', async () => {
   }
 })
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: vi.fn(async () => ({ ok: true, json: async () => [] })),
   getApiBase: vi.fn(async () => 'http://127.0.0.1:7681'),
@@ -38,8 +38,8 @@ vi.mock('../composables/apiBase', () => ({
 }))
 
 import MobileKeyboard from '../components/keyboard/MobileKeyboard.vue'
-import { useSelectedPath } from '../composables/useFileNavigation'
-import { settings } from '../composables/useSettings'
+import { useSelectedPath } from '../composables/workspace/useFileNavigation'
+import { settings } from '../composables/settings/useSettings'
 import { makeMobileKeyboardCtx } from './helpers/makeMobileKeyboardCtx'
 
 const { selectedPath } = useSelectedPath()

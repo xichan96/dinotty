@@ -58,8 +58,8 @@
 
 <script setup lang="ts">
 import { Keyboard, Languages, PanelTop, ShieldCheck, X } from 'lucide-vue-next'
-import { useI18n } from '@/composables/useI18n'
-import type { MobileInputMode } from '@/composables/useSettings'
+import { useI18n } from '@/composables/settings/useI18n'
+import type { MobileInputMode } from '@/composables/settings/useSettings'
 
 defineProps<{ visible: boolean }>()
 

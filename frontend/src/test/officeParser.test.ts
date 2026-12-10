@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * The two places that read Office documents, against the real parser and real
  * files. The other tests of these paths mock the parser, so they say nothing
@@ -12,14 +13,14 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../composables/apiBase', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/apiBase')>()
+vi.mock('../composables/shared/apiBase', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/shared/apiBase')>()
   return { ...actual, authFetch: vi.fn() }
 })
 
 import { parseOffice } from 'officeparser'
-import { authFetch } from '../composables/apiBase'
-import { useOfficePreview } from '../composables/useOfficePreview'
+import { authFetch } from '../composables/shared/apiBase'
+import { useOfficePreview } from '../composables/workspace/useOfficePreview'
 import { buildSpreadsheet } from '../utils/spreadsheet'
 
 const authFetchMock = vi.mocked(authFetch)

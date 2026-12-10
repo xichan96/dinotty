@@ -6,7 +6,7 @@ import { nextTick } from 'vue'
 // useAppCore's module graph reaches useSyncWebSocket through useMonitor /
 // useEventBridge, which register handlers at module scope. Stub the transport
 // so importing the helper below does not drag a live socket into the test.
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onEvent: () => () => {},
   getClientId: () => null,
   onSuggestions: () => () => {},
@@ -18,12 +18,12 @@ vi.mock('../composables/useSyncWebSocket', () => ({
   useSyncWebSocket: () => ({}),
 }))
 
-import { closeAllFloatWindows } from '../composables/useAppCore'
+import { closeAllFloatWindows } from '../composables/app/useAppCore'
 import PluginFloatWindowHost from '../components/plugin/PluginFloatWindowHost.vue'
-import { loadedPlugins } from '../composables/usePluginLoader'
+import { loadedPlugins } from '../composables/plugin/usePluginLoader'
 import { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
 import type { FloatWindowContent } from '../types/floatWindow'
-import type { LoadedPlugin } from '../composables/usePluginLoader'
+import type { LoadedPlugin } from '../composables/plugin/usePluginLoader'
 
 function activePlugin(id: string): LoadedPlugin {
   return {

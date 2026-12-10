@@ -39,7 +39,7 @@ const hoisted = vi.hoisted(() => ({
   closeServerPicker: vi.fn(),
 }))
 
-vi.mock('../composables/useMissionControlState', () => ({
+vi.mock('../composables/layout/useMissionControlState', () => ({
   useMissionControlState: () => ({
     open: true,
     selectedWorkspaceId: null,
@@ -52,7 +52,7 @@ vi.mock('../composables/useMissionControlState', () => ({
 // Faithful enough to be worth asserting on: the two functions really do move
 // the open bit, so the gate can be tested by observing it rather than only by
 // counting calls.
-vi.mock('../composables/useAppCore', async () => {
+vi.mock('../composables/app/useAppCore', async () => {
   const { ref } = await import('vue')
   const serverPickerOpen = ref(false)
   hoisted.toggleServerPicker.mockImplementation(() => {
@@ -69,7 +69,7 @@ vi.mock('../composables/useAppCore', async () => {
 })
 
 import WorkspaceOverview from '../components/overview/WorkspaceOverview.vue'
-import { serverPickerOpen } from '../composables/useAppCore'
+import { serverPickerOpen } from '../composables/app/useAppCore'
 import { useUiStore } from '../stores/uiStore'
 
 function mountOverview(connected = true) {

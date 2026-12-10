@@ -263,49 +263,49 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, toRef } from 'vue'
-import { useI18n } from '../../composables/useI18n'
-import { getApiBase } from '../../composables/apiBase'
+import { useI18n } from '../../composables/settings/useI18n'
+import { getApiBase } from '../../composables/shared/apiBase'
 import { copyToClipboard } from '../../utils/clipboard'
-import { usePaneResize } from '../../composables/usePaneResize'
-import { useFileNavigation, useSelectedPath } from '../../composables/useFileNavigation'
-import { useFileWorkspaceLayout } from '../../composables/useFileWorkspaceLayout'
-import { useFileWorkspaceWatch } from '../../composables/useFileWorkspaceWatch'
-import { useFileWorkspaceContextActions } from '../../composables/useFileWorkspaceContextActions'
-import { useFileWorkspaceNavigation } from '../../composables/useFileWorkspaceNavigation'
-import { useFileWorkspaceUpload } from '../../composables/useFileWorkspaceUpload'
-import { useFileWorkspaceShell } from '../../composables/useFileWorkspaceShell'
-import { useFileWorkspaceDisplay } from '../../composables/useFileWorkspaceDisplay'
-import { useEditorSplit } from '../../composables/useEditorSplit'
-import { setActiveLeaf } from '../../composables/useEditorRegistry'
-import { useFileWorkspaceActiveEditor } from '../../composables/useFileWorkspaceActiveEditor'
-import { provideTabBufferStore } from '../../composables/useTabBufferStore'
-import { saveFileWorkspaceState } from '../../composables/useFileWorkspaceState'
-import { setEditorSplitForCursorGroup } from '../../composables/useCursorGroup'
-import { useFileOperations } from '../../composables/useFileOperations'
+import { usePaneResize } from '../../composables/layout/usePaneResize'
+import { useFileNavigation, useSelectedPath } from '../../composables/workspace/useFileNavigation'
+import { useFileWorkspaceLayout } from '../../composables/workspace/useFileWorkspaceLayout'
+import { useFileWorkspaceWatch } from '../../composables/workspace/useFileWorkspaceWatch'
+import { useFileWorkspaceContextActions } from '../../composables/workspace/useFileWorkspaceContextActions'
+import { useFileWorkspaceNavigation } from '../../composables/workspace/useFileWorkspaceNavigation'
+import { useFileWorkspaceUpload } from '../../composables/workspace/useFileWorkspaceUpload'
+import { useFileWorkspaceShell } from '../../composables/workspace/useFileWorkspaceShell'
+import { useFileWorkspaceDisplay } from '../../composables/workspace/useFileWorkspaceDisplay'
+import { useEditorSplit } from '../../composables/workspace/useEditorSplit'
+import { setActiveLeaf } from '../../composables/workspace/useEditorRegistry'
+import { useFileWorkspaceActiveEditor } from '../../composables/workspace/useFileWorkspaceActiveEditor'
+import { provideTabBufferStore } from '../../composables/layout/useTabBufferStore'
+import { saveFileWorkspaceState } from '../../composables/workspace/useFileWorkspaceState'
+import { setEditorSplitForCursorGroup } from '../../composables/workspace/useCursorGroup'
+import { useFileOperations } from '../../composables/workspace/useFileOperations'
 import { singleElRef } from '../../utils/singleElRef'
-import { useTreeContextMenu } from '../../composables/useTreeContextMenu'
+import { useTreeContextMenu } from '../../composables/workspace/useTreeContextMenu'
 import {
   useTreeKeyboard,
   deleteShortcutLabel,
   isMacPlatform,
-} from '../../composables/useTreeKeyboard'
-import { useInlineCreateRename } from '../../composables/useInlineCreateRename'
+} from '../../composables/keyboard/useTreeKeyboard'
+import { useInlineCreateRename } from '../../composables/workspace/useInlineCreateRename'
 import {
   useFileWorkspaceBoot,
   withWorkspaceErrorRel,
   workspaceErrorKind,
   type WorkspaceError,
-} from '../../composables/useFileWorkspaceBoot'
-import { useFileWorkspaceTree } from '../../composables/useFileWorkspaceTree'
-import { useFileWorkspaceTabs } from '../../composables/useFileWorkspaceTabs'
-import { useFileWorkspaceSearch } from '../../composables/useFileWorkspaceSearch'
+} from '../../composables/workspace/useFileWorkspaceBoot'
+import { useFileWorkspaceTree } from '../../composables/workspace/useFileWorkspaceTree'
+import { useFileWorkspaceTabs } from '../../composables/workspace/useFileWorkspaceTabs'
+import { useFileWorkspaceSearch } from '../../composables/workspace/useFileWorkspaceSearch'
 import {
   registerWorkspaceNavigator,
   unregisterWorkspaceNavigator,
 } from '../../lsp/workspaceNavigator'
-import { useChangesView } from '../../composables/useChangesView'
-import { bumpDiffEpoch } from '../../composables/useDiffView'
-import { takePendingFileReveal } from '../../composables/pendingFileReveal'
+import { useChangesView } from '../../composables/workspace/useChangesView'
+import { bumpDiffEpoch } from '../../composables/workspace/useDiffView'
+import { takePendingFileReveal } from '../../composables/workspace/pendingFileReveal'
 import { TreeRows } from '../workspace/TreeRows'
 import type { DirEntry } from '../workspace/TreeRows'
 import EditorSplitContainer from '../workspace/EditorSplitContainer.vue'
@@ -313,8 +313,8 @@ import FileWorkspaceOverlays from '../workspace/FileWorkspaceOverlays.vue'
 import FileSearchPanel from '../workspace/FileSearchPanel.vue'
 import ChangesPanel from '../workspace/ChangesPanel.vue'
 import FileWorkspaceLeftHeader from '../workspace/FileWorkspaceLeftHeader.vue'
-import { useRecentFiles } from '../../composables/useRecentAccess'
-import { useWorkspaceBookmarks } from '../../composables/useWorkspaceBookmarks'
+import { useRecentFiles } from '../../composables/workspace/useRecentAccess'
+import { useWorkspaceBookmarks } from '../../composables/workspace/useWorkspaceBookmarks'
 import FileRecentDropdown from '../workspace/FileRecentDropdown.vue'
 import {
   ArrowLeft,

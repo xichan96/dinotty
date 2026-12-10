@@ -140,14 +140,14 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { Bell, Ellipsis, FolderTree, Globe, Radar, RefreshCw, Settings } from 'lucide-vue-next'
 import TabBar from './terminal/TabBar.vue'
-import type { useAppCore } from '../composables/useAppCore'
+import type { useAppCore } from '../composables/app/useAppCore'
 import {
   normalizePreviewToolbarItems,
   previewToolbarLabel as previewToolbarLabelPure,
   splitPreviewToolbarItems,
   type PreviewToolbarId,
 } from '../utils/previewToolbar'
-import { useTabPlacement } from '../composables/useTabPlacement'
+import { useTabPlacement } from '../composables/layout/useTabPlacement'
 
 const props = defineProps<{
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

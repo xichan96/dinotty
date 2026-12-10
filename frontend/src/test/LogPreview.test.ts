@@ -6,7 +6,7 @@ const apiMocks = vi.hoisted(() => ({
   authFetch: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: apiMocks.authFetch,
 }))
 

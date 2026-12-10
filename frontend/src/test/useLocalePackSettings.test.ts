@@ -18,7 +18,7 @@ const packs = vi.hoisted(() => ({
 
 const settingsState = vi.hoisted(() => ({ locale: 'en' }))
 
-vi.mock('../composables/useLocalePacks', () => ({
+vi.mock('../composables/settings/useLocalePacks', () => ({
   localePacks: packs,
   installLocalePack: mocks.installLocalePack,
   installFromRegistry: mocks.installFromRegistry,
@@ -27,17 +27,17 @@ vi.mock('../composables/useLocalePacks', () => ({
   removeLocalePack: mocks.removeLocalePack,
 }))
 
-vi.mock('../composables/useSettings', () => ({
+vi.mock('../composables/settings/useSettings', () => ({
   useSettings: () => ({ settings: settingsState }),
 }))
 
-vi.mock('../composables/useI18n', () => ({
+vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({
     t: (key: string, args?: Record<string, unknown>) => `${key}:${JSON.stringify(args ?? {})}`,
   }),
 }))
 
-vi.mock('../composables/useConfirm', () => ({
+vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: mocks.confirm,
 }))
 
@@ -45,7 +45,7 @@ vi.mock('vue-toastification', () => ({
   useToast: () => ({ success: mocks.toastSuccess, error: mocks.toastError }),
 }))
 
-import { useLocalePackSettings } from '../composables/useLocalePackSettings'
+import { useLocalePackSettings } from '../composables/settings/useLocalePackSettings'
 
 function fileEvent(text: string, name: string): { event: Event; input: HTMLInputElement } {
   const file = new File([text], name, { type: 'application/json' })

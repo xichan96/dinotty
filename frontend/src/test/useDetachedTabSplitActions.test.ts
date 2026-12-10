@@ -30,7 +30,7 @@ const mocks = vi.hoisted(() => ({
     | undefined,
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: async () => '',
   wsUrl: (path: string) => `ws://localhost${path}`,
   apiUrl: (path: string) => path,
@@ -38,7 +38,7 @@ vi.mock('../composables/apiBase', () => ({
   hasAuthToken: () => false,
 }))
 
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   useSyncWebSocket: (opts: { persist: () => void }) => {
     mocks.syncOpts = opts
     return {
@@ -55,7 +55,7 @@ vi.mock('../composables/useSyncWebSocket', () => ({
   },
 }))
 
-vi.mock('../composables/useSplitPane', () => ({
+vi.mock('../composables/layout/useSplitPane', () => ({
   useSplitPane: (opts: { persist: () => void }) => {
     mocks.splitOpts = opts
     return {
@@ -69,12 +69,12 @@ vi.mock('../composables/useSplitPane', () => ({
   },
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
   tauriInvoke: vi.fn(async () => undefined),
 }))
 
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   setActivePaneId: vi.fn(),
 }))
 
@@ -82,8 +82,8 @@ vi.mock('../utils/openExternalUrl', () => ({
   openUrlInSystemBrowser: mocks.openUrlInSystemBrowser,
 }))
 
-import { useDetachedTab } from '../composables/useDetachedTab'
-import { t } from '../composables/useI18n'
+import { useDetachedTab } from '../composables/layout/useDetachedTab'
+import { t } from '../composables/settings/useI18n'
 import { useSessionStore } from '../stores/sessionStore'
 import type { TerminalTab } from '../types/pane'
 

@@ -6,24 +6,24 @@ import {
   settings,
   saveSettings,
   useSettings,
-} from '../composables/useSettings'
+} from '../composables/settings/useSettings'
 import {
   getEffectiveText,
   resetAllOverrides,
   setOverride,
-} from '../composables/useDeviceTextSettings'
+} from '../composables/settings/useDeviceTextSettings'
 import {
   getEffectivePlacement,
   reloadPlacement,
   resetPlacement,
-} from '../composables/useTabPlacement'
+} from '../composables/layout/useTabPlacement'
 
 const appearanceMocks = vi.hoisted(() => ({
   authFetch: vi.fn(),
   isFontAvailable: vi.fn(() => true),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: appearanceMocks.authFetch,
   getApiBase: vi.fn(async () => ''),

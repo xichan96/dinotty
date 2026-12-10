@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: vi.fn(),
   apiUrl: (path: string) => path,
 }))
 
-import { authFetch } from '../composables/apiBase'
+import { authFetch } from '../composables/shared/apiBase'
 import {
   installFromRegistry,
   installLocalePack,
@@ -14,10 +14,10 @@ import {
   localePacks,
   removeLocalePack,
   type RegistryEntry,
-} from '../composables/useLocalePacks'
-import { settings } from '../composables/useSettings'
+} from '../composables/settings/useLocalePacks'
+import { settings } from '../composables/settings/useSettings'
 import { referenceKeys, setInstalledPacks, tables } from '../composables/i18n/tables'
-import { t } from '../composables/useI18n'
+import { t } from '../composables/settings/useI18n'
 
 const mockFetch = vi.mocked(authFetch)
 

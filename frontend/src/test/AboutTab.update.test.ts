@@ -24,13 +24,13 @@ const aboutMocks = vi.hoisted(() => ({
   toastInfo: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   getApiBase: async () => '',
   authFetch: apiMocks.authFetch,
 }))
 
-vi.mock('../composables/useSettings', async () => {
+vi.mock('../composables/settings/useSettings', async () => {
   const { reactive, ref } = await vi.importActual<typeof import('vue')>('vue')
   const settings = reactive({
     locale: 'zh',
@@ -46,7 +46,7 @@ vi.mock('../composables/useSettings', async () => {
   }
 })
 
-vi.mock('../composables/useAppForeground', () => ({
+vi.mock('../composables/app/useAppForeground', () => ({
   getIsAppForeground: () => aboutMocks.foreground,
   onAppForegroundGain: (callback: () => void) => {
     aboutMocks.foregroundCallback = callback
@@ -54,7 +54,7 @@ vi.mock('../composables/useAppForeground', () => ({
   },
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => aboutMocks.isTauri,
   tauriInvoke: aboutMocks.tauriInvoke,
 }))

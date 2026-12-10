@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onEvent: () => () => {},
   getClientId: () => 'test-client',
   onSuggestions: () => () => {},
@@ -11,7 +11,7 @@ vi.mock('../composables/useSyncWebSocket', () => ({
 }))
 
 import SystemKeyboardToolbar from '../components/keyboard/SystemKeyboardToolbar.vue'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import { createKeyboardContext } from '../keyboard/createKeyboardContext'
 import { nextTick, ref } from 'vue'
 
@@ -55,7 +55,7 @@ describe('SystemKeyboardToolbar', () => {
   it('rides the keyboard edge as a fixed bar with host-owned height and bottom offset', () => {
     const app = readFileSync(join(process.cwd(), 'src/App.vue'), 'utf8')
     const keyboardSource = readFileSync(
-      join(process.cwd(), 'src/composables/useAppKeyboard.ts'),
+      join(process.cwd(), 'src/composables/keyboard/useAppKeyboard.ts'),
       'utf8'
     )
     const toolbar = readFileSync(
@@ -64,7 +64,7 @@ describe('SystemKeyboardToolbar', () => {
     )
     const css = readFileSync(join(process.cwd(), 'src/styles/mobile-keyboard.css'), 'utf8')
     const viewport = readFileSync(
-      join(process.cwd(), 'src/composables/useViewportResize.ts'),
+      join(process.cwd(), 'src/composables/layout/useViewportResize.ts'),
       'utf8'
     )
 

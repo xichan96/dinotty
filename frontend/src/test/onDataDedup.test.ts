@@ -2,13 +2,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const transportMocks = vi.hoisted(() => ({ tauri: false }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => transportMocks.tauri,
   createTransport: vi.fn(),
   tauriInvoke: vi.fn(),
 }))
 
-import { isDuplicateOnData, DEDUP_WINDOW_MS, TerminalInstance } from '../composables/useTerminal'
+import {
+  isDuplicateOnData,
+  DEDUP_WINDOW_MS,
+  TerminalInstance,
+} from '../composables/terminal/useTerminal'
 
 // Root cause: 5ms dedup window was too wide — xterm.js macOS modifier
 // sequences (Shift+punct) span > 5ms, so the second valid onData was

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   authFetch: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: mocks.authFetch,
   getAuthToken: () => '',
@@ -14,7 +14,7 @@ vi.mock('../composables/apiBase', () => ({
   hasAuthToken: () => true,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
   tauriInvoke: vi.fn(),
 }))
@@ -30,7 +30,7 @@ vi.mock('../utils/clipboard', () => ({
   copyToClipboard: vi.fn(async () => true),
 }))
 
-vi.mock('../composables/useConfirm', () => ({
+vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: (message: string) => window.confirm(message),
   confirmState: {
     visible: false,
@@ -53,7 +53,7 @@ vi.mock('../components/settings/PluginsTab.vue', () => ({
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import SettingsPanel from '../components/SettingsPanel.vue'
-import { __resetSettingsLoadStateForTest, loadSettings } from '../composables/useSettings'
+import { __resetSettingsLoadStateForTest, loadSettings } from '../composables/settings/useSettings'
 
 // Spec: issue #295 — "电脑重新连接网络后局域网 IP 变更，访问地址未对应更新".
 // App.vue lazily mounts SettingsPanel on first open and then keeps it mounted

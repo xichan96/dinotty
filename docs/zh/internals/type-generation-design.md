@@ -61,7 +61,7 @@
 | 4 | Mission Control 的 `selected_*` 在 Rust 总是序列化 `null`/string；TS 写成可选 `?: string`，丢掉了“显式 null 表示清除”的语义 | `src/session/types.rs:203-226`；`protocol.ts:178-202` |
 | 5 | `TabInfo` 的 `workspace_id` 总是序列化（含 `null`）；前端 `ListTabsResult` 写成 `workspace_id?: string \| null`，可空语义不完整 | `src/session/types.rs:251-256`；`useTabApi.ts:25-33` |
 | 6 | Sync WS 的 `ssh_auth_prompt` 是 `serde_json::json!` 临时拼的，不在 `SyncMsg` 枚举里；TS 却有类型 | `src/ws/sync.rs:269-273`；`protocol.ts:227-231` |
-| 7 | 设置版本：前端 `SETTINGS_SCHEMA_VERSION = 14`，Rust `CURRENT_SETTINGS_VERSION = 16` | `frontend/src/composables/useSettings.ts:16`；`src/settings/types/mod.rs:23` |
+| 7 | 设置版本：前端 `SETTINGS_SCHEMA_VERSION = 14`，Rust `CURRENT_SETTINGS_VERSION = 16` | `frontend/src/composables/settings/useSettings.ts:16`；`src/settings/types/mod.rs:23` |
 | 8 | `Workspace` 在 TS 侧额外带客户端字段 `tab_badge`，与 Rust 同名类型不同形 | `frontend/src/types/workspace.ts:1-11`；`src/workspace_mgmt/mod.rs:27-40` |
 
 这些不是“可能发生”，而是当前代码事实。生成类型不会自动修复语义，但会让第 1–5 条在编译期暴露，并阻止继续漂移。
@@ -334,13 +334,15 @@ frontend/src/types/generated/
 | 类型 | 理由 |
 | --- | --- |
 | REST 请求体（`SplitPaneRequest`、`CreateTabRequest` 等，`src/tabs/types.rs`） | 与前端 `useTabApi.ts` 的改动面大，留待第二批 |
-| 模板类型（`src/templates/types.rs`） | 独立子系统，状态稳定 |
-| 设置（`src/settings/types/`） | 已有自己的版本机制；前端镜像漂移应在设置模块单独处理 |
 | `SessionSnapshot` / `TabSnapshot` | 服务端持久化格式，不是前端契约 |
 | `MonitorData` / `MonitorHistory` | 字段随系统变化，前端目前按 `Record<string, unknown>` 处理 |
 | `/ws/events`（`BusEvent`）与 `/ws/watch`（`WatchMessage`） | 独立协议，不属于 Sync/终端契约 |
 | Tauri IPC payload（`src-tauri/src/main.rs`） | 与 WS 不同传输；后续可复用同一生成器 |
 | 插件 `index.d.ts` | 插件作者 API，独立版本策略 |
+
+原表中列出的“模板类型”与“设置”已纳入生成：`src/templates/types.rs` 与 `src/settings/types/` 的 wire 类型都带 `#[ts(export)]`，生成物位于 `frontend/src/types/generated/`，代表性文件有 `Template.ts`、`TemplateListResponse.ts`、`ApplyTemplateBody.ts`、`CreateTemplateResponse.ts`、`Settings.ts` 等。前端 `frontend/src/composables/settings/settingsTypes.ts` 的 `SettingsData` 已从生成的 `Settings` 派生，服务端新增字段不需要在客户端手写镜像。
+
+设置的服务端持久化版本（`CURRENT_SETTINGS_VERSION = 16`）与前端 `SETTINGS_SCHEMA_VERSION = 14` 是两套不同的契约：前者决定 `settings.json` 的迁移，后者只是客户端向服务端申报的 legacy-preservation 版本（`src/settings/handlers.rs` 的 `preserve_current_settings_on_legacy_put` 按 `<12` / `<13` / `<14` 决定是否保留旧客户端不认识的字段）。两者数值不同不是生成漂移。
 
 ---
 
@@ -628,7 +630,7 @@ export type { LeafPane, SplitPane, PaneLayout, PaneKind }
 | Rust WS 类型 | `src/ws/types.rs`、`src/session/types.rs` |
 | Rust 嵌套 DTO | `src/attention/types.rs`、`src/notification/types.rs`、`src/mission_control/mod.rs`、`src/workspace_mgmt/mod.rs`、`src/history.rs`、`src/session/backend.rs` |
 | 布局（本设计前置） | `src/session/pane_layout.rs`（新）、`frontend/src/types/pane.ts` |
-| 前端镜像 | `frontend/src/types/protocol.ts`、`frontend/src/types/workspace.ts`、`frontend/src/composables/useTabApi.ts`、`frontend/src/composables/attentionReconcile.ts`、`frontend/src/composables/useNotification.ts` |
+| 前端镜像 | `frontend/src/types/protocol.ts`、`frontend/src/types/workspace.ts`、`frontend/src/composables/layout/useTabApi.ts`、`frontend/src/composables/notification/attentionReconcile.ts`、`frontend/src/composables/notification/useNotification.ts` |
 | 生成物 | `frontend/src/types/generated/`（新） |
 | 构建/CI | `Cargo.toml`、`frontend/tsconfig.json`、`frontend/eslint.config.js`、`frontend/.prettierignore`、`.github/workflows/ci.yml`、`.github/workflows/windows-ci.yml`、`.github/workflows/package.yml` |
 | 脚本 | `scripts/gen-types.sh`（新）、`scripts/check-generated-types.sh`（新）、既有范式 `scripts/check-workspace-version.py` |

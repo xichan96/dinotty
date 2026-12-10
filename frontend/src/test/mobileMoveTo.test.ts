@@ -7,7 +7,7 @@ const apiMocks = vi.hoisted(() => ({
   getApiBase: vi.fn(async () => ''),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: apiMocks.authFetch,
   getApiBase: apiMocks.getApiBase,
@@ -19,7 +19,7 @@ import MoveToDialog, {
   movableChildDirs,
   sourceParentDir,
 } from '../components/workspace/MoveToDialog.vue'
-import { useTreeContextMenu } from '../composables/useTreeContextMenu'
+import { useTreeContextMenu } from '../composables/workspace/useTreeContextMenu'
 import type { DirEntry } from '../components/workspace/TreeRows'
 
 function entry(name: string, isDir = false): DirEntry {

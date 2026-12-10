@@ -1,4 +1,4 @@
-import type { ThemeColors } from '../composables/useDeviceThemeSelection'
+import type { ThemeColors } from '../composables/ui/useDeviceThemeSelection'
 
 export type ImportResult =
   | { ok: true; colors: ThemeColors; name?: string }

@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import EditorTabBar from '../components/workspace/EditorTabBar.vue'
-import { beginTabDrag, endTabDrag, TAB_DRAG_MIME } from '../composables/useEditorTabDrag'
+import { beginTabDrag, endTabDrag, TAB_DRAG_MIME } from '../composables/workspace/useEditorTabDrag'
 import {
   createTabBufferStore,
   TAB_BUFFER_STORE_KEY,
   type TabBufferStore,
-} from '../composables/useTabBufferStore'
+} from '../composables/layout/useTabBufferStore'
 import type { EditorTab } from '../types/editorTabs'
 
 class ResizeObserverStub {

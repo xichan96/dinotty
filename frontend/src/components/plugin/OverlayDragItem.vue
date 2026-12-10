@@ -38,12 +38,12 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onErrorCaptured, onMounted, ref } from 'vue'
 import { X } from 'lucide-vue-next'
-import { useFloatingDrag } from '../../composables/useFloatingDrag'
-import { FOCUS_ACTIVE_KEY } from '../../composables/useFocusActive'
-import { subscribe } from '../../composables/useEventBridge'
-import { useI18n } from '../../composables/useI18n'
+import { useFloatingDrag } from '../../composables/layout/useFloatingDrag'
+import { FOCUS_ACTIVE_KEY } from '../../composables/ui/useFocusActive'
+import { subscribe } from '../../composables/app/useEventBridge'
+import { useI18n } from '../../composables/settings/useI18n'
 import { usePluginOverlaysStore } from '../../stores/pluginOverlays'
-import type { PluginContext } from '../../composables/usePluginLoader'
+import type { PluginContext } from '../../composables/plugin/usePluginLoader'
 import type { RegisteredOverlay } from '../../stores/pluginOverlays'
 import ContextMenu, { type ContextMenuItem } from '../ui/ContextMenu.vue'
 

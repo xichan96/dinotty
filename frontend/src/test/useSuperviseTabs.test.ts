@@ -16,11 +16,11 @@ vi.mock('../stores/sessionStore', async () => {
   return { useSessionStore: () => mocks.session }
 })
 
-vi.mock('../composables/useNotification', () => ({
+vi.mock('../composables/notification/useNotification', () => ({
   useNotification: () => ({ firstUnreadAtByPane: mocks.firstUnreadAtByPane }),
 }))
 
-vi.mock('../composables/useWorkspaces', async () => {
+vi.mock('../composables/workspace/useWorkspaces', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   mocks.workspaces = ref<Workspace[]>([])
   return {
@@ -31,7 +31,7 @@ vi.mock('../composables/useWorkspaces', async () => {
   }
 })
 
-import { useSuperviseTabs } from '../composables/useSuperviseTabs'
+import { useSuperviseTabs } from '../composables/layout/useSuperviseTabs'
 import { currentRevealNavGen, nextRevealNavGen } from '../utils/navGen'
 
 interface Deferred<T> {

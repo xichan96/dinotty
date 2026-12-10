@@ -30,19 +30,19 @@ const hoisted = vi.hoisted(() => ({
   uiConfirm: vi.fn(),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => true,
   tauriInvoke: hoisted.invoke,
 }))
 
-vi.mock('../composables/useConfirm', () => ({
+vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: hoisted.uiConfirm,
 }))
 
 import TabOverview from '../components/overview/TabOverview.vue'
 import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
-import { t } from '../composables/useI18n'
-import type { TabCard } from '../composables/useTabPreview'
+import { t } from '../composables/settings/useI18n'
+import type { TabCard } from '../composables/workspace/useTabPreview'
 
 function makeCard(overrides: Partial<TabCard> = {}): TabCard {
   return {

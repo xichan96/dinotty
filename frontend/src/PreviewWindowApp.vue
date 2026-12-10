@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSettingsStore } from './stores/settingsStore'
-import { loadThemePacks } from './composables/useThemePacks'
-import { effectiveTheme } from './composables/useDeviceThemeSelection'
-import { probeWindowSession } from './composables/windowSessionProbe'
+import { loadThemePacks } from './composables/settings/useThemePacks'
+import { effectiveTheme } from './composables/ui/useDeviceThemeSelection'
+import { probeWindowSession } from './composables/sync/windowSessionProbe'
 import {
   PREVIEW_WINDOW_NAVIGATE_EVENT,
   type PreviewWindowPayload,
-} from './composables/previewWindowBridge'
-import { usePreviewWindowDock } from './composables/usePreviewWindowDock'
-import { tauriInvoke } from './composables/useTransport'
-import { t } from './composables/useI18n'
+} from './composables/workspace/previewWindowBridge'
+import { usePreviewWindowDock } from './composables/workspace/usePreviewWindowDock'
+import { tauriInvoke } from './composables/app/useTransport'
+import { t } from './composables/settings/useI18n'
 import FileWorkspacePreview from './components/preview/FileWorkspacePreview.vue'
 import FileViewer from './components/preview/FileViewer.vue'
 import WebPreview from './components/preview/WebPreview.vue'

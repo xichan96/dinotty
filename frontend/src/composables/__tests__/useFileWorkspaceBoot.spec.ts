@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { makeWorkspaceError, useFileWorkspaceBoot } from '../useFileWorkspaceBoot'
+import { makeWorkspaceError, useFileWorkspaceBoot } from '../workspace/useFileWorkspaceBoot'
 import type { DirEntry } from '../../components/workspace/TreeRows'
 import { createEditorLeaf } from '../../types/editorPane'
 

@@ -32,7 +32,7 @@ const splitMocks = vi.hoisted(() => ({
   toggleBroadcast: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: async () => 'http://localhost',
   apiUrl: (path: string) => path,
   wsUrl: (path: string) => `ws://localhost${path}`,
@@ -44,8 +44,8 @@ vi.mock('../composables/apiBase', () => ({
   hasAuthToken: () => false,
 }))
 
-vi.mock('../composables/useTabApi', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/useTabApi')>()
+vi.mock('../composables/layout/useTabApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/layout/useTabApi')>()
   return {
     ...actual,
     apiListTabs: mocks.apiListTabs,
@@ -53,29 +53,29 @@ vi.mock('../composables/useTabApi', async (importOriginal) => {
   }
 })
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => true,
   tauriInvoke: mocks.tauriInvoke,
   createTransport: vi.fn(),
 }))
 
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   setActivePaneId: vi.fn(),
 }))
 
-vi.mock('../composables/useSplitPane', () => ({
+vi.mock('../composables/layout/useSplitPane', () => ({
   useSplitPane: () => splitMocks,
 }))
 
-vi.mock('../composables/useThemePacks', () => ({
+vi.mock('../composables/settings/useThemePacks', () => ({
   loadThemePacks: vi.fn(),
 }))
 
-vi.mock('../composables/usePluginLoader', () => ({
+vi.mock('../composables/plugin/usePluginLoader', () => ({
   usePluginLoader: () => ({ loadAll: mocks.loadAllPlugins }),
 }))
 
-vi.mock('../composables/useDeviceThemeSelection', async () => {
+vi.mock('../composables/ui/useDeviceThemeSelection', async () => {
   const { ref } = await import('vue')
   return { effectiveTheme: ref('dark') }
 })
@@ -84,7 +84,7 @@ vi.mock('../stores/settingsStore', () => ({
   useSettingsStore: () => mocks.settings,
 }))
 
-vi.mock('../composables/useWorkspaceApi', () => ({
+vi.mock('../composables/workspace/useWorkspaceApi', () => ({
   apiListWorkspaces: vi.fn(async () => []),
   apiCreateWorkspace: vi.fn(),
   apiUpdateWorkspace: vi.fn(),
@@ -136,7 +136,7 @@ class MockWebSocket {
 vi.stubGlobal('WebSocket', MockWebSocket)
 
 import DetachedApp from '../DetachedApp.vue'
-import { t } from '../composables/useI18n'
+import { t } from '../composables/settings/useI18n'
 import { useSessionStore } from '../stores/sessionStore'
 import { getAllLeaves, type TerminalTab } from '../types/pane'
 

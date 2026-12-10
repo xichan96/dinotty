@@ -99,13 +99,13 @@ import {
   targetFromPreviewPath,
   urlToPreviewSrc,
 } from '../../utils/previewRouting'
-import { apiUrl, getApiBase } from '../../composables/apiBase'
-import { useI18n } from '../../composables/useI18n'
-import { useWebBookmarks } from '../../composables/useWebBookmarks'
-import { useDevTools } from '../../composables/useDevTools'
-import { useRecentUrls } from '../../composables/useRecentAccess'
-import { markOp } from '../../composables/useDebugRecorder'
-import { settings } from '../../composables/useSettings'
+import { apiUrl, getApiBase } from '../../composables/shared/apiBase'
+import { useI18n } from '../../composables/settings/useI18n'
+import { useWebBookmarks } from '../../composables/workspace/useWebBookmarks'
+import { useDevTools } from '../../composables/system/useDevTools'
+import { useRecentUrls } from '../../composables/workspace/useRecentAccess'
+import { markOp } from '../../composables/debug/useDebugRecorder'
+import { settings } from '../../composables/settings/useSettings'
 import {
   ChevronLeft,
   ChevronRight,

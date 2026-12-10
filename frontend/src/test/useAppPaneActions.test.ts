@@ -3,11 +3,11 @@ import { nextTick, ref } from 'vue'
 import type { Tab, TerminalTab } from '../types/pane'
 
 const mocks = vi.hoisted(() => ({ setPendingFileReveal: vi.fn() }))
-vi.mock('../composables/pendingFileReveal', () => ({
+vi.mock('../composables/workspace/pendingFileReveal', () => ({
   setPendingFileReveal: mocks.setPendingFileReveal,
 }))
 
-import { useAppPaneActions } from '../composables/useAppPaneActions'
+import { useAppPaneActions } from '../composables/layout/useAppPaneActions'
 
 /**
  * Characterization of the shell's pane event handlers: title / shell metadata,

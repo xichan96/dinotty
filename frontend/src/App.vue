@@ -306,11 +306,11 @@ import ImeDebugOverlay from './components/terminal/ImeDebugOverlay.vue'
 import KbToggleButton from './components/keyboard/KbToggleButton.vue'
 import LoginPage from './components/LoginPage.vue'
 import SetupPage from './components/SetupPage.vue'
-import { useFileViewerPresenter } from './composables/useFileViewerPresenter'
-import { useTabPlacement } from './composables/useTabPlacement'
-import { confirmState, confirmResolve, confirmCancel } from './composables/useConfirm'
-import { alertState, alertResolve } from './composables/useAlert'
-import { promptState, promptResolve, promptCancel } from './composables/usePrompt'
+import { useFileViewerPresenter } from './composables/workspace/useFileViewerPresenter'
+import { useTabPlacement } from './composables/layout/useTabPlacement'
+import { confirmState, confirmResolve, confirmCancel } from './composables/ui/useConfirm'
+import { alertState, alertResolve } from './composables/ui/useAlert'
+import { promptState, promptResolve, promptCancel } from './composables/ui/usePrompt'
 import {
   getApiBase,
   checkTokenConfigured,
@@ -318,15 +318,15 @@ import {
   validateToken,
   apiUrl,
   authFetch,
-} from './composables/apiBase'
-import { reconcileActiveServer } from './composables/useRemoteServers'
+} from './composables/shared/apiBase'
+import { reconcileActiveServer } from './composables/remote/useRemoteServers'
 import { useToast } from 'vue-toastification'
 import {
   useNotification,
   disposeNotificationPresentationScheduler,
-} from './composables/useNotification'
-import { initMonitorHistory } from './composables/useMonitor'
-import { apiListTabs } from './composables/useTabApi'
+} from './composables/notification/useNotification'
+import { initMonitorHistory } from './composables/system/useMonitor'
+import { apiListTabs } from './composables/layout/useTabApi'
 import {
   getAllLeaves,
   findLeaf,
@@ -341,19 +341,19 @@ import { storeToRefs } from 'pinia'
 import { useSessionStore } from './stores/sessionStore'
 import { useUiStore } from './stores/uiStore'
 import { useSettingsStore } from './stores/settingsStore'
-import { useTabPersistence } from './composables/useTabPersistence'
-import { useDesktopLifecycle } from './composables/useDesktopLifecycle'
-import { useDockTargetReporter } from './composables/useDockTargetReporter'
-import { useAppCore } from './composables/useAppCore'
-import { isTauri } from './composables/useTransport'
-import { useSettingsSync } from './composables/useSettingsSync'
-import { useAppActions } from './composables/useAppActions'
-import { useAppKeyboard } from './composables/useAppKeyboard'
-import { useAppConnectivity } from './composables/useAppConnectivity'
-import { useAppTauri } from './composables/useAppTauri'
-import { usePluginBridge } from './composables/usePluginBridge'
-import { loadLocalePacks } from './composables/useLocalePacks'
-import { loadThemePacks } from './composables/useThemePacks'
+import { useTabPersistence } from './composables/layout/useTabPersistence'
+import { useDesktopLifecycle } from './composables/app/useDesktopLifecycle'
+import { useDockTargetReporter } from './composables/ui/useDockTargetReporter'
+import { useAppCore } from './composables/app/useAppCore'
+import { isTauri } from './composables/app/useTransport'
+import { useSettingsSync } from './composables/settings/useSettingsSync'
+import { useAppActions } from './composables/app/useAppActions'
+import { useAppKeyboard } from './composables/keyboard/useAppKeyboard'
+import { useAppConnectivity } from './composables/app/useAppConnectivity'
+import { useAppTauri } from './composables/app/useAppTauri'
+import { usePluginBridge } from './composables/plugin/usePluginBridge'
+import { loadLocalePacks } from './composables/settings/useLocalePacks'
+import { loadThemePacks } from './composables/settings/useThemePacks'
 import { Settings, Bell, Ellipsis, Radar, RefreshCw, FolderTree, Globe } from 'lucide-vue-next'
 import AppTabBar from './components/AppTabBar.vue'
 

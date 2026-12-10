@@ -4,19 +4,19 @@ vi.mock('vue-toastification', () => ({
   TYPE: { INFO: 'info', SUCCESS: 'success', WARNING: 'warning', ERROR: 'error' },
 }))
 
-vi.mock('../composables/useI18n', () => ({
+vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({ t: (k: string) => k }),
 }))
 
-vi.mock('../composables/useTransport', () => ({ isTauri: () => false }))
+vi.mock('../composables/app/useTransport', () => ({ isTauri: () => false }))
 
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onNotification: () => () => {},
   getClientId: () => 'client-test',
   sendMarkRead: () => {},
 }))
 
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import {
   __dispatchServerMessageForTest,
   __resetForTest,
@@ -24,8 +24,8 @@ import {
   pushNotification,
   setToastInstance,
   type NotificationItem,
-} from '../composables/useNotification'
-import { useNotificationPresentation } from '../composables/useNotificationPresentation'
+} from '../composables/notification/useNotification'
+import { useNotificationPresentation } from '../composables/notification/useNotificationPresentation'
 
 const toastSpy = vi.fn()
 

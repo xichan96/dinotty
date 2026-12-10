@@ -27,17 +27,17 @@ vi.mock('vue-toastification', () => ({
   TYPE: { INFO: 'info', SUCCESS: 'success', WARNING: 'warning', ERROR: 'error' },
 }))
 
-vi.mock('../useI18n', () => ({
+vi.mock('../settings/useI18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }))
 
-vi.mock('../useTransport', () => ({ isTauri: () => transportMock.tauri }))
+vi.mock('../app/useTransport', () => ({ isTauri: () => transportMock.tauri }))
 
 const syncMock = vi.hoisted(() => ({
   sentPayloads: [] as any[],
   clientId: 'client-test',
 }))
-vi.mock('../useSyncWebSocket', () => ({
+vi.mock('../sync/useSyncWebSocket', () => ({
   onNotification: () => () => {},
   getClientId: () => syncMock.clientId,
   sendMarkRead: (payload: any) => {
@@ -45,7 +45,7 @@ vi.mock('../useSyncWebSocket', () => ({
   },
 }))
 
-import { settings } from '../useSettings'
+import { settings } from '../settings/useSettings'
 import {
   __dispatchServerMessageForTest,
   __pendingRequestCountForTest,
@@ -54,7 +54,7 @@ import {
   NOTIFICATION_SESSION_HISTORY_KEY,
   useNotification,
   type NotificationItem,
-} from '../useNotification'
+} from '../notification/useNotification'
 
 function snapshot(
   revision: string,

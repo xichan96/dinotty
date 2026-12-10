@@ -11,7 +11,7 @@ const generalMocks = vi.hoisted(() => ({
 // Stub out the side-effecting module APIs that GeneralTab touches in
 // onMounted. We don't want real network calls, QR code rendering, or
 // clipboard IO in unit tests.
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: generalMocks.authFetch,
   getAuthToken: () => '',
@@ -21,7 +21,7 @@ vi.mock('../composables/apiBase', () => ({
   hasAuthToken: () => true,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => generalMocks.isTauri,
   tauriInvoke: generalMocks.tauriInvoke,
 }))
@@ -39,7 +39,7 @@ vi.mock('../utils/clipboard', () => ({
   copyToClipboard: vi.fn(async () => true),
 }))
 
-vi.mock('../composables/useConfirm', () => ({
+vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: (message: string) => window.confirm(message),
   confirmState: {
     visible: false,
@@ -58,7 +58,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import GeneralTab from '../components/settings/GeneralTab.vue'
 import ShellPicker from '../components/settings/ShellPicker.vue'
-import { __resetSettingsLoadStateForTest, loadSettings, settings } from '../composables/useSettings'
+import { __resetSettingsLoadStateForTest, loadSettings, settings } from '../composables/settings/useSettings'
 
 // Spec: openspec/changes/confirm-before-close-tab/spec.md
 //   "### Requirement: Setting UI In General Settings"
@@ -389,7 +389,10 @@ describe('GeneralTab - confirm-before-close-tab toggle', () => {
       state: 'off',
       warnings: ['pathMoveBreaksRegistration'],
     })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const confirm = vi.fn().mockReturnValue(false)
+    // happy-dom does not implement window.confirm; vitest 4 refuses to spy on
+    // the missing method, so define it for the duration of the test.
+    vi.stubGlobal('confirm', confirm)
     const wrapper = mount(GeneralTab)
     await flush()
 
@@ -417,7 +420,10 @@ describe('GeneralTab - confirm-before-close-tab toggle', () => {
       state: 'off',
       warnings: ['pathMoveBreaksRegistration'],
     })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const confirm = vi.fn().mockReturnValue(false)
+    // happy-dom does not implement window.confirm; vitest 4 refuses to spy on
+    // the missing method, so define it for the duration of the test.
+    vi.stubGlobal('confirm', confirm)
     const wrapper = mount(GeneralTab)
     await flush()
 

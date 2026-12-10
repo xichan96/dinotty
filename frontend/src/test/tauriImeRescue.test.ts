@@ -3,7 +3,7 @@ import {
   isDuplicateOnData,
   isShiftSymbolChar,
   stripImeConfirmSpace,
-} from '../composables/useTerminal'
+} from '../composables/terminal/useTerminal'
 
 const IME_SYM_PAIR_MS = 400
 

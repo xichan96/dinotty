@@ -29,7 +29,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, nextTick } from 'vue'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import BaseDialog from '../ui/BaseDialog.vue'
 
 const { t } = useI18n()

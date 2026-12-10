@@ -40,14 +40,14 @@ class MemoryStorage {
 }
 vi.stubGlobal('localStorage', new MemoryStorage())
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: async () => 'http://localhost',
   wsUrl: (path: string) => `ws://localhost${path}`,
   hasAuthToken: () => false,
 }))
-vi.mock('../composables/useTransport', () => ({ isTauri: () => false }))
-vi.mock('../composables/usePluginLoader', () => ({ handlePluginChanged: vi.fn() }))
-vi.mock('../composables/useWorkspaceApi', () => ({
+vi.mock('../composables/app/useTransport', () => ({ isTauri: () => false }))
+vi.mock('../composables/plugin/usePluginLoader', () => ({ handlePluginChanged: vi.fn() }))
+vi.mock('../composables/workspace/useWorkspaceApi', () => ({
   apiListWorkspaces: vi.fn(async () => []),
   apiCreateWorkspace: vi.fn(),
   apiUpdateWorkspace: vi.fn(),
@@ -57,9 +57,9 @@ vi.mock('../composables/useWorkspaceApi', () => ({
   apiReorderWorkspaces: vi.fn(),
 }))
 
-import { useSyncWebSocket } from '../composables/useSyncWebSocket'
-import { useWorkspaces } from '../composables/useWorkspaces'
-import { settings } from '../composables/useSettings'
+import { useSyncWebSocket } from '../composables/sync/useSyncWebSocket'
+import { useWorkspaces } from '../composables/workspace/useWorkspaces'
+import { settings } from '../composables/settings/useSettings'
 import { useSessionStore } from '../stores/sessionStore'
 
 function leaf(paneId: string): PaneLayout {

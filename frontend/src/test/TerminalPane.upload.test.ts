@@ -26,12 +26,12 @@ const paneMocks = vi.hoisted(() => {
   return state
 })
 
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   TerminalInstance: paneMocks.TerminalInstance,
   setKbTypingLock: () => {},
 }))
 
-vi.mock('../composables/useUpload', () => ({
+vi.mock('../composables/workspace/useUpload', () => ({
   formatMB: (bytes: number) => (bytes / 1048576).toFixed(1),
   useUpload: () => ({
     uploadFiles: paneMocks.uploadFiles,
@@ -46,7 +46,7 @@ vi.mock('vue-toastification', () => ({
   useToast: () => ({ error: paneMocks.error, success: paneMocks.success }),
 }))
 
-vi.mock('../composables/useI18n', () => ({
+vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({
     t: (key: string) =>
       ({

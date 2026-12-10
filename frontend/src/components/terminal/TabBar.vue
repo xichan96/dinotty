@@ -278,34 +278,34 @@ import {
   Copy,
   ExternalLink,
 } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
-import { useKeybindings } from '../../composables/useKeybindings'
+import { useI18n } from '../../composables/settings/useI18n'
+import { useKeybindings } from '../../composables/settings/useKeybindings'
 import { useSettingsStore } from '../../stores'
-import { resolveWorkspaceBadgeMode } from '../../composables/useWorkspaceBadgeMode'
-import { uiConfirm } from '../../composables/useConfirm'
-import { usePaneDrag } from '../../composables/paneDragContext'
-import { useDetachedWindowFeedback } from '../../composables/detachedWindowFeedback'
+import { resolveWorkspaceBadgeMode } from '../../composables/workspace/useWorkspaceBadgeMode'
+import { uiConfirm } from '../../composables/ui/useConfirm'
+import { usePaneDrag } from '../../composables/layout/paneDragContext'
+import { useDetachedWindowFeedback } from '../../composables/layout/detachedWindowFeedback'
 import WorkspaceBadge from '../WorkspaceBadge.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import type { ContextMenuItem } from '../ui/ContextMenu.vue'
-import { useTabDrag } from '../../composables/useTabDrag'
-import { useTabPlacement } from '../../composables/useTabPlacement'
-import { useSidebarResize } from '../../composables/useSidebarResize'
+import { useTabDrag } from '../../composables/layout/useTabDrag'
+import { useTabPlacement } from '../../composables/layout/useTabPlacement'
+import { useSidebarResize } from '../../composables/layout/useSidebarResize'
 import { sideMenuOverflows as sideMenuWouldOverflow } from '../../utils/tabBarSideMenu'
-import { useTabRename } from '../../composables/useTabRename'
+import { useTabRename } from '../../composables/layout/useTabRename'
 import {
   useTabBarMenuState,
   NEW_MENU_WIDTH,
   PLUGIN_MENU_WIDTH,
-} from '../../composables/useTabBarMenuState'
+} from '../../composables/layout/useTabBarMenuState'
 import { buildTabContextItems } from '../../utils/tabContextItems'
 import { copyToClipboard } from '../../utils/clipboard'
-import { isTauri } from '../../composables/useTransport'
+import { isTauri } from '../../composables/app/useTransport'
 import { useToast } from 'vue-toastification'
 import { resolveResponsiveToastPosition } from '../../utils/toastPosition'
 import { singleElRef } from '../../utils/singleElRef'
 import type { PreviewToolbarId } from '../../utils/previewToolbar'
-import { FOCUS_ACTIVE_KEY } from '../../composables/useFocusActive'
+import { FOCUS_ACTIVE_KEY } from '../../composables/ui/useFocusActive'
 import { TAB_TITLE_INPUT_CLASS } from '../../utils/renameFocusGuard'
 
 const { t } = useI18n()

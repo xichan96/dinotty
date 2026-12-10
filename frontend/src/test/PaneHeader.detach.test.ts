@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PaneHeader from '../components/split/PaneHeader.vue'
-import { usePaneDrag } from '../composables/paneDragContext'
+import { usePaneDrag } from '../composables/layout/paneDragContext'
 
 function mouse(type: string, target: EventTarget, options: MouseEventInit = {}) {
   const event = new MouseEvent(type, { bubbles: true, ...options })

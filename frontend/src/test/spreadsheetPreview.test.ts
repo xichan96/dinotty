@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { authFetch } from '../composables/apiBase'
-import { settings } from '../composables/useSettings'
+import { authFetch } from '../composables/shared/apiBase'
+import { settings } from '../composables/settings/useSettings'
 import {
   SPREADSHEET_LIMITS,
   buildSheetTable,
@@ -12,8 +12,8 @@ import {
   type SpreadsheetNode,
 } from '../utils/spreadsheet'
 
-vi.mock('../composables/apiBase', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/apiBase')>()
+vi.mock('../composables/shared/apiBase', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/shared/apiBase')>()
   return { ...actual, authFetch: vi.fn() }
 })
 

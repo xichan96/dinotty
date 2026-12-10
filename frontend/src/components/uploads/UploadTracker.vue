@@ -123,9 +123,9 @@ import {
   Upload,
   X,
 } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
-import { formatMB } from '../../composables/useUpload'
-import { useUploadTracker, type UploadTask } from '../../composables/useUploadTracker'
+import { useI18n } from '../../composables/settings/useI18n'
+import { formatMB } from '../../composables/workspace/useUpload'
+import { useUploadTracker, type UploadTask } from '../../composables/workspace/useUploadTracker'
 
 const { t } = useI18n()
 const { tasks, activeCount, hasFinished, dismissTask, clearFinished } = useUploadTracker()

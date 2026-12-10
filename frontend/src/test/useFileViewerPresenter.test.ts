@@ -1,10 +1,11 @@
+// @vitest-environment jsdom
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SyncOpenFileViewer } from '../types/protocol'
 import { useFileViewerStore } from '../stores/fileViewerStore'
-import { useFileViewerPresenter } from '../composables/useFileViewerPresenter'
+import { useFileViewerPresenter } from '../composables/workspace/useFileViewerPresenter'
 
 /**
  * The presenter is the only place that decides *how* a viewer request is
@@ -20,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   isTauri: vi.fn(() => true),
 }))
 
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onOpenFileViewer: (handler: (msg: SyncOpenFileViewer) => void) => {
     mocks.handlers.add(handler)
     return () => {
@@ -30,7 +31,7 @@ vi.mock('../composables/useSyncWebSocket', () => ({
   },
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.isTauri(),
   tauriInvoke: (...args: unknown[]) => mocks.tauriInvoke(...args),
 }))

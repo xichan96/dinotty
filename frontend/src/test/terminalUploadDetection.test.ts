@@ -4,14 +4,14 @@ const transportMocks = vi.hoisted(() => ({
   tauri: false,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => transportMocks.tauri,
   createTransport: vi.fn(),
   tauriInvoke: vi.fn(),
 }))
 
-import { TerminalInstance } from '../composables/useTerminal'
-import { setupTerminalDrop } from '../composables/useTerminalDrop'
+import { TerminalInstance } from '../composables/terminal/useTerminal'
+import { setupTerminalDrop } from '../composables/terminal/useTerminalDrop'
 
 function eventWithData<T extends Event>(event: T, prop: string, value: unknown): T {
   Object.defineProperty(event, prop, { value })

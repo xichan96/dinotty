@@ -4,7 +4,7 @@ import KeyboardTab from '../components/settings/KeyboardTab.vue'
 
 const apiMocks = vi.hoisted(() => ({ authFetch: vi.fn() }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: apiMocks.authFetch,
   getApiBase: vi.fn(async () => ''),
@@ -17,7 +17,7 @@ import {
   loadSettings,
   saveSettings,
   settings,
-} from '../composables/useSettings'
+} from '../composables/settings/useSettings'
 
 const V1_KEY = 'dinotty.device-keyboard.v1'
 const V2_KEY = 'dinotty.device-keyboard.v2'

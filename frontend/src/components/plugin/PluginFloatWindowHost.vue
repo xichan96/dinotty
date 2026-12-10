@@ -14,9 +14,9 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { usePluginFloatWindowsStore } from '../../stores/pluginFloatWindows'
-import { usePluginLoader } from '../../composables/usePluginLoader'
-import type { PluginContext } from '../../composables/usePluginLoader'
-import type { LoadedPlugin } from '../../composables/usePluginLoader'
+import { usePluginLoader } from '../../composables/plugin/usePluginLoader'
+import type { PluginContext } from '../../composables/plugin/usePluginLoader'
+import type { LoadedPlugin } from '../../composables/plugin/usePluginLoader'
 import type { FloatWindowContent } from '../../types/floatWindow'
 import PluginFloatWindow from './PluginFloatWindow.vue'
 

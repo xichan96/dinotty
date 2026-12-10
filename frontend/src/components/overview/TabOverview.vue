@@ -204,14 +204,14 @@ import {
   AppWindow,
   Import,
 } from 'lucide-vue-next'
-import type { TabCard, PanePreviewNode } from '../../composables/useTabPreview'
+import type { TabCard, PanePreviewNode } from '../../composables/workspace/useTabPreview'
 import SplitPreviewNode from './SplitPreviewNode.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import type { ContextMenuItem } from '../ui/ContextMenu.vue'
-import { useI18n } from '../../composables/useI18n'
-import { uiConfirm } from '../../composables/useConfirm'
-import { uiPrompt } from '../../composables/usePrompt'
-import { useMissionControlState, sendMcOp } from '../../composables/useMissionControlState'
+import { useI18n } from '../../composables/settings/useI18n'
+import { uiConfirm } from '../../composables/ui/useConfirm'
+import { uiPrompt } from '../../composables/ui/usePrompt'
+import { useMissionControlState, sendMcOp } from '../../composables/layout/useMissionControlState'
 import { useDetachedWindowsStore } from '../../stores/detachedWindowsStore'
 
 const { t } = useI18n()

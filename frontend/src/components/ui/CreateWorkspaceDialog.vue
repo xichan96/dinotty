@@ -130,14 +130,14 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
 import { FolderOpen } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import {
   DEFAULT_WORKSPACE_ID,
   useWorkspaces,
   workspaceBasename,
-} from '../../composables/useWorkspaces'
-import { useSettings } from '../../composables/useSettings'
-import { isTauri, tauriInvoke } from '../../composables/useTransport'
+} from '../../composables/workspace/useWorkspaces'
+import { useSettings } from '../../composables/settings/useSettings'
+import { isTauri, tauriInvoke } from '../../composables/app/useTransport'
 import type { Workspace } from '../../types/workspace'
 import { autoMonogram, WORKSPACE_COLORS } from '../../utils/workspaceIcon'
 import FilePickerModal from '../preview/FilePickerModal.vue'

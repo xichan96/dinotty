@@ -1,5 +1,5 @@
 import { nextTick, type Ref } from 'vue'
-import type { SuggestionItem } from '@/composables/useHistory'
+import type { SuggestionItem } from '@/composables/keyboard/useHistory'
 import { shellEscapePath, textDeletionRange } from '@/utils/shell'
 
 /**

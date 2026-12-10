@@ -1,10 +1,11 @@
+// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import PluginsTab from '../components/settings/PluginsTab.vue'
 import { usePluginOverlaysStore } from '../stores/pluginOverlays'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 
 const transportMocks = vi.hoisted(() => ({
   isTauri: vi.fn(),
@@ -20,18 +21,18 @@ const pluginMocks = vi.hoisted(() => ({
   loadedPlugins: new Map<string, any>(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: vi.fn().mockResolvedValue(new Response(null, { status: 200 })),
   apiUrl: (path: string) => path,
   getApiBase: vi.fn().mockResolvedValue(''),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: transportMocks.isTauri,
   tauriInvoke: transportMocks.tauriInvoke,
 }))
 
-vi.mock('../composables/usePluginLoader', () => ({
+vi.mock('../composables/plugin/usePluginLoader', () => ({
   usePluginLoader: () => ({
     loadedPlugins: pluginMocks.loadedPlugins,
     loadAll: pluginMocks.loadAll,
@@ -39,7 +40,7 @@ vi.mock('../composables/usePluginLoader', () => ({
   }),
 }))
 
-vi.mock('../composables/useMarketplace', async () => {
+vi.mock('../composables/plugin/useMarketplace', async () => {
   const { ref } = await import('vue')
   return {
     useMarketplace: () => ({

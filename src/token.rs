@@ -31,10 +31,12 @@ use crate::session::SessionManager;
 use crate::settings::{config_dir, SettingsState};
 use crate::workspace;
 
-/// An agent token with capabilities and scopes.
-#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
-#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
-#[derive(Clone, Serialize, Deserialize, Debug)]
+/// An agent token with capabilities and scopes, as persisted in `tokens.json`.
+///
+/// This is the on-disk record: it keeps the hash that authentication compares
+/// against, so it must never be serialized into an HTTP response or a log.
+/// [`AgentTokenView`] is the wire shape the token API returns.
+#[derive(Clone, Serialize, Deserialize)]
 pub struct AgentToken {
     pub id: String,
     pub name: String,
@@ -43,16 +45,73 @@ pub struct AgentToken {
     pub capabilities: HashSet<String>,
     #[serde(default)]
     pub scopes: HashMap<String, Vec<String>>,
-    #[cfg_attr(feature = "typegen", ts(type = "number"))]
     pub created_at: u64,
     #[serde(default)]
-    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
     pub expires_at: Option<u64>,
     #[serde(default)]
-    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
     pub last_used_at: Option<u64>,
     #[serde(default)]
     pub description: String,
+}
+
+/// The on-disk record keeps the hash, but a `{:?}` of it must not.
+impl std::fmt::Debug for AgentToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgentToken")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("token_hash", &"<redacted>")
+            .field("token_prefix", &self.token_prefix)
+            .field("capabilities", &self.capabilities)
+            .field("scopes", &self.scopes)
+            .field("created_at", &self.created_at)
+            .field("expires_at", &self.expires_at)
+            .field("last_used_at", &self.last_used_at)
+            .field("description", &self.description)
+            .finish()
+    }
+}
+
+/// An [`AgentToken`] as the token API returns it: the metadata only, never the
+/// `token_hash` that stays in `tokens.json`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Clone, Debug, Serialize)]
+pub struct AgentTokenView {
+    pub id: String,
+    pub name: String,
+    pub token_prefix: String,
+    pub capabilities: HashSet<String>,
+    pub scopes: HashMap<String, Vec<String>>,
+    #[cfg_attr(feature = "typegen", ts(type = "number"))]
+    pub created_at: u64,
+    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
+    pub expires_at: Option<u64>,
+    #[cfg_attr(feature = "typegen", ts(type = "number | null"))]
+    pub last_used_at: Option<u64>,
+    pub description: String,
+}
+
+impl From<&AgentToken> for AgentTokenView {
+    fn from(token: &AgentToken) -> Self {
+        Self {
+            id: token.id.clone(),
+            name: token.name.clone(),
+            token_prefix: token.token_prefix.clone(),
+            capabilities: token.capabilities.clone(),
+            scopes: token.scopes.clone(),
+            created_at: token.created_at,
+            expires_at: token.expires_at,
+            last_used_at: token.last_used_at,
+            description: token.description.clone(),
+        }
+    }
+}
+
+impl From<AgentToken> for AgentTokenView {
+    fn from(token: AgentToken) -> Self {
+        Self::from(&token)
+    }
 }
 
 /// Response of `POST /api/tokens`: the raw token is shown once.
@@ -61,7 +120,7 @@ pub struct AgentToken {
 #[derive(Serialize)]
 pub struct CreateTokenResponse {
     pub token: String,
-    pub token_info: AgentToken,
+    pub token_info: AgentTokenView,
 }
 
 /// Response of `GET /api/tokens`.
@@ -69,7 +128,7 @@ pub struct CreateTokenResponse {
 #[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]
 pub struct TokenListResponse {
-    pub tokens: Vec<AgentToken>,
+    pub tokens: Vec<AgentTokenView>,
 }
 
 /// Minimal token info stored in request extensions for handler extraction.
@@ -541,10 +600,11 @@ pub async fn create_token(
     }
 
     match state.create(req.name, req.description, req.capabilities, req.scopes, req.expires_in) {
-        Ok((raw, token)) => {
-            (StatusCode::CREATED, Json(CreateTokenResponse { token: raw, token_info: token }))
-                .into_response()
-        }
+        Ok((raw, token)) => (
+            StatusCode::CREATED,
+            Json(CreateTokenResponse { token: raw, token_info: AgentTokenView::from(token) }),
+        )
+            .into_response(),
         Err(e) => {
             AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", e).into_response()
         }
@@ -563,7 +623,8 @@ pub async fn list_tokens(
         )
         .into_response();
     }
-    Json(TokenListResponse { tokens: state.list() }).into_response()
+    let tokens: Vec<AgentTokenView> = state.list().iter().map(AgentTokenView::from).collect();
+    Json(TokenListResponse { tokens }).into_response()
 }
 
 pub async fn get_token_detail(
@@ -580,7 +641,7 @@ pub async fn get_token_detail(
         .into_response();
     }
     match state.get(&id) {
-        Some(t) => Json(t).into_response(),
+        Some(t) => Json(AgentTokenView::from(t)).into_response(),
         None => AppError::not_found("NOT_FOUND", "token not found").into_response(),
     }
 }
@@ -600,7 +661,7 @@ pub async fn update_token(
         .into_response();
     }
     match state.update(&id, req.name, req.capabilities, req.scopes) {
-        Ok(t) => Json(t).into_response(),
+        Ok(t) => Json(AgentTokenView::from(t)).into_response(),
         Err(e) => AppError::not_found("NOT_FOUND", e).into_response(),
     }
 }
@@ -666,144 +727,5 @@ where
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn make_manager() -> Arc<TokenManager> {
-        Arc::new(TokenManager::new(Arc::new(RwLock::new("test-global-token".into()))))
-    }
-
-    #[test]
-    fn test_create_and_validate() {
-        let mgr = make_manager();
-        let caps: HashSet<String> =
-            ["terminal:read", "terminal:write"].iter().map(|s| s.to_string()).collect();
-        let (raw, token) =
-            mgr.create("test".into(), "desc".into(), caps, HashMap::new(), None).unwrap();
-        assert!(raw.starts_with("dnt_"));
-        assert_eq!(token.name, "test");
-
-        // Validate with the raw token
-        let info = mgr.validate(&raw).unwrap();
-        assert!(!info.is_global);
-        assert!(info.has_capability("terminal:read"));
-        assert!(info.has_capability("terminal:write"));
-        assert!(!info.has_capability("workspace:write"));
-    }
-
-    #[test]
-    fn test_validate_global_token() {
-        let mgr = make_manager();
-        let info = mgr.validate("test-global-token").unwrap();
-        assert!(info.is_global);
-        assert!(info.has_capability("terminal:read"));
-        assert!(info.has_capability("workspace:write"));
-    }
-
-    #[test]
-    fn test_revoke() {
-        let mgr = make_manager();
-        let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
-        let (raw, token) =
-            mgr.create("test".into(), "".into(), caps, HashMap::new(), None).unwrap();
-        assert!(mgr.validate(&raw).is_some());
-
-        mgr.revoke(&token.id).unwrap();
-        assert!(mgr.validate(&raw).is_none());
-    }
-
-    #[test]
-    fn test_expiration() {
-        let mgr = make_manager();
-        let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
-        // expires_in=1 so it expires 1 second from now, then manually set to past
-        let (raw, mut token) =
-            mgr.create("test".into(), "".into(), caps, HashMap::new(), Some(1)).unwrap();
-        // Manually set to past
-        token.expires_at = Some(now_unix() - 10);
-        mgr.tokens.insert(token.id.clone(), token);
-        assert!(mgr.validate(&raw).is_none());
-    }
-
-    #[test]
-    fn test_update() {
-        let mgr = make_manager();
-        let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
-        let (_, token) = mgr.create("test".into(), "".into(), caps, HashMap::new(), None).unwrap();
-
-        let new_caps: HashSet<String> = ["workspace:read"].iter().map(|s| s.to_string()).collect();
-        let updated = mgr.update(&token.id, Some("updated".into()), Some(new_caps), None).unwrap();
-        assert_eq!(updated.name, "updated");
-        assert!(updated.capabilities.contains("workspace:read"));
-        assert!(!updated.capabilities.contains("terminal:read"));
-    }
-
-    #[test]
-    fn test_scope_check() {
-        let mut info = TokenInfo {
-            token_id: "test".into(),
-            is_global: false,
-            capabilities: ["terminal:write"].iter().map(|s| s.to_string()).collect(),
-            scopes: HashMap::new(),
-        };
-        // No scope restriction = allowed
-        assert!(info.check_scope("terminal:write", "any-pane"));
-
-        // With scope restriction
-        info.scopes.insert("terminal:write".into(), vec!["pane-1".into()]);
-        assert!(info.check_scope("terminal:write", "pane-1"));
-        assert!(!info.check_scope("terminal:write", "pane-2"));
-    }
-
-    fn path_info(scope_dirs: Vec<String>) -> TokenInfo {
-        let mut scopes: HashMap<String, Vec<String>> = HashMap::new();
-        if !scope_dirs.is_empty() {
-            scopes.insert("workspace:read".into(), scope_dirs);
-        }
-        TokenInfo {
-            token_id: "test".into(),
-            is_global: false,
-            capabilities: ["workspace:read"].iter().map(|s| s.to_string()).collect(),
-            scopes,
-        }
-    }
-
-    #[test]
-    fn test_path_scope_check() {
-        let tmp = std::env::temp_dir().canonicalize().unwrap();
-        let scoped = tmp.join("dinotty-path-scope-test");
-        std::fs::create_dir_all(scoped.join("sub")).unwrap();
-        let scoped = scoped.canonicalize().unwrap();
-
-        // No scope restriction = allowed anywhere under sandbox
-        let info = path_info(vec![]);
-        assert!(info.check_path_scope("workspace:read", &tmp));
-
-        // Scoped dir itself and children allowed; siblings denied
-        let info = path_info(vec![scoped.to_string_lossy().into_owned()]);
-        assert!(info.check_path_scope("workspace:read", &scoped));
-        assert!(info.check_path_scope("workspace:read", &scoped.join("sub").join("f.txt")));
-        assert!(!info.check_path_scope("workspace:read", &tmp));
-
-        // Component-wise prefix: /tmp/x does not cover /tmp/x2
-        let info = path_info(vec![scoped.to_string_lossy().into_owned()]);
-        let sibling =
-            scoped.with_file_name(format!("{}2", scoped.file_name().unwrap().to_string_lossy()));
-        assert!(!info.check_path_scope("workspace:read", &sibling));
-
-        // `~` expansion. Windows temp_dir() lives under the home directory,
-        // so use a sibling of home to get a path guaranteed outside it.
-        let home = dirs::home_dir().unwrap().canonicalize().unwrap();
-        let info = path_info(vec!["~/".into()]);
-        assert!(info.check_path_scope("workspace:read", &home));
-        let outside_home = home.parent().unwrap().join("definitely-not-home");
-        assert!(!info.check_path_scope("workspace:read", &outside_home));
-
-        // Nonexistent scope entries are skipped
-        let info = path_info(vec!["/nonexistent/dinotty-scope-dir".into()]);
-        assert!(!info.check_path_scope("workspace:read", &tmp));
-
-        // Global token always allowed
-        assert!(TokenInfo::global().check_path_scope("workspace:read", &tmp));
-    }
-}
+#[path = "token_tests.rs"]
+mod tests;

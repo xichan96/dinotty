@@ -140,7 +140,9 @@ pub fn read_git_info() -> GitInfo {
     GitInfo { version, repo_url }
 }
 
-pub async fn server_info(AxumState(state): AxumState<AppState>) -> Json<serde_json::Value> {
+pub async fn server_info(
+    AxumState(state): AxumState<AppState>,
+) -> Json<dinotty_server::api::info::InfoResponse> {
     // Shared with the standalone binary's copy so the two cannot drift; see
     // `dinotty_server::api::info` for why `settings_version` is in the payload.
     Json(dinotty_server::api::info::info_payload(

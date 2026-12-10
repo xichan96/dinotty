@@ -10,19 +10,19 @@ const ws = vi.hoisted(() => ({
   getClientId: vi.fn(() => 'client-1'),
 }))
 
-vi.mock('../useSyncWebSocket', () => ({
+vi.mock('../sync/useSyncWebSocket', () => ({
   onEvent: ws.onEvent,
   getClientId: ws.getClientId,
 }))
 
-vi.mock('../apiBase', () => ({
+vi.mock('../shared/apiBase', () => ({
   authFetch: api.authFetch,
   apiUrl: (path: string) => path,
   getApiBase: api.getApiBase,
   wsUrl: (path: string) => `ws://localhost${path}`,
 }))
 
-import { subscribe, dispatchLocal } from '../useEventBridge'
+import { subscribe, dispatchLocal } from '../app/useEventBridge'
 import type { SyncEvent } from '../../types/protocol'
 
 // The module-level `onEvent((e) => dispatch(e))` registered at import time;

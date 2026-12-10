@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ authFetch: vi.fn() }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: mocks.authFetch,
   hubApiUrl: (p: string) => p,
 }))
@@ -18,7 +18,7 @@ import {
   serializeDraft,
   switchFailureText,
   type RemoteServerDraft,
-} from '../composables/useRemoteServerAdmin'
+} from '../composables/remote/useRemoteServerAdmin'
 
 function jsonResponse(body: unknown, status = 200) {
   return { ok: status < 400, status, json: async () => body }

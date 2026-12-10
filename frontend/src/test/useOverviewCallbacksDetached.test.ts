@@ -7,27 +7,27 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => true,
   tauriInvoke: mocks.invoke,
 }))
 
-vi.mock('../composables/useTabApi', () => ({ apiCreateSshTab: vi.fn() }))
+vi.mock('../composables/layout/useTabApi', () => ({ apiCreateSshTab: vi.fn() }))
 
 // Pin the capability answer so `sendMcOp` takes the ordinary `set` path.
-vi.mock('../composables/serverCapabilities', () => ({
+vi.mock('../composables/remote/serverCapabilities', () => ({
   cachedCapabilities: () => new Set(['mc_op_set']),
   ensureCapabilities: async () => new Set(['mc_op_set']),
 }))
 
 // The composable pulls the translator itself; keep assertions on keys.
-vi.mock('../composables/useI18n', () => ({
+vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }))
 
-import { useOverviewCallbacks } from '../composables/useOverviewCallbacks'
+import { useOverviewCallbacks } from '../composables/layout/useOverviewCallbacks'
 import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
-import { setMcSender, useMissionControlState } from '../composables/useMissionControlState'
+import { setMcSender, useMissionControlState } from '../composables/layout/useMissionControlState'
 import type { SyncClientMsg } from '../types/protocol'
 
 const mcState = useMissionControlState()

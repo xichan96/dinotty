@@ -333,9 +333,9 @@ import SuggestionBar from './SuggestionBar.vue'
 import HistoryPanel from './HistoryPanel.vue'
 import FilePickerModal from '@/components/preview/FilePickerModal.vue'
 import type { AppActionOptions, ModState } from './mkbTypes'
-import { useSettings, onThemeChange, onTextChange } from '@/composables/useSettings'
-import { useI18n } from '@/composables/useI18n'
-import { useHistory } from '@/composables/useHistory'
+import { useSettings, onThemeChange, onTextChange } from '@/composables/settings/useSettings'
+import { useI18n } from '@/composables/settings/useI18n'
+import { useHistory } from '@/composables/keyboard/useHistory'
 import {
   FolderOpen,
   FileText,
@@ -346,17 +346,17 @@ import {
   Trash2,
   KeyboardOff,
 } from 'lucide-vue-next'
-import { useSelectedPath } from '@/composables/useFileNavigation'
-import { useMobileKeyboardUpload } from '@/composables/useMobileKeyboardUpload'
-import { isTauri } from '@/composables/useTransport'
-import { formatMB, useUpload, type UploadProgress } from '@/composables/useUpload'
+import { useSelectedPath } from '@/composables/workspace/useFileNavigation'
+import { useMobileKeyboardUpload } from '@/composables/keyboard/useMobileKeyboardUpload'
+import { isTauri } from '@/composables/app/useTransport'
+import { formatMB, useUpload, type UploadProgress } from '@/composables/workspace/useUpload'
 import type { UploadResponse } from '@/types/uploads'
 import { useToast } from 'vue-toastification'
-import { useTextareaMetrics } from '@/composables/useTextareaMetrics'
-import { useSwipePanel } from '@/composables/useSwipePanel'
+import { useTextareaMetrics } from '@/composables/ui/useTextareaMetrics'
+import { useSwipePanel } from '@/composables/layout/useSwipePanel'
 import { useMobileKeyboardViewport } from './useMobileKeyboardViewport'
 import { useMobileKeyboardCommands } from './useMobileKeyboardCommands'
-import { useKeyboardLayout } from '@/composables/useKeyboardLayout'
+import { useKeyboardLayout } from '@/composables/keyboard/useKeyboardLayout'
 import type { KeyboardContext, KeyboardHostEventMap } from '../../../../plugin-api/index'
 import { hasCollapseGuard } from '@/utils/keyboardGuardMode'
 import {
@@ -393,7 +393,7 @@ const { selectedPath: globalSelectedPath } = useSelectedPath()
 const { uploadFiles, uploadErrorStatus } = useUpload()
 
 const showHistoryPanel = ref(false)
-const allSuggestions = ref<import('@/composables/useHistory').SuggestionItem[]>([])
+const allSuggestions = ref<import('@/composables/keyboard/useHistory').SuggestionItem[]>([])
 const showFilePicker = ref(false)
 const barRef = ref<HTMLElement>()
 const swipeContainerRef = ref<HTMLElement>()

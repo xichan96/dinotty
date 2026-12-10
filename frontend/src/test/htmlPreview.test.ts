@@ -12,8 +12,8 @@ import FilePreviewContent from '../components/workspace/FilePreviewContent.vue'
 // The host page mints the preview token through `authFetch`; unit tests must not
 // touch the network, so the mock decides whether a token exists.
 const authFetchMock = vi.hoisted(() => vi.fn())
-vi.mock('../composables/apiBase', async function mockApiBase(importOriginal) {
-  const actual = await importOriginal<typeof import('../composables/apiBase')>()
+vi.mock('../composables/shared/apiBase', async function mockApiBase(importOriginal) {
+  const actual = await importOriginal<typeof import('../composables/shared/apiBase')>()
   return { ...actual, authFetch: authFetchMock }
 })
 

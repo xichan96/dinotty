@@ -3,7 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent } from 'vue'
 import PluginView from '../components/plugin/PluginView.vue'
-import type { LoadedPlugin, PluginContext } from '../composables/usePluginLoader'
+import type { LoadedPlugin, PluginContext } from '../composables/plugin/usePluginLoader'
 
 let wrapper: VueWrapper | null = null
 

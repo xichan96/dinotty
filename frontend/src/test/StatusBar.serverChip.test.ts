@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 const mobile = vi.hoisted(() => ({ isMobile: false }))
 
-vi.mock('../composables/useIsMobile', async () => {
+vi.mock('../composables/ui/useIsMobile', async () => {
   const { computed } = await import('vue')
   return {
     useIsMobile: () => ({ isMobile: computed(() => mobile.isMobile) }),
@@ -21,9 +21,9 @@ vi.mock('../composables/useIsMobile', async () => {
   }
 })
 
-vi.mock('../composables/activeServer', async () => {
-  const actual = await vi.importActual<typeof import('../composables/activeServer')>(
-    '../composables/activeServer'
+vi.mock('../composables/remote/activeServer', async () => {
+  const actual = await vi.importActual<typeof import('../composables/remote/activeServer')>(
+    '../composables/remote/activeServer'
   )
   return {
     ...actual,
@@ -35,8 +35,8 @@ vi.mock('../composables/activeServer', async () => {
 
 // Spread the real module: `uiStore` and friends reach for other members of it
 // (`hasAuthToken`), and only the fetch itself needs to be a stub.
-vi.mock('../composables/apiBase', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../composables/apiBase')>()),
+vi.mock('../composables/shared/apiBase', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../composables/shared/apiBase')>()),
   authFetch: mocks.authFetch,
   hubApiUrl: (p: string) => p,
 }))
@@ -44,7 +44,7 @@ vi.mock('../composables/apiBase', async (importOriginal) => ({
 // `activeServerIdRef` / `serverPickerOpen` are the reactive mirrors the real
 // module keeps; the local ones here are the same shape, so the component under
 // test is the real one.
-vi.mock('../composables/useAppCore', async () => {
+vi.mock('../composables/app/useAppCore', async () => {
   const { ref } = await import('vue')
   const activeServerIdRef = ref('__local__')
   const serverPickerOpen = ref(false)
@@ -60,7 +60,7 @@ vi.mock('../composables/useAppCore', async () => {
   }
 })
 
-vi.mock('../composables/useSettings', async () => {
+vi.mock('../composables/settings/useSettings', async () => {
   const { reactive } = await import('vue')
   // `locale: 'en'` so the assertions can be written against real strings rather
   // than against whatever `normalizeLocale` would do with an absent locale.
@@ -73,7 +73,7 @@ vi.mock('../composables/useSettings', async () => {
 
 // The bar is not about the samples themselves - only about whether the items
 // beside the chip are gated by the master switch.
-vi.mock('../composables/useMonitor', async () => {
+vi.mock('../composables/system/useMonitor', async () => {
   const { ref } = await import('vue')
   return {
     monitorData: ref(null),
@@ -87,9 +87,9 @@ vi.mock('../composables/useMonitor', async () => {
 })
 
 import StatusBar from '../components/terminal/StatusBar.vue'
-import { activeServerIdRef, serverPickerOpen } from '../composables/useAppCore'
-import { refreshRemoteServers } from '../composables/useRemoteServers'
-import { settings } from '../composables/useSettings'
+import { activeServerIdRef, serverPickerOpen } from '../composables/app/useAppCore'
+import { refreshRemoteServers } from '../composables/remote/useRemoteServers'
+import { settings } from '../composables/settings/useSettings'
 import { useUiStore } from '../stores/uiStore'
 
 const REMOTE = {

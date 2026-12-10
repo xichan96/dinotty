@@ -12,7 +12,7 @@ function asTauri() {
 async function load() {
   vi.resetModules()
   asTauri()
-  return import('../composables/apiBase')
+  return import('../composables/shared/apiBase')
 }
 
 function storedTokens(): Record<string, string> {
@@ -61,7 +61,7 @@ describe('apiBase per-server tokens', () => {
 
   it('keeps tokens separate per server', async () => {
     const api = await load()
-    const active = await import('../composables/activeServer')
+    const active = await import('../composables/remote/activeServer')
 
     active.setActiveServerId('srv-a')
     api.setAuthToken('token-a')
@@ -77,7 +77,7 @@ describe('apiBase per-server tokens', () => {
 
   it('does not leak the local session flag to a remote server', async () => {
     const api = await load()
-    const active = await import('../composables/activeServer')
+    const active = await import('../composables/remote/activeServer')
 
     api.markCookieAuthenticated()
     expect(api.hasAuthToken()).toBe(true)

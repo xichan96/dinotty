@@ -20,6 +20,7 @@ mod support;
 use std::fs;
 use std::io::Write as _;
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -87,6 +88,18 @@ impl Sshd {
     /// Starts a server with a host key of `kind`, or returns `None` when
     /// `sshd` is not installed and there is nothing to test against.
     fn start_with(host_key_kind: &str) -> TestResult<Option<Self>> {
+        Self::start_with_forced_command(host_key_kind, None)
+    }
+
+    /// [`start_with`](Self::start_with), where interactive sessions run
+    /// `script` instead of the user's shell. Other channels run it too, with
+    /// their command in `SSH_ORIGINAL_COMMAND`: the server also asks the host
+    /// for `$HOME` over the same connection, so a script that does not pass
+    /// that through leaves the session without a working directory.
+    fn start_with_forced_command(
+        host_key_kind: &str,
+        script: Option<&str>,
+    ) -> TestResult<Option<Self>> {
         let Some(program) = find_sshd() else {
             eprintln!("skipping: sshd is not installed");
             return Ok(None);
@@ -102,6 +115,16 @@ impl Sshd {
             file("authorized_keys"),
             fs::read_to_string(file("accepted_key").with_extension("pub"))?,
         )?;
+
+        let forced_command = match script {
+            Some(script) => {
+                let path = file("forced_command.sh");
+                fs::write(&path, script)?;
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
+                format!("ForceCommand {}\n", path.display())
+            }
+            None => String::new(),
+        };
 
         let port = free_loopback_port()?;
         let config = file("sshd_config");
@@ -119,6 +142,7 @@ impl Sshd {
                  UsePAM no\n\
                  StrictModes no\n\
                  LogLevel VERBOSE\n\
+                 {forced_command}\
                  Subsystem sftp internal-sftp\n",
                 file("host_key").display(),
                 file("authorized_keys").display(),
@@ -367,6 +391,19 @@ impl Harness {
         let Some(sshd) = Sshd::start_with(kind)? else {
             return Ok(None);
         };
+        Self::with_sshd(sshd).await
+    }
+
+    /// [`Harness::start`], with interactive sessions running `script` instead
+    /// of the user's shell.
+    async fn start_with_forced_command(script: &str) -> TestResult<Option<Self>> {
+        let Some(sshd) = Sshd::start_with_forced_command("ed25519", Some(script))? else {
+            return Ok(None);
+        };
+        Self::with_sshd(sshd).await
+    }
+
+    async fn with_sshd(sshd: Sshd) -> TestResult<Option<Self>> {
         let home = tempfile::Builder::new().prefix("dinotty-ssh-smoke-").tempdir()?;
         let server = Server::start(&home, None).await?;
         Ok(Some(Self { server, sshd, _home: home }))
@@ -388,6 +425,36 @@ async fn ssh_shell_takes_input_and_resizes_and_reports_its_exit() -> TestResult 
     terminal.type_until("stty size", "30 100").await?;
     // The quotes keep the answer distinct from the echo of the command.
     terminal.type_until(r#"echo DINOTTY_SMOKE_"OK""#, "DINOTTY_SMOKE_OK").await?;
+
+    terminal.type_text("exit\r").await?;
+    terminal.wait_for_exit().await?;
+    server.wait_until_tab_removed(&session.tab_id).await
+}
+
+/// A size the remote loses while its shell is starting is sent again once the
+/// session is up. sshd can drop the `window-change` that carries a pane's
+/// first size — it arrives a few milliseconds after the shell request, before
+/// the session is ready — and keep the size the pty was requested with.
+#[tokio::test]
+async fn ssh_shell_ends_at_the_claimed_size_after_the_remote_resets_it() -> TestResult {
+    // A shell that starts late and first puts the pty back to the size the pty
+    // was requested with, the way it is left when the first `window-change`
+    // comes too early. The delay is well inside the time after which the size
+    // is sent again.
+    const SLOW_SHELL: &str = "#!/bin/sh\n\
+        if [ -n \"$SSH_ORIGINAL_COMMAND\" ]; then exec /bin/sh -c \"$SSH_ORIGINAL_COMMAND\"; fi\n\
+        sleep 0.3\n\
+        PATH=/usr/bin:/bin:$PATH stty rows 24 cols 80 || exit 97\n\
+        exec \"$SHELL\" -l\n";
+    let Some(harness) = Harness::start_with_forced_command(SLOW_SHELL).await? else {
+        return Ok(());
+    };
+    let (server, sshd) = (&harness.server, &harness.sshd);
+    let request = sshd.request(&inline_key(&sshd.accepted_key()?));
+    let session = server.open_session(sshd, &request).await?;
+
+    let mut terminal = server.attach(&session.pane_id, 100, 30).await?;
+    terminal.type_until("stty size", "30 100").await?;
 
     terminal.type_text("exit\r").await?;
     terminal.wait_for_exit().await?;

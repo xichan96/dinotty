@@ -1,5 +1,5 @@
 // Host singleton bridge: redirects plugin imports of the host's
-// `composables/useHistory` to the host module exposed on
+// `composables/keyboard/useHistory` to the host module exposed on
 // `window.__DINOTTY_HOST__`, so `suggestions` stays the host's ref.
 const host = (
   window as unknown as {

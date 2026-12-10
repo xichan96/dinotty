@@ -2,16 +2,16 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../composables/useUpload', () => ({
+vi.mock('../composables/workspace/useUpload', () => ({
   formatMB: () => '0.0',
   useUpload: () => ({ uploadFiles: vi.fn(), uploadErrorStatus: vi.fn() }),
 }))
-vi.mock('../composables/useTransport', () => ({ isTauri: () => false }))
+vi.mock('../composables/app/useTransport', () => ({ isTauri: () => false }))
 vi.mock('vue-toastification', () => ({
   POSITION: { BOTTOM_CENTER: 'bottom-center' },
   useToast: () => ({ error: vi.fn(), success: vi.fn() }),
 }))
-vi.mock('../composables/useHistory', async () => {
+vi.mock('../composables/keyboard/useHistory', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useHistory: () => ({
@@ -23,7 +23,7 @@ vi.mock('../composables/useHistory', async () => {
 })
 
 import MobileKeyboard from '../components/keyboard/MobileKeyboard.vue'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import { makeMobileKeyboardCtx } from './helpers/makeMobileKeyboardCtx'
 
 beforeEach(() => {

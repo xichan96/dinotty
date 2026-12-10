@@ -91,7 +91,7 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('../../composables/apiBase', () => ({
+vi.mock('../../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: mocks.authFetch,
   getAuthToken: () => 'token',
@@ -104,8 +104,8 @@ vi.mock('../../composables/apiBase', () => ({
   wsUrl: (path: string) => `ws://127.0.0.1:7681${path}`,
   checkTokenConfigured: async () => false,
 }))
-vi.mock('../../composables/useTransport', () => ({ isTauri: () => false, tauriInvoke: vi.fn() }))
-vi.mock('../../composables/useHistory', async () => {
+vi.mock('../../composables/app/useTransport', () => ({ isTauri: () => false, tauriInvoke: vi.fn() }))
+vi.mock('../../composables/keyboard/useHistory', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useHistory: () => ({
@@ -115,7 +115,7 @@ vi.mock('../../composables/useHistory', async () => {
     }),
   }
 })
-vi.mock('../../composables/useTerminal', () => ({
+vi.mock('../../composables/terminal/useTerminal', () => ({
   applyAfterTerminalComposition: (apply: () => void) => {
     apply()
     return true
@@ -127,7 +127,7 @@ vi.mock('../../composables/useTerminal', () => ({
   setKbTypingLock: () => {},
   setSystemImeAuthorized: (open: boolean) => mocks.setSystemImeAuthorized(open),
 }))
-vi.mock('../../composables/useViewportResize', async () => {
+vi.mock('../../composables/layout/useViewportResize', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useViewportResize: (options: { onSystemKeyboardClose?: () => void }) => {
@@ -160,7 +160,7 @@ const BINDING_KEYS: Record<string, string> = {
   fontSizeDown: '-',
   fontSizeReset: '0',
 }
-vi.mock('../../composables/useKeybindings', () => ({
+vi.mock('../../composables/settings/useKeybindings', () => ({
   defs: [
     {
       id: 'term.newline',
@@ -202,7 +202,7 @@ vi.mock('../../composables/useKeybindings', () => ({
   keyEventMatchesBinding: (e: KeyboardEvent, binding: { key: string; shift: boolean }) =>
     e.key.toLowerCase() === binding.key.toLowerCase() && e.shiftKey === binding.shift,
 }))
-vi.mock('../../composables/useMonitor', () => ({
+vi.mock('../../composables/system/useMonitor', () => ({
   initMonitorHistory: () => {},
   monitorData: { value: null },
   cpuHistory: { value: [] },
@@ -212,7 +212,7 @@ vi.mock('../../composables/useMonitor', () => ({
   gpuUtilHistory: { value: [] },
   gpuMemHistory: { value: [] },
 }))
-vi.mock('../../composables/useNotification', () => ({
+vi.mock('../../composables/notification/useNotification', () => ({
   useNotification: () => ({
     notifications: mocks.notificationItems,
     unreadAttentionCount: mocks.unreadAttentionCount,
@@ -235,18 +235,18 @@ vi.mock('../../composables/useNotification', () => ({
   mintNotificationRequestId: mocks.mintNotificationRequestId,
   disposeNotificationPresentationScheduler: vi.fn(),
 }))
-vi.mock('../../composables/useNotificationPresentation', async () => {
+vi.mock('../../composables/notification/useNotificationPresentation', async () => {
   const { reactive } = await import('vue')
   mocks.presentationSettings = reactive({ channels: { tab_indicator: true } })
   return {
     useNotificationPresentation: () => ({ settings: mocks.presentationSettings }),
   }
 })
-vi.mock('../../composables/useAppForeground', () => ({
+vi.mock('../../composables/app/useAppForeground', () => ({
   getIsAppForeground: () => true,
   onAppForegroundGain: vi.fn(() => mocks.stopForegroundGainSubscription),
 }))
-vi.mock('../../composables/usePluginLoader', () => ({
+vi.mock('../../composables/plugin/usePluginLoader', () => ({
   usePluginLoader: () => ({
     loadedPlugins: new Map(),
     loadAll: vi.fn(),
@@ -258,7 +258,7 @@ vi.mock('../../composables/usePluginLoader', () => ({
   handlePluginChanged: vi.fn(),
 }))
 
-vi.mock('../../composables/useTabApi', () => ({
+vi.mock('../../composables/layout/useTabApi', () => ({
   apiCreateTab: mocks.apiCreateTab,
   apiCloseTab: mocks.apiCloseTab,
   apiClosePane: vi.fn(async () => ({ tab_closed: false })),
@@ -284,7 +284,7 @@ vi.mock('../../composables/useTabApi', () => ({
   })),
 }))
 
-vi.mock('../../composables/useWorkspaceApi', () => ({
+vi.mock('../../composables/workspace/useWorkspaceApi', () => ({
   apiListWorkspaces: vi.fn(async () => []),
   apiCreateWorkspace: vi.fn(),
   apiUpdateWorkspace: vi.fn(),
@@ -294,11 +294,11 @@ vi.mock('../../composables/useWorkspaceApi', () => ({
   apiReorderWorkspaces: vi.fn(),
 }))
 
-vi.mock('../../composables/useI18n', () => ({
+vi.mock('../../composables/settings/useI18n', () => ({
   useI18n: () => ({ t: (k: string) => k, locale: { value: 'zh' }, setLocale: vi.fn() }),
 }))
 
-vi.mock('../../composables/useSplitPane', () => ({
+vi.mock('../../composables/layout/useSplitPane', () => ({
   useSplitPane: () => ({
     closePane: mocks.closePane,
     splitPane: mocks.splitPane,
@@ -320,9 +320,9 @@ import { shallowMount, type VueWrapper } from '@vue/test-utils'
 import { nextTick, defineComponent, h, type PropType } from 'vue'
 import { createPinia } from 'pinia'
 import App from '../../App.vue'
-import { settings } from '../../composables/useSettings'
+import { settings } from '../../composables/settings/useSettings'
 import { useUiStore } from '../../stores/uiStore'
-import { useWorkspaces } from '../../composables/useWorkspaces'
+import { useWorkspaces } from '../../composables/workspace/useWorkspaces'
 
 // Spec: openspec/changes/confirm-before-close-tab/spec.md
 //   "### Requirement: Pane Close Confirmation"

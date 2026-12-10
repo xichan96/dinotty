@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -7,14 +8,14 @@ const apiMocks = vi.hoisted(() => ({
   getAuthToken: vi.fn(() => ''),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: vi.fn().mockResolvedValue(''),
   apiUrl: (path: string) => path,
   authFetch: apiMocks.authFetch,
   getAuthToken: apiMocks.getAuthToken,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
 }))
 

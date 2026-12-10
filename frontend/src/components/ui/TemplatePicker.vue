@@ -94,12 +94,12 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { Trash2 } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import {
   apiListTemplates,
   apiGetTemplate,
   apiDeleteTemplate,
-} from '../../composables/useTemplateApi'
+} from '../../composables/workspace/useTemplateApi'
 import TemplateLayoutPreview from './TemplateLayoutPreview.vue'
 import ConfirmModal from './ConfirmModal.vue'
 import BaseDialog from './BaseDialog.vue'

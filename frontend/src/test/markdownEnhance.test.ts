@@ -1,11 +1,12 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getDOMPurify, getMarked } from '../composables/useFileEditor'
+import { getDOMPurify, getMarked } from '../composables/workspace/useFileEditor'
 import {
   assignHeadingIds,
   enhanceMarkdownBlocks,
   handleMarkdownPreviewClick,
   slugifyHeading,
-} from '../composables/markdownEnhance'
+} from '../composables/workspace/markdownEnhance'
 
 const CODE_BLOCK =
   '<div class="md-code-block" data-md-code data-md-lang="ts"><pre><code class="language-ts">const a = 1</code></pre></div>'
@@ -162,8 +163,7 @@ describe('heading ids and anchors', function headingSuite() {
   })
 
   it('leaves external links alone', function ignoresExternal() {
-    document.body.innerHTML =
-      '<div id="preview"><a href="https://example.com">out</a></div>'
+    document.body.innerHTML = '<div id="preview"><a href="https://example.com">out</a></div>'
     const root = document.getElementById('preview') as HTMLElement
     root.addEventListener('click', clickHandlerFor())
 

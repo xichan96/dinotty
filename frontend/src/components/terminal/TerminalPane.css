@@ -9,13 +9,15 @@
   height: 100%;
   overflow: hidden;
 }
-/* Hide xterm's native viewport scrollbar - the custom .terminal-scrollbar
- * handles scrollback navigation. Without this, mobile browsers render two
- * scrollbars side-by-side, and the native one steals wheel events that
- * should drive xterm's own scroll pipeline (and thus the _writePinnedToBottom
- * flag), so the viewport snaps back to the bottom on every AI output batch. */
+/* Hide xterm's native scrollbar - the custom .terminal-scrollbar handles
+ * scrollback navigation. xterm 6 moved it out of .xterm-viewport into the
+ * internal VS Code scrollable element; leaving it visible renders a second
+ * scrollbar next to the custom one and gives touches two competing targets. */
 .terminal-pane :deep(.xterm-viewport) {
   overflow-y: hidden;
+}
+.terminal-pane :deep(.xterm-scrollable-element > .scrollbar) {
+  display: none;
 }
 
 .terminal-upload-progress {

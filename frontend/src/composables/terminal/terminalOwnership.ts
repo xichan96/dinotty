@@ -3,7 +3,7 @@
 // server resizes before processing the keystroke. Extracted from useTerminal.
 import { getActivePaneId } from './terminalFocus'
 import { isTouchDevice } from '../../utils/terminalInput'
-import { recordThrottled } from '../useDebugRecorder'
+import { recordThrottled } from '../debug/useDebugRecorder'
 import type { ClientMsg, SizeClaim } from '../../types/protocol'
 
 export interface OwnershipHost {

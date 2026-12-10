@@ -15,8 +15,8 @@ import {
   startRecording,
   stopRecording,
   toggleDebugPanel,
-} from '../composables/useDebugRecorder'
-import { recorderState } from '../composables/debugRecorderState'
+} from '../composables/debug/useDebugRecorder'
+import { recorderState } from '../composables/debug/debugRecorderState'
 
 function resetState() {
   if (recorderState.recording) stopRecording()
@@ -171,9 +171,9 @@ describe('useDebugRecorder crash recovery', () => {
     localStorage.setItem('dinotty_debug_lastop_v1', JSON.stringify({ n: 'term.fit', t: 1 }))
 
     vi.resetModules()
-    await import('../composables/useDebugRecorder')
-    const state = await import('../composables/debugRecorderState')
-    const lifecycle = await import('../composables/debugRecorderLifecycle')
+    await import('../composables/debug/useDebugRecorder')
+    const state = await import('../composables/debug/debugRecorderState')
+    const lifecycle = await import('../composables/debug/debugRecorderLifecycle')
 
     expect(state.recorderState.recording).toBe(true)
     expect(state.recorderState.recoveredFromCrash).toBe(true)

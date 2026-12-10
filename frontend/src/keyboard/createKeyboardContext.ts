@@ -5,7 +5,7 @@ import type {
   KeyboardIncomingEventMap,
 } from '../../../plugin-api/index'
 import { settings } from '../composables/settings/useSettings'
-import { useHistory } from '../composables/useHistory'
+import { useHistory } from '../composables/keyboard/useHistory'
 import { useI18n } from '../composables/settings/useI18n'
 import { useSelectedPath } from '../composables/workspace/useFileNavigation'
 

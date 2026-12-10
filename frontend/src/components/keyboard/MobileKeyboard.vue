@@ -335,7 +335,7 @@ import FilePickerModal from '@/components/preview/FilePickerModal.vue'
 import type { AppActionOptions, ModState } from './mkbTypes'
 import { useSettings, onThemeChange, onTextChange } from '@/composables/settings/useSettings'
 import { useI18n } from '@/composables/settings/useI18n'
-import { useHistory } from '@/composables/useHistory'
+import { useHistory } from '@/composables/keyboard/useHistory'
 import {
   FolderOpen,
   FileText,
@@ -393,7 +393,7 @@ const { selectedPath: globalSelectedPath } = useSelectedPath()
 const { uploadFiles, uploadErrorStatus } = useUpload()
 
 const showHistoryPanel = ref(false)
-const allSuggestions = ref<import('@/composables/useHistory').SuggestionItem[]>([])
+const allSuggestions = ref<import('@/composables/keyboard/useHistory').SuggestionItem[]>([])
 const showFilePicker = ref(false)
 const barRef = ref<HTMLElement>()
 const swipeContainerRef = ref<HTMLElement>()

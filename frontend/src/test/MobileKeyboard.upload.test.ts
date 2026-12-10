@@ -26,7 +26,7 @@ vi.mock('vue-toastification', () => ({
   useToast: () => ({ error: mobileMocks.error, success: mobileMocks.success }),
 }))
 
-vi.mock('../composables/useHistory', async () => {
+vi.mock('../composables/keyboard/useHistory', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useHistory: () => ({

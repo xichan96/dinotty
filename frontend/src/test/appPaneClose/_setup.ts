@@ -105,7 +105,7 @@ vi.mock('../../composables/shared/apiBase', () => ({
   checkTokenConfigured: async () => false,
 }))
 vi.mock('../../composables/app/useTransport', () => ({ isTauri: () => false, tauriInvoke: vi.fn() }))
-vi.mock('../../composables/useHistory', async () => {
+vi.mock('../../composables/keyboard/useHistory', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useHistory: () => ({

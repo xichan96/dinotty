@@ -264,7 +264,7 @@ import {
   type SettingsData,
   type SystemKeyboardConfig,
 } from '../../composables/settings/useSettings'
-import type { SuggestionItem } from '../../composables/useHistory'
+import type { SuggestionItem } from '../../composables/keyboard/useHistory'
 import {
   applyMobileTerminalModifiers,
   emptyMobileTerminalModifiers,

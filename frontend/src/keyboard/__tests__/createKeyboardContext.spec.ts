@@ -22,7 +22,7 @@ vi.mock('../../composables/shared/apiBase', async (importOriginal) => {
 
 import { createKeyboardContext, KEYBOARD_API_VERSION } from '../createKeyboardContext'
 import { settings } from '../../composables/settings/useSettings'
-import { useHistory } from '../../composables/useHistory'
+import { useHistory } from '../../composables/keyboard/useHistory'
 
 function makeDeps() {
   return {

@@ -1,8 +1,8 @@
 import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import QRCode from 'qrcode'
-import { apiUrl, authFetch, getApiBase } from './shared/apiBase'
-import { copyToClipboard } from '../utils/clipboard'
-import type { InfoResponse } from '../types/generated'
+import { apiUrl, authFetch, getApiBase } from '../shared/apiBase'
+import { copyToClipboard } from '../../utils/clipboard'
+import type { InfoResponse } from '../../types/generated'
 
 export interface AccessUrlOptions {
   t: (key: string) => string

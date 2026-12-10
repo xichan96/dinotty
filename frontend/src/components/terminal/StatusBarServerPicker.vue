@@ -111,7 +111,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { AlertCircle, Check, KeyRound, Server, X } from 'lucide-vue-next'
-import { useIsMobile } from '../../composables/useIsMobile'
+import { useIsMobile } from '../../composables/ui/useIsMobile'
 import { useI18n } from '../../composables/settings/useI18n'
 import { switchServer, type SwitchFailure } from '../../composables/remote/activeServer'
 import {

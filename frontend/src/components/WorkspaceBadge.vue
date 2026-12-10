@@ -8,7 +8,7 @@ import { computed, reactive, watchPostEffect } from 'vue'
 import { Folder, Server } from 'lucide-vue-next'
 import { outlineColor } from '../utils/workspaceIcon'
 import { useSettings } from '../composables/settings/useSettings'
-import { useIsMobile } from '../composables/useIsMobile'
+import { useIsMobile } from '../composables/ui/useIsMobile'
 import { resolveWorkspaceBadgeMode } from '../composables/useWorkspaceBadgeMode'
 
 const cardBgs = reactive(new Map<string, string>())

@@ -1,6 +1,6 @@
 import { nextTick, onMounted, ref, type Ref } from 'vue'
 import { authFetch, fetchServerToken, getAuthToken, hubApiUrl, setAuthToken } from './shared/apiBase'
-import { uiConfirm } from './useConfirm'
+import { uiConfirm } from './ui/useConfirm'
 import { copyToClipboard } from '../utils/clipboard'
 
 export interface TokenManagementOptions {

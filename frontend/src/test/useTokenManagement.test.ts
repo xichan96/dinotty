@@ -17,7 +17,7 @@ vi.mock('../composables/shared/apiBase', () => ({
   setAuthToken: mocks.setAuthToken,
 }))
 
-vi.mock('../composables/useConfirm', () => ({ uiConfirm: vi.fn() }))
+vi.mock('../composables/ui/useConfirm', () => ({ uiConfirm: vi.fn() }))
 vi.mock('../utils/clipboard', () => ({ copyToClipboard: vi.fn() }))
 
 import { useTokenManagement, type TokenManagement } from '../composables/useTokenManagement'

@@ -6,7 +6,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from './useI18n'
 import { useToast } from 'vue-toastification'
 import { useSettings } from './useSettings'
-import { uiConfirm } from '../useConfirm'
+import { uiConfirm } from '../ui/useConfirm'
 import {
   installFromRegistry,
   installLocalePack,

@@ -1,6 +1,6 @@
 import { watch, nextTick } from 'vue'
 import { useSettings, notifyTextChange } from './useSettings'
-import { effectiveTheme } from '../useDeviceThemeSelection'
+import { effectiveTheme } from '../ui/useDeviceThemeSelection'
 import { useUiStore } from '../../stores/uiStore'
 
 // Global settings side effects (theme apply, text notify, autosave, refetch on

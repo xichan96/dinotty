@@ -32,11 +32,11 @@ vi.mock('../composables/settings/useSettings', () => ({
   settings: { upload_file_cap_mb: 1 },
 }))
 
-vi.mock('../composables/useConfirm', () => ({
+vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: mocks.uiConfirm,
 }))
 
-vi.mock('../composables/useAlert', () => ({
+vi.mock('../composables/ui/useAlert', () => ({
   uiAlert: mocks.uiAlert,
 }))
 

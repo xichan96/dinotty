@@ -16,7 +16,7 @@ vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.tauri,
 }))
 
-import { useDockTargetReporter } from '../composables/useDockTargetReporter'
+import { useDockTargetReporter } from '../composables/ui/useDockTargetReporter'
 
 type Handler = (event: {
   payload?: { tab_id?: string; request_id?: string; requestId?: string }

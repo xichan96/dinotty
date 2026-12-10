@@ -226,7 +226,7 @@ import {
   setThemeSelection,
   type SavedTheme,
   type ThemeColors,
-} from '../../composables/useDeviceThemeSelection'
+} from '../../composables/ui/useDeviceThemeSelection'
 import {
   installFromRegistry,
   installThemePack,

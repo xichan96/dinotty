@@ -1,4 +1,4 @@
-import type { ThemeColors } from '../composables/useDeviceThemeSelection'
+import type { ThemeColors } from '../composables/ui/useDeviceThemeSelection'
 import { isTauri, tauriInvoke } from '../composables/app/useTransport'
 
 const PALETTE_LABELS = [

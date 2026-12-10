@@ -4,7 +4,7 @@ import { Star, Clock } from 'lucide-vue-next'
 import { useWorkspaceBookmarks } from '../../composables/workspace/useWorkspaceBookmarks'
 import { useRecentFiles } from '../../composables/useRecentAccess'
 import { useI18n } from '../../composables/settings/useI18n'
-import { uiPrompt } from '../../composables/usePrompt'
+import { uiPrompt } from '../../composables/ui/usePrompt'
 import { settings } from '../../composables/settings/useSettings'
 
 const props = defineProps<{

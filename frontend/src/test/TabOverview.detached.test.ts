@@ -35,7 +35,7 @@ vi.mock('../composables/app/useTransport', () => ({
   tauriInvoke: hoisted.invoke,
 }))
 
-vi.mock('../composables/useConfirm', () => ({
+vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: hoisted.uiConfirm,
 }))
 

@@ -73,7 +73,7 @@ import { errorDetail } from '../../utils/apiError'
 import { isTauri } from '../../composables/app/useTransport'
 import { renderMarkdownPreview } from '../../composables/workspace/useFileEditor'
 import { useOfficePreview } from '../../composables/workspace/useOfficePreview'
-import { useAudioPlayer } from '../../composables/useAudioPlayer'
+import { useAudioPlayer } from '../../composables/ui/useAudioPlayer'
 import FilePreviewContent from '../workspace/FilePreviewContent.vue'
 
 import type { MetaResponse as ViewerMeta } from '../../types/generated'

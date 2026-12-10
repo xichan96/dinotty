@@ -75,7 +75,7 @@ vi.mock('../composables/plugin/usePluginLoader', () => ({
   usePluginLoader: () => ({ loadAll: mocks.loadAllPlugins }),
 }))
 
-vi.mock('../composables/useDeviceThemeSelection', async () => {
+vi.mock('../composables/ui/useDeviceThemeSelection', async () => {
   const { ref } = await import('vue')
   return { effectiveTheme: ref('dark') }
 })

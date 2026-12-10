@@ -15,7 +15,7 @@ vi.mock('../composables/layout/useTabApi', () => ({
   apiCreatePluginTab: mocks.apiCreatePluginTab,
 }))
 
-vi.mock('../composables/useIsMobile', () => ({
+vi.mock('../composables/ui/useIsMobile', () => ({
   isTouchDevice: mocks.isTouchDevice,
 }))
 

@@ -8,7 +8,7 @@ import {
   MAX_THEME_BYTES,
   themeIdFromFilename,
 } from '../../utils/themePack'
-import type { ThemeColors } from '../useDeviceThemeSelection'
+import type { ThemeColors } from '../ui/useDeviceThemeSelection'
 
 /**
  * Theme files installed on this Dinotty instance.

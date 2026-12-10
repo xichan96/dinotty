@@ -6,7 +6,7 @@ import { defineComponent, h, nextTick } from 'vue'
 // field is focused. This pins that behavior now that it lives on its own.
 const mobile = vi.hoisted(() => ({ isMobile: true }))
 
-vi.mock('../composables/useIsMobile', async () => {
+vi.mock('../composables/ui/useIsMobile', async () => {
   const { computed } = await import('vue')
   return {
     useIsMobile: () => ({ isMobile: computed(() => mobile.isMobile) }),

@@ -4,7 +4,7 @@ import { Clock } from 'lucide-vue-next'
 import { useRecentFiles } from '../../composables/useRecentAccess'
 import { useI18n } from '../../composables/settings/useI18n'
 import { settings } from '../../composables/settings/useSettings'
-import { uiConfirm } from '../../composables/useConfirm'
+import { uiConfirm } from '../../composables/ui/useConfirm'
 
 const emit = defineEmits<{
   navigate: [path: string]

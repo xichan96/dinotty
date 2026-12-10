@@ -1,6 +1,6 @@
 import { ref, computed, watch, type Ref, type ShallowRef, type ComputedRef } from 'vue'
 import type { ScrollPositionHandle } from './useScrollPosition'
-import type { SettingsData } from './settings/useSettings'
+import type { SettingsData } from '../settings/useSettings'
 
 export interface ScrollbarStateOptions {
   scrollPos: ShallowRef<ScrollPositionHandle | null>

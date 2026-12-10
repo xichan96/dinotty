@@ -57,7 +57,7 @@
 import { computed, inject, onBeforeUnmount, ref } from 'vue'
 import { X } from 'lucide-vue-next'
 import { useFloatingDrag } from '../../composables/layout/useFloatingDrag'
-import { FOCUS_ACTIVE_KEY } from '../../composables/useFocusActive'
+import { FOCUS_ACTIVE_KEY } from '../../composables/ui/useFocusActive'
 import { subscribe } from '../../composables/app/useEventBridge'
 import { useI18n } from '../../composables/settings/useI18n'
 import { useWindowResize } from '../../composables/layout/useWindowResize'

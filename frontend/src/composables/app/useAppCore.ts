@@ -28,7 +28,7 @@ import {
   setImeDiagnosticsEnabled,
   syncImeDiagnosticsFromLocation,
 } from '../../utils/imeDiagnostics'
-import { FOCUS_ACTIVE_KEY } from '../useFocusActive'
+import { FOCUS_ACTIVE_KEY } from '../ui/useFocusActive'
 import { useSshAuth } from '../remote/useSshAuth'
 import type { SshConnectResult } from '../remote/useSshConnectFlow'
 import { useCursorPicker } from '../useCursorPicker'
@@ -89,7 +89,7 @@ import {
 } from '../remote/activeServer'
 import { activeServerIdRef, closeAllFloatWindows, closeServerPicker } from '../remote/serverPicker'
 import { refreshPluginPreview } from '../useTabPreview'
-import { useIsMobile } from '../useIsMobile'
+import { useIsMobile } from '../ui/useIsMobile'
 import { useWorkspaces, DEFAULT_WORKSPACE_ID, toActiveWorkspaceId } from '../workspace/useWorkspaces'
 import { resolveAbbr, resolveColor } from '../../utils/workspaceIcon'
 import { canFixShellErrorInSettings, shellErrorMessage } from '../../utils/shellError'

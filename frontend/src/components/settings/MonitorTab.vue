@@ -150,7 +150,7 @@ import {
   gpuColors,
   fmtBytes,
   labelsFor,
-} from '../../composables/useChartOptions'
+} from '../../composables/ui/useChartOptions'
 import { usePluginMonitorStore, type RegisteredSeries } from '../../stores/pluginMonitor'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip)

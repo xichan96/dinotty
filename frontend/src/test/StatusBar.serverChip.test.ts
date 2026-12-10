@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 const mobile = vi.hoisted(() => ({ isMobile: false }))
 
-vi.mock('../composables/useIsMobile', async () => {
+vi.mock('../composables/ui/useIsMobile', async () => {
   const { computed } = await import('vue')
   return {
     useIsMobile: () => ({ isMobile: computed(() => mobile.isMobile) }),

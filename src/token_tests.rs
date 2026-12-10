@@ -1,5 +1,7 @@
 use super::*;
 
+use crate::test_support::EnvGuard;
+
 fn make_manager() -> Arc<TokenManager> {
     Arc::new(TokenManager::new(Arc::new(RwLock::new("test-global-token".into()))))
 }
@@ -172,4 +174,162 @@ fn test_path_scope_check() {
 
     // Global token always allowed
     assert!(TokenInfo::global().check_path_scope("workspace:read", &tmp));
+
+    // Capability missing = denied, even when the path is inside the scope.
+    let mut info = path_info(vec![scoped.to_string_lossy().into_owned()]);
+    info.capabilities.clear();
+    assert!(!info.check_path_scope("workspace:read", &scoped));
+}
+
+#[test]
+fn test_created_token_stores_hash_and_short_prefix_not_the_raw_value() {
+    let mgr = make_manager();
+    let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
+    let (raw, token) = mgr.create("test".into(), "".into(), caps, HashMap::new(), None).unwrap();
+
+    // `dnt_` + 32 random bytes hex-encoded.
+    assert_eq!(raw.len(), 4 + 64);
+    assert_eq!(token.token_hash, hash_token(&raw));
+    assert_ne!(token.token_hash, raw);
+    assert_eq!(token.token_prefix, format!("{}...", &raw[..12]));
+    // The stored prefix must not be enough to reconstruct the secret.
+    assert!(!token.token_prefix.contains(&raw[12..]));
+}
+
+#[test]
+fn test_validate_rejects_unknown_token() {
+    let mgr = make_manager();
+    assert!(mgr
+        .validate("dnt_0000000000000000000000000000000000000000000000000000000000000000")
+        .is_none());
+    assert!(mgr.validate("").is_none());
+}
+
+#[test]
+fn test_empty_global_token_is_never_valid() {
+    // An empty stored token must not authenticate an empty Bearer value.
+    let mgr = TokenManager::new(Arc::new(RwLock::new(String::new())));
+    assert!(mgr.validate("").is_none());
+    assert!(mgr.validate("anything").is_none());
+}
+
+#[test]
+fn test_update_and_revoke_unknown_ids_error() {
+    let mgr = make_manager();
+    assert_eq!(mgr.update("missing", Some("x".into()), None, None).unwrap_err(), "token not found");
+    assert_eq!(mgr.revoke("missing").unwrap_err(), "token not found");
+}
+
+#[test]
+fn test_update_replaces_scopes_and_can_clear_them() {
+    let mgr = make_manager();
+    let caps: HashSet<String> = ["workspace:read"].iter().map(|s| s.to_string()).collect();
+    let scopes = HashMap::from([("workspace:read".to_string(), vec!["/a".to_string()])]);
+    let (_, token) = mgr.create("test".into(), "".into(), caps, scopes, None).unwrap();
+
+    let new_scopes = HashMap::from([("workspace:read".to_string(), vec!["/b".to_string()])]);
+    let updated = mgr.update(&token.id, None, None, Some(new_scopes.clone())).unwrap();
+    assert_eq!(updated.scopes, new_scopes);
+
+    let cleared = mgr.update(&token.id, None, None, Some(HashMap::new())).unwrap();
+    assert!(cleared.scopes.is_empty());
+}
+
+#[test]
+fn test_touch_updates_last_used_only_for_the_matching_token() {
+    let mgr = make_manager();
+    let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
+    let (raw, token) = mgr.create("test".into(), "".into(), caps, HashMap::new(), None).unwrap();
+    assert!(mgr.get(&token.id).unwrap().last_used_at.is_none());
+
+    mgr.touch(&raw);
+    let touched = mgr.get(&token.id).unwrap();
+    let last_used = touched.last_used_at.expect("matching token gets a touch timestamp");
+    assert!(last_used >= token.created_at);
+
+    // A different raw value must not touch this token.
+    let before = mgr.get(&token.id).unwrap().last_used_at;
+    mgr.touch("dnt_not_the_token");
+    assert_eq!(mgr.get(&token.id).unwrap().last_used_at, before);
+}
+
+#[test]
+fn test_expires_in_sets_absolute_expiry() {
+    let mgr = make_manager();
+    let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
+    let before = now_unix();
+    let (_, token) = mgr.create("test".into(), "".into(), caps, HashMap::new(), Some(60)).unwrap();
+    let expires = token.expires_at.expect("expires_in sets expires_at");
+    assert!(expires >= before + 59 && expires <= before + 61, "unexpected expiry {expires}");
+}
+
+#[test]
+fn test_scope_with_empty_allow_list_denies_everything() {
+    let info = TokenInfo {
+        token_id: "test".into(),
+        is_global: false,
+        capabilities: ["terminal:write"].iter().map(|s| s.to_string()).collect(),
+        scopes: HashMap::from([("terminal:write".to_string(), Vec::new())]),
+    };
+    assert!(!info.check_scope("terminal:write", "pane-1"));
+}
+
+#[test]
+fn test_scope_denies_a_capability_the_token_does_not_hold() {
+    let info = TokenInfo {
+        token_id: "test".into(),
+        is_global: false,
+        capabilities: ["terminal:read"].iter().map(|s| s.to_string()).collect(),
+        scopes: HashMap::new(),
+    };
+    assert!(!info.check_scope("terminal:write", "pane-1"));
+    assert!(!info.check_scope("workspace:read", "/tmp"));
+}
+
+#[test]
+fn test_global_info_has_every_capability() {
+    let global = TokenInfo::global();
+    assert!(global.is_global);
+    for cap in ALL_CAPABILITIES {
+        assert!(global.has_capability(cap), "{cap} missing from the global token");
+        assert!(global.check_scope(cap, "anything"));
+    }
+    // The global token is `is_global`, so even an unknown capability is not
+    // denied by `has_capability`; capability names are validated at creation.
+    assert!(global.has_capability("not:a:capability"));
+}
+
+#[test]
+fn test_tokens_persist_and_reload_from_disk() {
+    let _env = EnvGuard::new(&["DINOTTY_CONFIG_DIR"]);
+    let dir = tempfile::TempDir::new().unwrap();
+    std::env::set_var("DINOTTY_CONFIG_DIR", dir.path());
+
+    let global = Arc::new(RwLock::new("test-global-token".into()));
+    let mgr = TokenManager::new(Arc::clone(&global));
+    let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
+    let (raw, token) =
+        mgr.create("persisted".into(), "d".into(), caps, HashMap::new(), None).unwrap();
+
+    let persisted = std::fs::read_to_string(dir.path().join("tokens.json")).unwrap();
+    assert!(!persisted.contains(&raw), "the raw token must never be written to disk");
+    assert!(persisted.contains(&hash_token(&raw)), "the hash is what gets persisted");
+
+    drop(mgr);
+    let reloaded = TokenManager::new(global);
+    let info = reloaded.validate(&raw).expect("reloaded manager accepts the token");
+    assert_eq!(info.token_id, token.id);
+    assert_eq!(reloaded.list().len(), 1);
+    assert_eq!(reloaded.get(&token.id).unwrap().name, "persisted");
+}
+
+#[test]
+fn test_corrupt_token_file_is_ignored_instead_of_panicking() {
+    let _env = EnvGuard::new(&["DINOTTY_CONFIG_DIR"]);
+    let dir = tempfile::TempDir::new().unwrap();
+    std::env::set_var("DINOTTY_CONFIG_DIR", dir.path());
+    std::fs::write(dir.path().join("tokens.json"), b"not json").unwrap();
+
+    let mgr = TokenManager::new(Arc::new(RwLock::new("g".into())));
+    assert!(mgr.list().is_empty());
 }

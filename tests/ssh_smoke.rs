@@ -397,21 +397,24 @@ async fn ssh_shell_takes_input_and_resizes_and_reports_its_exit() -> TestResult 
     server.wait_until_tab_removed(&session.tab_id).await
 }
 
-/// TEMPORARY DIAGNOSTIC: repeat the first-attach resize until one is lost.
-#[tokio::test]
-async fn ssh_first_resize_stress() -> TestResult {
-    let Some(harness) = Harness::start().await? else {
-        return Ok(());
-    };
-    let (server, sshd) = (&harness.server, &harness.sshd);
-    for iteration in 0..150 {
+/// TEMPORARY DIAGNOSTIC: repeat the first-attach resize on a cold harness
+/// until one is lost. Several workers run at once, as the real test does
+/// alongside the rest of this binary.
+async fn ssh_first_resize_stress_worker(worker: u32, iterations: u32) -> TestResult<()> {
+    for iteration in 0..iterations {
+        let Some(harness) = Harness::start().await? else {
+            return Ok(());
+        };
+        let (server, sshd) = (&harness.server, &harness.sshd);
         let request = sshd.request(&inline_key(&sshd.accepted_key()?));
         let session = server.open_session(sshd, &request).await?;
         let mut terminal = server.attach(&session.pane_id, 100, 30).await?;
         terminal.type_text("stty size\r").await?;
         if let Err(error) = terminal.wait_until("30 100").await {
-            eprintln!("iteration {iteration}: the first resize was lost\n{error}");
-            eprintln!("--- sshd log ---\n{}", sshd.log());
+            eprintln!("worker {worker} iteration {iteration}: the first resize was lost\n{error}");
+            let log = sshd.log();
+            let start = log.len().saturating_sub(20_000);
+            eprintln!("--- sshd log (tail) ---\n{}", &log[start..]);
             terminal.resize(100, 30).await?;
             terminal.type_text("stty size\r").await?;
             let later = terminal.wait_until("30 100").await;
@@ -420,13 +423,36 @@ async fn ssh_first_resize_stress() -> TestResult {
                 later.is_ok(),
                 terminal.output
             );
-            return Err(test_error(format!("the first resize was lost at iteration {iteration}")));
+            return Err(test_error(format!(
+                "worker {worker} iteration {iteration}: the first resize was lost"
+            )));
         }
         terminal.type_text("exit\r").await?;
         terminal.wait_for_exit().await?;
         server.wait_until_tab_removed(&session.tab_id).await?;
     }
     Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn ssh_first_resize_stress() -> TestResult {
+    let mut workers = tokio::task::JoinSet::new();
+    for worker in 0..4 {
+        workers.spawn(ssh_first_resize_stress_worker(worker, 60));
+    }
+    let mut failures = Vec::new();
+    while let Some(joined) = workers.join_next().await {
+        match joined {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => failures.push(error.to_string()),
+            Err(error) => failures.push(error.to_string()),
+        }
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(test_error(failures.join("\n")))
+    }
 }
 
 /// The server is met for the first time, then recognised, then refused when

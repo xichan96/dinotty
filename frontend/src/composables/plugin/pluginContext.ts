@@ -25,7 +25,7 @@ import {
   pluginWorkspaceWatchUrl,
   pluginWorkspaceWriteFile,
 } from '../../api/plugins'
-import { subscribe as eventSubscribe, emit as eventEmit } from '../useEventBridge'
+import { subscribe as eventSubscribe, emit as eventEmit } from '../app/useEventBridge'
 import type { SyncEvent } from '../../types/protocol'
 import { useI18n } from '../settings/useI18n'
 import { pluginCommands, pluginQuickPicks, pluginWatchSockets } from './pluginLoaderState'

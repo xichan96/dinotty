@@ -40,7 +40,7 @@ import { computed, inject, onBeforeUnmount, onErrorCaptured, onMounted, ref } fr
 import { X } from 'lucide-vue-next'
 import { useFloatingDrag } from '../../composables/layout/useFloatingDrag'
 import { FOCUS_ACTIVE_KEY } from '../../composables/useFocusActive'
-import { subscribe } from '../../composables/useEventBridge'
+import { subscribe } from '../../composables/app/useEventBridge'
 import { useI18n } from '../../composables/settings/useI18n'
 import { usePluginOverlaysStore } from '../../stores/pluginOverlays'
 import type { PluginContext } from '../../composables/plugin/usePluginLoader'

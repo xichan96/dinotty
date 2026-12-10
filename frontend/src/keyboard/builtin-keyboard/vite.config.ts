@@ -40,11 +40,11 @@ export default defineConfig({
         replacement: resolve(hostBridge, 'upload.ts'),
       },
       {
-        find: /^@\/composables\/useTransport$/,
+        find: /^@\/composables\/app\/useTransport$/,
         replacement: resolve(hostBridge, 'tauri.ts'),
       },
       {
-        find: /^@\/composables\/useKeyboardLayout$/,
+        find: /^@\/composables\/keyboard\/useKeyboardLayout$/,
         replacement: resolve(hostBridge, 'keyboardLayout.ts'),
       },
       {

@@ -265,7 +265,7 @@ WebSocket 路径本来就是多客户端设计：
 - 重连时服务端发送 snapshot + scrollback（`src/ws/terminal.rs:103-282`）；
 - 本地 WS 有 loopback 认证路径，远程走 relay。
 
-`createTransport`（`frontend/src/composables/useTransport.ts:302-307`）需要增加显式的 `forceWebSocket` 选项，或在 detached 模式下覆盖选择。
+`createTransport`（`frontend/src/composables/app/useTransport.ts:302-307`）需要增加显式的 `forceWebSocket` 选项，或在 detached 模式下覆盖选择。
 
 同时注意：多个客户端看同一个 pane 时，resize 仍是“最后一次 resize 生效”，输入/输出共享。这是 Dinotty 现有行为，不是游离窗口引入的新问题。
 
@@ -637,11 +637,11 @@ v1 约定：
 | 前端入口 | `frontend/src/main.ts:36-50` |
 | 工作台渲染 | `frontend/src/App.vue:162-211` |
 | Tab 状态 | `frontend/src/stores/sessionStore.ts:10-19` |
-| 传输选择 | `frontend/src/composables/useTransport.ts:302-307` |
+| 传输选择 | `frontend/src/composables/app/useTransport.ts:302-307` |
 | Sync 处理 | `frontend/src/composables/sync/useSyncWebSocket.ts:271-416`、`:539-553` |
 | Tab 持久化 | `frontend/src/composables/layout/useTabPersistence.ts:22-48` |
 | 工作区解析 | `frontend/src/composables/workspace/useWorkspaces.ts:147-205` |
-| 默认工作区视图 | `frontend/src/composables/useAppCore.ts:312-336` |
+| 默认工作区视图 | `frontend/src/composables/app/useAppCore.ts:312-336` |
 | MC 激活 | `frontend/src/composables/useOverviewCallbacks.ts:90-97` |
 | MC 预览抓取 | `frontend/src/composables/useTabPreview.ts:166-202` |
 | MC 卡片 | `frontend/src/components/overview/TabOverview.vue`、`WorkspaceTabGrid.vue` |

@@ -130,7 +130,7 @@ import {
 import { useI18n } from '../../composables/settings/useI18n'
 import { getApiBase, apiUrl, authFetch, getAuthToken } from '../../composables/apiBase'
 import type { DropPosition } from '../../types/pane'
-import { isTauri } from '../../composables/useTransport'
+import { isTauri } from '../../composables/app/useTransport'
 import { uiConfirm } from '../../composables/useConfirm'
 import { createFileEditor, isEditableTextKind } from '../../composables/workspace/useFileEditor'
 import { useOfficePreview } from '../../composables/workspace/useOfficePreview'

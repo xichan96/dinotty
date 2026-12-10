@@ -5,7 +5,7 @@ import WindowCloseDialog from '../components/ui/WindowCloseDialog.vue'
 import {
   TRAY_VISIBILITY_CONFIRM_KEY,
   useDesktopLifecycle,
-} from '../composables/useDesktopLifecycle'
+} from '../composables/app/useDesktopLifecycle'
 
 class MemoryStorage implements Storage {
   private data = new Map<string, string>()

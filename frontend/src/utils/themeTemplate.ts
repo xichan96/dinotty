@@ -1,5 +1,5 @@
 import type { ThemeColors } from '../composables/useDeviceThemeSelection'
-import { isTauri, tauriInvoke } from '../composables/useTransport'
+import { isTauri, tauriInvoke } from '../composables/app/useTransport'
 
 const PALETTE_LABELS = [
   '黑   black',

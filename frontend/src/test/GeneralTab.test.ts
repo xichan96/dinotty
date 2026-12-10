@@ -21,7 +21,7 @@ vi.mock('../composables/apiBase', () => ({
   hasAuthToken: () => true,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => generalMocks.isTauri,
   tauriInvoke: generalMocks.tauriInvoke,
 }))

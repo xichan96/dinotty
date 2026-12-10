@@ -31,7 +31,7 @@ vi.mock('../composables/sync/windowSessionProbe', () => ({
   probeWindowSession: mocks.probe,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   tauriInvoke: mocks.tauriInvoke,
   isTauri: () => true,
 }))

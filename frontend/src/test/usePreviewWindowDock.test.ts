@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(async (_cmd: string): Promise<unknown> => null),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.tauri,
   tauriInvoke: mocks.invoke,
 }))

@@ -348,7 +348,7 @@ import {
 } from 'lucide-vue-next'
 import { useSelectedPath } from '@/composables/workspace/useFileNavigation'
 import { useMobileKeyboardUpload } from '@/composables/keyboard/useMobileKeyboardUpload'
-import { isTauri } from '@/composables/useTransport'
+import { isTauri } from '@/composables/app/useTransport'
 import { formatMB, useUpload, type UploadProgress } from '@/composables/useUpload'
 import type { UploadResponse } from '@/types/uploads'
 import { useToast } from 'vue-toastification'

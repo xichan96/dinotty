@@ -1,5 +1,5 @@
 import { computed, reactive, readonly, type WritableComputedRef } from 'vue'
-import { settings, type SettingsData } from './settings/useSettings'
+import { settings, type SettingsData } from '../settings/useSettings'
 
 const STORAGE_KEY = 'dinotty_device_supervise_reload_v1'
 

@@ -1,5 +1,5 @@
 import type { Terminal as XTerm } from '@xterm/xterm'
-import { isTauri } from '../useTransport'
+import { isTauri } from '../app/useTransport'
 import { settings } from '../settings/useSettings'
 import {
   hasTouchHardware,

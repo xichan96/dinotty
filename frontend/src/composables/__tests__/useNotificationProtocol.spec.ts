@@ -31,7 +31,7 @@ vi.mock('../settings/useI18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }))
 
-vi.mock('../useTransport', () => ({ isTauri: () => transportMock.tauri }))
+vi.mock('../app/useTransport', () => ({ isTauri: () => transportMock.tauri }))
 
 const syncMock = vi.hoisted(() => ({
   sentPayloads: [] as any[],

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const transportMocks = vi.hoisted(() => ({ isTauri: vi.fn() }))
 const shellMocks = vi.hoisted(() => ({ open: vi.fn() }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: transportMocks.isTauri,
 }))
 vi.mock('@tauri-apps/plugin-shell', () => ({

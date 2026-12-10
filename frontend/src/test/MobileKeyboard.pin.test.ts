@@ -10,7 +10,7 @@ vi.mock('../composables/useUpload', () => ({
   }),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
 }))
 

@@ -1,4 +1,4 @@
-import { isTauri, tauriInvoke } from '../useTransport'
+import { isTauri, tauriInvoke } from '../app/useTransport'
 import { overlapRatio, titleBarRect, type WindowRect } from '../../utils/windowDock'
 import {
   DETACHED_DOCK_TARGET_EVENT,

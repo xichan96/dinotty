@@ -35,7 +35,7 @@ import MobileKeyboard from '../components/keyboard/MobileKeyboard.vue'
 import { normalizeQuickSendThreshold } from '../utils/keyboardEditUtils'
 import { settings } from '../composables/settings/useSettings'
 import { TerminalInstance, setActivePaneId } from '../composables/terminal/useTerminal'
-import { TauriIpcTransport } from '../composables/useTransport'
+import { TauriIpcTransport } from '../composables/app/useTransport'
 import { createFrozenSendFn, type SendDataFn } from '../utils/frozenSend'
 import { makeMobileKeyboardCtx } from './helpers/makeMobileKeyboardCtx'
 

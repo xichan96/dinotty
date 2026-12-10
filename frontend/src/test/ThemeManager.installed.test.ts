@@ -10,7 +10,7 @@ vi.mock('../composables/apiBase', () => ({
   getApiBase: vi.fn(async () => ''),
   hasAuthToken: () => true,
 }))
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
   tauriInvoke: vi.fn(),
 }))

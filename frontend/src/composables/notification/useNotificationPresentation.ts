@@ -1,5 +1,5 @@
 import { reactive, readonly, ref, watch } from 'vue'
-import { isTauri } from '../useTransport'
+import { isTauri } from '../app/useTransport'
 import { settings as serverSettings, settingsLoaded } from '../settings/useSettings'
 import type { NotificationType, SoundConfig } from './useNotification'
 

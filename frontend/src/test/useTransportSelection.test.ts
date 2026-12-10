@@ -43,7 +43,7 @@ async function loadTransport(serverId?: string) {
   vi.resetModules()
   const activeServer = await import('../composables/remote/activeServer')
   if (serverId) activeServer.setActiveServerId(serverId)
-  const useTransport = await import('../composables/useTransport')
+  const useTransport = await import('../composables/app/useTransport')
   return useTransport
 }
 

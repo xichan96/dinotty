@@ -8,7 +8,7 @@ vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({ t: (k: string) => k }),
 }))
 
-vi.mock('../composables/useTransport', () => ({ isTauri: () => false }))
+vi.mock('../composables/app/useTransport', () => ({ isTauri: () => false }))
 
 vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onNotification: () => () => {},

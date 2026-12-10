@@ -31,7 +31,7 @@ vi.mock('../composables/sync/useSyncWebSocket', () => ({
   },
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.isTauri(),
   tauriInvoke: (...args: unknown[]) => mocks.tauriInvoke(...args),
 }))

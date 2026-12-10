@@ -35,9 +35,9 @@ vi.mock('../composables/terminal/useTerminal', () => ({
   TerminalInstance: paneMocks.TerminalInstance,
   setKbTypingLock: () => {},
 }))
-vi.mock('../composables/useAppForeground', () => ({ getIsAppForeground: () => false }))
+vi.mock('../composables/app/useAppForeground', () => ({ getIsAppForeground: () => false }))
 vi.mock('../composables/notification/useNotification', () => ({ markPaneReadIfUnread: vi.fn() }))
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: clipboardMocks.isTauri,
   createTransport: vi.fn(),
 }))

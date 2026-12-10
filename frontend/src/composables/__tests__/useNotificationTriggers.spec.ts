@@ -11,7 +11,7 @@ vi.mock('vue-toastification', () => ({
   TYPE: { INFO: 'info', SUCCESS: 'success', WARNING: 'warning', ERROR: 'error' },
 }))
 vi.mock('../settings/useI18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock('../useTransport', () => ({ isTauri: () => false }))
+vi.mock('../app/useTransport', () => ({ isTauri: () => false }))
 
 const syncMock = vi.hoisted(() => ({
   sentPayloads: [] as any[],

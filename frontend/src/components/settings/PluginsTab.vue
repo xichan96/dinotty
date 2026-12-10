@@ -408,7 +408,7 @@ import { uiConfirm } from '../../composables/useConfirm'
 import { usePluginInstall } from '../../composables/plugin/usePluginInstall'
 import { usePluginPrefs } from '../../composables/plugin/usePluginPrefs'
 import { settings, saveSettings } from '../../composables/settings/useSettings'
-import { isTauri, tauriInvoke } from '../../composables/useTransport'
+import { isTauri, tauriInvoke } from '../../composables/app/useTransport'
 import ConfirmModal from '../ui/ConfirmModal.vue'
 import FilePickerModal from '../preview/FilePickerModal.vue'
 

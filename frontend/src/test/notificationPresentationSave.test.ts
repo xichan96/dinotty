@@ -8,7 +8,7 @@ vi.mock('../composables/apiBase', () => ({
   getApiBase: vi.fn(async () => ''),
   hasAuthToken: () => true,
 }))
-vi.mock('../composables/useTransport', () => ({ isTauri: () => false }))
+vi.mock('../composables/app/useTransport', () => ({ isTauri: () => false }))
 
 import {
   __resetSettingsLoadStateForTest,

@@ -46,7 +46,7 @@ vi.mock('../composables/settings/useSettings', async () => {
   }
 })
 
-vi.mock('../composables/useAppForeground', () => ({
+vi.mock('../composables/app/useAppForeground', () => ({
   getIsAppForeground: () => aboutMocks.foreground,
   onAppForegroundGain: (callback: () => void) => {
     aboutMocks.foregroundCallback = callback
@@ -54,7 +54,7 @@ vi.mock('../composables/useAppForeground', () => ({
   },
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => aboutMocks.isTauri,
   tauriInvoke: aboutMocks.tauriInvoke,
 }))

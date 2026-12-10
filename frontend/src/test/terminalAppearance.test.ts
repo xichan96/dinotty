@@ -5,7 +5,7 @@ const platform = vi.hoisted(() => ({
   hostTarget: vi.fn(),
 }))
 
-vi.mock('../composables/useTransport', () => ({ isTauri: platform.isTauri }))
+vi.mock('../composables/app/useTransport', () => ({ isTauri: platform.isTauri }))
 vi.mock('../utils/clientPlatform', () => ({ hostTarget: platform.hostTarget }))
 
 import {

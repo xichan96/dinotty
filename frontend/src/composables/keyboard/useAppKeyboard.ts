@@ -21,8 +21,8 @@ import { emptyMobileTerminalModifiers, type MobileTerminalModifiers } from '../.
 import { getAllLeaves, paneKind } from '../../types/pane'
 import { createFrozenSendFn, type SendDataFn } from '../../utils/frozenSend'
 import { useSettingsStore } from '../../stores/settingsStore'
-import type { useAppCore } from '../useAppCore'
-import type { useAppActions } from '../useAppActions'
+import type { useAppCore } from '../app/useAppCore'
+import type { useAppActions } from '../app/useAppActions'
 
 export interface AppKeyboardOptions {
   core: ReturnType<typeof useAppCore>

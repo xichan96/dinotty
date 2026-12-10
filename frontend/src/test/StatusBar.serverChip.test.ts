@@ -44,7 +44,7 @@ vi.mock('../composables/apiBase', async (importOriginal) => ({
 // `activeServerIdRef` / `serverPickerOpen` are the reactive mirrors the real
 // module keeps; the local ones here are the same shape, so the component under
 // test is the real one.
-vi.mock('../composables/useAppCore', async () => {
+vi.mock('../composables/app/useAppCore', async () => {
   const { ref } = await import('vue')
   const activeServerIdRef = ref('__local__')
   const serverPickerOpen = ref(false)
@@ -87,7 +87,7 @@ vi.mock('../composables/useMonitor', async () => {
 })
 
 import StatusBar from '../components/terminal/StatusBar.vue'
-import { activeServerIdRef, serverPickerOpen } from '../composables/useAppCore'
+import { activeServerIdRef, serverPickerOpen } from '../composables/app/useAppCore'
 import { refreshRemoteServers } from '../composables/remote/useRemoteServers'
 import { settings } from '../composables/settings/useSettings'
 import { useUiStore } from '../stores/uiStore'

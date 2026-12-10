@@ -10,7 +10,7 @@ import * as monaco from 'monaco-editor'
  * installed monaco-editor, with models open the way the editor opens them.
  */
 
-vi.mock('../composables/useTransport', () => ({ isTauri: () => false, tauriInvoke: vi.fn() }))
+vi.mock('../composables/app/useTransport', () => ({ isTauri: () => false, tauriInvoke: vi.fn() }))
 vi.mock('../composables/remote/activeServer', () => ({
   activeServerId: () => 'local',
   isLocalActive: () => true,

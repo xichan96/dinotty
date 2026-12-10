@@ -2,7 +2,7 @@ import { computed, onScopeDispose } from 'vue'
 import type { SyncOpenFileViewer } from '../../types/protocol'
 import { useFileViewerStore } from '../../stores/fileViewerStore'
 import { onOpenFileViewer } from '../sync/useSyncWebSocket'
-import { isTauri, tauriInvoke } from '../useTransport'
+import { isTauri, tauriInvoke } from '../app/useTransport'
 
 function basename(path: string): string {
   const trimmed = path.replace(/[\\/]+$/, '')

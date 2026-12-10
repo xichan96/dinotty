@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { cloneSettings, memoryStorage } from './notificationPresentationTestHelpers'
 
-vi.mock('../useTransport', () => ({ isTauri: () => false }))
+vi.mock('../app/useTransport', () => ({ isTauri: () => false }))
 
 import { __setSettingsLoadedForTest, settings as serverSettings } from '../settings/useSettings'
 import {

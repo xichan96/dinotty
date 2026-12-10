@@ -10,68 +10,68 @@ import {
   type ComponentPublicInstance,
   type Ref,
 } from 'vue'
-import { randomId } from '../utils/id'
-import TabBar from '../components/terminal/TabBar.vue'
-import type { TabInfo } from '../components/terminal/TabBar.vue'
-import TerminalPane from '../components/terminal/TerminalPane.vue'
-import type { Tab } from '../types/pane'
-import { getAllLeaves, findLeaf, ensureSplitRoot } from '../types/pane'
-import { createFrozenSendFn, type SendDataFn } from '../utils/frozenSend'
-import { setTauriWindowTitle, updateDocumentTitle } from '../utils/windowTitle'
-import { getApiBase, markCookieAuthenticated } from './apiBase'
+import { randomId } from '../../utils/id'
+import TabBar from '../../components/terminal/TabBar.vue'
+import type { TabInfo } from '../../components/terminal/TabBar.vue'
+import TerminalPane from '../../components/terminal/TerminalPane.vue'
+import type { Tab } from '../../types/pane'
+import { getAllLeaves, findLeaf, ensureSplitRoot } from '../../types/pane'
+import { createFrozenSendFn, type SendDataFn } from '../../utils/frozenSend'
+import { setTauriWindowTitle, updateDocumentTitle } from '../../utils/windowTitle'
+import { getApiBase, markCookieAuthenticated } from '../apiBase'
 import { isTauri, tauriInvoke } from './useTransport'
-import { isTouchDevice, setKbTypingLock } from './terminal/useTerminal'
-import { useI18n } from './settings/useI18n'
-import { hasOpenGuard } from '../utils/keyboardGuardMode'
+import { isTouchDevice, setKbTypingLock } from '../terminal/useTerminal'
+import { useI18n } from '../settings/useI18n'
+import { hasOpenGuard } from '../../utils/keyboardGuardMode'
 import {
   isImeDiagnosticsEnabled,
   setImeDiagnosticsEnabled,
   syncImeDiagnosticsFromLocation,
-} from '../utils/imeDiagnostics'
-import { FOCUS_ACTIVE_KEY } from './useFocusActive'
-import { useSshAuth } from './remote/useSshAuth'
-import type { SshConnectResult } from './remote/useSshConnectFlow'
-import { useCursorPicker } from './useCursorPicker'
-import { useOverviewCallbacks } from './useOverviewCallbacks'
-import { markServerVerified, reconcileActiveServer, useRemoteServers } from './remote/useRemoteServers'
-import { useNotificationPresentation } from './notification/useNotificationPresentation'
+} from '../../utils/imeDiagnostics'
+import { FOCUS_ACTIVE_KEY } from '../useFocusActive'
+import { useSshAuth } from '../remote/useSshAuth'
+import type { SshConnectResult } from '../remote/useSshConnectFlow'
+import { useCursorPicker } from '../useCursorPicker'
+import { useOverviewCallbacks } from '../useOverviewCallbacks'
+import { markServerVerified, reconcileActiveServer, useRemoteServers } from '../remote/useRemoteServers'
+import { useNotificationPresentation } from '../notification/useNotificationPresentation'
 import {
   setToastInstance,
   setActiveReadContext,
   evaluateActiveRead,
   aggregateSeverity,
-} from './notification/useNotification'
+} from '../notification/useNotification'
 import { getIsAppForeground, onAppForegroundGain } from './useAppForeground'
-import { usePluginLoader, handlePluginChanged } from './plugin/usePluginLoader'
-import { usePluginLauncher } from './plugin/usePluginLauncher'
-import { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
-import { settings } from './settings/useSettings'
-import { useTabLifecycle } from './layout/useTabLifecycle'
-import { useDetachedWindows } from './layout/useDetachedWindows'
-import { usePreviewLauncher } from './workspace/usePreviewLauncher'
-import { useServerSwitchHooks } from './remote/useServerSwitchHooks'
-import { useKeyboardHostState } from './keyboard/useKeyboardHostState'
-import { useTemplateDialogs } from './useTemplateDialogs'
-import { usePaneCloseActions } from './layout/usePaneCloseActions'
-import { usePluginActivePane } from './plugin/usePluginActivePane'
-import { useTerminalSendFocus } from './terminal/useTerminalSendFocus'
+import { usePluginLoader, handlePluginChanged } from '../plugin/usePluginLoader'
+import { usePluginLauncher } from '../plugin/usePluginLauncher'
+import { usePluginFloatWindowsStore } from '../../stores/pluginFloatWindows'
+import { settings } from '../settings/useSettings'
+import { useTabLifecycle } from '../layout/useTabLifecycle'
+import { useDetachedWindows } from '../layout/useDetachedWindows'
+import { usePreviewLauncher } from '../workspace/usePreviewLauncher'
+import { useServerSwitchHooks } from '../remote/useServerSwitchHooks'
+import { useKeyboardHostState } from '../keyboard/useKeyboardHostState'
+import { useTemplateDialogs } from '../useTemplateDialogs'
+import { usePaneCloseActions } from '../layout/usePaneCloseActions'
+import { usePluginActivePane } from '../plugin/usePluginActivePane'
+import { useTerminalSendFocus } from '../terminal/useTerminalSendFocus'
 import { useAppShellCallbacks } from './useAppShellCallbacks'
-import { useAppTabDrag } from './layout/useAppTabDrag'
-import { useAppPaneActions } from './layout/useAppPaneActions'
-import { tabKey } from '../utils/tabKey'
-import type { PreviewDockRequest } from './workspace/previewWindowBridge'
-import { setMcSender, sendMcOp, useMissionControlState } from './layout/useMissionControlState'
-import { ensureCapabilities } from './remote/serverCapabilities'
-import { useSplitPane } from './layout/useSplitPane'
-import { useSyncWebSocket, setPluginChangedHandler } from './sync/useSyncWebSocket'
-import type { SyncClientMsg } from '../types/protocol'
-import { workspaceIdFromPaneId } from '../utils/pluginPaneId'
+import { useAppTabDrag } from '../layout/useAppTabDrag'
+import { useAppPaneActions } from '../layout/useAppPaneActions'
+import { tabKey } from '../../utils/tabKey'
+import type { PreviewDockRequest } from '../workspace/previewWindowBridge'
+import { setMcSender, sendMcOp, useMissionControlState } from '../layout/useMissionControlState'
+import { ensureCapabilities } from '../remote/serverCapabilities'
+import { useSplitPane } from '../layout/useSplitPane'
+import { useSyncWebSocket, setPluginChangedHandler } from '../sync/useSyncWebSocket'
+import type { SyncClientMsg } from '../../types/protocol'
+import { workspaceIdFromPaneId } from '../../utils/pluginPaneId'
 import {
   buildNotificationPaneLabels,
   buildTabIndicators,
   visibleTabs,
   workspaceIdOfTab as workspaceIdOfTabPure,
-} from '../utils/appTabPresentation'
+} from '../../utils/appTabPresentation'
 import {
   initMonitorHistory,
   monitorData,
@@ -81,30 +81,30 @@ import {
   netTxHistory,
   gpuUtilHistory,
   gpuMemHistory,
-} from './useMonitor'
+} from '../useMonitor'
 import {
   registerServerTargetResolver,
   registerSwitchReconnect,
   registerSwitchTeardown,
-} from './remote/activeServer'
-import { activeServerIdRef, closeAllFloatWindows, closeServerPicker } from './remote/serverPicker'
-import { refreshPluginPreview } from './useTabPreview'
-import { useIsMobile } from './useIsMobile'
-import { useWorkspaces, DEFAULT_WORKSPACE_ID, toActiveWorkspaceId } from './workspace/useWorkspaces'
-import { resolveAbbr, resolveColor } from '../utils/workspaceIcon'
-import { canFixShellErrorInSettings, shellErrorMessage } from '../utils/shellError'
+} from '../remote/activeServer'
+import { activeServerIdRef, closeAllFloatWindows, closeServerPicker } from '../remote/serverPicker'
+import { refreshPluginPreview } from '../useTabPreview'
+import { useIsMobile } from '../useIsMobile'
+import { useWorkspaces, DEFAULT_WORKSPACE_ID, toActiveWorkspaceId } from '../workspace/useWorkspaces'
+import { resolveAbbr, resolveColor } from '../../utils/workspaceIcon'
+import { canFixShellErrorInSettings, shellErrorMessage } from '../../utils/shellError'
 import {
   initHostKeyboardProviders,
   SYSTEM_KEYBOARD_ID,
   useKeyboardProviders,
-} from './keyboard/useKeyboardProviders'
-import type { MobileInputMode } from './settings/useSettings'
-import { useSessionStore } from '../stores/sessionStore'
-import { useUiStore } from '../stores/uiStore'
-import { useSettingsStore } from '../stores/settingsStore'
-import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
+} from '../keyboard/useKeyboardProviders'
+import type { MobileInputMode } from '../settings/useSettings'
+import { useSessionStore } from '../../stores/sessionStore'
+import { useUiStore } from '../../stores/uiStore'
+import { useSettingsStore } from '../../stores/settingsStore'
+import { useDetachedWindowsStore } from '../../stores/detachedWindowsStore'
 import { useDesktopLifecycle } from './useDesktopLifecycle'
-import { useNotification } from './notification/useNotification'
+import { useNotification } from '../notification/useNotification'
 import { useToast } from 'vue-toastification'
 import { storeToRefs } from 'pinia'
 
@@ -114,7 +114,7 @@ export {
   toggleServerPicker,
   closeServerPicker,
   closeAllFloatWindows,
-} from './remote/serverPicker'
+} from '../remote/serverPicker'
 
 export interface AppCoreOptions {
   session: ReturnType<typeof useSessionStore>

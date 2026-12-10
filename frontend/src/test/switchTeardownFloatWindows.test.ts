@@ -18,7 +18,7 @@ vi.mock('../composables/sync/useSyncWebSocket', () => ({
   useSyncWebSocket: () => ({}),
 }))
 
-import { closeAllFloatWindows } from '../composables/useAppCore'
+import { closeAllFloatWindows } from '../composables/app/useAppCore'
 import PluginFloatWindowHost from '../components/plugin/PluginFloatWindowHost.vue'
 import { loadedPlugins } from '../composables/plugin/usePluginLoader'
 import { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'

@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   tauri: true,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.tauri,
 }))
 

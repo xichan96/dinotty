@@ -1,5 +1,5 @@
 import { apiUrl, authFetch, authHeaders, relayCsrfHeaders } from './apiBase'
-import { isTauri } from './useTransport'
+import { isTauri } from './app/useTransport'
 import {
   addTask as addUploadTask,
   finishTask as finishUploadTask,

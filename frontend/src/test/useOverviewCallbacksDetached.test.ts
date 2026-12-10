@@ -25,7 +25,7 @@ vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }))
 
-import { useOverviewCallbacks } from '../composables/useOverviewCallbacks'
+import { useOverviewCallbacks } from '../composables/layout/useOverviewCallbacks'
 import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
 import { setMcSender, useMissionControlState } from '../composables/layout/useMissionControlState'
 import type { SyncClientMsg } from '../types/protocol'

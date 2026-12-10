@@ -15,7 +15,7 @@ vi.mock('../composables/remote/serverCapabilities', () => ({
   ensureCapabilities: async () => new Set(['mc_op_set']),
 }))
 
-import { useOverviewCallbacks } from '../composables/useOverviewCallbacks'
+import { useOverviewCallbacks } from '../composables/layout/useOverviewCallbacks'
 import { setMcSender, useMissionControlState } from '../composables/layout/useMissionControlState'
 
 const mcState = useMissionControlState()

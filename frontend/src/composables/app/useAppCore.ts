@@ -32,7 +32,7 @@ import { FOCUS_ACTIVE_KEY } from '../ui/useFocusActive'
 import { useSshAuth } from '../remote/useSshAuth'
 import type { SshConnectResult } from '../remote/useSshConnectFlow'
 import { useCursorPicker } from '../workspace/useCursorPicker'
-import { useOverviewCallbacks } from '../useOverviewCallbacks'
+import { useOverviewCallbacks } from '../layout/useOverviewCallbacks'
 import { markServerVerified, reconcileActiveServer, useRemoteServers } from '../remote/useRemoteServers'
 import { useNotificationPresentation } from '../notification/useNotificationPresentation'
 import {

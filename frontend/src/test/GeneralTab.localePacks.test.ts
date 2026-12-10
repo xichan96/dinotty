@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   isTauri: false,
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: mocks.authFetch,
   getAuthToken: () => '',

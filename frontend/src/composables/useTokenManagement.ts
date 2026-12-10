@@ -1,5 +1,5 @@
 import { nextTick, onMounted, ref, type Ref } from 'vue'
-import { authFetch, fetchServerToken, getAuthToken, hubApiUrl, setAuthToken } from './apiBase'
+import { authFetch, fetchServerToken, getAuthToken, hubApiUrl, setAuthToken } from './shared/apiBase'
 import { uiConfirm } from './useConfirm'
 import { copyToClipboard } from '../utils/clipboard'
 

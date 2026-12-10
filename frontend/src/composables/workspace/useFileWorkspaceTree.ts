@@ -1,5 +1,5 @@
 import { nextTick, ref, type Ref } from 'vue'
-import { getApiBase, apiUrl, authFetch } from '../apiBase'
+import { getApiBase, apiUrl, authFetch } from '../shared/apiBase'
 import {
   asWorkspaceError,
   workspaceErrorFromResponse,

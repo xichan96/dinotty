@@ -104,7 +104,7 @@ import { useTerminalTouchSelection } from '../../composables/terminal/useTermina
 import { useTerminalPaneControls } from '../../composables/terminal/useTerminalPaneControls'
 import { readText as readClipboardText } from '@tauri-apps/plugin-clipboard-manager'
 import { isTauri, tauriInvoke } from '../../composables/app/useTransport'
-import { apiUrl, authFetch, getApiBase } from '../../composables/apiBase'
+import { apiUrl, authFetch, getApiBase } from '../../composables/shared/apiBase'
 import SearchBar from './SearchBar.vue'
 import TerminalContextMenu from './TerminalContextMenu.vue'
 import SelectionHandles from './SelectionHandles.vue'

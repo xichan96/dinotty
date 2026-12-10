@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { getApiBase } from '../apiBase'
+import { getApiBase } from '../shared/apiBase'
 import { fetchInstalledPlugins } from '../../api/plugins'
 import { createPluginContext } from './pluginContext'
 import { loadPlugin, unloadPlugin } from './pluginLifecycle'

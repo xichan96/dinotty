@@ -21,7 +21,7 @@ const pluginMocks = vi.hoisted(() => ({
   loadedPlugins: new Map<string, any>(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: vi.fn().mockResolvedValue(new Response(null, { status: 200 })),
   apiUrl: (path: string) => path,
   getApiBase: vi.fn().mockResolvedValue(''),

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGitFileDiff } from '../workspace/useGitFileDiff'
-import { authFetch } from '../apiBase'
+import { authFetch } from '../shared/apiBase'
 import type { DiffTarget, WorkspaceGitFileDiffResponse } from '../../types/workspaceChanges'
 
-vi.mock('../apiBase', () => ({
+vi.mock('../shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: vi.fn(),
   getApiBase: vi.fn(async () => ''),

@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { authFetch, apiUrl, getApiBase } from './apiBase'
+import { authFetch, apiUrl, getApiBase } from './shared/apiBase'
 import { describeHttpError, describeRequestError } from '../utils/httpError'
 import { errorPermissions } from '../utils/apiError'
 

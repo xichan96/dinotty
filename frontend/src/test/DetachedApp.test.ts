@@ -32,7 +32,7 @@ const splitMocks = vi.hoisted(() => ({
   toggleBroadcast: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: async () => 'http://localhost',
   apiUrl: (path: string) => path,
   wsUrl: (path: string) => `ws://localhost${path}`,

@@ -1,5 +1,5 @@
 import type { ClientMsg, ServerMsg } from '../../types/protocol'
-import { wsUrl } from '../apiBase'
+import { wsUrl } from '../shared/apiBase'
 import { isLocalActive } from '../remote/activeServer'
 
 export interface Transport {

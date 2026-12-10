@@ -1,5 +1,5 @@
 import { getCurrentInstance, onBeforeUnmount, ref, type Ref } from 'vue'
-import { apiUrl, authFetch, getApiBase } from '../apiBase'
+import { apiUrl, authFetch, getApiBase } from '../shared/apiBase'
 import type { DiffTarget, WorkspaceGitFileDiffResponse } from '../../types/workspaceChanges'
 import { buildDiffQuery } from '../../utils/gitDiffHunks'
 

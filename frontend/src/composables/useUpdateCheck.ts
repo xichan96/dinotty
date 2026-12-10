@@ -1,5 +1,5 @@
 import { readonly, ref } from 'vue'
-import { apiUrl, authFetch, getApiBase } from './apiBase'
+import { apiUrl, authFetch, getApiBase } from './shared/apiBase'
 import { isTauri, tauriInvoke } from './app/useTransport'
 import { isOfficialDinottyAssetUrl, isOfficialDinottyReleaseUrl } from '../utils/openExternalUrl'
 

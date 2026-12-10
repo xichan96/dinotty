@@ -1,5 +1,5 @@
 import { onEvent, getClientId } from '../sync/useSyncWebSocket'
-import { authFetch, apiUrl } from '../apiBase'
+import { authFetch, apiUrl } from '../shared/apiBase'
 import type { SyncEvent } from '../../types/protocol'
 
 export type EventHandler<T = unknown> = (data: T, e: SyncEvent) => void

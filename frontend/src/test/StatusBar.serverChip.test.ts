@@ -35,8 +35,8 @@ vi.mock('../composables/remote/activeServer', async () => {
 
 // Spread the real module: `uiStore` and friends reach for other members of it
 // (`hasAuthToken`), and only the fetch itself needs to be a stub.
-vi.mock('../composables/apiBase', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../composables/apiBase')>()),
+vi.mock('../composables/shared/apiBase', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../composables/shared/apiBase')>()),
   authFetch: mocks.authFetch,
   hubApiUrl: (p: string) => p,
 }))

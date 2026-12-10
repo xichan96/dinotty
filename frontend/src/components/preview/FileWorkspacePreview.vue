@@ -264,7 +264,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, toRef } from 'vue'
 import { useI18n } from '../../composables/settings/useI18n'
-import { getApiBase } from '../../composables/apiBase'
+import { getApiBase } from '../../composables/shared/apiBase'
 import { copyToClipboard } from '../../utils/clipboard'
 import { usePaneResize } from '../../composables/layout/usePaneResize'
 import { useFileNavigation, useSelectedPath } from '../../composables/workspace/useFileNavigation'

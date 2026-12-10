@@ -18,7 +18,7 @@ vi.mock('../composables/useIsMobile', async () => {
   }
 })
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: mocks.authFetch,
   hubApiUrl: (p: string) => p,
 }))

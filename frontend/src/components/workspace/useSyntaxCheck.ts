@@ -1,5 +1,5 @@
 import * as monaco from 'monaco-editor'
-import { authFetch, apiUrl } from '../../composables/apiBase'
+import { authFetch, apiUrl } from '../../composables/shared/apiBase'
 
 interface SyntaxDiagnostic {
   severity: string

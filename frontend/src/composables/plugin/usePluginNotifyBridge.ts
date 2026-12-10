@@ -1,4 +1,4 @@
-import { apiUrl, authFetch, getApiBase } from '../apiBase'
+import { apiUrl, authFetch, getApiBase } from '../shared/apiBase'
 
 export interface PluginNotifyBridgeJob {
   readonly requestId: string

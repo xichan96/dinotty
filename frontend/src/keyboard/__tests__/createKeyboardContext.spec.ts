@@ -12,8 +12,8 @@ vi.mock('../../composables/app/useEventBridge', () => ({
 
 // Capture history fetch URLs so the limit-passthrough test can assert the
 // query string; other tests are unaffected (they never call fetchSuggestions).
-vi.mock('../../composables/apiBase', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../composables/apiBase')>()
+vi.mock('../../composables/shared/apiBase', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../composables/shared/apiBase')>()
   return {
     ...actual,
     authFetch: vi.fn(async () => ({ ok: true, json: async () => [] })),
@@ -173,7 +173,7 @@ describe('createKeyboardContext', () => {
   })
 
   it('history.fetchSuggestions forwards the limit to the host history query', async () => {
-    const { authFetch, apiUrl } = await import('../../composables/apiBase')
+    const { authFetch, apiUrl } = await import('../../composables/shared/apiBase')
     vi.mocked(authFetch).mockClear()
     const ctx = createKeyboardContext(deps)
 

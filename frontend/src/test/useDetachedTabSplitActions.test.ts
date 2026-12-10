@@ -30,7 +30,7 @@ const mocks = vi.hoisted(() => ({
     | undefined,
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: async () => '',
   wsUrl: (path: string) => `ws://localhost${path}`,
   apiUrl: (path: string) => path,

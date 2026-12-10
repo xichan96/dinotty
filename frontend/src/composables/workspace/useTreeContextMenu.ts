@@ -326,7 +326,7 @@ export function useTreeContextMenu(opts: {
     closeContextMenu()
     const targetRel = rel || opts.selectedRel.value
     if (!targetRel) return
-    const { getApiBase, apiUrl, authFetch } = await import('../apiBase')
+    const { getApiBase, apiUrl, authFetch } = await import('../shared/apiBase')
     await getApiBase()
     const q = new URLSearchParams({ pane_id: opts.paneId(), path: targetRel })
     await authFetch(apiUrl(`/api/workspace/reveal?${q}`), { method: 'GET' })
@@ -387,7 +387,7 @@ export function useTreeContextMenu(opts: {
     if (!src) return false
     const srcParent = opts.parentRelPath(src)
     if (srcParent === destDir) return false
-    const { getApiBase, apiUrl, authFetch } = await import('../apiBase')
+    const { getApiBase, apiUrl, authFetch } = await import('../shared/apiBase')
     await getApiBase()
     // `pane_id` selects the SSH session; local panes still require the param.
     const q = new URLSearchParams({ pane_id: opts.paneId(), path: src })

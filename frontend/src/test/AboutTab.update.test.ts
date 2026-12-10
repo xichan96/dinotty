@@ -24,7 +24,7 @@ const aboutMocks = vi.hoisted(() => ({
   toastInfo: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   getApiBase: async () => '',
   authFetch: apiMocks.authFetch,

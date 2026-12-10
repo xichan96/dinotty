@@ -5,7 +5,7 @@ const { authFetch, store } = vi.hoisted(() => ({
   store: { available: true, activePaneId: null as string | null },
 }))
 
-vi.mock('../../composables/apiBase', () => ({
+vi.mock('../../composables/shared/apiBase', () => ({
   authFetch,
   hubApiUrl: (path: string) => path,
 }))

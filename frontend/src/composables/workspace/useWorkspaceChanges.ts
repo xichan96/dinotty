@@ -1,5 +1,5 @@
 import { getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
-import { apiUrl, authFetch, getApiBase } from '../apiBase'
+import { apiUrl, authFetch, getApiBase } from '../shared/apiBase'
 import {
   asWorkspaceError,
   workspaceErrorFromResponse,

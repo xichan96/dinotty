@@ -217,7 +217,7 @@ import { computed, reactive, ref } from 'vue'
 import { getThemeByName, themes } from '../../themes'
 import { useSettings } from '../../composables/settings/useSettings'
 import { useI18n } from '../../composables/settings/useI18n'
-import { apiUrl, authFetch, getApiBase } from '../../composables/apiBase'
+import { apiUrl, authFetch, getApiBase } from '../../composables/shared/apiBase'
 import {
   buildCustomThemeColors,
   clearThemeSelection,

@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: vi.fn(),
   getApiBase: vi.fn().mockResolvedValue(''),
   apiUrl: (path: string) => path,
   wsUrl: (path: string) => `ws://localhost${path}`,
 }))
 
-import { authFetch } from '../composables/apiBase'
+import { authFetch } from '../composables/shared/apiBase'
 import { usePluginLoader } from '../composables/plugin/usePluginLoader'
 
 const authFetchMock = vi.mocked(authFetch)

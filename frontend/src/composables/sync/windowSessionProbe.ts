@@ -6,7 +6,7 @@ import {
   getApiBase,
   markCookieAuthenticated,
   validateToken,
-} from '../apiBase'
+} from '../shared/apiBase'
 
 /**
  * True when an auxiliary desktop window (detached terminal, preview window)

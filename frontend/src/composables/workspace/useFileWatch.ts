@@ -1,5 +1,5 @@
 import { shallowRef, type Ref } from 'vue'
-import { getApiBase, wsUrl } from '../apiBase'
+import { getApiBase, wsUrl } from '../shared/apiBase'
 
 export interface FileWatchOptions {
   paneId: () => string

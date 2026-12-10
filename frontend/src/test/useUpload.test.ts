@@ -11,7 +11,7 @@ vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => uploadMocks.tauri,
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: uploadMocks.authFetch,
   authHeaders: uploadMocks.authHeaders,

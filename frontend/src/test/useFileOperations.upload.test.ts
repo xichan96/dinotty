@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   uiAlert: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: mocks.getApiBase,
   apiUrl: mocks.apiUrl,
   getAuthToken: () => 'token',

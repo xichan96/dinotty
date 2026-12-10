@@ -1,4 +1,4 @@
-import { apiUrl, authFetch, authHeaders, relayCsrfHeaders } from './apiBase'
+import { apiUrl, authFetch, authHeaders, relayCsrfHeaders } from './shared/apiBase'
 import { isTauri } from './app/useTransport'
 import {
   addTask as addUploadTask,

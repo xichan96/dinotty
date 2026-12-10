@@ -20,7 +20,7 @@ const eventMocks = vi.hoisted(() => ({
   unlisten: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: apiMocks.authFetch,
   getApiBase: apiMocks.getApiBase,

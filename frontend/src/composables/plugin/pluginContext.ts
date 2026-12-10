@@ -1,5 +1,5 @@
 import { reactive, ref, computed, watch, onMounted, onUnmounted, h } from 'vue'
-import { getApiBase } from '../apiBase'
+import { getApiBase } from '../shared/apiBase'
 import {
   pluginAssetUrl,
   pluginCryptoHash,

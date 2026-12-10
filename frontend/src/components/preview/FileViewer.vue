@@ -68,7 +68,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RotateCw } from 'lucide-vue-next'
 import { useI18n } from '../../composables/settings/useI18n'
-import { apiUrl, authFetch, getApiBase, getAuthToken } from '../../composables/apiBase'
+import { apiUrl, authFetch, getApiBase, getAuthToken } from '../../composables/shared/apiBase'
 import { errorDetail } from '../../utils/apiError'
 import { isTauri } from '../../composables/app/useTransport'
 import { renderMarkdownPreview } from '../../composables/workspace/useFileEditor'

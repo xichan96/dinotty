@@ -26,7 +26,7 @@ function mockHub(opts: { ok?: boolean; status?: number; body?: unknown; throws?:
       json: async () => opts.body ?? { reachable: true },
     } as unknown as Response
   })
-  vi.doMock('../composables/apiBase', () => ({
+  vi.doMock('../composables/shared/apiBase', () => ({
     authFetch,
     getHubBase: async () => '',
     hubApiUrl: (p: string) => p,
@@ -64,7 +64,7 @@ function mockHubWithRoster(servers: unknown[]) {
     }
     return { ok: true, status: 200, json: async () => servers } as unknown as Response
   })
-  vi.doMock('../composables/apiBase', () => ({
+  vi.doMock('../composables/shared/apiBase', () => ({
     authFetch,
     getHubBase: async () => '',
     hubApiUrl: (p: string) => p,
@@ -80,7 +80,7 @@ describe('switchServer', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
-    vi.doUnmock('../composables/apiBase')
+    vi.doUnmock('../composables/shared/apiBase')
   })
 
   describe('step 1 — the probe gates everything', () => {

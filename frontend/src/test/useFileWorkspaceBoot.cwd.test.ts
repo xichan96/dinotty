@@ -3,7 +3,7 @@ import { ref } from 'vue'
 
 const authFetch = vi.fn()
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: vi.fn(async () => ''),
   apiUrl: (path: string) => path,
   authFetch: (...args: unknown[]) => authFetch(...args),

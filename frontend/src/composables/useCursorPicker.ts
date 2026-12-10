@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import type { Ref } from 'vue'
-import { apiUrl, authFetch, getApiBase } from './apiBase'
+import { apiUrl, authFetch, getApiBase } from './shared/apiBase'
 import { getActiveLeaf, getEditor } from './workspace/useEditorRegistry'
 import { useCursorGroup, type SearchMatch, type PickerItem } from './useCursorGroup'
 import { errorDetail } from '../utils/apiError'

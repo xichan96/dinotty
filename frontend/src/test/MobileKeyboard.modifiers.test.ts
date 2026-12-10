@@ -24,7 +24,7 @@ vi.mock('../composables/useHistory', async () => {
   }
 })
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: vi.fn(async () => ({ ok: true, json: async () => [] })),
   getApiBase: vi.fn(async () => 'http://127.0.0.1:7681'),

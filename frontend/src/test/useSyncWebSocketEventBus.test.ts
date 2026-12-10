@@ -25,7 +25,7 @@ class MockWebSocket {
 }
 vi.stubGlobal('WebSocket', MockWebSocket)
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: async () => 'http://localhost',
   wsUrl: (path: string) => `ws://localhost${path}`,
   hasAuthToken: () => false,

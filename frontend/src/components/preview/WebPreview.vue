@@ -99,7 +99,7 @@ import {
   targetFromPreviewPath,
   urlToPreviewSrc,
 } from '../../utils/previewRouting'
-import { apiUrl, getApiBase } from '../../composables/apiBase'
+import { apiUrl, getApiBase } from '../../composables/shared/apiBase'
 import { useI18n } from '../../composables/settings/useI18n'
 import { useWebBookmarks } from '../../composables/useWebBookmarks'
 import { useDevTools } from '../../composables/useDevTools'

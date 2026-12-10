@@ -5,7 +5,7 @@ const pickerMocks = vi.hoisted(() => ({
   authFetch: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: pickerMocks.authFetch,
   getApiBase: async () => '',

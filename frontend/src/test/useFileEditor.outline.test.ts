@@ -4,7 +4,7 @@ import { nextTick, ref } from 'vue'
 import { useFileEditor } from '../composables/workspace/useFileEditor'
 import { flattenOutline } from '../utils/outlineTree'
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: vi.fn().mockResolvedValue(''),
   apiUrl: (path: string) => path,
   authFetch: vi.fn(),

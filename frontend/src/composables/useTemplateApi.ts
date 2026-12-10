@@ -1,4 +1,4 @@
-import { authFetch, apiUrl } from './apiBase'
+import { authFetch, apiUrl } from './shared/apiBase'
 import { apiErrorFromResponse } from '../utils/apiError'
 import type {
   LayoutTemplate,

@@ -17,7 +17,7 @@ vi.mock('../composables/remote/activeServer', () => ({
   LOCAL_SERVER_ID: 'local',
   relayPrefix: () => '',
 }))
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: vi.fn(),
   getApiBase: async () => '',

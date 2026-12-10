@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({
   getApiBase: vi.fn().mockResolvedValue(''),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: api.authFetch,
   getApiBase: api.getApiBase,
   apiUrl: (path: string) => path,

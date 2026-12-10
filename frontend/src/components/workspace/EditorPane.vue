@@ -128,7 +128,7 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from '../../composables/settings/useI18n'
-import { getApiBase, apiUrl, authFetch, getAuthToken } from '../../composables/apiBase'
+import { getApiBase, apiUrl, authFetch, getAuthToken } from '../../composables/shared/apiBase'
 import type { DropPosition } from '../../types/pane'
 import { isTauri } from '../../composables/app/useTransport'
 import { uiConfirm } from '../../composables/useConfirm'

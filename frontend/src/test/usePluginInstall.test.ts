@@ -4,7 +4,7 @@ const transportMocks = vi.hoisted(() => ({
   authFetch: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: transportMocks.authFetch,
   apiUrl: (path: string) => path,
 }))

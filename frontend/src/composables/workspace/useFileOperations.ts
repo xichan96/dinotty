@@ -1,5 +1,5 @@
 import { ref, computed, type Ref } from 'vue'
-import { getApiBase, apiUrl, authFetch, getAuthToken } from '../apiBase'
+import { getApiBase, apiUrl, authFetch, getAuthToken } from '../shared/apiBase'
 import { uiConfirm } from '../useConfirm'
 import { uiAlert } from '../useAlert'
 import { isTauri, tauriInvoke } from '../app/useTransport'

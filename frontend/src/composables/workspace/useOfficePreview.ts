@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { getApiBase, apiUrl, authFetch } from '../apiBase'
+import { getApiBase, apiUrl, authFetch } from '../shared/apiBase'
 import { esc, getDOMPurify } from './useFileEditor'
 
 function officeNodeToHtml(node: any): string {

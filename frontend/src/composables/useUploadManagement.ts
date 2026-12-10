@@ -1,7 +1,7 @@
 import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { useToast } from 'vue-toastification'
-import { apiUrl, authFetch } from './apiBase'
+import { apiUrl, authFetch } from './shared/apiBase'
 import type { SettingsData } from './settings/useSettings'
 import type { UploadResponse } from '../types/uploads'
 

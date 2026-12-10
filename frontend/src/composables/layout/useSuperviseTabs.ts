@@ -3,7 +3,7 @@ import { useSessionStore } from '../../stores/sessionStore'
 import { getAllLeaves, type Tab } from '../../types/pane'
 import { currentRevealNavGen, nextRevealNavGen } from '../../utils/navGen'
 import { pickSupervisedTab, type TabCandidate } from '../../utils/superviseTabs'
-import { useNotification } from '../useNotification'
+import { useNotification } from '../notification/useNotification'
 import { useWorkspaces } from '../workspace/useWorkspaces'
 
 function paneIdsOf(tab: Tab): string[] {

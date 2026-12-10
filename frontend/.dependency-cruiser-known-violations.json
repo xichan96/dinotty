@@ -334,8 +334,8 @@
   },
   {
     "type": "cycle",
-    "from": "src/composables/useNotification.ts",
-    "to": "src/composables/useNotificationPresentation.ts",
+    "from": "src/composables/notification/useNotification.ts",
+    "to": "src/composables/notification/useNotificationPresentation.ts",
     "unresolvedTo": "./useNotificationPresentation",
     "dependencyTypes": [
       "local",
@@ -347,14 +347,14 @@
     },
     "cycle": [
       {
-        "name": "src/composables/useNotificationPresentation.ts",
+        "name": "src/composables/notification/useNotificationPresentation.ts",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "src/composables/useNotification.ts",
+        "name": "src/composables/notification/useNotification.ts",
         "dependencyTypes": [
           "local",
           "type-only",

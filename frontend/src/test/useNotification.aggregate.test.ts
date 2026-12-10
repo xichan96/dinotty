@@ -25,7 +25,7 @@ import {
   aggregateSeverity,
   setToastInstance,
   type NotificationItem,
-} from '../composables/useNotification'
+} from '../composables/notification/useNotification'
 
 const toastSpy = vi.fn()
 

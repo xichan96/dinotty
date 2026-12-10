@@ -47,8 +47,8 @@ import {
   setGoToPaneHandler,
   setToastInstance,
   useNotification,
-} from '../useNotification'
-import { useNotificationPresentation } from '../useNotificationPresentation'
+} from '../notification/useNotification'
+import { useNotificationPresentation } from '../notification/useNotificationPresentation'
 
 beforeEach(() => {
   vi.useFakeTimers()

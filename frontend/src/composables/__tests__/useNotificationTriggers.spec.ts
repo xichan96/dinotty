@@ -35,8 +35,8 @@ import {
   pushNotification,
   setActiveReadContext,
   useNotification,
-} from '../useNotification'
-import { useNotificationPresentation } from '../useNotificationPresentation'
+} from '../notification/useNotification'
+import { useNotificationPresentation } from '../notification/useNotificationPresentation'
 import NotificationPanel from '../../components/notification/NotificationPanel.vue'
 
 beforeEach(() => {

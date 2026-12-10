@@ -25,7 +25,7 @@ vi.mock('../composables/terminal/useTerminal', () => ({
 vi.mock('../composables/useAppForeground', () => ({
   getIsAppForeground: () => true,
 }))
-vi.mock('../composables/useNotification', () => ({
+vi.mock('../composables/notification/useNotification', () => ({
   markPaneReadIfUnread: vi.fn(),
 }))
 

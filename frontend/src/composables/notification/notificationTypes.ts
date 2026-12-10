@@ -1,4 +1,4 @@
-import type { Severity } from '../types/generated'
+import type { Severity } from '../../types/generated'
 
 /** A notification's severity, on the wire and in the UI. */
 export type NotificationType = Severity

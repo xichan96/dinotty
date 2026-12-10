@@ -16,7 +16,7 @@ vi.mock('../stores/sessionStore', async () => {
   return { useSessionStore: () => mocks.session }
 })
 
-vi.mock('../composables/useNotification', () => ({
+vi.mock('../composables/notification/useNotification', () => ({
   useNotification: () => ({ firstUnreadAtByPane: mocks.firstUnreadAtByPane }),
 }))
 

@@ -10,7 +10,7 @@ import {
   createPresentationScheduler,
   presentationGate,
   type PresentationEvent,
-} from '../useNotificationPresentation'
+} from '../notification/useNotificationPresentation'
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage())

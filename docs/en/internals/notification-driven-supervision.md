@@ -127,7 +127,7 @@ Findings:
 > `osc_notify_uses_pane_decoupled_notif_path`, which guards the empty `pane_id`).
 >
 > **Follow-up not done here (frontend, separate decision):** the web UI still reads only
-> `event.pane_id` (`frontend/src/composables/useNotification.ts:539`), so an OSC-detected
+> `event.pane_id` (`frontend/src/composables/notification/useNotification.ts:539`), so an OSC-detected
 > notification is still not click-to-jump even though the pane is now on the wire. Wiring it up
 > would also require revisiting the `source:` inference on `useNotification.ts:543`, which
 > currently classifies "no `pane_id`" as a plugin notification. That is a behaviour change and

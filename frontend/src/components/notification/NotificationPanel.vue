@@ -26,7 +26,7 @@
 </template>
 
 <script setup lang="ts">
-import { useNotification } from '../../composables/useNotification'
+import { useNotification } from '../../composables/notification/useNotification'
 import { useI18n } from '../../composables/settings/useI18n'
 import NotificationCard from './NotificationCard.vue'
 

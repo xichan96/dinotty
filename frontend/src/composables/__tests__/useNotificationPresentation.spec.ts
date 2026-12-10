@@ -11,7 +11,7 @@ import {
   NOTIFICATION_PRESENTATION_MIGRATION_KEY,
   NOTIFICATION_PRESENTATION_STORAGE_KEY,
   useNotificationPresentation,
-} from '../useNotificationPresentation'
+} from '../notification/useNotificationPresentation'
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage())

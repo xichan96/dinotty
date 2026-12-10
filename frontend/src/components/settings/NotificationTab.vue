@@ -281,12 +281,12 @@ import {
   playSound,
   getBuiltinSoundNames,
   type NotificationType,
-} from '../../composables/useNotification'
+} from '../../composables/notification/useNotification'
 import { getApiBase, authFetch } from '../../composables/apiBase'
 import {
   useNotificationPresentation,
   type DndLevel,
-} from '../../composables/useNotificationPresentation'
+} from '../../composables/notification/useNotificationPresentation'
 
 const { settings, saveSettings } = useSettings()
 const { t } = useI18n()

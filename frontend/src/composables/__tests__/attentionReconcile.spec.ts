@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createAttentionStore, type AttentionStateEnvelope } from '../attentionReconcile'
+import { createAttentionStore, type AttentionStateEnvelope } from '../notification/attentionReconcile'
 import type { Severity } from '../../types/generated'
 
 function state(

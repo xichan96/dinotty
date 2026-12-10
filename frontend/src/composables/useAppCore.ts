@@ -34,13 +34,13 @@ import type { SshConnectResult } from './remote/useSshConnectFlow'
 import { useCursorPicker } from './useCursorPicker'
 import { useOverviewCallbacks } from './useOverviewCallbacks'
 import { markServerVerified, reconcileActiveServer, useRemoteServers } from './remote/useRemoteServers'
-import { useNotificationPresentation } from './useNotificationPresentation'
+import { useNotificationPresentation } from './notification/useNotificationPresentation'
 import {
   setToastInstance,
   setActiveReadContext,
   evaluateActiveRead,
   aggregateSeverity,
-} from './useNotification'
+} from './notification/useNotification'
 import { getIsAppForeground, onAppForegroundGain } from './useAppForeground'
 import { usePluginLoader, handlePluginChanged } from './plugin/usePluginLoader'
 import { usePluginLauncher } from './plugin/usePluginLauncher'
@@ -104,7 +104,7 @@ import { useUiStore } from '../stores/uiStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
 import { useDesktopLifecycle } from './useDesktopLifecycle'
-import { useNotification } from './useNotification'
+import { useNotification } from './notification/useNotification'
 import { useToast } from 'vue-toastification'
 import { storeToRefs } from 'pinia'
 

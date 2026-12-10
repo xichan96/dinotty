@@ -54,7 +54,7 @@ import {
   NOTIFICATION_SESSION_HISTORY_KEY,
   useNotification,
   type NotificationItem,
-} from '../useNotification'
+} from '../notification/useNotification'
 
 function snapshot(
   revision: string,

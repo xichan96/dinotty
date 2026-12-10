@@ -24,8 +24,8 @@ import {
   pushNotification,
   setToastInstance,
   type NotificationItem,
-} from '../composables/useNotification'
-import { useNotificationPresentation } from '../composables/useNotificationPresentation'
+} from '../composables/notification/useNotification'
+import { useNotificationPresentation } from '../composables/notification/useNotificationPresentation'
 
 const toastSpy = vi.fn()
 

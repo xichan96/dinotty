@@ -23,7 +23,7 @@ import {
 } from './useTabApi'
 import { apiApplyTemplate } from '../useTemplateApi'
 import type { SshConnectResult } from '../remote/useSshConnectFlow'
-import type { MarkReadReason } from '../useNotification'
+import type { MarkReadReason } from '../notification/useNotification'
 import type { SyncClientMsg } from '../../types/protocol'
 import { toActiveWorkspaceId } from '../workspace/useWorkspaces'
 

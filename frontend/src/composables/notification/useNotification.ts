@@ -1,5 +1,5 @@
 import { ref, shallowReactive, computed, watch } from 'vue'
-import { settings } from './settings/useSettings'
+import { settings } from '../settings/useSettings'
 import {
   createAttentionStore,
   type AttentionStateEnvelope,
@@ -14,13 +14,13 @@ import {
   type PresentationEvent,
   type PresentationOutput,
 } from './useNotificationPresentation'
-import { getClientId, onNotification, sendMarkRead } from './useSyncWebSocket'
+import { getClientId, onNotification, sendMarkRead } from '../useSyncWebSocket'
 import {
   loadNotificationSessionHistory,
   persistNotificationSessionHistory,
 } from './useNotificationHistory'
 export { NOTIFICATION_SESSION_HISTORY_KEY } from './useNotificationHistory'
-import type { MarkReadReason, SyncClientMsg, SyncMsg } from '../types/generated'
+import type { MarkReadReason, SyncClientMsg, SyncMsg } from '../../types/generated'
 import { severityRank, type NotificationItem, type NotificationType } from './notificationTypes'
 export type { NotificationItem, NotificationType } from './notificationTypes'
 

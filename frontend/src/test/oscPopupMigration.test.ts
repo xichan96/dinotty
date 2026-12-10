@@ -15,7 +15,7 @@ import {
   __resetNotificationPresentationForTest,
   useNotificationPresentation,
   presentationGate,
-} from '../composables/useNotificationPresentation'
+} from '../composables/notification/useNotificationPresentation'
 
 class MemoryStorage implements Storage {
   private values = new Map<string, string>()

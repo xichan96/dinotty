@@ -212,7 +212,7 @@ vi.mock('../../composables/useMonitor', () => ({
   gpuUtilHistory: { value: [] },
   gpuMemHistory: { value: [] },
 }))
-vi.mock('../../composables/useNotification', () => ({
+vi.mock('../../composables/notification/useNotification', () => ({
   useNotification: () => ({
     notifications: mocks.notificationItems,
     unreadAttentionCount: mocks.unreadAttentionCount,
@@ -235,7 +235,7 @@ vi.mock('../../composables/useNotification', () => ({
   mintNotificationRequestId: mocks.mintNotificationRequestId,
   disposeNotificationPresentationScheduler: vi.fn(),
 }))
-vi.mock('../../composables/useNotificationPresentation', async () => {
+vi.mock('../../composables/notification/useNotificationPresentation', async () => {
   const { reactive } = await import('vue')
   mocks.presentationSettings = reactive({ channels: { tab_indicator: true } })
   return {

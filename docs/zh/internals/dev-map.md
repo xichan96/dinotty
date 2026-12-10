@@ -87,6 +87,9 @@ Owner 负责方向与最终评审。第二读者是预期能独立评审、并�
   [CONTRIBUTING.md](https://github.com/xichan96/dinotty/blob/dev/CONTRIBUTING.md)。
 - **文档**：保持 `docs/zh/` 与 `docs/en/` 页面集合一致；运行
   `node docs/scripts/check-bilingual-docs.mjs` 与 `pnpm docs:build`。
+- **状态所有权**：新增状态前先确定由服务端、Pinia store 还是 composable
+  持有，以及断线重连后如何恢复；见
+  [ADR 0004](../../adr/0004-state-ownership.md)。
 - **提交**：Conventional Commits，英文，不加助手署名。
 
 ## 相关文档

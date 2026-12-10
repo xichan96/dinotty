@@ -7,7 +7,7 @@
 // outermost end the joined buffer is enqueued as a single write so xterm sees
 // a coherent stream and does not repaint per chunk mid-redraw. The 8 MiB cap
 // and the transaction watchdog bound a burst whose end event never arrives.
-import type { SizeClaim } from '../types/protocol'
+import type { SizeClaim } from '../../types/protocol'
 
 export interface TransactionHost {
   enqueueWrite: (data: string) => void

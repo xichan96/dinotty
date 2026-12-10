@@ -7,7 +7,7 @@ import type { Terminal as XTerm } from '@xterm/xterm'
 import type { TerminalOwnership } from './terminalOwnership'
 import type { TerminalTransactions } from './terminalTransactions'
 import type { TerminalWritePump } from './terminalWritePump'
-import { recordThrottled } from './useDebugRecorder'
+import { recordThrottled } from '../useDebugRecorder'
 
 export interface TerminalFit {
   cols: number

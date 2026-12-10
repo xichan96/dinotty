@@ -2,9 +2,9 @@
 // send input, the trusted-gesture window used to claim PTY ownership, and the
 // mobile textarea configuration (sticky typing lock / system IME authorization).
 // Moved out of useTerminal; useTerminal re-exports the public surface.
-import { settings, type MobileInputMode } from './useSettings'
-import { hasOpenGuard } from '../utils/keyboardGuardMode'
-import { isTouchDevice } from '../utils/terminalInput'
+import { settings, type MobileInputMode } from '../useSettings'
+import { hasOpenGuard } from '../../utils/keyboardGuardMode'
+import { isTouchDevice } from '../../utils/terminalInput'
 
 // Guard for Tauri WKWebView multi-focus: only the active pane should send input.
 let activePane: string | null = null

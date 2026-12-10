@@ -1,12 +1,12 @@
 // Terminal context menu state and actions: selection-aware opening, link/file
 // hover targeting, paste fallback, reveal-in-file-manager and link activation.
 import { nextTick, ref } from 'vue'
-import { authFetch, apiUrl } from './apiBase'
-import { getApiBase } from './apiBase'
-import { tauriInvoke } from './useTransport'
-import { openUrlInSystemBrowser } from '../utils/openExternalUrl'
-import { readClipboardWithFallback } from '../utils/clipboardFallback'
-import { resolveResponsiveToastPosition } from '../utils/toastPosition'
+import { authFetch, apiUrl } from '../apiBase'
+import { getApiBase } from '../apiBase'
+import { tauriInvoke } from '../useTransport'
+import { openUrlInSystemBrowser } from '../../utils/openExternalUrl'
+import { readClipboardWithFallback } from '../../utils/clipboardFallback'
+import { resolveResponsiveToastPosition } from '../../utils/toastPosition'
 import type { TerminalInstance } from './useTerminal'
 
 export interface ContextMenuDeps {

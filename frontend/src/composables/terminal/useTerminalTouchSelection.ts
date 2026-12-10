@@ -2,7 +2,7 @@
 // selection, selection handles and edge auto-scroll. Extracted from TerminalPane;
 // the host supplies the terminal instance, container, context-menu refs.
 import { ref, type Ref } from 'vue'
-import { copyToClipboard } from '../utils/clipboard'
+import { copyToClipboard } from '../../utils/clipboard'
 import type { Terminal } from '@xterm/xterm'
 import type { TerminalInstance } from './useTerminal'
 

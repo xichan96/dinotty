@@ -22,7 +22,7 @@ vi.mock('../composables/useTabApi', () => ({
 vi.mock('../composables/useTemplateApi', () => ({
   apiApplyTemplate: api.applyTemplate,
 }))
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   isKbTypingLocked: () => false,
 }))
 

@@ -5,7 +5,7 @@
 //
 // State and lifecycle live here; the host supplies the textarea, composition
 // flag and the byte emitter, and the event wiring stays in useTerminal.
-import { normalizeTerminalTextareaSelection, terminalTextareaEdit } from '../utils/terminalInput'
+import { normalizeTerminalTextareaSelection, terminalTextareaEdit } from '../../utils/terminalInput'
 
 export type Ime229Owner = 'key' | 'tail-replacement'
 

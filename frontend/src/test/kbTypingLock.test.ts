@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { isKbTypingLocked, setKbTypingLock } from '../composables/useTerminal'
+import { isKbTypingLocked, setKbTypingLock } from '../composables/terminal/useTerminal'
 
 function createHelperTextarea() {
   const textarea = document.createElement('textarea')

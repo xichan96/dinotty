@@ -15,7 +15,7 @@ import {
   configureAllMobileInputTextareas,
   applyAfterTerminalComposition,
   setActivePaneId,
-} from './useTerminal'
+} from './terminal/useTerminal'
 import { hasCollapseGuard, hasOpenGuard } from '../utils/keyboardGuardMode'
 import { emptyMobileTerminalModifiers, type MobileTerminalModifiers } from '../utils/terminalInput'
 import { getAllLeaves, paneKind } from '../types/pane'

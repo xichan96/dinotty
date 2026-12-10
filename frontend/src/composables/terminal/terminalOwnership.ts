@@ -2,9 +2,9 @@
 // gesture schedules a claim, and how the claim rides along with input so the
 // server resizes before processing the keystroke. Extracted from useTerminal.
 import { getActivePaneId } from './terminalFocus'
-import { isTouchDevice } from '../utils/terminalInput'
-import { recordThrottled } from './useDebugRecorder'
-import type { ClientMsg, SizeClaim } from '../types/protocol'
+import { isTouchDevice } from '../../utils/terminalInput'
+import { recordThrottled } from '../useDebugRecorder'
+import type { ClientMsg, SizeClaim } from '../../types/protocol'
 
 export interface OwnershipHost {
   /** Send over WebSocket or transport; false when nothing accepted it. */

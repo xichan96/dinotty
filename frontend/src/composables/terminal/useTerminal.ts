@@ -1,10 +1,10 @@
 import { Terminal as XTerm } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import type { SearchAddon } from '@xterm/addon-search'
-import type { ClientMsg, SizeClaim } from '../types/protocol'
-import { isTauri, type TransportOptions } from './useTransport'
-import { markOp, recordThrottled } from './useDebugRecorder'
-import { onThemeChange } from './useSettings'
+import type { ClientMsg, SizeClaim } from '../../types/protocol'
+import { isTauri, type TransportOptions } from '../useTransport'
+import { markOp, recordThrottled } from '../useDebugRecorder'
+import { onThemeChange } from '../useSettings'
 import {
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
@@ -12,14 +12,14 @@ import {
   onEffectiveTextChange,
   resetOverride,
   setOverride,
-} from './useDeviceTextSettings'
-import { copyToClipboard } from '../utils/clipboard'
-import { setupTouchScroll } from '../utils/touchScroll'
+} from '../useDeviceTextSettings'
+import { copyToClipboard } from '../../utils/clipboard'
+import { setupTouchScroll } from '../../utils/touchScroll'
 import {
   hasTouchHardware,
   isTerminalEditWithoutText,
   type MobileTerminalModifiers,
-} from '../utils/terminalInput'
+} from '../../utils/terminalInput'
 import {
   installTrustedActivityTracker,
   hasRecentTrustedActivity,
@@ -49,11 +49,11 @@ import { TerminalInput } from './terminalInput'
 import { TerminalConnection } from './terminalConnection'
 import { installTerminalKeyHandler } from './terminalKeyboard'
 import { installTerminalAddons, registerOsc52Clipboard } from './terminalAddons'
-import { attachImeHeuristic } from '../utils/imeAnchor'
+import { attachImeHeuristic } from '../../utils/imeAnchor'
 import { setupTerminalDrop } from './useTerminalDrop'
-import type { TerminalFileTarget } from '../utils/terminalFileLink'
+import type { TerminalFileTarget } from '../../utils/terminalFileLink'
 import { createFilePathLinkProvider, createUrlLinkProvider } from './terminalLinkProviders'
-import { readLogicalTerminalLine } from '../utils/terminalLogicalLine'
+import { readLogicalTerminalLine } from '../../utils/terminalLogicalLine'
 import { createTerminalOverlay } from './useTerminalOverlay'
 import { installTerminalTextareaHandlers } from './terminalTextareaHandlers'
 import { dispatchTerminalServerMsg, type TerminalServerMsgDeps } from './terminalServerMsg'
@@ -75,7 +75,7 @@ export {
   stripImeConfirmSpace,
   terminalTextareaEdit,
   terminalKeybindingMatches,
-} from '../utils/terminalInput'
+} from '../../utils/terminalInput'
 
 // The link providers live in their own module; re-exported so existing
 // callers (and tests) keep importing them from here.

@@ -34,7 +34,7 @@ vi.mock('../composables/apiBase', () => ({
 import MobileKeyboard from '../components/keyboard/MobileKeyboard.vue'
 import { normalizeQuickSendThreshold } from '../utils/keyboardEditUtils'
 import { settings } from '../composables/useSettings'
-import { TerminalInstance, setActivePaneId } from '../composables/useTerminal'
+import { TerminalInstance, setActivePaneId } from '../composables/terminal/useTerminal'
 import { TauriIpcTransport } from '../composables/useTransport'
 import { createFrozenSendFn, type SendDataFn } from '../utils/frozenSend'
 import { makeMobileKeyboardCtx } from './helpers/makeMobileKeyboardCtx'

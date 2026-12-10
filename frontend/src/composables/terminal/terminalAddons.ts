@@ -3,8 +3,8 @@ import type { Terminal as XTerm } from '@xterm/xterm'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { SearchAddon } from '@xterm/addon-search'
-import { isWebglDisabled, recordEvent } from './useDebugRecorder'
-import { copyToClipboard } from '../utils/clipboard'
+import { isWebglDisabled, recordEvent } from '../useDebugRecorder'
+import { copyToClipboard } from '../../utils/clipboard'
 
 /** OSC 52: clipboard write, enabling copy from inside tmux/zellij/Claude. */
 export function registerOsc52Clipboard(xterm: XTerm) {

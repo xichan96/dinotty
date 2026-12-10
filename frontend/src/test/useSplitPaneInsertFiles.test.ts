@@ -17,7 +17,7 @@ vi.mock('../composables/useTabApi', () => ({
   apiMovePane: vi.fn(),
   apiExtractPane: vi.fn(),
 }))
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   setActivePaneId: vi.fn(),
   setKbTypingLock: () => {},
   isKbTypingLocked: () => false,

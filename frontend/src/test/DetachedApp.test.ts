@@ -59,7 +59,7 @@ vi.mock('../composables/useTransport', () => ({
   createTransport: vi.fn(),
 }))
 
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   setActivePaneId: vi.fn(),
 }))
 

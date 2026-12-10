@@ -3,10 +3,10 @@
 // send path that carries a size claim on the same message. Extracted from
 // useTerminal; the host supplies IME/wheel state, claim consumption and the
 // transport send.
-import type { ClientMsg, SizeClaim } from '../types/protocol'
-import { isTauri } from './useTransport'
+import type { ClientMsg, SizeClaim } from '../../types/protocol'
+import { isTauri } from '../useTransport'
 import { getActivePaneId } from './terminalFocus'
-import { recordImeInput } from '../utils/imeDiagnostics'
+import { recordImeInput } from '../../utils/imeDiagnostics'
 import {
   IME_SYM_PAIR_MS,
   applyMobileTerminalModifiers,
@@ -17,7 +17,7 @@ import {
   mobileTerminalModifierActive,
   stripImeConfirmSpace,
   type MobileTerminalModifiers,
-} from '../utils/terminalInput'
+} from '../../utils/terminalInput'
 import type { Ime229Owner, TailReplacement } from './terminalIme229'
 
 export interface ImeState {

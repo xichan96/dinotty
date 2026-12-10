@@ -24,7 +24,7 @@ import {
   apiMovePane,
   apiExtractPane,
 } from './useTabApi'
-import { isKbTypingLocked, setActivePaneId } from './useTerminal'
+import { isKbTypingLocked, setActivePaneId } from './terminal/useTerminal'
 import { useI18n } from './useI18n'
 import { usePaneWarning } from './usePaneWarning'
 import { reconcilePaneMru, removePaneFromMru, touchPaneMru } from '../types/paneMru'

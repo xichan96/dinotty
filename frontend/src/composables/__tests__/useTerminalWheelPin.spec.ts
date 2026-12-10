@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createTerminalWheel, type WheelHost } from '../useTerminalWheel'
+import { createTerminalWheel, type WheelHost } from '../terminal/useTerminalWheel'
 
 function createFakeXterm(
   options: { viewportY?: number; baseY?: number; type?: 'normal' | 'alternate' } = {}

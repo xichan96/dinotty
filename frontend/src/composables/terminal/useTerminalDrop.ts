@@ -1,5 +1,5 @@
-import { isTauri, tauriInvoke } from './useTransport'
-import { escapeShellPath } from '../utils/tauriDragDrop'
+import { isTauri, tauriInvoke } from '../useTransport'
+import { escapeShellPath } from '../../utils/tauriDragDrop'
 
 export interface DropHost {
   sendData(data: string, force?: boolean): void

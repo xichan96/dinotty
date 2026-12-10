@@ -8,7 +8,11 @@ vi.mock('../composables/useTransport', () => ({
   tauriInvoke: vi.fn(),
 }))
 
-import { isDuplicateOnData, DEDUP_WINDOW_MS, TerminalInstance } from '../composables/useTerminal'
+import {
+  isDuplicateOnData,
+  DEDUP_WINDOW_MS,
+  TerminalInstance,
+} from '../composables/terminal/useTerminal'
 
 // Root cause: 5ms dedup window was too wide — xterm.js macOS modifier
 // sequences (Shift+punct) span > 5ms, so the second valid onData was

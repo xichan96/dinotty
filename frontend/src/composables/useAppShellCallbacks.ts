@@ -2,7 +2,7 @@
 // the shell-error toast with its "open settings" action.
 import { h, type Ref } from 'vue'
 import { getApiBase, markCookieAuthenticated } from './apiBase'
-import { reconcileActiveServer } from './useRemoteServers'
+import { reconcileActiveServer } from './remote/useRemoteServers'
 import { initMonitorHistory } from './useMonitor'
 import type { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
 import type { useSettingsStore } from '../stores/settingsStore'

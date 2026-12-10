@@ -21,9 +21,9 @@ vi.mock('../composables/useIsMobile', async () => {
   }
 })
 
-vi.mock('../composables/activeServer', async () => {
-  const actual = await vi.importActual<typeof import('../composables/activeServer')>(
-    '../composables/activeServer'
+vi.mock('../composables/remote/activeServer', async () => {
+  const actual = await vi.importActual<typeof import('../composables/remote/activeServer')>(
+    '../composables/remote/activeServer'
   )
   return {
     ...actual,
@@ -88,7 +88,7 @@ vi.mock('../composables/useMonitor', async () => {
 
 import StatusBar from '../components/terminal/StatusBar.vue'
 import { activeServerIdRef, serverPickerOpen } from '../composables/useAppCore'
-import { refreshRemoteServers } from '../composables/useRemoteServers'
+import { refreshRemoteServers } from '../composables/remote/useRemoteServers'
 import { settings } from '../composables/settings/useSettings'
 import { useUiStore } from '../stores/uiStore'
 

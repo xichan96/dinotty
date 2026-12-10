@@ -4,7 +4,7 @@ import {
   loadPersistedTabs,
   savePersistedTabs,
 } from '../composables/layout/tabsStorage'
-import { scopedKey } from '../composables/serverScope'
+import { scopedKey } from '../composables/remote/serverScope'
 
 const SCOPED = scopedKey('dinotty_tabs')
 const LEGACY_GLOBAL = 'dinotty_tabs'

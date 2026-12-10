@@ -18,7 +18,7 @@
 // shared singleton and every consumer sees them.
 
 import { ref } from 'vue'
-import { authFetch, hubApiUrl } from './apiBase'
+import { authFetch, hubApiUrl } from '../apiBase'
 import { refreshRemoteServers, useRemoteServers, type ServerEntry } from './useRemoteServers'
 import type { SwitchFailure } from './activeServer'
 

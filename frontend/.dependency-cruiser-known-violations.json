@@ -2,8 +2,8 @@
   {
     "type": "dependency",
     "from": "src/api/client.ts",
-    "to": "src/composables/activeServer.ts",
-    "unresolvedTo": "../composables/activeServer",
+    "to": "src/composables/remote/activeServer.ts",
+    "unresolvedTo": "../composables/remote/activeServer",
     "dependencyTypes": [
       "local",
       "import"
@@ -91,7 +91,7 @@
         ]
       },
       {
-        "name": "src/composables/activeServer.ts",
+        "name": "src/composables/remote/activeServer.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -116,8 +116,8 @@
   {
     "type": "cycle",
     "from": "src/api/client.ts",
-    "to": "src/composables/activeServer.ts",
-    "unresolvedTo": "../composables/activeServer",
+    "to": "src/composables/remote/activeServer.ts",
+    "unresolvedTo": "../composables/remote/activeServer",
     "dependencyTypes": [
       "local",
       "import"
@@ -128,7 +128,7 @@
     },
     "cycle": [
       {
-        "name": "src/composables/activeServer.ts",
+        "name": "src/composables/remote/activeServer.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -172,7 +172,7 @@
         ]
       },
       {
-        "name": "src/composables/activeServer.ts",
+        "name": "src/composables/remote/activeServer.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -473,8 +473,8 @@
   {
     "type": "cycle",
     "from": "src/composables/useTransport.ts",
-    "to": "src/composables/activeServer.ts",
-    "unresolvedTo": "./activeServer",
+    "to": "src/composables/remote/activeServer.ts",
+    "unresolvedTo": "./remote/activeServer",
     "dependencyTypes": [
       "local",
       "import"
@@ -485,7 +485,7 @@
     },
     "cycle": [
       {
-        "name": "src/composables/activeServer.ts",
+        "name": "src/composables/remote/activeServer.ts",
         "dependencyTypes": [
           "local",
           "import"

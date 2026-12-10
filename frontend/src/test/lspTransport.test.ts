@@ -11,7 +11,7 @@ import * as monaco from 'monaco-editor'
  */
 
 vi.mock('../composables/useTransport', () => ({ isTauri: () => false, tauriInvoke: vi.fn() }))
-vi.mock('../composables/activeServer', () => ({
+vi.mock('../composables/remote/activeServer', () => ({
   activeServerId: () => 'local',
   isLocalActive: () => true,
   LOCAL_SERVER_ID: 'local',

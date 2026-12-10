@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 import { ensureSplitRoot } from '../types/pane'
-import { useSshConnectFlow } from './useSshConnectFlow'
+import { useSshConnectFlow } from './remote/useSshConnectFlow'
 import type { useAppCore } from './useAppCore'
 
 export interface AppConnectivityOptions {

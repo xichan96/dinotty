@@ -29,11 +29,11 @@ import {
   syncImeDiagnosticsFromLocation,
 } from '../utils/imeDiagnostics'
 import { FOCUS_ACTIVE_KEY } from './useFocusActive'
-import { useSshAuth } from './useSshAuth'
-import type { SshConnectResult } from './useSshConnectFlow'
+import { useSshAuth } from './remote/useSshAuth'
+import type { SshConnectResult } from './remote/useSshConnectFlow'
 import { useCursorPicker } from './useCursorPicker'
 import { useOverviewCallbacks } from './useOverviewCallbacks'
-import { markServerVerified, reconcileActiveServer, useRemoteServers } from './useRemoteServers'
+import { markServerVerified, reconcileActiveServer, useRemoteServers } from './remote/useRemoteServers'
 import { useNotificationPresentation } from './useNotificationPresentation'
 import {
   setToastInstance,
@@ -49,7 +49,7 @@ import { settings } from './settings/useSettings'
 import { useTabLifecycle } from './layout/useTabLifecycle'
 import { useDetachedWindows } from './layout/useDetachedWindows'
 import { usePreviewLauncher } from './workspace/usePreviewLauncher'
-import { useServerSwitchHooks } from './useServerSwitchHooks'
+import { useServerSwitchHooks } from './remote/useServerSwitchHooks'
 import { useKeyboardHostState } from './useKeyboardHostState'
 import { useTemplateDialogs } from './useTemplateDialogs'
 import { usePaneCloseActions } from './layout/usePaneCloseActions'
@@ -61,7 +61,7 @@ import { useAppPaneActions } from './layout/useAppPaneActions'
 import { tabKey } from '../utils/tabKey'
 import type { PreviewDockRequest } from './workspace/previewWindowBridge'
 import { setMcSender, sendMcOp, useMissionControlState } from './layout/useMissionControlState'
-import { ensureCapabilities } from './serverCapabilities'
+import { ensureCapabilities } from './remote/serverCapabilities'
 import { useSplitPane } from './layout/useSplitPane'
 import { useSyncWebSocket, setPluginChangedHandler } from './useSyncWebSocket'
 import type { SyncClientMsg } from '../types/protocol'
@@ -86,8 +86,8 @@ import {
   registerServerTargetResolver,
   registerSwitchReconnect,
   registerSwitchTeardown,
-} from './activeServer'
-import { activeServerIdRef, closeAllFloatWindows, closeServerPicker } from './serverPicker'
+} from './remote/activeServer'
+import { activeServerIdRef, closeAllFloatWindows, closeServerPicker } from './remote/serverPicker'
 import { refreshPluginPreview } from './useTabPreview'
 import { useIsMobile } from './useIsMobile'
 import { useWorkspaces, DEFAULT_WORKSPACE_ID, toActiveWorkspaceId } from './workspace/useWorkspaces'
@@ -114,7 +114,7 @@ export {
   toggleServerPicker,
   closeServerPicker,
   closeAllFloatWindows,
-} from './serverPicker'
+} from './remote/serverPicker'
 
 export interface AppCoreOptions {
   session: ReturnType<typeof useSessionStore>

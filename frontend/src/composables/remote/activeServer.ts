@@ -211,7 +211,7 @@ async function probeTarget(target: ServerSwitchTarget): Promise<ProbeOutcome> {
     // Dynamic import: a static one would close the `apiBase` ⇄ `activeServer`
     // cycle at module-init time. Same reason `useMonitor` imports the plugin
     // monitor store lazily.
-    const { authFetch, getHubBase } = await import('./apiBase')
+    const { authFetch, getHubBase } = await import('../apiBase')
     const base = await getHubBase()
     const res = await authFetch(`${base}${PROBE_PATH}`, {
       method: 'POST',

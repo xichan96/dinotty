@@ -1,6 +1,6 @@
 import type { ClientMsg, ServerMsg } from '../types/protocol'
 import { wsUrl } from './apiBase'
-import { isLocalActive } from './activeServer'
+import { isLocalActive } from './remote/activeServer'
 
 export interface Transport {
   send(msg: ClientMsg): void | Promise<void>

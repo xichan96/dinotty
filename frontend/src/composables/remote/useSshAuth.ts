@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import type { Ref } from 'vue'
-import { useSyncWebSocket } from './useSyncWebSocket'
+import { useSyncWebSocket } from '../useSyncWebSocket'
 
 export interface SshAuthPrompt {
   prompt: string

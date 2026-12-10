@@ -1,6 +1,6 @@
 import { activeServerId } from './activeServer'
-import { apiUrl, authFetch } from './apiBase'
-import type { InfoResponse } from '../types/generated'
+import { apiUrl, authFetch } from '../apiBase'
+import type { InfoResponse } from '../../types/generated'
 
 /// Which calls the *active* server has told us it understands.
 ///

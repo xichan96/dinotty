@@ -16,7 +16,7 @@ import {
   syncImeDiagnosticsFromLocation,
 } from '../utils/imeDiagnostics'
 import TerminalPane from '../components/terminal/TerminalPane.vue'
-import type { SshConnectResult } from './useSshConnectFlow'
+import type { SshConnectResult } from './remote/useSshConnectFlow'
 
 export interface KeyboardHostDeps {
   appSettings: { mobile_input_mode: MobileInputMode | null; system_toolbar_mode: string }

@@ -5,7 +5,7 @@ const KEY = 'dinotty_device_active_server_v1'
 /** Fresh module graph — `activeServer` memoises the id in module state. */
 async function load() {
   vi.resetModules()
-  return import('../composables/activeServer')
+  return import('../composables/remote/activeServer')
 }
 
 describe('activeServer', () => {

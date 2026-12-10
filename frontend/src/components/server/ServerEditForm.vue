@@ -133,7 +133,7 @@ import {
   probeFailureText,
   type ProbeResult,
   type RemoteServerDraft,
-} from '../../composables/useRemoteServerAdmin'
+} from '../../composables/remote/useRemoteServerAdmin'
 
 const props = defineProps<{
   draft: RemoteServerDraft | null

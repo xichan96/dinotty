@@ -156,7 +156,7 @@ import { randomId } from '../../utils/id'
 import { useToast } from 'vue-toastification'
 import { resolveResponsiveToastPosition } from '../../utils/toastPosition'
 import { isTauri } from '../../composables/useTransport'
-import { isLocalActive } from '../../composables/activeServer'
+import { isLocalActive } from '../../composables/remote/activeServer'
 import { revealInFileManagerKey } from '../../utils/clientPlatform'
 
 const props = defineProps<{

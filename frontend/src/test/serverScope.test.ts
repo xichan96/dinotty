@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  */
 async function load() {
   vi.resetModules()
-  const activeServer = await import('../composables/activeServer')
-  const { scopedKey } = await import('../composables/serverScope')
+  const activeServer = await import('../composables/remote/activeServer')
+  const { scopedKey } = await import('../composables/remote/serverScope')
   return { ...activeServer, scopedKey }
 }
 

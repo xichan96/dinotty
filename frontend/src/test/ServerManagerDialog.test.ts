@@ -23,7 +23,7 @@ vi.mock('../composables/apiBase', () => ({
   hubApiUrl: (p: string) => p,
 }))
 
-vi.mock('../composables/activeServer', () => ({
+vi.mock('../composables/remote/activeServer', () => ({
   LOCAL_SERVER_ID: '__local__',
   activeServerId: () => mocks.activeId,
   switchServer: mocks.switchServer,
@@ -38,12 +38,12 @@ vi.mock('vue-toastification', () => ({
 }))
 
 import ServerManagerDialog from '../components/server/ServerManagerDialog.vue'
-import { refreshRemoteServers } from '../composables/useRemoteServers'
+import { refreshRemoteServers } from '../composables/remote/useRemoteServers'
 import {
   closeServerManager,
   managerOpen,
   openServerManager,
-} from '../composables/useRemoteServerAdmin'
+} from '../composables/remote/useRemoteServerAdmin'
 
 function jsonResponse(body: unknown, status = 200) {
   return { ok: status < 400, status, json: async () => body }

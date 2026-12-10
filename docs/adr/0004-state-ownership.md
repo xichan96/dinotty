@@ -132,7 +132,7 @@ Rules for stores:
   xterm instances stay in composables. A store has no mount/unmount hook, so
   cleanup there depends on a caller remembering to do it.
 - **Persistence is explicit.** Only device-local data goes to `localStorage`,
-  namespaced with `scopedKey` (`frontend/src/composables/serverScope.ts`).
+  namespaced with `scopedKey` (`frontend/src/composables/remote/serverScope.ts`).
   Server-derived data stored locally is a boot cache and must be reconciled
   with the server snapshot on connect.
 

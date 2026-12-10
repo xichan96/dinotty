@@ -6,7 +6,7 @@ import type { McOp } from '../types/protocol'
 // before the mock factory runs.
 const caps = vi.hoisted(() => ({ current: null as Set<string> | null }))
 
-vi.mock('../composables/serverCapabilities', () => ({
+vi.mock('../composables/remote/serverCapabilities', () => ({
   cachedCapabilities: () => caps.current,
   ensureCapabilities: async () => caps.current,
 }))

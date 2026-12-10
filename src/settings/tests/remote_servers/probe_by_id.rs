@@ -1,8 +1,6 @@
 use super::*;
+use crate::settings::{probe_remote_server, ProbeRemoteServerRequest, ProbeRemoteServerResponse};
 use axum::extract::State;
-use crate::settings::{
-    probe_remote_server, ProbeRemoteServerRequest, ProbeRemoteServerResponse,
-};
 
 async fn probe_by_id(state: &SettingsState, id: Option<&str>) -> ProbeRemoteServerResponse {
     probe_by_id_request(state, id, "", None).await

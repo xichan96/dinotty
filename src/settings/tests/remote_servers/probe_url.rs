@@ -1,8 +1,6 @@
 use super::*;
+use crate::settings::{probe_remote_server, ProbeRemoteServerRequest, ProbeRemoteServerResponse};
 use axum::extract::State;
-use crate::settings::{
-    probe_remote_server, ProbeRemoteServerRequest, ProbeRemoteServerResponse,
-};
 
 async fn probe(url: &str, token: Option<&str>) -> ProbeRemoteServerResponse {
     probe_with(&settings_state(vec![]), url, token).await

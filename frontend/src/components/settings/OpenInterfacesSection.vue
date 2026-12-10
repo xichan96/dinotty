@@ -112,7 +112,7 @@
 <script setup lang="ts">
 import { useSettings } from '../../composables/settings/useSettings'
 import { useI18n } from '../../composables/settings/useI18n'
-import { useOpenApiTest } from '../../composables/useOpenApiTest'
+import { useOpenApiTest } from '../../composables/system/useOpenApiTest'
 import CollapsibleSection from './CollapsibleSection.vue'
 
 const { settings, saveSettings } = useSettings()

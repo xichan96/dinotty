@@ -7,7 +7,7 @@ const hook = vi.hoisted(() => ({
 
 vi.mock('../composables/settings/useI18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }))
 vi.mock('../composables/ui/usePrompt', () => ({ uiPrompt: vi.fn(async () => null) }))
-vi.mock('../composables/useDevTools', async () => {
+vi.mock('../composables/system/useDevTools', async () => {
   const { ref, computed } = await import('vue')
   return {
     useDevTools: () => ({

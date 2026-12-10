@@ -81,7 +81,7 @@ import {
   netTxHistory,
   gpuUtilHistory,
   gpuMemHistory,
-} from '../useMonitor'
+} from '../system/useMonitor'
 import {
   registerServerTargetResolver,
   registerSwitchReconnect,

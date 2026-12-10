@@ -325,7 +325,7 @@ import {
   useNotification,
   disposeNotificationPresentationScheduler,
 } from './composables/notification/useNotification'
-import { initMonitorHistory } from './composables/useMonitor'
+import { initMonitorHistory } from './composables/system/useMonitor'
 import { apiListTabs } from './composables/layout/useTabApi'
 import {
   getAllLeaves,

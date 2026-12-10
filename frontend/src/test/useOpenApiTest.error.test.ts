@@ -8,7 +8,7 @@ vi.mock('../composables/shared/apiBase', () => ({
   authFetch: (...args: unknown[]) => authFetch(...args),
 }))
 
-import { useOpenApiTest } from '../composables/useOpenApiTest'
+import { useOpenApiTest } from '../composables/system/useOpenApiTest'
 
 describe('the OpenAPI test result', () => {
   it('shows the message from the shared error envelope', async () => {

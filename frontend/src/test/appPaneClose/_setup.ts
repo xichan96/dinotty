@@ -202,7 +202,7 @@ vi.mock('../../composables/settings/useKeybindings', () => ({
   keyEventMatchesBinding: (e: KeyboardEvent, binding: { key: string; shift: boolean }) =>
     e.key.toLowerCase() === binding.key.toLowerCase() && e.shiftKey === binding.shift,
 }))
-vi.mock('../../composables/useMonitor', () => ({
+vi.mock('../../composables/system/useMonitor', () => ({
   initMonitorHistory: () => {},
   monitorData: { value: null },
   cpuHistory: { value: [] },

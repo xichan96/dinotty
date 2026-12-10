@@ -73,7 +73,7 @@ vi.mock('../composables/settings/useSettings', async () => {
 
 // The bar is not about the samples themselves - only about whether the items
 // beside the chip are gated by the master switch.
-vi.mock('../composables/useMonitor', async () => {
+vi.mock('../composables/system/useMonitor', async () => {
   const { ref } = await import('vue')
   return {
     monitorData: ref(null),

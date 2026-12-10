@@ -102,7 +102,7 @@ import {
 import { apiUrl, getApiBase } from '../../composables/shared/apiBase'
 import { useI18n } from '../../composables/settings/useI18n'
 import { useWebBookmarks } from '../../composables/useWebBookmarks'
-import { useDevTools } from '../../composables/useDevTools'
+import { useDevTools } from '../../composables/system/useDevTools'
 import { useRecentUrls } from '../../composables/useRecentAccess'
 import { markOp } from '../../composables/debug/useDebugRecorder'
 import { settings } from '../../composables/settings/useSettings'

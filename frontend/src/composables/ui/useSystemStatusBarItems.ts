@@ -1,6 +1,6 @@
 import { h, type ComputedRef } from 'vue'
 import { Cpu, MemoryStick, HardDrive, Wifi, Gpu } from 'lucide-vue-next'
-import { monitorData } from '../useMonitor'
+import { monitorData } from '../system/useMonitor'
 import type { StatusBarItem } from '../../stores/statusBarItems'
 
 export type MetricKey = 'cpu' | 'memory' | 'disk' | 'network' | 'gpu'

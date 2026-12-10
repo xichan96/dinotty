@@ -61,7 +61,7 @@ import {
   watch,
   nextTick,
 } from 'vue'
-import { monitorData } from '../../composables/useMonitor'
+import { monitorData } from '../../composables/system/useMonitor'
 import {
   cpuHistory,
   memHistory,
@@ -69,7 +69,7 @@ import {
   netTxHistory,
   gpuUtilHistory,
   gpuMemHistory,
-} from '../../composables/useMonitor'
+} from '../../composables/system/useMonitor'
 import { useIsMobile } from '../../composables/ui/useIsMobile'
 import { useSettings } from '../../composables/settings/useSettings'
 import { usePaneWarning } from '../../composables/layout/usePaneWarning'

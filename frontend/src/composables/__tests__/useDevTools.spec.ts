@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
-import { useDevTools } from '../useDevTools'
+import { useDevTools } from '../system/useDevTools'
 
 const PREVIEW_ORIGIN = 'http://preview.test'
 

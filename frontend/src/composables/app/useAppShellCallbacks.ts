@@ -3,7 +3,7 @@
 import { h, type Ref } from 'vue'
 import { getApiBase, markCookieAuthenticated } from '../shared/apiBase'
 import { reconcileActiveServer } from '../remote/useRemoteServers'
-import { initMonitorHistory } from '../useMonitor'
+import { initMonitorHistory } from '../system/useMonitor'
 import type { useDetachedWindowsStore } from '../../stores/detachedWindowsStore'
 import type { useSettingsStore } from '../../stores/settingsStore'
 import { canFixShellErrorInSettings, shellErrorMessage } from '../../utils/shellError'

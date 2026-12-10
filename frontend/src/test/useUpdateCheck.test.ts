@@ -64,7 +64,7 @@ function emitProgress(payload: unknown) {
 
 async function freshUpdateCheck() {
   vi.resetModules()
-  return import('../composables/useUpdateCheck')
+  return import('../composables/system/useUpdateCheck')
 }
 
 describe('useUpdateCheck', () => {

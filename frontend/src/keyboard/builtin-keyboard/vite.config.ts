@@ -20,23 +20,23 @@ export default defineConfig({
         replacement: resolve(hostBridge, 'toast.ts'),
       },
       {
-        find: /^@\/composables\/useSettings$/,
+        find: /^@\/composables\/settings\/useSettings$/,
         replacement: resolve(hostBridge, 'settings.ts'),
       },
       {
-        find: /^@\/composables\/useHistory$/,
+        find: /^@\/composables\/keyboard\/useHistory$/,
         replacement: resolve(hostBridge, 'history.ts'),
       },
       {
-        find: /^@\/composables\/useI18n$/,
+        find: /^@\/composables\/settings\/useI18n$/,
         replacement: resolve(hostBridge, 'i18n.ts'),
       },
       {
-        find: /^@\/composables\/useFileNavigation$/,
+        find: /^@\/composables\/workspace\/useFileNavigation$/,
         replacement: resolve(hostBridge, 'fileNavigation.ts'),
       },
       {
-        find: /^@\/composables\/useUpload$/,
+        find: /^@\/composables\/workspace\/useUpload$/,
         replacement: resolve(hostBridge, 'upload.ts'),
       },
       {

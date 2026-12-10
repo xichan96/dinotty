@@ -1,9 +1,9 @@
 import { type Ref, nextTick } from 'vue'
-import type { Tab, TerminalTab } from '../types/pane'
-import type { Workspace } from '../types/workspace'
-import { parsePaneLayout } from '../types/pane'
+import type { Tab, TerminalTab } from '../../types/pane'
+import type { Workspace } from '../../types/workspace'
+import { parsePaneLayout } from '../../types/pane'
 
-export type SshConnectResult = import('./layout/useTabApi').SshTabResult
+export type SshConnectResult = import('../layout/useTabApi').SshTabResult
 
 export interface SshConnectFlowOptions {
   tabs: Ref<Tab[]>

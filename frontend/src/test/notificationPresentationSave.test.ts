@@ -19,7 +19,7 @@ import {
 import {
   __resetNotificationPresentationForTest,
   useNotificationPresentation,
-} from '../composables/useNotificationPresentation'
+} from '../composables/notification/useNotificationPresentation'
 
 class MemoryStorage implements Storage {
   private values = new Map<string, string>()

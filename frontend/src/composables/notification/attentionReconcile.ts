@@ -1,4 +1,4 @@
-import type { MarkReadResult, NotifDelta, PaneDelta, StateDelta } from '../types/generated'
+import type { MarkReadResult, NotifDelta, PaneDelta, StateDelta } from '../../types/generated'
 
 // The wire shapes below are the server's, generated from the Rust types. They
 // keep the names this module has always used.

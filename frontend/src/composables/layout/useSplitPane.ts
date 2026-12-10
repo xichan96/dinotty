@@ -29,7 +29,7 @@ import { useI18n } from '../settings/useI18n'
 import { usePaneWarning } from './usePaneWarning'
 import { reconcilePaneMru, removePaneFromMru, touchPaneMru } from '../../types/paneMru'
 import { getIsAppForeground } from '../useAppForeground'
-import { markPaneReadIfUnread } from '../useNotification'
+import { markPaneReadIfUnread } from '../notification/useNotification'
 import { clearFileWorkspaceState } from '../workspace/useFileWorkspaceState'
 
 export function useSplitPane(opts: {

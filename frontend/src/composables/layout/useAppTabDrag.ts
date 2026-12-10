@@ -3,7 +3,7 @@ import type { Tab, TerminalTab, DropPosition } from '../../types/pane'
 import { findLeaf, getAllLeaves } from '../../types/pane'
 import type { useSplitPane } from './useSplitPane'
 import type { useDetachedWindows } from './useDetachedWindows'
-import type { useSyncWebSocket } from '../useSyncWebSocket'
+import type { useSyncWebSocket } from '../sync/useSyncWebSocket'
 
 /**
  * Tab / split drag orchestration owned by the app shell.

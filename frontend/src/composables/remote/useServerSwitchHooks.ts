@@ -2,13 +2,13 @@
 // The hooks themselves stay here; ordering is the design-doc order, because
 // activeServer.ts runs them in registration order.
 import type { Ref } from 'vue'
-import type { Tab } from '../types/pane'
-import type { FloatWindowContent } from '../types/floatWindow'
-import type { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
-import { markCookieAuthenticated } from './apiBase'
+import type { Tab } from '../../types/pane'
+import type { FloatWindowContent } from '../../types/floatWindow'
+import type { usePluginFloatWindowsStore } from '../../stores/pluginFloatWindows'
+import { markCookieAuthenticated } from '../apiBase'
 import { markServerVerified, useRemoteServers } from './useRemoteServers'
 import { ensureCapabilities } from './serverCapabilities'
-import { sendMcOp, useMissionControlState } from './layout/useMissionControlState'
+import { sendMcOp, useMissionControlState } from '../layout/useMissionControlState'
 import {
   activeServerId,
   registerServerTargetResolver,

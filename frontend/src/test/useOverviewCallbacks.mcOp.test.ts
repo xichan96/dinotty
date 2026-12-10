@@ -10,7 +10,7 @@ vi.mock('../composables/layout/useTabApi', () => ({ apiCreateSshTab: vi.fn() }))
 // These tests are about the callbacks, not about which op a server can take:
 // the capability answer is pinned to "understands `set`" so every case below
 // exercises the ordinary path. The downgrade has its own file.
-vi.mock('../composables/serverCapabilities', () => ({
+vi.mock('../composables/remote/serverCapabilities', () => ({
   cachedCapabilities: () => new Set(['mc_op_set']),
   ensureCapabilities: async () => new Set(['mc_op_set']),
 }))

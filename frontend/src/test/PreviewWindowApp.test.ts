@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => ({
 
 let handlers: Map<string, NavigateHandler>
 
-vi.mock('../composables/windowSessionProbe', () => ({
+vi.mock('../composables/sync/windowSessionProbe', () => ({
   probeWindowSession: mocks.probe,
 }))
 

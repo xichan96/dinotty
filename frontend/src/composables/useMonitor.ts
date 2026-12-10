@@ -3,7 +3,7 @@ import { coalesceLatest } from '../utils/coalesceLatest'
 import {
   onMonitorData as onSyncMonitorData,
   onMonitorHistory as onSyncMonitorHistory,
-} from './useSyncWebSocket'
+} from './sync/useSyncWebSocket'
 
 export interface CpuData {
   usage: number

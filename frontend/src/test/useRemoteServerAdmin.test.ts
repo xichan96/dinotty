@@ -18,7 +18,7 @@ import {
   serializeDraft,
   switchFailureText,
   type RemoteServerDraft,
-} from '../composables/useRemoteServerAdmin'
+} from '../composables/remote/useRemoteServerAdmin'
 
 function jsonResponse(body: unknown, status = 200) {
   return { ok: status < 400, status, json: async () => body }

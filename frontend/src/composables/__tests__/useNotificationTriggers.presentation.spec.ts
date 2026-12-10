@@ -23,7 +23,7 @@ const syncMock = vi.hoisted(() => ({
   sentPayloads: [] as any[],
   clientId: 'client-test',
 }))
-vi.mock('../useSyncWebSocket', () => ({
+vi.mock('../sync/useSyncWebSocket', () => ({
   onNotification: () => () => {},
   getClientId: () => syncMock.clientId,
   sendMarkRead: (payload: any) => {
@@ -47,8 +47,8 @@ import {
   setGoToPaneHandler,
   setToastInstance,
   useNotification,
-} from '../useNotification'
-import { useNotificationPresentation } from '../useNotificationPresentation'
+} from '../notification/useNotification'
+import { useNotificationPresentation } from '../notification/useNotificationPresentation'
 
 beforeEach(() => {
   vi.useFakeTimers()

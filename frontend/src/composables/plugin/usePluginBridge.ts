@@ -4,7 +4,7 @@ import {
   pushNotification,
   mintNotificationRequestId,
   getNotificationClientId,
-} from '../useNotification'
+} from '../notification/useNotification'
 import { uiConfirm } from '../useConfirm'
 import { toActiveWorkspaceId } from '../workspace/useWorkspaces'
 import type { useAppCore } from '../useAppCore'

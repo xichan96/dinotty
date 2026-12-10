@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onEvent: () => () => {},
   getClientId: () => 'test-client',
   onSuggestions: () => () => {},

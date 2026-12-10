@@ -57,7 +57,7 @@ vi.mock('../composables/workspace/useWorkspaceApi', () => ({
   apiReorderWorkspaces: vi.fn(),
 }))
 
-import { useSyncWebSocket } from '../composables/useSyncWebSocket'
+import { useSyncWebSocket } from '../composables/sync/useSyncWebSocket'
 import { useWorkspaces } from '../composables/workspace/useWorkspaces'
 import { settings } from '../composables/settings/useSettings'
 import { useSessionStore } from '../stores/sessionStore'

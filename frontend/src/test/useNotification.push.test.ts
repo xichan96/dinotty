@@ -10,7 +10,7 @@ vi.mock('../composables/settings/useI18n', () => ({
 
 vi.mock('../composables/useTransport', () => ({ isTauri: () => false }))
 
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onNotification: () => () => {},
   getClientId: () => 'client-test',
   sendMarkRead: () => {},
@@ -24,8 +24,8 @@ import {
   pushNotification,
   setToastInstance,
   type NotificationItem,
-} from '../composables/useNotification'
-import { useNotificationPresentation } from '../composables/useNotificationPresentation'
+} from '../composables/notification/useNotification'
+import { useNotificationPresentation } from '../composables/notification/useNotificationPresentation'
 
 const toastSpy = vi.fn()
 

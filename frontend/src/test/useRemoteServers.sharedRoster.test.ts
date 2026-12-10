@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ authFetch: vi.fn(), activeId: '__local__' }))
 
-vi.mock('../composables/activeServer', async () => {
-  const actual = await vi.importActual<typeof import('../composables/activeServer')>(
-    '../composables/activeServer'
+vi.mock('../composables/remote/activeServer', async () => {
+  const actual = await vi.importActual<typeof import('../composables/remote/activeServer')>(
+    '../composables/remote/activeServer'
   )
   return {
     ...actual,
@@ -22,7 +22,7 @@ import {
   markServerVerified,
   refreshRemoteServers,
   useRemoteServers,
-} from '../composables/useRemoteServers'
+} from '../composables/remote/useRemoteServers'
 
 function jsonResponse(body: unknown, status = 200) {
   return { ok: status < 400, status, json: async () => body }

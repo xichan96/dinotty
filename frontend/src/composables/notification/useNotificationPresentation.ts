@@ -1,6 +1,6 @@
 import { reactive, readonly, ref, watch } from 'vue'
-import { isTauri } from './useTransport'
-import { settings as serverSettings, settingsLoaded } from './settings/useSettings'
+import { isTauri } from '../useTransport'
+import { settings as serverSettings, settingsLoaded } from '../settings/useSettings'
 import type { NotificationType, SoundConfig } from './useNotification'
 
 export type DndLevel = 'normal' | 'dot_sound' | 'silent'

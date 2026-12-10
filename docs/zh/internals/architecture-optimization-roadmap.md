@@ -1420,7 +1420,7 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 | C4 | `src/settings/io.rs:102`；`src/session/snapshot.rs:23` |
 | D1 | 无类型生成依赖；`src/openapi.rs` 为会话 handler，非 OpenAPI spec |
 | D2 | `src/openapi.rs:17`；`src/tabs/service.rs:19`；`src/workspace/viewer.rs:48` |
-| D4 | `src/ws/types.rs`；`src/ws/sync.rs`（1201 行）；`frontend/src/composables/useSyncWebSocket.ts`（958 行） |
+| D4 | `src/ws/types.rs`；`src/ws/sync.rs`（1201 行）；`frontend/src/composables/sync/useSyncWebSocket.ts`（958 行） |
 | E1 | `useTerminal.ts` 2552；`OutlinePanel.vue` 1618；`GeneralTab.vue` 1573；`useAppCore.ts` 1556；`PluginsTab.vue` 1425；`TabBar.vue` 1276；`TerminalPane.vue` 1271 |
 | E2 | 30 个 `export async function api*`；11 处裸 `fetch(`；`frontend/src/composables/apiBase.ts:341` |
 | E3 | `useAppCore.ts:629` 与 `useDetachedTab.ts:135` 重复 `genPaneId` |

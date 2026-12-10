@@ -2,7 +2,7 @@ import {
   DEFAULT_NOTIFICATION_PRESENTATION_SETTINGS,
   presentationGate,
   type NotificationPresentationSettings,
-} from '../useNotificationPresentation'
+} from '../notification/useNotificationPresentation'
 
 export function memoryStorage(): Storage {
   const values = new Map<string, string>()

@@ -42,7 +42,7 @@ vi.mock('../composables/workspace/useWorkspaceApi', () => ({
   apiReorderWorkspaces: vi.fn(),
 }))
 
-import { useSyncWebSocket } from '../composables/useSyncWebSocket'
+import { useSyncWebSocket } from '../composables/sync/useSyncWebSocket'
 
 function makeSubject() {
   return useSyncWebSocket({

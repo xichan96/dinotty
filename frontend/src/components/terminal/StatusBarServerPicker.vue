@@ -113,12 +113,12 @@ import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { AlertCircle, Check, KeyRound, Server, X } from 'lucide-vue-next'
 import { useIsMobile } from '../../composables/useIsMobile'
 import { useI18n } from '../../composables/settings/useI18n'
-import { switchServer, type SwitchFailure } from '../../composables/activeServer'
+import { switchServer, type SwitchFailure } from '../../composables/remote/activeServer'
 import {
   omitKey,
   openServerManager,
   switchFailureText,
-} from '../../composables/useRemoteServerAdmin'
+} from '../../composables/remote/useRemoteServerAdmin'
 import {
   activeServerIdRef,
   closeServerPicker,
@@ -130,7 +130,7 @@ import {
   serverVisualState,
   useRemoteServers,
   type ServerEntry,
-} from '../../composables/useRemoteServers'
+} from '../../composables/remote/useRemoteServers'
 import { useUiStore } from '../../stores/uiStore'
 
 const { t } = useI18n()

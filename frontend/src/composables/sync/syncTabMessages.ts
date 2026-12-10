@@ -8,8 +8,8 @@ import type {
   SyncTabWorkspaceUpdated,
   SyncTabReordered,
   SyncLayoutUpdated,
-} from '../types/protocol'
-import type { Tab, TerminalTab } from '../types/pane'
+} from '../../types/protocol'
+import type { Tab, TerminalTab } from '../../types/pane'
 import {
   getAllLeaves,
   findFirstLeaf,
@@ -18,18 +18,18 @@ import {
   migratePreviewToLeaf,
   ensureSplitRoot,
   parsePaneLayout,
-} from '../types/pane'
+} from '../../types/pane'
 import {
   initializePaneMru,
   reconcilePaneMru,
   removePaneFromMru,
   touchPaneMru,
-} from '../types/paneMru'
-import { apiCreatePluginTab } from './layout/useTabApi'
-import { clearFileWorkspaceState } from './workspace/useFileWorkspaceState'
-import { pickSuccessorTab } from '../utils/tabSuccessor'
-import { currentRevealNavGen, nextRevealNavGen } from '../utils/navGen'
-import { workspaceIdFromPaneId } from '../utils/pluginPaneId'
+} from '../../types/paneMru'
+import { apiCreatePluginTab } from '../layout/useTabApi'
+import { clearFileWorkspaceState } from '../workspace/useFileWorkspaceState'
+import { pickSuccessorTab } from '../../utils/tabSuccessor'
+import { currentRevealNavGen, nextRevealNavGen } from '../../utils/navGen'
+import { workspaceIdFromPaneId } from '../../utils/pluginPaneId'
 import { isWorkspaceListReceived, schedulePendingAutoNewTab } from './syncEventBus'
 import type { SyncContext } from './syncContext'
 

@@ -15,7 +15,7 @@ vi.mock('../composables/useTransport', () => ({
 vi.mock('../composables/layout/useTabApi', () => ({ apiCreateSshTab: vi.fn() }))
 
 // Pin the capability answer so `sendMcOp` takes the ordinary `set` path.
-vi.mock('../composables/serverCapabilities', () => ({
+vi.mock('../composables/remote/serverCapabilities', () => ({
   cachedCapabilities: () => new Set(['mc_op_set']),
   ensureCapabilities: async () => new Set(['mc_op_set']),
 }))

@@ -42,7 +42,7 @@ vi.mock('../composables/terminal/useTerminal', () => ({
   setKbTypingLock: () => {},
 }))
 vi.mock('../composables/useAppForeground', () => ({ getIsAppForeground: () => false }))
-vi.mock('../composables/useNotification', () => ({ markPaneReadIfUnread: vi.fn() }))
+vi.mock('../composables/notification/useNotification', () => ({ markPaneReadIfUnread: vi.fn() }))
 vi.mock('../composables/useTransport', () => ({
   isTauri: transportMocks.isTauri,
   tauriInvoke: transportMocks.tauriInvoke,

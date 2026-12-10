@@ -38,7 +38,7 @@ vi.mock('../composables/apiBase', () => ({
   hasAuthToken: () => false,
 }))
 
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   useSyncWebSocket: (opts: { persist: () => void }) => {
     mocks.syncOpts = opts
     return {

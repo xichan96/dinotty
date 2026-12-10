@@ -1,5 +1,5 @@
-import type { SyncServerMsg, SyncEvent, SyncMarkRead, SyncOpenFileViewer } from '../types/protocol'
-import type { SuggestionItem } from '../types/generated'
+import type { SyncServerMsg, SyncEvent, SyncMarkRead, SyncOpenFileViewer } from '../../types/protocol'
+import type { SuggestionItem } from '../../types/generated'
 
 /**
  * Module-level state shared by every `useSyncWebSocket` instance: the

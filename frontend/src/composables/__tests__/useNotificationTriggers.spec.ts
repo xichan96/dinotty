@@ -17,7 +17,7 @@ const syncMock = vi.hoisted(() => ({
   sentPayloads: [] as any[],
   clientId: 'client-test',
 }))
-vi.mock('../useSyncWebSocket', () => ({
+vi.mock('../sync/useSyncWebSocket', () => ({
   onNotification: () => () => {},
   getClientId: () => syncMock.clientId,
   sendMarkRead: (payload: any) => {
@@ -35,8 +35,8 @@ import {
   pushNotification,
   setActiveReadContext,
   useNotification,
-} from '../useNotification'
-import { useNotificationPresentation } from '../useNotificationPresentation'
+} from '../notification/useNotification'
+import { useNotificationPresentation } from '../notification/useNotificationPresentation'
 import NotificationPanel from '../../components/notification/NotificationPanel.vue'
 
 beforeEach(() => {

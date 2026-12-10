@@ -2,8 +2,8 @@
   {
     "type": "dependency",
     "from": "src/api/client.ts",
-    "to": "src/composables/activeServer.ts",
-    "unresolvedTo": "../composables/activeServer",
+    "to": "src/composables/remote/activeServer.ts",
+    "unresolvedTo": "../composables/remote/activeServer",
     "dependencyTypes": [
       "local",
       "import"
@@ -91,7 +91,7 @@
         ]
       },
       {
-        "name": "src/composables/activeServer.ts",
+        "name": "src/composables/remote/activeServer.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -116,8 +116,8 @@
   {
     "type": "cycle",
     "from": "src/api/client.ts",
-    "to": "src/composables/activeServer.ts",
-    "unresolvedTo": "../composables/activeServer",
+    "to": "src/composables/remote/activeServer.ts",
+    "unresolvedTo": "../composables/remote/activeServer",
     "dependencyTypes": [
       "local",
       "import"
@@ -128,7 +128,7 @@
     },
     "cycle": [
       {
-        "name": "src/composables/activeServer.ts",
+        "name": "src/composables/remote/activeServer.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -172,17 +172,10 @@
         ]
       },
       {
-        "name": "src/composables/activeServer.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
         "name": "src/composables/apiBase.ts",
         "dependencyTypes": [
           "local",
-          "dynamic-import"
+          "import"
         ]
       },
       {
@@ -334,8 +327,8 @@
   },
   {
     "type": "cycle",
-    "from": "src/composables/useNotification.ts",
-    "to": "src/composables/useNotificationPresentation.ts",
+    "from": "src/composables/notification/useNotification.ts",
+    "to": "src/composables/notification/useNotificationPresentation.ts",
     "unresolvedTo": "./useNotificationPresentation",
     "dependencyTypes": [
       "local",
@@ -347,14 +340,14 @@
     },
     "cycle": [
       {
-        "name": "src/composables/useNotificationPresentation.ts",
+        "name": "src/composables/notification/useNotificationPresentation.ts",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "src/composables/useNotification.ts",
+        "name": "src/composables/notification/useNotification.ts",
         "dependencyTypes": [
           "local",
           "type-only",
@@ -473,8 +466,8 @@
   {
     "type": "cycle",
     "from": "src/composables/useTransport.ts",
-    "to": "src/composables/activeServer.ts",
-    "unresolvedTo": "./activeServer",
+    "to": "src/composables/remote/activeServer.ts",
+    "unresolvedTo": "./remote/activeServer",
     "dependencyTypes": [
       "local",
       "import"
@@ -485,7 +478,7 @@
     },
     "cycle": [
       {
-        "name": "src/composables/activeServer.ts",
+        "name": "src/composables/remote/activeServer.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -639,9 +632,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/syncContext.ts",
+    "from": "src/composables/sync/syncContext.ts",
     "to": "src/components/terminal/TerminalPane.vue",
-    "unresolvedTo": "../components/terminal/TerminalPane.vue",
+    "unresolvedTo": "../../components/terminal/TerminalPane",
     "dependencyTypes": [
       "local",
       "type-only",
@@ -800,9 +793,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/useSyncWebSocket.ts",
+    "from": "src/composables/sync/useSyncWebSocket.ts",
     "to": "src/components/terminal/TerminalPane.vue",
-    "unresolvedTo": "../components/terminal/TerminalPane.vue",
+    "unresolvedTo": "../../components/terminal/TerminalPane",
     "dependencyTypes": [
       "local",
       "type-only",

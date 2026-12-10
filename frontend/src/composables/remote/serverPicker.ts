@@ -1,6 +1,6 @@
 import { ref } from 'vue'
-import type { FloatWindowContent } from '../types/floatWindow'
-import type { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
+import type { FloatWindowContent } from '../../types/floatWindow'
+import type { usePluginFloatWindowsStore } from '../../stores/pluginFloatWindows'
 import { activeServerId } from './activeServer'
 
 // ─── Server switching: shared surface (Phase B4) ────────────────────────────

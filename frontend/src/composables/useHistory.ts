@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { apiUrl, authFetch } from './apiBase'
-import { onSuggestions } from './useSyncWebSocket'
+import { onSuggestions } from './sync/useSyncWebSocket'
 
 declare function tauriInvoke(cmd: string): Promise<unknown>
 

@@ -1,7 +1,7 @@
 import { computed, onScopeDispose } from 'vue'
 import type { SyncOpenFileViewer } from '../../types/protocol'
 import { useFileViewerStore } from '../../stores/fileViewerStore'
-import { onOpenFileViewer } from '../useSyncWebSocket'
+import { onOpenFileViewer } from '../sync/useSyncWebSocket'
 import { isTauri, tauriInvoke } from '../useTransport'
 
 function basename(path: string): string {

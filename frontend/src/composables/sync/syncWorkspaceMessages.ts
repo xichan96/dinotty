@@ -5,8 +5,8 @@ import type {
   SyncWorkspaceDeleted,
   SyncWorkspaceActivated,
   SyncWorkspaceReordered,
-} from '../types/protocol'
-import { toActiveWorkspaceId } from './workspace/useWorkspaces'
+} from '../../types/protocol'
+import { toActiveWorkspaceId } from '../workspace/useWorkspaces'
 import { markWorkspaceListReceived } from './syncEventBus'
 import type { SyncContext } from './syncContext'
 

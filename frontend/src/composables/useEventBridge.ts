@@ -1,4 +1,4 @@
-import { onEvent, getClientId } from './useSyncWebSocket'
+import { onEvent, getClientId } from './sync/useSyncWebSocket'
 import { authFetch, apiUrl } from './apiBase'
 import type { SyncEvent } from '../types/protocol'
 

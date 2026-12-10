@@ -8,8 +8,8 @@
 // After that read paths use the stored tree as-is — there is no per-read
 // normalization fallback.
 import { genSplitId } from '../../types/pane'
-import { scopedKey } from '../serverScope'
-import { isLocalActive } from '../activeServer'
+import { scopedKey } from '../remote/serverScope'
+import { isLocalActive } from '../remote/activeServer'
 
 /** Bump when a future build changes the persisted tab/layout shape. */
 export const TABS_STORAGE_VERSION = 2

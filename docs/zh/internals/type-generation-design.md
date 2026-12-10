@@ -630,7 +630,7 @@ export type { LeafPane, SplitPane, PaneLayout, PaneKind }
 | Rust WS 类型 | `src/ws/types.rs`、`src/session/types.rs` |
 | Rust 嵌套 DTO | `src/attention/types.rs`、`src/notification/types.rs`、`src/mission_control/mod.rs`、`src/workspace_mgmt/mod.rs`、`src/history.rs`、`src/session/backend.rs` |
 | 布局（本设计前置） | `src/session/pane_layout.rs`（新）、`frontend/src/types/pane.ts` |
-| 前端镜像 | `frontend/src/types/protocol.ts`、`frontend/src/types/workspace.ts`、`frontend/src/composables/layout/useTabApi.ts`、`frontend/src/composables/attentionReconcile.ts`、`frontend/src/composables/useNotification.ts` |
+| 前端镜像 | `frontend/src/types/protocol.ts`、`frontend/src/types/workspace.ts`、`frontend/src/composables/layout/useTabApi.ts`、`frontend/src/composables/notification/attentionReconcile.ts`、`frontend/src/composables/notification/useNotification.ts` |
 | 生成物 | `frontend/src/types/generated/`（新） |
 | 构建/CI | `Cargo.toml`、`frontend/tsconfig.json`、`frontend/eslint.config.js`、`frontend/.prettierignore`、`.github/workflows/ci.yml`、`.github/workflows/windows-ci.yml`、`.github/workflows/package.yml` |
 | 脚本 | `scripts/gen-types.sh`（新）、`scripts/check-generated-types.sh`（新）、既有范式 `scripts/check-workspace-version.py` |

@@ -121,8 +121,8 @@ import { useI18n } from '../../composables/settings/useI18n'
 import { uiConfirm } from '../../composables/useConfirm'
 import { useIsMobile } from '../../composables/useIsMobile'
 import { useMobileKeyboardInset } from '../../composables/useMobileKeyboardInset'
-import { LOCAL_SERVER_ID, activeServerId, switchServer } from '../../composables/activeServer'
-import { useRemoteServers } from '../../composables/useRemoteServers'
+import { LOCAL_SERVER_ID, activeServerId, switchServer } from '../../composables/remote/activeServer'
+import { useRemoteServers } from '../../composables/remote/useRemoteServers'
 import {
   closeServerManager,
   draftFromEntry,
@@ -135,7 +135,7 @@ import {
   type ProbeRequest,
   type ProbeResult,
   type RemoteServerDraft,
-} from '../../composables/useRemoteServerAdmin'
+} from '../../composables/remote/useRemoteServerAdmin'
 
 const { t } = useI18n()
 const toast = useToast()

@@ -6,7 +6,7 @@ const PROBE_PATH = '/api/remote-servers/probe'
 /** Fresh module graph — `activeServer` memoises the id and the hook lists. */
 async function load() {
   vi.resetModules()
-  return import('../composables/activeServer')
+  return import('../composables/remote/activeServer')
 }
 
 /**
@@ -228,7 +228,7 @@ describe('switchServer', () => {
         { id: 'attic', name: 'Attic', url: 'http://192.168.1.10:58901', has_token: false },
       ])
       const { useRemoteServers, refreshRemoteServers } =
-        await import('../composables/useRemoteServers')
+        await import('../composables/remote/useRemoteServers')
       await refreshRemoteServers()
       const { servers } = useRemoteServers()
       active.registerServerTargetResolver((id) => {

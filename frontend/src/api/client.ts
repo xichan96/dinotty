@@ -7,7 +7,7 @@ import {
   isLocalActive,
   LOCAL_SERVER_ID,
   relayPrefix,
-} from '../composables/activeServer'
+} from '../composables/remote/activeServer'
 
 /**
  * Header the hub's relay demands on every mutating relayed request, mirroring

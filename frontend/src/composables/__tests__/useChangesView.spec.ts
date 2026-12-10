@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { useChangesView } from '../useChangesView'
-import { useEditorSplit } from '../useEditorSplit'
+import { useEditorSplit } from '../workspace/useEditorSplit'
 import { clearDiffTarget, useDiffTarget } from '../useDiffView'
-import { saveFileWorkspaceState } from '../useFileWorkspaceState'
+import { saveFileWorkspaceState } from '../workspace/useFileWorkspaceState'
 import type { WorkspaceChangeFile, WorkspaceChangesResponse } from '../../types/workspaceChanges'
 
 const change = (path: string, over: Partial<WorkspaceChangeFile> = {}): WorkspaceChangeFile => ({

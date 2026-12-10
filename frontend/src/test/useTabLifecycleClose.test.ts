@@ -18,7 +18,7 @@ vi.mock('../composables/useTabApi', () => ({
 }))
 vi.mock('../composables/useTemplateApi', () => ({ apiApplyTemplate: mocks.apiApplyTemplate }))
 vi.mock('../composables/terminal/useTerminal', () => ({ isKbTypingLocked: () => false }))
-vi.mock('../composables/useFileWorkspaceState', () => ({
+vi.mock('../composables/workspace/useFileWorkspaceState', () => ({
   clearFileWorkspaceState: mocks.clearFileWorkspaceState,
 }))
 vi.mock('../composables/useTabPreview', () => ({

@@ -5,7 +5,7 @@ import { effectScope } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SyncOpenFileViewer } from '../types/protocol'
 import { useFileViewerStore } from '../stores/fileViewerStore'
-import { useFileViewerPresenter } from '../composables/useFileViewerPresenter'
+import { useFileViewerPresenter } from '../composables/workspace/useFileViewerPresenter'
 
 /**
  * The presenter is the only place that decides *how* a viewer request is

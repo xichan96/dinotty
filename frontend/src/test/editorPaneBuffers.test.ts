@@ -6,8 +6,8 @@ const confirmMock = vi.hoisted(() => vi.fn(async () => true))
 vi.mock('../composables/useConfirm', () => ({ uiConfirm: confirmMock }))
 import { defineComponent, h, nextTick, reactive } from 'vue'
 import EditorPane from '../components/workspace/EditorPane.vue'
-import { useEditorSplit } from '../composables/useEditorSplit'
-import { beginTabDrag, endTabDrag, TAB_DRAG_MIME } from '../composables/useEditorTabDrag'
+import { useEditorSplit } from '../composables/workspace/useEditorSplit'
+import { beginTabDrag, endTabDrag, TAB_DRAG_MIME } from '../composables/workspace/useEditorTabDrag'
 import {
   createTabBufferStore,
   TAB_BUFFER_STORE_KEY,

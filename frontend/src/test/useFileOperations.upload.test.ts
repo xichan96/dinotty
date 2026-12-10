@@ -40,7 +40,7 @@ vi.mock('../composables/useAlert', () => ({
   uiAlert: mocks.uiAlert,
 }))
 
-import { useFileOperations } from '../composables/useFileOperations'
+import { useFileOperations } from '../composables/workspace/useFileOperations'
 
 const t = (key: string, params?: Record<string, string | number>) => {
   const table: Record<string, string> = {

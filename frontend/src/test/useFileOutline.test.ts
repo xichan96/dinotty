@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref, type Ref } from 'vue'
-import { useFileOutline } from '../composables/useFileOutline'
+import { useFileOutline } from '../composables/workspace/useFileOutline'
 import type { OutlineItem, OutlineSource } from '../types/outline'
 import type { OutlineWorkerRequest } from '../utils/outlineBuild'
 

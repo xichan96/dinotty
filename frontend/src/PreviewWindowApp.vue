@@ -7,8 +7,8 @@ import { probeWindowSession } from './composables/windowSessionProbe'
 import {
   PREVIEW_WINDOW_NAVIGATE_EVENT,
   type PreviewWindowPayload,
-} from './composables/previewWindowBridge'
-import { usePreviewWindowDock } from './composables/usePreviewWindowDock'
+} from './composables/workspace/previewWindowBridge'
+import { usePreviewWindowDock } from './composables/workspace/usePreviewWindowDock'
 import { tauriInvoke } from './composables/useTransport'
 import { t } from './composables/useI18n'
 import FileWorkspacePreview from './components/preview/FileWorkspacePreview.vue'

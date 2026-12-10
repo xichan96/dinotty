@@ -11,7 +11,7 @@ import {
   PREVIEW_DOCK_TARGET_REQUEST_EVENT,
   type PreviewDockTargetReply,
   type PreviewDockTargetRequest,
-} from './previewWindowBridge'
+} from './workspace/previewWindowBridge'
 
 interface TauriWindowLike {
   innerPosition?(): Promise<{ x: number; y: number }>

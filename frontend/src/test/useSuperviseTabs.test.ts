@@ -20,7 +20,7 @@ vi.mock('../composables/useNotification', () => ({
   useNotification: () => ({ firstUnreadAtByPane: mocks.firstUnreadAtByPane }),
 }))
 
-vi.mock('../composables/useWorkspaces', async () => {
+vi.mock('../composables/workspace/useWorkspaces', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   mocks.workspaces = ref<Workspace[]>([])
   return {

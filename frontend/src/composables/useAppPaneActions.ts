@@ -2,11 +2,11 @@ import { nextTick, type Ref } from 'vue'
 import type { Tab, TerminalTab, LeafPane } from '../types/pane'
 import { findLeaf, getAllLeaves, paneKind } from '../types/pane'
 import type { useSplitPane } from './useSplitPane'
-import { setPendingFileReveal } from './pendingFileReveal'
+import { setPendingFileReveal } from './workspace/pendingFileReveal'
 import { shellEscapePath } from '../utils/shell'
 import { buildRunCodeCommand } from '../utils/runCodeCommand'
 import type { SendDataFn } from '../utils/frozenSend'
-import type { PreviewOpenPayload } from './usePreviewLauncher'
+import type { PreviewOpenPayload } from './workspace/usePreviewLauncher'
 
 /**
  * Pane-level event handlers owned by the app shell: title / shell metadata,

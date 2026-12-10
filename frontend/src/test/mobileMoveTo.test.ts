@@ -19,7 +19,7 @@ import MoveToDialog, {
   movableChildDirs,
   sourceParentDir,
 } from '../components/workspace/MoveToDialog.vue'
-import { useTreeContextMenu } from '../composables/useTreeContextMenu'
+import { useTreeContextMenu } from '../composables/workspace/useTreeContextMenu'
 import type { DirEntry } from '../components/workspace/TreeRows'
 
 function entry(name: string, isDir = false): DirEntry {

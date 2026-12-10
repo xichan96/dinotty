@@ -5,7 +5,7 @@ import { ensureSplitRoot, parsePaneLayout } from '../types/pane'
 import type { TerminalTab, Tab } from '../types/pane'
 import type { SyncClientMsg } from '../types/protocol'
 import { sendMcOp, useMissionControlState } from './useMissionControlState'
-import { toActiveWorkspaceId } from './useWorkspaces'
+import { toActiveWorkspaceId } from './workspace/useWorkspaces'
 import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
 import { useI18n } from './useI18n'
 

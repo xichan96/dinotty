@@ -20,7 +20,7 @@ vi.mock('../composables/apiBase', async (importOriginal) => {
 
 import { parseOffice } from 'officeparser'
 import { authFetch } from '../composables/apiBase'
-import { useOfficePreview } from '../composables/useOfficePreview'
+import { useOfficePreview } from '../composables/workspace/useOfficePreview'
 import { buildSpreadsheet } from '../utils/spreadsheet'
 
 const authFetchMock = vi.mocked(authFetch)

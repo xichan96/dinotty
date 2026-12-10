@@ -36,7 +36,7 @@ vi.mock('../composables/apiBase', () => ({
 }))
 vi.mock('../composables/useTransport', () => ({ isTauri: () => false }))
 vi.mock('../composables/usePluginLoader', () => ({ handlePluginChanged: vi.fn() }))
-vi.mock('../composables/useWorkspaceApi', () => ({
+vi.mock('../composables/workspace/useWorkspaceApi', () => ({
   apiListWorkspaces: vi.fn(async () => []),
   apiCreateWorkspace: vi.fn(),
   apiUpdateWorkspace: vi.fn(),
@@ -47,7 +47,7 @@ vi.mock('../composables/useWorkspaceApi', () => ({
 }))
 
 import { useSyncWebSocket } from '../composables/useSyncWebSocket'
-import { useWorkspaces } from '../composables/useWorkspaces'
+import { useWorkspaces } from '../composables/workspace/useWorkspaces'
 import { useSessionStore } from '../stores/sessionStore'
 
 function leaf(paneId: string): PaneLayout {

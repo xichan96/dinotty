@@ -3,7 +3,7 @@ import { nextTick, ref } from 'vue'
 import type { Tab, TerminalTab } from '../types/pane'
 
 const mocks = vi.hoisted(() => ({ setPendingFileReveal: vi.fn() }))
-vi.mock('../composables/pendingFileReveal', () => ({
+vi.mock('../composables/workspace/pendingFileReveal', () => ({
   setPendingFileReveal: mocks.setPendingFileReveal,
 }))
 

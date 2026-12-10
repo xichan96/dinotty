@@ -284,7 +284,7 @@ vi.mock('../../composables/useTabApi', () => ({
   })),
 }))
 
-vi.mock('../../composables/useWorkspaceApi', () => ({
+vi.mock('../../composables/workspace/useWorkspaceApi', () => ({
   apiListWorkspaces: vi.fn(async () => []),
   apiCreateWorkspace: vi.fn(),
   apiUpdateWorkspace: vi.fn(),
@@ -322,7 +322,7 @@ import { createPinia } from 'pinia'
 import App from '../../App.vue'
 import { settings } from '../../composables/useSettings'
 import { useUiStore } from '../../stores/uiStore'
-import { useWorkspaces } from '../../composables/useWorkspaces'
+import { useWorkspaces } from '../../composables/workspace/useWorkspaces'
 
 // Spec: openspec/changes/confirm-before-close-tab/spec.md
 //   "### Requirement: Pane Close Confirmation"

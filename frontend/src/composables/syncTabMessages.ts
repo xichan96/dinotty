@@ -26,7 +26,7 @@ import {
   touchPaneMru,
 } from '../types/paneMru'
 import { apiCreatePluginTab } from './useTabApi'
-import { clearFileWorkspaceState } from './useFileWorkspaceState'
+import { clearFileWorkspaceState } from './workspace/useFileWorkspaceState'
 import { pickSuccessorTab } from '../utils/tabSuccessor'
 import { currentRevealNavGen, nextRevealNavGen } from '../utils/navGen'
 import { workspaceIdFromPaneId } from '../utils/pluginPaneId'

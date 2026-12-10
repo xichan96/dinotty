@@ -47,7 +47,7 @@ would attach later.
   window-level `keydown`(save)/`scroll`(close-context) capture, `setActiveWorkspace()`,
   `setEditorSplitForCursorGroup(editorSplit)`; watch at `:346` calls `setActiveLeaf(...)`.
   `onBeforeUnmount:783-793` unregisters, `setEditorSplitForCursorGroup(null)`, `setActiveLeaf(null)`.
-  `setActiveLeaf`/`registerEditor` live in `composables/useEditorRegistry.ts` (module singletons,
+  `setActiveLeaf`/`registerEditor` live in `composables/workspace/useEditorRegistry.ts` (module singletons,
   `:5-31`); `setEditorSplitForCursorGroup` in `composables/useCursorGroup.ts`.
   → A files float coexisting with a files leaf would fight over these singletons + capture
     window keydown/scroll. **Gate with `isWindow?: boolean`.**

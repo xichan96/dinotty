@@ -99,7 +99,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, reactive } from 'vue'
 import { useI18n } from '../../composables/useI18n'
-import { useWorkspaces } from '../../composables/useWorkspaces'
+import { useWorkspaces } from '../../composables/workspace/useWorkspaces'
 import { apiCreateTemplate } from '../../composables/useTemplateApi'
 import { getAllLeaves, paneKind } from '../../types/pane'
 import type { PaneLayout, LeafPane } from '../../types/pane'

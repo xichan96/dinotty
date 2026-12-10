@@ -1,12 +1,12 @@
 import { computed, ref } from 'vue'
 import type { DropPosition } from '../../types/pane'
-import type { EditorDropPosition } from '../../composables/useEditorSplit'
+import type { EditorDropPosition } from '../../composables/workspace/useEditorSplit'
 import {
   endTabDrag,
   getTabDrag,
   isTabDragEvent,
   tabDropPosition,
-} from '../../composables/useEditorTabDrag'
+} from '../../composables/workspace/useEditorTabDrag'
 
 type Translate = (key: string) => string
 

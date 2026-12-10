@@ -332,11 +332,11 @@ import {
   injectFragmentNavigation,
   rewriteHtmlPreview,
 } from '../../utils/htmlPreview'
-import { renderMermaidBlocks } from '../../composables/mermaidPreview'
+import { renderMermaidBlocks } from '../../composables/workspace/mermaidPreview'
 import {
   enhanceMarkdownBlocks,
   handleMarkdownPreviewClick,
-} from '../../composables/markdownEnhance'
+} from '../../composables/workspace/markdownEnhance'
 import CsvPreview from './CsvPreview.vue'
 import ImagePreview from './ImagePreview.vue'
 import { isIpynbFile as isIpynbPath } from '../../utils/ipynb'

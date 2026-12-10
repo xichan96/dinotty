@@ -69,7 +69,7 @@ vi.mock('../composables/useConfirm', () => ({ uiConfirm: vi.fn() }))
 import WorkspaceOverview from '../components/overview/WorkspaceOverview.vue'
 import WorkspacePickerSheet from '../components/overview/WorkspacePickerSheet.vue'
 import WorkspaceList from '../components/overview/WorkspaceList.vue'
-import { useWorkspaces } from '../composables/useWorkspaces'
+import { useWorkspaces } from '../composables/workspace/useWorkspaces'
 import { useUiStore } from '../stores/uiStore'
 
 const RECENT_KEY = 'dinotty_mc_recent_workspaces_v1'

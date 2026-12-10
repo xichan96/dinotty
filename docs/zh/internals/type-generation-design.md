@@ -334,13 +334,15 @@ frontend/src/types/generated/
 | 类型 | 理由 |
 | --- | --- |
 | REST 请求体（`SplitPaneRequest`、`CreateTabRequest` 等，`src/tabs/types.rs`） | 与前端 `useTabApi.ts` 的改动面大，留待第二批 |
-| 模板类型（`src/templates/types.rs`） | 独立子系统，状态稳定 |
-| 设置（`src/settings/types/`） | 已有自己的版本机制；前端镜像漂移应在设置模块单独处理 |
 | `SessionSnapshot` / `TabSnapshot` | 服务端持久化格式，不是前端契约 |
 | `MonitorData` / `MonitorHistory` | 字段随系统变化，前端目前按 `Record<string, unknown>` 处理 |
 | `/ws/events`（`BusEvent`）与 `/ws/watch`（`WatchMessage`） | 独立协议，不属于 Sync/终端契约 |
 | Tauri IPC payload（`src-tauri/src/main.rs`） | 与 WS 不同传输；后续可复用同一生成器 |
 | 插件 `index.d.ts` | 插件作者 API，独立版本策略 |
+
+原表中列出的“模板类型”与“设置”已纳入生成：`src/templates/types.rs` 与 `src/settings/types/` 的 wire 类型都带 `#[ts(export)]`，生成物位于 `frontend/src/types/generated/`，代表性文件有 `Template.ts`、`TemplateListResponse.ts`、`ApplyTemplateBody.ts`、`CreateTemplateResponse.ts`、`Settings.ts` 等。前端 `frontend/src/composables/settingsTypes.ts` 的 `SettingsData` 已从生成的 `Settings` 派生，服务端新增字段不需要在客户端手写镜像。
+
+设置的服务端持久化版本（`CURRENT_SETTINGS_VERSION = 16`）与前端 `SETTINGS_SCHEMA_VERSION = 14` 是两套不同的契约：前者决定 `settings.json` 的迁移，后者只是客户端向服务端申报的 legacy-preservation 版本（`src/settings/handlers.rs` 的 `preserve_current_settings_on_legacy_put` 按 `<12` / `<13` / `<14` 决定是否保留旧客户端不认识的字段）。两者数值不同不是生成漂移。
 
 ---
 

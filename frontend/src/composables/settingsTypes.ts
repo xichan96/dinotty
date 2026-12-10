@@ -12,6 +12,22 @@ export type WorkspaceBadgeMode = 'off' | 'tab' | 'icon' | 'both'
 /** 'builtin' | 'system' 为宿主键盘；其余字符串为键盘插件 id（keyboard-plugin-design.md §3.2C） */
 export type MobileInputMode = 'builtin' | 'system' | (string & {})
 export type SystemToolbarMode = 'follow_ime' | 'persistent_mobile'
+/**
+ * The settings schema version this client advertises when it saves.
+ *
+ * This is a client-side legacy-preservation contract, not the server's
+ * persisted settings version. The server reads it in
+ * `preserve_current_settings_on_legacy_put` (`src/settings/handlers.rs`) and
+ * keeps fields the saving client did not understand when the value is below
+ * 12 / 13 / 14. It is deliberately not `CURRENT_SETTINGS_VERSION` (currently
+ * 16): v15 (remote-server roster) and v16 (`preview.allow_external` default
+ * flip) need no client field protection, so advertising 16 would make the
+ * server treat this client as modern and overwrite fields it may not preserve.
+ *
+ * Do not bump this number in isolation. Any change must be mirrored in the
+ * server's compatibility branches above; do not "helpfully" align it with
+ * CURRENT_SETTINGS_VERSION.
+ */
 export const SETTINGS_SCHEMA_VERSION = 14
 export const IME_KEYBOARD_OVERLAP_MIN = 0
 export const IME_KEYBOARD_OVERLAP_MAX = 300

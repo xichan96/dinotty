@@ -9,7 +9,7 @@
 | 范围 | `src/`（服务端）、`src-tauri/`（桌面壳）、`frontend/src/`、CI 与发布流程 |
 | 目标读者 | 维护者、贡献者、后续接手的 agent |
 | 关联文档 | [Event Bus](./event-bus.md)、[Token 权限系统](./token-system.md)、[审计与 Webhook](./audit-webhook.md)、[贡献指南](../getting-started/contributing.md) |
-| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。<br>v0.11（2026-12-06）：记录 B1 收尾（共享 builder 全部就位）与 D1 / D4 落地（前端改用生成类型），并更新待办 2、4。<br>v0.12（2026-12-09）：E1 第二季收尾（12 个目标文件全部 <1000，11 个 ≤800；useTerminal 972）；新增 C5 / E5，登记前端剩余 2 个、后端 3 个生产代码 >1000 的文件及收尾验收，并统一第 5 节的行数统计口径。<br>v0.13（2026-12-09）：E5 完成 #511–本批（StatusBar、ServerManagerDialog、EditorPane、TreeRows 等），前端 >1000 行文件清零，按实测刷新 E5 证据与第 5 节两行基线。<br>v0.14（2026-12-09）：E5 收尾——useTerminal、SshHostsPanel、ThemeManager、useSettings、useSplitPane、WorkspaceOverview 六个文件全部拆到 ≤800；实测前端非测试/非词条文件 >800 行为 0。并关闭待办第 9 条（sessions 私有化已由 #472 设计、#473/#474 落地）。<br>v0.15（2026-12-09）：C5 收尾——`session/manager.rs` 1676 → 95 行，Rust 生产代码 >1000 行文件清零；第 5 节与 C5 证据按实测刷新，关闭待办第 7 条（vitest 4 / plugin-vue 6，#519）。<br>v0.16（2026-12-10，审计 `dev` d4519b07）：复核待办 7/8/9 为已完成；C5 的六个目标文件与 `session/manager.rs` 均已拆分，生产代码 >800 行仅剩 `src-tauri/src/autostart.rs`（并行 PR 处理）；大内联测试块外移后，含测试总行数 >1000 的文件降到 1 个。I5 落地模块 owner 表、第二读者评审规则与 CODEOWNERS 补充；第 5 节按实测刷新并列出剩余项。 |
+| 修订记录 | v0.2（2026-12-04）：按 dev 实测修正 B1（143 对 143、路径集合一致）与 F4（26 个整文件豁免，24 个非测试）基线。<br>v0.3（2026-12-04）：修正 F4 基线为 35 个整文件豁免（33 个非测试）——v0.2 的 grep 只匹配单行 `#![allow(...)]`，漏计 9 个多行写法；并记录 F4 三批清理已在 `opt/f4-proxy` 完成。<br>v0.4（2026-12-04）：F4 实际收尾——`attention/mod.rs`、`monitor.rs`、`notification/mod.rs` 的多行豁免清单里仍藏着 `expect_used`，v0.3 记录的“已达成 0”当时并不成立；现已移除并用条目级 `#[expect]` 收口，三个 crate 复核为 0。同时更正第二轮进度行里基于单行 grep 的“26 → 1”。<br>v0.5（2026-12-05）：记录供应链加固（F5）与 SSH 冒烟测试；待办 6 的前置条件已满足。<br>v0.6（2026-12-05）：记录剩余 14 条安全公告的清除，以及冒烟测试查出的 RSA 密钥登录缺陷。<br>v0.7（2026-12-05）：记录 SSH 的三处小缺陷，并按实测数字列出下一批要改的代码。<br>v0.8（2026-12-05）：记录终端 socket 的去重；更正清点里对同步 socket 的描述。<br>v0.9（2026-12-05）：记录前端的错误上报。<br>v0.10（2026-12-05）：记录 Dependabot 那批 PR 的处理、前端漏洞的清除，以及 CI 与 Dependabot 配置的调整。<br>v0.11（2026-12-06）：记录 B1 收尾（共享 builder 全部就位）与 D1 / D4 落地（前端改用生成类型），并更新待办 2、4。<br>v0.12（2026-12-09）：E1 第二季收尾（12 个目标文件全部 <1000，11 个 ≤800；useTerminal 972）；新增 C5 / E5，登记前端剩余 2 个、后端 3 个生产代码 >1000 的文件及收尾验收，并统一第 5 节的行数统计口径。<br>v0.13（2026-12-09）：E5 完成 #511–本批（StatusBar、ServerManagerDialog、EditorPane、TreeRows 等），前端 >1000 行文件清零，按实测刷新 E5 证据与第 5 节两行基线。<br>v0.14（2026-12-09）：E5 收尾——useTerminal、SshHostsPanel、ThemeManager、useSettings、useSplitPane、WorkspaceOverview 六个文件全部拆到 ≤800；实测前端非测试/非词条文件 >800 行为 0。并关闭待办第 9 条（sessions 私有化已由 #472 设计、#473/#474 落地）。<br>v0.15（2026-12-09）：C5 收尾——`session/manager.rs` 1676 → 95 行，Rust 生产代码 >1000 行文件清零；第 5 节与 C5 证据按实测刷新，关闭待办第 7 条（vitest 4 / plugin-vue 6，#519）。<br>v0.16（2026-12-10，审计 `dev` d4519b07）：复核待办 7/8/9 为已完成；C5 的六个目标文件与 `session/manager.rs` 均已拆分，生产代码 >800 行仅剩 `src-tauri/src/autostart.rs`（并行 PR 处理）；大内联测试块外移后，含测试总行数 >1000 的文件降到 1 个。I5 落地模块 owner 表、第二读者评审规则与 CODEOWNERS 补充；第 5 节按实测刷新并列出剩余项。<br>v0.17（2026-12-10，同步 `dev` d64ae58b）：记录架构治理收尾——文件规模全部 ≤800（#521–#528）、架构护栏 #535 接入 CI、状态所有权 ADR #533、覆盖率与基线刷新 #536、REST HTTP 响应体 8/8 类型化（#538/#540，inventory 结论）、SSH resize flaky 修复（#542）；第 5 节与待办第 4 条按实测更新。 |
 
 ---
 
@@ -194,7 +194,7 @@
   3. `src-tauri/src/main.rs`：把 Tauri command 层按 PTY、文件/上传、网络与窗口命令拆成 `commands/*` 子模块，`main.rs` 只保留启动装配；平台专用代码以 CI 的 Windows/Linux job 为准。
   4. 大内联测试块（≥约 120 行）移入同目录独立测试文件；生产行数验收不变，外移不改变生产规模，但改善可维护性。总行数靠内联测试越线的文件（`ws/sync.rs`、`autostart.rs`、`update_check.rs`、`relay.rs`、`themes.rs`、`locales.rs`）已按此处理（见 2026-12-10 条目），不为凑指标拆生产代码。
   5. 每个文件一个 PR，先补特征测试再移动，行为零变化；`manager.rs` 必须等 C2 与 C3 的并发测试就位。
-- **验收**：Rust 生产代码 >1000 行的文件为 0（已达成）；生产代码 ≤800 的收尾只剩 `src-tauri/src/autostart.rs`（并行 PR）；纯测试文件 >800 行与含测试总行数在文档中显式登记；`cargo clippy --workspace --all-targets` 与全量测试通过。
+- **验收**：Rust 生产代码 >1000 与 >800 行的文件均为 0（#528 拆完 `autostart.rs` 后达成）；纯测试文件 >800 行与含测试总行数在文档中显式登记；`cargo clippy --workspace --all-targets` 与全量测试通过。
 - **风险**：中高。`session/mod.rs` 触及锁序与恢复路径，`src-tauri/main.rs` 的平台分支在本机只编译一个平台，必须依赖 CI 的 Windows job；按文件分批，不做一次性搬迁。
 
 ### D. 跨端契约
@@ -439,7 +439,7 @@
 | --- | --- |
 | 包含 | C5、E5 |
 | 目标 | 把 E1 之外的存量大文件降到可维护范围，避免指标只在前端达标 |
-| 退出条件 | 前端非测试/非词条文件 >800 行为 0（已达成）；Rust 生产代码 >1000 行为 0（已达成），>800 仅剩 `src-tauri/src/autostart.rs`（并行 PR 处理）；纯测试文件与含测试总行数已显式登记；新增文件 ≤800 行 |
+| 退出条件 | 前端非测试/非词条文件 >800 行为 0（已达成）；Rust 生产代码 >1000 与 >800 行为 0（已达成，#528 拆完 `autostart.rs`）；纯测试文件与含测试总行数已显式登记；新增文件 ≤800 行，由 `scripts/check_file_sizes.py` 在 CI 拦截 |
 | 依赖 | C5 中 `manager.rs` 依赖 C2/C3；E5 无前置 |
 | 风险 | `session/mod.rs` 触及并发与恢复，`src-tauri/main.rs` 只能靠 CI 覆盖多平台；逐文件分批，保持测试全绿 |
 
@@ -461,12 +461,16 @@
 | > 1000 行前端文件（不含词条与测试） | 0 个（E5 #511–本批已清零；E1 前为 7 个 / 最大 2552） | 0 | 脚本统计（口径见下） |
 | > 800 行前端文件（不含词条与测试） | 0 个（2026-12-09 实测；最大 `App.vue` 800） | 0 | 脚本统计（口径见下） |
 | > 1000 行 Rust 生产文件 | 0 个（2026-12-10 实测；C5 拆分前为 3 个） | 0（已达成） | 脚本统计（口径见下） |
-| > 800 行 Rust 生产文件 | 1 个（`src-tauri/src/autostart.rs` 1046；2026-12-10 实测，另有并行 PR 处理） | 0 | 脚本统计（口径见下） |
-| > 1000 行 Rust 文件（含测试） | 1 个（`src-tauri/src/autostart.rs` 1046；测试外移前为 9 个） | 登记生产部分；不为指标外移测试 | 脚本统计（口径见下） |
+| > 800 行 Rust 生产文件 | 0 个（2026-12-10 实测；`src-tauri/src/autostart.rs` 已由 #528 拆分为平台子模块） | 0 | 脚本统计（口径见下） |
+| > 800 行纯测试文件 | 0 个（2026-12-10 实测；测试大块外移后 #522/#523/#526/#527/#531） | 0 | 脚本统计（口径见下） |
+| > 1000 行 Rust 文件（含测试） | 0 个（测试外移前为 9 个） | 登记生产部分；不为指标外移测试 | 脚本统计（口径见下） |
+| REST `json!` HTTP 响应体 | 0 处（基线 8 处，2026-12-10 全部类型化；#538 / #540） | 0 | [REST json! inventory](./rest-json-inventory.md) |
+| Rust 行覆盖率 | 52.93%（2026-12-10，`cargo llvm-cov`） | 报告基线，不设门禁 | [测试与覆盖率](./testing.md) |
+| 前端 Statements / Lines | 78.14%（2026-12-08） | 报告基线，不设门禁 | [测试与覆盖率](./testing.md) |
 | 依赖安全扫描 | 无 | `cargo-deny` + Dependabot | CI |
 | 请求可追踪 | 无 request id | 全链路 `request_id` | 日志抽查 |
 
-**文件行数统计口径**（2026-12-10，审计 `dev` d4519b07 实测）：
+**文件行数统计口径**（2026-12-10，`dev` d64ae58b 实测；CI 由 `scripts/check_file_sizes.py` 按同一 800 行上限执行）：
 
 - Rust：`find src src-tauri/src cli/src -name '*.rs' -exec wc -l {} +`；生产行数取首个 `#[cfg(test)] mod tests` 之前。同目录的纯测试文件（`tests/` 目录、`tests.rs`、`*_tests.rs`）单独统计，不计入生产行数；测试文件位置约定见 [测试与覆盖率](./testing.md#测试文件位置)。
 - 前端：`find frontend/src -type f \( -name '*.ts' -o -name '*.vue' \) -exec wc -l {} +`，排除 `src/test/**`、`__tests__/**`、`*.test.ts`、`*.spec.ts` 与 `composables/i18n/*.ts`。
@@ -504,6 +508,24 @@
 ## 8. 实施进展
 
 > 本节记录已落地的变更，基线数字以 `dev` 实测为准；未列出的项目仍按第 3 节计划执行。
+
+### 2026-12-10 · 架构治理收尾（`dev` d64ae58b）
+
+状态审计之后的一天内，收尾批次把 C5 / E5 的剩余项、架构护栏与 REST 长尾一并落地：
+
+| 项 | 结论 |
+| --- | --- |
+| 文件规模 | ✅ 所有生产文件 ≤800 行。测试大块外移到同目录测试文件（#522 / #523 / #526 / #527，#531 收尾）；`session/manager.rs` #521、`plugin/manager.rs` #524、`ws/sync.rs` / `workspace/handlers.rs` / `auth/mod.rs` #525 按域拆分；`src-tauri/src/autostart.rs` 1195 → 422，#528 拆成 `autostart/{linux,macos,windows,other}.rs` |
+| 架构护栏 | ✅ #535：`scripts/check_file_sizes.py`（800 行 ratchet）与 `frontend/.dependency-cruiser.cjs`（循环/不可解析 import、composables 不引 components、api 不引 UI/composables）接入 `ci.yml` 的 frontend job；存量违规冻结在 `frontend/.dependency-cruiser-known-violations.json`，新违规直接失败 |
+| 状态所有权 | ✅ #533：`docs/adr/0004-state-ownership.md` 记录状态归属决策，`CONTRIBUTING.md` 增加贡献者规则，双语言 `dev-map` 补入口 |
+| 覆盖率 | ✅ #536：补 token / auth / workspace 测试并刷新 Rust 基线为工作区 52.93%、`token.rs` 48.18%、`auth` 84.32%、`workspace` 59.62%；数值以 [测试与覆盖率](./testing.md) 为准 |
+| REST 响应类型 | ✅ #538 / #540：`docs/{zh,en}/internals/rest-json-inventory.md` 盘点 392 处 `json!`，其中 8 处 HTTP 响应体已全部类型化（workspace upload 4、health 3、info 1）；剩余 137 处生产 `json!` 属于协议帧、内部布局/状态、审计与 webhook 载荷，不是 REST 长尾 |
+| SSH flaky | ✅ #542：Linux 冒烟测试的首次 resize 偶发未生效，根因是首个 window-change 在远端会话就绪前被 sshd 丢弃；SSH reader 在 resize 后 1 秒补发当前尺寸，回归测试 `ssh_shell_ends_at_the_claimed_size_after_the_remote_resets_it` 覆盖；flaky 行已从两语言测试页删除 |
+| composables 分组 | ✅ terminal（#532）、workspace（#534）、layout（#537）、plugin / settings（#539）、remote / notification / sync（#541）已分组；`composables/` 根目录仍有 78 个 `*.ts`，app / keyboard / debug 与其余 UI 相关文件在推进中 |
+
+`dev` d64ae58b 实测：Rust 生产文件、纯测试文件与前端非测试/非词条文件均无 >800 行；最大前端文件 `App.vue` 800 行。`scripts/check_file_sizes.py` 通过（316 个 Rust 文件、848 个前端文件）。
+
+> 更正：此前 D1 / D4 记录里“其余 REST 请求与响应体……多数 handler 用 `json!` 手拼”的说法已被 inventory 推翻——当时没有逐处核对 call site；实际只有 8 处 HTTP 响应体，且均已类型化。
 
 ### 2026-12-10 · 路线图状态审计（`dev` d4519b07）
 
@@ -1373,7 +1395,7 @@ SSH 是唯一没有集成测试的核心链路，而待办 6 的 SSH 栈升级�
 1. ✅ F4 已完成（v0.4 复核）：`src/`、`src-tauri/src`、`cli/src` 的生产代码整文件 `unwrap`/`expect` 豁免均为 0，仅剩 4 处限定在 `cfg(test)` 的豁免。复核方法见“CI 回归修复”一节；此前的“26 → 1 → 0”是单行 grep 的少算，曾两次被误报为完成。
 2. ✅ B1 已完成（2026-12-06）：ADR 0001 Follow-up 里的相同路径全部进了共享 builder，两个组合根只剩 auth / token / `/api/settings` / `/api/info` 与静态资源，按设计保留 host-local。此后新增路由一律进对应域的 builder，两端各 `merge` 一次；parity 测试会拦住只挂一端或又手挂的写法。
 3. ✅ C2 已完成（2026-12-09）：`src/ws/types.rs` 的 `layout` 改用 `PaneLayout`，snapshot 用 `StoredTabLayout`，`frontend/src/types/pane.ts` 已派生自 `types/generated`；第 5、6 步的强类型化与清理均已落地。设计见[强类型 PaneLayout 设计](./typed-pane-layout-design.md)第 7 节。
-4. ✅ D1 / D4 已完成（2026-12-06）：两个 socket 的上、下行消息都由生成物定义，`ServerMsg<'a>` 的 spike 通过；前端 `protocol.ts` 以及第二批里已有生成类型的镜像（attention、notification、workspace、tabs 列表）都已切换并通过 `vue-tsc`；`frontend/src/types/pane.ts` 的客户端模型已随 C2 完成。设置与模板的 wire 类型此后也已由 ts-rs 生成（`frontend/src/types/generated/` 下的 `Settings.ts`、`Template.ts`、`TemplateListResponse.ts`、`ApplyTemplateBody.ts`、`CreateTemplateResponse.ts` 等），前端 `settingsTypes.ts` 的 `SettingsData` 已派生自生成的 `Settings`，因此这两块无需另立条目。仍不在 D1 / D4 验收范围内的是尚未类型化的其余 REST 请求与响应体（多数 handler 用 `json!` 手拼，见[类型生成设计](./type-generation-design.md) 5.2），如需推进仍应另立条目。
+4. ✅ D1 / D4 已完成（2026-12-06）：两个 socket 的上、下行消息都由生成物定义，`ServerMsg<'a>` 的 spike 通过；前端 `protocol.ts` 以及第二批里已有生成类型的镜像（attention、notification、workspace、tabs 列表）都已切换并通过 `vue-tsc`；`frontend/src/types/pane.ts` 的客户端模型已随 C2 完成。设置与模板的 wire 类型此后也已由 ts-rs 生成（`frontend/src/types/generated/` 下的 `Settings.ts`、`Template.ts`、`TemplateListResponse.ts`、`ApplyTemplateBody.ts`、`CreateTemplateResponse.ts` 等），前端 `settingsTypes.ts` 的 `SettingsData` 已派生自生成的 `Settings`，因此这两块无需另立条目。D1 / D4 之外的 REST 长尾也已收敛：按 [REST json! inventory](./rest-json-inventory.md)，基线 8 处 HTTP 响应体已全部类型化（#538 / #540），其余生产 `json!` 都是协议帧、内部布局/状态、审计与 webhook 载荷，不是 REST 响应，不属本项范围。
 5. ✅ `plugin_storage_set` 的序列化失败路径已由 panic 改为返回 500 `storage_encode_failed`（`src/plugin/storage.rs`），属已接受的失败路径行为变化。
 6. **Tauri 2.13 桌面手工验收**：v0.32.5 已于 2026-12-09 发布（tag 与 GitHub release 均已存在），其余升级与修复均已包含；只剩 Tauri 2.13 的桌面手工验收待补。
 7. ✅ vitest 已升到 4、`@vitejs/plugin-vue` 已升到 6（#519），前端全量测试与生产构建通过。

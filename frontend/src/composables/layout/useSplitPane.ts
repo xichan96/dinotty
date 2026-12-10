@@ -25,7 +25,7 @@ import {
   apiExtractPane,
 } from './useTabApi'
 import { isKbTypingLocked, setActivePaneId } from '../terminal/useTerminal'
-import { useI18n } from '../useI18n'
+import { useI18n } from '../settings/useI18n'
 import { usePaneWarning } from './usePaneWarning'
 import { reconcilePaneMru, removePaneFromMru, touchPaneMru } from '../../types/paneMru'
 import { getIsAppForeground } from '../useAppForeground'

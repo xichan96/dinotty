@@ -110,8 +110,8 @@
 </template>
 
 <script setup lang="ts">
-import { useSettings } from '../../composables/useSettings'
-import { useI18n } from '../../composables/useI18n'
+import { useSettings } from '../../composables/settings/useSettings'
+import { useI18n } from '../../composables/settings/useI18n'
 import { useOpenApiTest } from '../../composables/useOpenApiTest'
 import CollapsibleSection from './CollapsibleSection.vue'
 

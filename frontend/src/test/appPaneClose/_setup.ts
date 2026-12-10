@@ -160,7 +160,7 @@ const BINDING_KEYS: Record<string, string> = {
   fontSizeDown: '-',
   fontSizeReset: '0',
 }
-vi.mock('../../composables/useKeybindings', () => ({
+vi.mock('../../composables/settings/useKeybindings', () => ({
   defs: [
     {
       id: 'term.newline',
@@ -246,7 +246,7 @@ vi.mock('../../composables/useAppForeground', () => ({
   getIsAppForeground: () => true,
   onAppForegroundGain: vi.fn(() => mocks.stopForegroundGainSubscription),
 }))
-vi.mock('../../composables/usePluginLoader', () => ({
+vi.mock('../../composables/plugin/usePluginLoader', () => ({
   usePluginLoader: () => ({
     loadedPlugins: new Map(),
     loadAll: vi.fn(),
@@ -294,7 +294,7 @@ vi.mock('../../composables/workspace/useWorkspaceApi', () => ({
   apiReorderWorkspaces: vi.fn(),
 }))
 
-vi.mock('../../composables/useI18n', () => ({
+vi.mock('../../composables/settings/useI18n', () => ({
   useI18n: () => ({ t: (k: string) => k, locale: { value: 'zh' }, setLocale: vi.fn() }),
 }))
 
@@ -320,7 +320,7 @@ import { shallowMount, type VueWrapper } from '@vue/test-utils'
 import { nextTick, defineComponent, h, type PropType } from 'vue'
 import { createPinia } from 'pinia'
 import App from '../../App.vue'
-import { settings } from '../../composables/useSettings'
+import { settings } from '../../composables/settings/useSettings'
 import { useUiStore } from '../../stores/uiStore'
 import { useWorkspaces } from '../../composables/workspace/useWorkspaces'
 

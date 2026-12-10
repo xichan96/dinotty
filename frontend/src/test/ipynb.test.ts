@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FilePreviewContent from '../components/workspace/FilePreviewContent.vue'
 import IpynbPreview from '../components/workspace/IpynbPreview.vue'
 import { authFetch } from '../composables/apiBase'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import {
   imageDataUrl,
   isIpynbFile,

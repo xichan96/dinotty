@@ -63,7 +63,7 @@ Owner 负责方向与最终评审。第二读者是预期能独立评审、并�
 | --- | --- | --- |
 | 新增 HTTP 路由 | `src/<domain>/router.rs` 的领域 router | 两个组合根会自动 merge；补 `tests/router_parity.rs` 与 `docs/openapi.yaml` |
 | 新增 WS 消息 | `src/ws/types.rs` 与对应 socket handler | 跑 `scripts/gen-types.sh`；更新 `frontend/src/types/generated/` 与消费方 |
-| 新增设置项 | Rust 设置类型并抬迁移/版本号 | `frontend/src/composables/useSettings.ts`；若导出则重新生成类型 |
+| 新增设置项 | Rust 设置类型并抬迁移/版本号 | `frontend/src/composables/settings/useSettings.ts`；若导出则重新生成类型 |
 | 新增 pane 类型 | `src/session/pane_layout.rs` | `frontend/src/types/pane.ts`、`components/split/PaneContent.vue`、`useSplitPane` |
 | 桌面专属 command | `src-tauri/src/commands/` | 保持 host-local 路由/handler 清单显式，parity 测试才能精确 |
 | 会话或锁行为 | `src/session/` 与 [Session 注册表设计](./session-registry.md) | 改行为前先补并发与锁序测试 |

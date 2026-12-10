@@ -2,8 +2,8 @@
 // visibility, open mode, floating opacity and overlay visibility. Reading and
 // writing `settings.plugin_prefs` and persisting it live here; the component
 // only renders the controls.
-import { useSettings } from './useSettings'
-import { usePluginOverlaysStore } from '../stores/pluginOverlays'
+import { useSettings } from '../settings/useSettings'
+import { usePluginOverlaysStore } from '../../stores/pluginOverlays'
 
 export const FLOAT_OPACITY_MIN = 0.3
 export const FLOAT_OPACITY_MAX = 1

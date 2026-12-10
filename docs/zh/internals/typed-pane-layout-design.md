@@ -645,7 +645,7 @@ Err(e) => {
 | `connection_id` 永远写 `None`，SSH tab 会被当成本地 tab 恢复 | `snapshot.rs:187`、`restore.rs:28-29` | C2 后续小 PR（行为修复） |
 | 重命名标题不持久化 | `manager.rs:441-451`、`snapshot.rs:182-191` | 同上 |
 | `broadcast_mode`、`custom_title` 字段存在但永不写入 | `snapshot.rs:60-63`、`:190-191` | 明确为前端状态，或删除字段（需版本） |
-| 前端 `SETTINGS_SCHEMA_VERSION = 14` 与 Rust 16 漂移 | `frontend/src/composables/useSettings.ts:16`、`src/settings/types/mod.rs:23` | D1 生成类型的旁证；单独修 |
+| 前端 `SETTINGS_SCHEMA_VERSION = 14` 与 Rust 16 漂移 | `frontend/src/composables/settings/useSettings.ts:16`、`src/settings/types/mod.rs:23` | D1 生成类型的旁证；单独修 |
 
 这些修复会改变持久化行为，不应混在“只换类型”的迁移 PR 里。
 

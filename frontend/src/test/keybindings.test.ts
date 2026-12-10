@@ -2,13 +2,13 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import KeyboardTab from '../components/settings/KeyboardTab.vue'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import { handleTerminalShortcutKeydown } from '../composables/terminal/useTerminal'
 import {
   keyBindingDefs,
   keyEventMatchesBinding,
   useKeybindings,
-} from '../composables/useKeybindings'
+} from '../composables/settings/useKeybindings'
 import { isMacClient } from '../utils/clientPlatform'
 
 vi.mock('../composables/apiBase', () => ({

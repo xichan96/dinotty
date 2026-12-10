@@ -30,8 +30,8 @@ vi.mock('../composables/useConfirm', () => ({
 
 import { flushPromises, mount } from '@vue/test-utils'
 import GeneralTab from '../components/settings/GeneralTab.vue'
-import { localePacks } from '../composables/useLocalePacks'
-import { settings } from '../composables/useSettings'
+import { localePacks } from '../composables/settings/useLocalePacks'
+import { settings } from '../composables/settings/useSettings'
 import { setInstalledPacks } from '../composables/i18n/tables'
 
 function jsonResponse(body: unknown, status = 200): Response {

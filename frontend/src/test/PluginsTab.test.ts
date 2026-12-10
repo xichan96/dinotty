@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import PluginsTab from '../components/settings/PluginsTab.vue'
 import { usePluginOverlaysStore } from '../stores/pluginOverlays'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 
 const transportMocks = vi.hoisted(() => ({
   isTauri: vi.fn(),
@@ -32,7 +32,7 @@ vi.mock('../composables/useTransport', () => ({
   tauriInvoke: transportMocks.tauriInvoke,
 }))
 
-vi.mock('../composables/usePluginLoader', () => ({
+vi.mock('../composables/plugin/usePluginLoader', () => ({
   usePluginLoader: () => ({
     loadedPlugins: pluginMocks.loadedPlugins,
     loadAll: pluginMocks.loadAll,

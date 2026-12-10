@@ -170,10 +170,10 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, watch } from 'vue'
 import { Plus, X, Check, GripVertical, Search, Pencil } from 'lucide-vue-next'
-import { useSettings } from '../../composables/useSettings'
+import { useSettings } from '../../composables/settings/useSettings'
 import { randomId } from '../../utils/id'
 import { singleElRef } from '../../utils/singleElRef'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 
 const props = defineProps<{
   getSendFn: () => ((data: string) => void) | null

@@ -1,7 +1,7 @@
 import { computed, reactive, readonly, watch, type ComputedRef } from 'vue'
 import { fillDefaults, getThemeByName, getThemeByNameStrict } from '../themes'
-import { settings, type SettingsData } from './useSettings'
-import { themePacks } from './useThemePacks'
+import { settings, type SettingsData } from './settings/useSettings'
+import { themePacks } from './settings/useThemePacks'
 
 export interface ThemeColors {
   foreground: string

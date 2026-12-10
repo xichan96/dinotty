@@ -263,7 +263,7 @@ import {
   type ActionKey,
   type SettingsData,
   type SystemKeyboardConfig,
-} from '../../composables/useSettings'
+} from '../../composables/settings/useSettings'
 import type { SuggestionItem } from '../../composables/useHistory'
 import {
   applyMobileTerminalModifiers,

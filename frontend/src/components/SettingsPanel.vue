@@ -82,8 +82,8 @@
 
 <script setup lang="ts">
 import { computed, toRef, defineAsyncComponent } from 'vue'
-import { useI18n } from '../composables/useI18n'
-import { useSettingsTabs } from '../composables/useSettingsTabs'
+import { useI18n } from '../composables/settings/useI18n'
+import { useSettingsTabs } from '../composables/settings/useSettingsTabs'
 import {
   Settings as SettingsIcon,
   Palette,

@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import type { Component } from 'vue'
-import type { MobileInputMode } from './useSettings'
+import type { MobileInputMode } from './settings/useSettings'
 
 /**
  * Keyboard provider registry — host-owned "who plays" layer

@@ -1,7 +1,7 @@
 import { h } from 'vue'
 import { TYPE } from 'vue-toastification'
 import type { ToastInterface } from 'vue-toastification'
-import { useI18n } from './useI18n'
+import { useI18n } from './settings/useI18n'
 import type { NotificationItem, NotificationType } from './notificationTypes'
 
 const toastTypeMap: Record<NotificationType, any> = {

@@ -8,8 +8,8 @@ import {
   MAX_VALUE_LENGTH,
 } from '../composables/i18n/localePack'
 import { referenceKeys, setInstalledPacks, tables } from '../composables/i18n/tables'
-import { settings } from '../composables/useSettings'
-import { t } from '../composables/useI18n'
+import { settings } from '../composables/settings/useSettings'
+import { t } from '../composables/settings/useI18n'
 
 const VALID = JSON.stringify({
   tag: 'ja',

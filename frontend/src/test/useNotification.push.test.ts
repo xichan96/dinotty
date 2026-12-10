@@ -4,7 +4,7 @@ vi.mock('vue-toastification', () => ({
   TYPE: { INFO: 'info', SUCCESS: 'success', WARNING: 'warning', ERROR: 'error' },
 }))
 
-vi.mock('../composables/useI18n', () => ({
+vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({ t: (k: string) => k }),
 }))
 
@@ -16,7 +16,7 @@ vi.mock('../composables/useSyncWebSocket', () => ({
   sendMarkRead: () => {},
 }))
 
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import {
   __dispatchServerMessageForTest,
   __resetForTest,

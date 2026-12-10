@@ -23,7 +23,7 @@ vi.mock('../composables/useHistory', async () => {
 })
 
 import MobileKeyboard from '../components/keyboard/MobileKeyboard.vue'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import { makeMobileKeyboardCtx } from './helpers/makeMobileKeyboardCtx'
 
 beforeEach(() => {

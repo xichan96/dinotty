@@ -60,7 +60,7 @@ vi.mock('../composables/useAppCore', async () => {
   }
 })
 
-vi.mock('../composables/useSettings', async () => {
+vi.mock('../composables/settings/useSettings', async () => {
   const { reactive } = await import('vue')
   // `locale: 'en'` so the assertions can be written against real strings rather
   // than against whatever `normalizeLocale` would do with an absent locale.
@@ -89,7 +89,7 @@ vi.mock('../composables/useMonitor', async () => {
 import StatusBar from '../components/terminal/StatusBar.vue'
 import { activeServerIdRef, serverPickerOpen } from '../composables/useAppCore'
 import { refreshRemoteServers } from '../composables/useRemoteServers'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import { useUiStore } from '../stores/uiStore'
 
 const REMOTE = {

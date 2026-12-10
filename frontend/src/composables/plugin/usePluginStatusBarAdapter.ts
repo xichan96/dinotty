@@ -13,8 +13,8 @@ import {
   Zap,
   Clock,
 } from 'lucide-vue-next'
-import type { RegisteredSeries } from '../stores/pluginMonitor'
-import type { StatusBarItem } from '../stores/statusBarItems'
+import type { RegisteredSeries } from '../../stores/pluginMonitor'
+import type { StatusBarItem } from '../../stores/statusBarItems'
 
 const DEFAULT_ICON = 'Activity'
 

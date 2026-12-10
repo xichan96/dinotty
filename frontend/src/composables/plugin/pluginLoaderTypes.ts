@@ -1,9 +1,9 @@
 import { reactive, ref, computed, watch, onMounted, onUnmounted, h } from 'vue'
 import type { Component } from 'vue'
-import type { MonitorSeries } from '../stores/pluginMonitor'
-import type { SyncEvent } from '../types/protocol'
-import type { Locale } from './useI18n'
-import type { KeyboardContribution, OverlayContribution } from '../../../plugin-api/index'
+import type { MonitorSeries } from '../../stores/pluginMonitor'
+import type { SyncEvent } from '../../types/protocol'
+import type { Locale } from '../settings/useI18n'
+import type { KeyboardContribution, OverlayContribution } from '../../../../plugin-api/index'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

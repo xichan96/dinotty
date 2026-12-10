@@ -9,7 +9,7 @@ vi.mock('../composables/apiBase', () => ({
   apiUrl: (path: string) => path,
 }))
 
-import { usePluginInstall } from '../composables/usePluginInstall'
+import { usePluginInstall } from '../composables/plugin/usePluginInstall'
 
 function ok(body: unknown): Response {
   return new Response(JSON.stringify(body), {

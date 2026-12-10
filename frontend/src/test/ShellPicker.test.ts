@@ -11,7 +11,7 @@ vi.mock('../composables/apiBase', () => ({
   getApiBase: async () => '',
 }))
 
-vi.mock('../composables/useI18n', () => ({
+vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }))
 

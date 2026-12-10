@@ -6,12 +6,12 @@ import {
   settings,
   saveSettings,
   useSettings,
-} from '../composables/useSettings'
+} from '../composables/settings/useSettings'
 import {
   getEffectiveText,
   resetAllOverrides,
   setOverride,
-} from '../composables/useDeviceTextSettings'
+} from '../composables/settings/useDeviceTextSettings'
 import {
   getEffectivePlacement,
   reloadPlacement,

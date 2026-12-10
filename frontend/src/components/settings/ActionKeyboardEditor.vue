@@ -380,9 +380,9 @@ import {
   restoreActionKeyboardUserDefault,
   saveActionKeyboardUserDefault,
   useSettings,
-} from '../../composables/useSettings'
+} from '../../composables/settings/useSettings'
 import { useActionKeyboardEditor } from '../../composables/useActionKeyboardEditor'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { previewLabel } from '../../utils/keyboardEditUtils'
 import { KEYBOARD_SPECIAL_KEYS } from '../../utils/keyboardSpecialKeys'
 import CollapsibleSection from './CollapsibleSection.vue'

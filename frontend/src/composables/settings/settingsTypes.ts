@@ -1,12 +1,12 @@
 import type { KeyBinding } from './useKeybindings'
-import type { PreviewOpenMode } from '../types/floatWindow'
-import type { PreviewToolbarItem } from '../utils/previewToolbar'
+import type { PreviewOpenMode } from '../../types/floatWindow'
+import type { PreviewToolbarItem } from '../../utils/previewToolbar'
 import type {
   Settings as WireSettings,
   ThemeConfig as WireThemeConfig,
   TextConfig as WireTextConfig,
   NotificationHook,
-} from '../types/generated'
+} from '../../types/generated'
 
 export type WorkspaceBadgeMode = 'off' | 'tab' | 'icon' | 'both'
 /** 'builtin' | 'system' 为宿主键盘；其余字符串为键盘插件 id（keyboard-plugin-design.md §3.2C） */
@@ -85,11 +85,11 @@ export type SettingsData = Omit<
   auth_token?: string
 }
 
-export type { OpenApiConfig } from '../types/generated'
+export type { OpenApiConfig } from '../../types/generated'
 
-export type { McpConfig } from '../types/generated'
+export type { McpConfig } from '../../types/generated'
 
-export type { LogConfig } from '../types/generated'
+export type { LogConfig } from '../../types/generated'
 
 export interface NotificationConfig {
   enabled: boolean
@@ -110,9 +110,9 @@ export interface NotificationConfig {
   hooks: NotificationHook[]
 }
 
-export type { NotificationHook } from '../types/generated'
+export type { NotificationHook } from '../../types/generated'
 
-export type { MonitorConfig } from '../types/generated'
+export type { MonitorConfig } from '../../types/generated'
 
 export type TextConfig = Omit<WireTextConfig, 'cursor_style'> & {
   cursor_style: 'block' | 'underline' | 'bar'
@@ -134,13 +134,13 @@ export type SshAuthMethod =
   | { type: 'key_file'; key_path: string; passphrase?: string | null }
   | { type: 'key_inline'; private_key: string; passphrase?: string | null }
 
-export type { CommandBookmark } from '../types/generated'
+export type { CommandBookmark } from '../../types/generated'
 
-export type { WorkspaceBookmark } from '../types/generated'
+export type { WorkspaceBookmark } from '../../types/generated'
 
-export type { WebBookmark } from '../types/generated'
+export type { WebBookmark } from '../../types/generated'
 
-export type { RecentEntry } from '../types/generated'
+export type { RecentEntry } from '../../types/generated'
 
 export interface PluginPrefsConfig {
   hidden_toolbar: string[]

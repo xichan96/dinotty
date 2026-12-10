@@ -9,14 +9,14 @@ vi.mock('../../composables/useEventBridge', () => ({
 }))
 
 import { installHostBridge } from '../installHostBridge'
-import { settings as hostSettings } from '../../composables/useSettings'
+import { settings as hostSettings } from '../../composables/settings/useSettings'
 import { useHistory } from '../../composables/useHistory'
 import { useSelectedPath } from '../../composables/workspace/useFileNavigation'
 
 type HostBridge = {
-  useSettings: typeof import('../../composables/useSettings')
+  useSettings: typeof import('../../composables/settings/useSettings')
   useHistory: typeof import('../../composables/useHistory')
-  useI18n: typeof import('../../composables/useI18n')
+  useI18n: typeof import('../../composables/settings/useI18n')
   useFileNavigation: typeof import('../../composables/workspace/useFileNavigation')
 }
 

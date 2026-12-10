@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { useSettings } from '../useSettings'
+import { useSettings } from '../settings/useSettings'
 import { randomId } from '../../utils/id'
 
 export function useWorkspaceBookmarks() {

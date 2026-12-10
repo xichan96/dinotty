@@ -53,7 +53,7 @@ vi.mock('../components/settings/PluginsTab.vue', () => ({
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import SettingsPanel from '../components/SettingsPanel.vue'
-import { __resetSettingsLoadStateForTest, loadSettings } from '../composables/useSettings'
+import { __resetSettingsLoadStateForTest, loadSettings } from '../composables/settings/useSettings'
 
 // Spec: issue #295 — "电脑重新连接网络后局域网 IP 变更，访问地址未对应更新".
 // App.vue lazily mounts SettingsPanel on first open and then keeps it mounted

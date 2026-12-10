@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import SearchBar from '../components/terminal/SearchBar.vue'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 
 const source = readFileSync(resolve(process.cwd(), 'src/components/terminal/SearchBar.vue'), 'utf8')
 

@@ -204,8 +204,8 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, watch } from 'vue'
 import { Plus, GripVertical } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
-import { settings, saveSettings, type SshProfile } from '../../composables/useSettings'
+import { useI18n } from '../../composables/settings/useI18n'
+import { settings, saveSettings, type SshProfile } from '../../composables/settings/useSettings'
 import {
   apiCreateSshQuickTab,
   apiCreateSshTab,

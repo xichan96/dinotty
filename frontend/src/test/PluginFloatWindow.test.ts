@@ -14,16 +14,16 @@ vi.mock('../composables/useSyncWebSocket', () => ({
 }))
 
 // saveSettings performs a full settings PUT; no-op it (PluginView imports it).
-vi.mock('../composables/useSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/useSettings')>()
+vi.mock('../composables/settings/useSettings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/settings/useSettings')>()
   return { ...actual, saveSettings: vi.fn() }
 })
 
 import PluginFloatWindow from '../components/plugin/PluginFloatWindow.vue'
 import PluginView from '../components/plugin/PluginView.vue'
-import { loadedPlugins } from '../composables/usePluginLoader'
+import { loadedPlugins } from '../composables/plugin/usePluginLoader'
 import { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
-import type { LoadedPlugin, PluginContext } from '../composables/usePluginLoader'
+import type { LoadedPlugin, PluginContext } from '../composables/plugin/usePluginLoader'
 
 const raf = () => new Promise((r) => requestAnimationFrame(r))
 const fakeApi = {} as PluginContext

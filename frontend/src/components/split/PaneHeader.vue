@@ -28,7 +28,7 @@ import { ref, onBeforeUnmount } from 'vue'
 import { X } from 'lucide-vue-next'
 import type { DropPosition } from '../../types/pane'
 import { usePaneDrag, type DropZone, type DropTargetKind } from '../../composables/layout/paneDragContext'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 
 const props = defineProps<{
   paneId: string

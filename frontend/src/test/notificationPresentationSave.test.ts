@@ -15,7 +15,7 @@ import {
   loadSettings,
   saveSettings,
   settings,
-} from '../composables/useSettings'
+} from '../composables/settings/useSettings'
 import {
   __resetNotificationPresentationForTest,
   useNotificationPresentation,

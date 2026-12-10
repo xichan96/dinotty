@@ -15,7 +15,7 @@ import {
   saveSettings,
   SETTINGS_SCHEMA_VERSION,
   settings,
-} from '../composables/useSettings'
+} from '../composables/settings/useSettings'
 
 function response(body: object = {}) {
   return new Response(JSON.stringify(body), { status: 200 })

@@ -9,14 +9,14 @@ vi.mock('../composables/useSyncWebSocket', () => ({
   onSuggestions: () => () => {},
 }))
 
-vi.mock('../composables/useSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/useSettings')>()
+vi.mock('../composables/settings/useSettings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/settings/useSettings')>()
   return { ...actual, saveSettings: vi.fn() }
 })
 
 import PluginFloatWindowHost from '../components/plugin/PluginFloatWindowHost.vue'
 import PluginFloatWindow from '../components/plugin/PluginFloatWindow.vue'
-import { loadedPlugins } from '../composables/usePluginLoader'
+import { loadedPlugins } from '../composables/plugin/usePluginLoader'
 import { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
 import type { FloatWindowContent } from '../types/floatWindow'
 

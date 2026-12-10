@@ -9,7 +9,7 @@ import {
   type ActionKey,
   type ActionKeyboardConfig,
   type SettingsData,
-} from './useSettings'
+} from './settings/useSettings'
 import { useActionKeyboardGesture } from './useActionKeyboardGesture'
 import { useKeyEditRecording } from './useKeyEditRecording'
 import { actionKeyToKeyDef } from '../utils/actionKeyDef'

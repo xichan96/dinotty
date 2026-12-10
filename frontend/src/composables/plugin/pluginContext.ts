@@ -1,5 +1,5 @@
 import { reactive, ref, computed, watch, onMounted, onUnmounted, h } from 'vue'
-import { getApiBase } from './apiBase'
+import { getApiBase } from '../apiBase'
 import {
   pluginAssetUrl,
   pluginCryptoHash,
@@ -24,10 +24,10 @@ import {
   pluginWorkspaceStat,
   pluginWorkspaceWatchUrl,
   pluginWorkspaceWriteFile,
-} from '../api/plugins'
-import { subscribe as eventSubscribe, emit as eventEmit } from './useEventBridge'
-import type { SyncEvent } from '../types/protocol'
-import { useI18n } from './useI18n'
+} from '../../api/plugins'
+import { subscribe as eventSubscribe, emit as eventEmit } from '../useEventBridge'
+import type { SyncEvent } from '../../types/protocol'
+import { useI18n } from '../settings/useI18n'
 import { pluginCommands, pluginQuickPicks, pluginWatchSockets } from './pluginLoaderState'
 import type { PluginContext, ProcessInfo } from './pluginLoaderTypes'
 

@@ -63,7 +63,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { authFetch } from '../../composables/apiBase'
 import { SPREADSHEET_LIMITS, buildSpreadsheet, isLegacyXlsPath } from '../../utils/spreadsheet'
 import type { SheetTable } from '../../utils/spreadsheet'

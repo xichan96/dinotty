@@ -148,9 +148,9 @@ import {
   Radio,
   Monitor,
 } from 'lucide-vue-next'
-import { useSettings } from '../../composables/useSettings'
-import { useI18n } from '../../composables/useI18n'
-import { useKeybindings } from '../../composables/useKeybindings'
+import { useSettings } from '../../composables/settings/useSettings'
+import { useI18n } from '../../composables/settings/useI18n'
+import { useKeybindings } from '../../composables/settings/useKeybindings'
 import { copyToClipboard } from '../../utils/clipboard'
 import { randomId } from '../../utils/id'
 import { useToast } from 'vue-toastification'

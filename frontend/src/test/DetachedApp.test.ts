@@ -67,11 +67,11 @@ vi.mock('../composables/layout/useSplitPane', () => ({
   useSplitPane: () => splitMocks,
 }))
 
-vi.mock('../composables/useThemePacks', () => ({
+vi.mock('../composables/settings/useThemePacks', () => ({
   loadThemePacks: vi.fn(),
 }))
 
-vi.mock('../composables/usePluginLoader', () => ({
+vi.mock('../composables/plugin/usePluginLoader', () => ({
   usePluginLoader: () => ({ loadAll: mocks.loadAllPlugins }),
 }))
 
@@ -136,7 +136,7 @@ class MockWebSocket {
 vi.stubGlobal('WebSocket', MockWebSocket)
 
 import DetachedApp from '../DetachedApp.vue'
-import { t } from '../composables/useI18n'
+import { t } from '../composables/settings/useI18n'
 import { useSessionStore } from '../stores/sessionStore'
 import { getAllLeaves, type TerminalTab } from '../types/pane'
 

@@ -10,7 +10,7 @@ import {
   SystemKeyboardToolbarStub,
   KbToggleButtonStub,
 } from './_setup'
-import { imeKeyboardOverlapPx, settings } from '../../composables/useSettings'
+import { imeKeyboardOverlapPx, settings } from '../../composables/settings/useSettings'
 import { useUiStore } from '../../stores/uiStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useIsMobile } from '../../composables/useIsMobile'

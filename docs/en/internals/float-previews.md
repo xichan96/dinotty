@@ -29,7 +29,7 @@ would attach later.
 - Host layer: `components/plugin/PluginFloatWindowHost.vue` — fixed z-index 640 (`App.vue:368-372`),
   v-for over `store.openIds`, resolves each to a `LoadedPlugin`, drops windows whose plugin is
   no longer active (`watch renderable :40-45`).
-- Launcher: `composables/usePluginLauncher.ts` — `openPlugin(id, mode?)`; `floating` branch →
+- Launcher: `composables/plugin/usePluginLauncher.ts` — `openPlugin(id, mode?)`; `floating` branch →
   `opts.floatWindows.open(id)` (`:61-74`); explicit mode > pref > touch forces `'tab'`
   (`resolvePluginOpenMode :34-42`). Wired in `useAppCore.ts:781-794` with
   `openModePref: id => settings.plugin_prefs?.open_modes?.[id] ?? 'tab'`.
@@ -57,7 +57,7 @@ would attach later.
   `openOrFocusPreview('files'|'web')`); command palette (`useAppActions.ts:129-140`). Terminal
   link/file click (`useAppCore.ts:595-601, 640-653`) also create/focus leaves. Plugin open-mode
   pref UI is in Settings→Plugins (`PluginsTab.vue:347-358`) — the only place a mode is chosen.
-- Settings: `frontend/src/composables/useSettings.ts` `SettingsData` (`:61`), `plugin_prefs`
+- Settings: `frontend/src/composables/settings/useSettings.ts` `SettingsData` (`:61`), `plugin_prefs`
   `:74/:260/:514-520`. Rust side settings under `src/settings/types/` use `#[serde(default)]`;
   optional keys round-trip. i18n catalogs `frontend/src/composables/i18n/en.ts` + `zh.ts`.
 
@@ -196,7 +196,7 @@ no store/chrome changes.
 - Edit: `components/plugin/PluginFloatWindow.vue`, `components/plugin/PluginFloatWindowHost.vue`,
   `components/preview/FileWorkspacePreview.vue` (isWindow gate only),
   `composables/useAppCore.ts`, `stores/pluginFloatWindows.ts` (rename only), `App.vue`,
-  `composables/useSettings.ts`, `composables/useAppActions.ts`,
+  `composables/settings/useSettings.ts`, `composables/useAppActions.ts`,
   `components/settings/GeneralTab.vue`, `composables/i18n/en.ts`, `zh.ts`
 - Not touched: backend, `PaneContent.vue`, `WebPreview.vue` body, `types/pane.ts`
 - Tests: existing `PluginFloatWindow.test.ts` / `PluginFloatWindowHost.test.ts` /

@@ -10,8 +10,8 @@ import {
   apiDeactivateWorkspace,
   apiReorderWorkspaces,
 } from './useWorkspaceApi'
-import { settings } from '../useSettings'
-import { useI18n } from '../useI18n'
+import { settings } from '../settings/useSettings'
+import { useI18n } from '../settings/useI18n'
 
 export const DEFAULT_WORKSPACE_ID = '__default__'
 

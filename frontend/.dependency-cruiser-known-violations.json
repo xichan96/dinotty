@@ -234,8 +234,8 @@
   },
   {
     "type": "cycle",
-    "from": "src/composables/settingsTypes.ts",
-    "to": "src/composables/useKeybindings.ts",
+    "from": "src/composables/settings/settingsTypes.ts",
+    "to": "src/composables/settings/useKeybindings.ts",
     "unresolvedTo": "./useKeybindings",
     "dependencyTypes": [
       "local",
@@ -248,7 +248,7 @@
     },
     "cycle": [
       {
-        "name": "src/composables/useKeybindings.ts",
+        "name": "src/composables/settings/useKeybindings.ts",
         "dependencyTypes": [
           "local",
           "type-only",
@@ -256,14 +256,14 @@
         ]
       },
       {
-        "name": "src/composables/useSettings.ts",
+        "name": "src/composables/settings/useSettings.ts",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "src/composables/settingsTypes.ts",
+        "name": "src/composables/settings/settingsTypes.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -274,7 +274,7 @@
   {
     "type": "cycle",
     "from": "src/composables/useDeviceThemeSelection.ts",
-    "to": "src/composables/useSettings.ts",
+    "to": "src/composables/settings/useSettings.ts",
     "unresolvedTo": "./useSettings",
     "dependencyTypes": [
       "local",
@@ -286,7 +286,7 @@
     },
     "cycle": [
       {
-        "name": "src/composables/useSettings.ts",
+        "name": "src/composables/settings/useSettings.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -304,7 +304,7 @@
   {
     "type": "cycle",
     "from": "src/composables/useDeviceThemeSelection.ts",
-    "to": "src/composables/useThemePacks.ts",
+    "to": "src/composables/settings/useThemePacks.ts",
     "unresolvedTo": "./useThemePacks",
     "dependencyTypes": [
       "local",
@@ -316,7 +316,7 @@
     },
     "cycle": [
       {
-        "name": "src/composables/useThemePacks.ts",
+        "name": "src/composables/settings/useThemePacks.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -365,7 +365,7 @@
   },
   {
     "type": "cycle",
-    "from": "src/composables/useSettings.ts",
+    "from": "src/composables/settings/useSettings.ts",
     "to": "src/utils/systemKeyboardLayout.ts",
     "unresolvedTo": "../utils/systemKeyboardLayout",
     "dependencyTypes": [
@@ -385,7 +385,7 @@
         ]
       },
       {
-        "name": "src/composables/useSettings.ts",
+        "name": "src/composables/settings/useSettings.ts",
         "dependencyTypes": [
           "local",
           "type-only",
@@ -396,7 +396,7 @@
   },
   {
     "type": "cycle",
-    "from": "src/composables/useThemePacks.ts",
+    "from": "src/composables/settings/useThemePacks.ts",
     "to": "src/utils/themeImport.ts",
     "unresolvedTo": "../utils/themeImport",
     "dependencyTypes": [
@@ -424,7 +424,7 @@
         ]
       },
       {
-        "name": "src/composables/useThemePacks.ts",
+        "name": "src/composables/settings/useThemePacks.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -434,7 +434,7 @@
   },
   {
     "type": "cycle",
-    "from": "src/composables/useThemePacks.ts",
+    "from": "src/composables/settings/useThemePacks.ts",
     "to": "src/utils/themePack.ts",
     "unresolvedTo": "../utils/themePack",
     "dependencyTypes": [
@@ -462,7 +462,7 @@
         ]
       },
       {
-        "name": "src/composables/useThemePacks.ts",
+        "name": "src/composables/settings/useThemePacks.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -601,7 +601,7 @@
   {
     "type": "cycle",
     "from": "src/utils/agentShortcutIcon.ts",
-    "to": "src/composables/useSettings.ts",
+    "to": "src/composables/settings/useSettings.ts",
     "unresolvedTo": "../composables/useSettings",
     "dependencyTypes": [
       "local",
@@ -614,7 +614,7 @@
     },
     "cycle": [
       {
-        "name": "src/composables/useSettings.ts",
+        "name": "src/composables/settings/useSettings.ts",
         "dependencyTypes": [
           "local",
           "type-only",

@@ -333,8 +333,8 @@ import SuggestionBar from './SuggestionBar.vue'
 import HistoryPanel from './HistoryPanel.vue'
 import FilePickerModal from '@/components/preview/FilePickerModal.vue'
 import type { AppActionOptions, ModState } from './mkbTypes'
-import { useSettings, onThemeChange, onTextChange } from '@/composables/useSettings'
-import { useI18n } from '@/composables/useI18n'
+import { useSettings, onThemeChange, onTextChange } from '@/composables/settings/useSettings'
+import { useI18n } from '@/composables/settings/useI18n'
 import { useHistory } from '@/composables/useHistory'
 import {
   FolderOpen,

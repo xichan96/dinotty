@@ -8,7 +8,7 @@ vi.mock('../composables/apiBase', () => ({
 }))
 
 import { authFetch } from '../composables/apiBase'
-import { usePluginLoader } from '../composables/usePluginLoader'
+import { usePluginLoader } from '../composables/plugin/usePluginLoader'
 
 const authFetchMock = vi.mocked(authFetch)
 

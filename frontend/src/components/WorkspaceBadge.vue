@@ -7,7 +7,7 @@
 import { computed, reactive, watchPostEffect } from 'vue'
 import { Folder, Server } from 'lucide-vue-next'
 import { outlineColor } from '../utils/workspaceIcon'
-import { useSettings } from '../composables/useSettings'
+import { useSettings } from '../composables/settings/useSettings'
 import { useIsMobile } from '../composables/useIsMobile'
 import { resolveWorkspaceBadgeMode } from '../composables/useWorkspaceBadgeMode'
 

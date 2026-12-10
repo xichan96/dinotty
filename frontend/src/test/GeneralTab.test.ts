@@ -58,7 +58,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import GeneralTab from '../components/settings/GeneralTab.vue'
 import ShellPicker from '../components/settings/ShellPicker.vue'
-import { __resetSettingsLoadStateForTest, loadSettings, settings } from '../composables/useSettings'
+import { __resetSettingsLoadStateForTest, loadSettings, settings } from '../composables/settings/useSettings'
 
 // Spec: openspec/changes/confirm-before-close-tab/spec.md
 //   "### Requirement: Setting UI In General Settings"

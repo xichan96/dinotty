@@ -1,7 +1,7 @@
-import { pluginEntryText, pluginManifest, pluginProcessStopScope } from '../api/plugins'
-import { KEYBOARD_API_VERSION } from '../keyboard/createKeyboardContext'
-import { usePluginMonitorStore } from '../stores/pluginMonitor'
-import { usePluginOverlaysStore } from '../stores/pluginOverlays'
+import { pluginEntryText, pluginManifest, pluginProcessStopScope } from '../../api/plugins'
+import { KEYBOARD_API_VERSION } from '../../keyboard/createKeyboardContext'
+import { usePluginMonitorStore } from '../../stores/pluginMonitor'
+import { usePluginOverlaysStore } from '../../stores/pluginOverlays'
 import { createPluginContext } from './pluginContext'
 import {
   loadedPlugins,
@@ -10,7 +10,7 @@ import {
   pluginWatchSockets,
   removePluginCSS,
 } from './pluginLoaderState'
-import { useKeyboardProviders } from './useKeyboardProviders'
+import { useKeyboardProviders } from '../useKeyboardProviders'
 import type { LoadedPlugin, PluginExports, PluginManifest, PluginModule } from './pluginLoaderTypes'
 
 // Bypass Vite's static analysis of import()

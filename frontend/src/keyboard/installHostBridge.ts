@@ -1,6 +1,6 @@
-import * as useSettings from '../composables/useSettings'
+import * as useSettings from '../composables/settings/useSettings'
 import * as useHistory from '../composables/useHistory'
-import * as useI18n from '../composables/useI18n'
+import * as useI18n from '../composables/settings/useI18n'
 import * as useFileNavigation from '../composables/workspace/useFileNavigation'
 import * as useUpload from '../composables/useUpload'
 import * as useTransport from '../composables/useTransport'

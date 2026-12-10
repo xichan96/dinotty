@@ -326,11 +326,11 @@
 
 <script setup lang="ts">
 import { ref, computed, onBeforeUnmount, reactive } from 'vue'
-import { useSettings, notifyTextChange } from '../../composables/useSettings'
+import { useSettings, notifyTextChange } from '../../composables/settings/useSettings'
 import CollapsibleSection from './CollapsibleSection.vue'
 import ThemeManager from './ThemeManager.vue'
 import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { primaryFamily, toFontFamilyStack, fontIdentity } from '../../utils/fontFamily'
 import {
   buildFontList,
@@ -345,7 +345,7 @@ import {
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
   useDeviceTextSettings,
-} from '../../composables/useDeviceTextSettings'
+} from '../../composables/settings/useDeviceTextSettings'
 import { TAB_PLACEMENT_MODES, useTabPlacement } from '../../composables/layout/useTabPlacement'
 import {
   isPreviewToolbarItemToggleable,

@@ -1,6 +1,6 @@
 import type { Terminal as XTerm } from '@xterm/xterm'
 import { isTauri } from '../useTransport'
-import { settings } from '../useSettings'
+import { settings } from '../settings/useSettings'
 import {
   hasTouchHardware,
   isShiftSymbolChar,

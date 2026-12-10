@@ -2,7 +2,7 @@
 // Kept out of the component so the arrow-key/focus behaviour is testable
 // without mounting the whole panel.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
-import { useUiStore } from '../stores/uiStore'
+import { useUiStore } from '../../stores/uiStore'
 
 export type SettingsTabId =
   'general' | 'appearance' | 'keyboard' | 'monitor' | 'notification' | 'plugins' | 'about'

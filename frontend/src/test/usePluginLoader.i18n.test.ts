@@ -8,8 +8,8 @@ vi.mock('../composables/apiBase', () => ({
   wsUrl: (path: string) => `ws://localhost${path}`,
 }))
 
-import { usePluginLoader } from '../composables/usePluginLoader'
-import { settings } from '../composables/useSettings'
+import { usePluginLoader } from '../composables/plugin/usePluginLoader'
+import { settings } from '../composables/settings/useSettings'
 
 describe('plugin locale context', () => {
   beforeEach(() => {

@@ -22,7 +22,7 @@ import {
   usePluginLoader,
   type LoadedPlugin,
   type PluginManifest,
-} from '../composables/usePluginLoader'
+} from '../composables/plugin/usePluginLoader'
 import { useKeyboardProviders } from '../composables/useKeyboardProviders'
 import { usePluginOverlaysStore } from '../stores/pluginOverlays'
 

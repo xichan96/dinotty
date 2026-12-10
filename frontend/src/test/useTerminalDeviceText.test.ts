@@ -84,13 +84,13 @@ vi.mock('../composables/terminal/useTerminalWheel', () => ({
 }))
 
 import { TerminalInstance } from '../composables/terminal/useTerminal'
-import { settings, notifyTextChange } from '../composables/useSettings'
+import { settings, notifyTextChange } from '../composables/settings/useSettings'
 import {
   getEffectiveText,
   resetAllOverrides,
   resetOverride,
   setOverride,
-} from '../composables/useDeviceTextSettings'
+} from '../composables/settings/useDeviceTextSettings'
 
 class MemoryStorage implements Storage {
   private data = new Map<string, string>()

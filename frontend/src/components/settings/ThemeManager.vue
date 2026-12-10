@@ -215,8 +215,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { getThemeByName, themes } from '../../themes'
-import { useSettings } from '../../composables/useSettings'
-import { useI18n } from '../../composables/useI18n'
+import { useSettings } from '../../composables/settings/useSettings'
+import { useI18n } from '../../composables/settings/useI18n'
 import { apiUrl, authFetch, getApiBase } from '../../composables/apiBase'
 import {
   buildCustomThemeColors,
@@ -234,7 +234,7 @@ import {
   loadThemeRegistry,
   removeThemePack,
   themePacks,
-} from '../../composables/useThemePacks'
+} from '../../composables/settings/useThemePacks'
 import { randomId } from '../../utils/id'
 import { parseThemeFile } from '../../utils/themeImport'
 import { downloadTheme } from '../../utils/themeTemplate'

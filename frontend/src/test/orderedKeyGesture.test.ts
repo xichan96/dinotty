@@ -1,6 +1,6 @@
 import { reactive, toRaw } from 'vue'
 import { describe, expect, it } from 'vitest'
-import type { ActionKey } from '../composables/useSettings'
+import type { ActionKey } from '../composables/settings/useSettings'
 import { createOrderedKeyRegistry, quantizedGestureValue } from '../composables/orderedKeyGesture'
 
 describe('ordered key gesture mechanics', () => {

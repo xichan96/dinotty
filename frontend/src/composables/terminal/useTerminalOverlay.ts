@@ -1,4 +1,4 @@
-import { t } from '../useI18n'
+import { t } from '../settings/useI18n'
 
 export interface OverlayHost {
   getWrapper(): HTMLElement | null

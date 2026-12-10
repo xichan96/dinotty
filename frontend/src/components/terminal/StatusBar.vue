@@ -71,7 +71,7 @@ import {
   gpuMemHistory,
 } from '../../composables/useMonitor'
 import { useIsMobile } from '../../composables/useIsMobile'
-import { useSettings } from '../../composables/useSettings'
+import { useSettings } from '../../composables/settings/useSettings'
 import { usePaneWarning } from '../../composables/layout/usePaneWarning'
 import { useStatusBarItemsStore } from '../../stores/statusBarItems'
 import { usePluginMonitorStore } from '../../stores/pluginMonitor'
@@ -79,7 +79,7 @@ import {
   createSystemStatusBarItems,
   type MetricKey,
 } from '../../composables/useSystemStatusBarItems'
-import { pluginSeriesToStatusBarItem } from '../../composables/usePluginStatusBarAdapter'
+import { pluginSeriesToStatusBarItem } from '../../composables/plugin/usePluginStatusBarAdapter'
 import { serverPickerOpen } from '../../composables/useAppCore'
 import StatusBarItemRenderer from './StatusBarItemRenderer.vue'
 import StatusBarServerPicker from './StatusBarServerPicker.vue'

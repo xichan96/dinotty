@@ -3,9 +3,9 @@ import { computed, ref } from 'vue'
 import { Star, Clock } from 'lucide-vue-next'
 import { useWebBookmarks } from '../../composables/useWebBookmarks'
 import { useRecentUrls } from '../../composables/useRecentAccess'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { uiPrompt } from '../../composables/usePrompt'
-import { settings } from '../../composables/useSettings'
+import { settings } from '../../composables/settings/useSettings'
 
 const props = defineProps<{
   visible: boolean

@@ -13,7 +13,7 @@ import {
   loadThemeRegistry,
   removeThemePack,
   themePacks,
-} from '../composables/useThemePacks'
+} from '../composables/settings/useThemePacks'
 
 const mockFetch = vi.mocked(authFetch)
 

@@ -71,7 +71,7 @@
 
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { buildCustomThemeColors, type ThemeColors } from '../../composables/useDeviceThemeSelection'
 import { applyThemeToDOM } from '../../themes'
 import BaseDialog from '../ui/BaseDialog.vue'

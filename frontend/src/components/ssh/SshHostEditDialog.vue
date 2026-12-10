@@ -92,8 +92,8 @@
 
 <script setup lang="ts">
 import { ref, computed, reactive } from 'vue'
-import { useI18n } from '../../composables/useI18n'
-import type { SshProfile, SshAuthMethod } from '../../composables/useSettings'
+import { useI18n } from '../../composables/settings/useI18n'
+import type { SshProfile, SshAuthMethod } from '../../composables/settings/useSettings'
 import BaseDialog from '../ui/BaseDialog.vue'
 
 const { t } = useI18n()

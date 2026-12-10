@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import KeyboardTab from '../components/settings/KeyboardTab.vue'
-import { DEFAULT_ACTION_BOTTOM, imeKeyboardOverlapPx, settings } from '../composables/useSettings'
+import { DEFAULT_ACTION_BOTTOM, imeKeyboardOverlapPx, settings } from '../composables/settings/useSettings'
 
 let wrapper: VueWrapper | null = null
 

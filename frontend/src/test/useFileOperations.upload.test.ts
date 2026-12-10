@@ -28,7 +28,7 @@ vi.mock('../composables/useTransport', () => ({
   tauriInvoke: vi.fn(),
 }))
 
-vi.mock('../composables/useSettings', () => ({
+vi.mock('../composables/settings/useSettings', () => ({
   settings: { upload_file_cap_mb: 1 },
 }))
 

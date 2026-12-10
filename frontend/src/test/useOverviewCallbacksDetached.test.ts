@@ -21,7 +21,7 @@ vi.mock('../composables/serverCapabilities', () => ({
 }))
 
 // The composable pulls the translator itself; keep assertions on keys.
-vi.mock('../composables/useI18n', () => ({
+vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }))
 

@@ -31,7 +31,7 @@ vi.mock('../composables/apiBase', () => ({
   // uiStore seeds its `authenticated` ref from this at store creation.
   hasAuthToken: () => false,
 }))
-vi.mock('../composables/usePluginLoader', () => ({ handlePluginChanged: vi.fn() }))
+vi.mock('../composables/plugin/usePluginLoader', () => ({ handlePluginChanged: vi.fn() }))
 vi.mock('../composables/workspace/useWorkspaceApi', () => ({
   apiListWorkspaces: vi.fn(async () => []),
   apiCreateWorkspace: vi.fn(),

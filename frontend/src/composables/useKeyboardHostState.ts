@@ -4,7 +4,7 @@
 import { computed, ref, shallowReactive, shallowRef, type Ref } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { findLeaf, paneKind, type Tab } from '../types/pane'
-import type { MobileInputMode } from './useSettings'
+import type { MobileInputMode } from './settings/useSettings'
 import {
   initHostKeyboardProviders,
   SYSTEM_KEYBOARD_ID,

@@ -2,7 +2,7 @@
 // send input, the trusted-gesture window used to claim PTY ownership, and the
 // mobile textarea configuration (sticky typing lock / system IME authorization).
 // Moved out of useTerminal; useTerminal re-exports the public surface.
-import { settings, type MobileInputMode } from '../useSettings'
+import { settings, type MobileInputMode } from '../settings/useSettings'
 import { hasOpenGuard } from '../../utils/keyboardGuardMode'
 import { isTouchDevice } from '../../utils/terminalInput'
 

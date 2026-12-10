@@ -46,7 +46,7 @@ vi.mock('vue-toastification', () => ({
   useToast: () => ({ error: paneMocks.error, success: paneMocks.success }),
 }))
 
-vi.mock('../composables/useI18n', () => ({
+vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({
     t: (key: string) =>
       ({

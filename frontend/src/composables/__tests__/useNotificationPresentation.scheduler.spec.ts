@@ -4,7 +4,7 @@ import { cloneSettings, memoryStorage } from './notificationPresentationTestHelp
 
 vi.mock('../useTransport', () => ({ isTauri: () => false }))
 
-import { __setSettingsLoadedForTest, settings as serverSettings } from '../useSettings'
+import { __setSettingsLoadedForTest, settings as serverSettings } from '../settings/useSettings'
 import {
   __resetNotificationPresentationForTest,
   createPresentationScheduler,

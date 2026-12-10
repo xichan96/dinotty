@@ -35,7 +35,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { X } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { useFileViewerStore } from '../../stores/fileViewerStore'
 import FileViewer from './FileViewer.vue'
 

@@ -78,7 +78,7 @@
 import { ref } from 'vue'
 import { Motion } from 'motion-v'
 import { Plus, Pencil, Trash2, X } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { uiConfirm } from '../../composables/useConfirm'
 import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../composables/workspace/useWorkspaces'
 import type { Workspace } from '../../types/workspace'

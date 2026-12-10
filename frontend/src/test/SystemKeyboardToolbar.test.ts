@@ -11,7 +11,7 @@ vi.mock('../composables/useSyncWebSocket', () => ({
 }))
 
 import SystemKeyboardToolbar from '../components/keyboard/SystemKeyboardToolbar.vue'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import { createKeyboardContext } from '../keyboard/createKeyboardContext'
 import { nextTick, ref } from 'vue'
 

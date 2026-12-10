@@ -105,7 +105,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { ChevronDown, ChevronRight } from 'lucide-vue-next'
 import FileGlyph from './FileGlyph.vue'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import {
   changeStatusLetter,
   formatChangeCount,

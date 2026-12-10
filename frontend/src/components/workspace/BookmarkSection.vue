@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { Star, GripVertical } from 'lucide-vue-next'
-import { useWorkspaceBookmarks } from '../../composables/useWorkspaceBookmarks'
+import { useWorkspaceBookmarks } from '../../composables/workspace/useWorkspaceBookmarks'
 import { useI18n } from '../../composables/useI18n'
 
 const emit = defineEmits<{

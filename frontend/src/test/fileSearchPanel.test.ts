@@ -3,7 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import FileSearchPanel from '../components/workspace/FileSearchPanel.vue'
 import { authFetch } from '../composables/apiBase'
-import type { WorkspaceSearchMatch } from '../composables/useWorkspaceSearch'
+import type { WorkspaceSearchMatch } from '../composables/workspace/useWorkspaceSearch'
 
 vi.mock('../composables/apiBase', () => ({
   getApiBase: vi.fn().mockResolvedValue(''),

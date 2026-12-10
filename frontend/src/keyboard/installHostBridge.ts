@@ -1,7 +1,7 @@
 import * as useSettings from '../composables/useSettings'
 import * as useHistory from '../composables/useHistory'
 import * as useI18n from '../composables/useI18n'
-import * as useFileNavigation from '../composables/useFileNavigation'
+import * as useFileNavigation from '../composables/workspace/useFileNavigation'
 import * as useUpload from '../composables/useUpload'
 import * as useTransport from '../composables/useTransport'
 import * as useKeyboardLayout from '../composables/useKeyboardLayout'

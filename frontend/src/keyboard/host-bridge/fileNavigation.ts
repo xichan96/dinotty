@@ -1,5 +1,5 @@
 // Host singleton bridge: redirects plugin imports of the host's
-// `composables/useFileNavigation` to the host module exposed on
+// `composables/workspace/useFileNavigation` to the host module exposed on
 // `window.__DINOTTY_HOST__`, so `selectedPath` stays the host's ref.
 const host = (
   window as unknown as {

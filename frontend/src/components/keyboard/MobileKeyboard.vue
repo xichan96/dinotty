@@ -346,7 +346,7 @@ import {
   Trash2,
   KeyboardOff,
 } from 'lucide-vue-next'
-import { useSelectedPath } from '@/composables/useFileNavigation'
+import { useSelectedPath } from '@/composables/workspace/useFileNavigation'
 import { useMobileKeyboardUpload } from '@/composables/useMobileKeyboardUpload'
 import { isTauri } from '@/composables/useTransport'
 import { formatMB, useUpload, type UploadProgress } from '@/composables/useUpload'

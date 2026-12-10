@@ -25,7 +25,7 @@ import {
   unregisterEditor,
   registerEditorContext,
   unregisterEditorContext,
-} from '../../composables/useEditorRegistry'
+} from '../../composables/workspace/useEditorRegistry'
 import { acquireModel, releaseModel } from '../../lsp/modelRegistry'
 import { ensureLsp } from '../../lsp/client'
 import { ensureEditorOpener } from '../../lsp/editorOpener'

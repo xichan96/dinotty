@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Marked } from 'marked'
-import { assignHeadingIds, slugifyHeading } from '../composables/markdownEnhance'
+import { assignHeadingIds, slugifyHeading } from '../composables/workspace/markdownEnhance'
 import { outlineFromMarkedTokens } from '../utils/markdownOutline'
 import { flattenOutline } from '../utils/outlineTree'
 

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { authFetch } from '../composables/apiBase'
-import { useFileEditor } from '../composables/useFileEditor'
+import { useFileEditor } from '../composables/workspace/useFileEditor'
 
 vi.mock('../composables/apiBase', () => ({
   getApiBase: vi.fn().mockResolvedValue(''),

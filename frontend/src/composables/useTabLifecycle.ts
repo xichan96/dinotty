@@ -12,7 +12,7 @@ import { nextRevealNavGen, currentRevealNavGen } from '../utils/navGen'
 import { isRenamingTabTitle } from '../utils/renameFocusGuard'
 import { pickSuccessorTab } from '../utils/tabSuccessor'
 import { isKbTypingLocked } from './terminal/useTerminal'
-import { clearFileWorkspaceState } from './useFileWorkspaceState'
+import { clearFileWorkspaceState } from './workspace/useFileWorkspaceState'
 import { invalidatePluginPreview } from './useTabPreview'
 import {
   apiActivatePane,
@@ -25,7 +25,7 @@ import { apiApplyTemplate } from './useTemplateApi'
 import type { SshConnectResult } from './useSshConnectFlow'
 import type { MarkReadReason } from './useNotification'
 import type { SyncClientMsg } from '../types/protocol'
-import { toActiveWorkspaceId } from './useWorkspaces'
+import { toActiveWorkspaceId } from './workspace/useWorkspaces'
 
 export interface TabLifecycleOptions {
   tabs: Ref<Tab[]>

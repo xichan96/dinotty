@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getDOMPurify, getMarked } from '../composables/useFileEditor'
-import { renderMermaidBlocks } from '../composables/mermaidPreview'
+import { getDOMPurify, getMarked } from '../composables/workspace/useFileEditor'
+import { renderMermaidBlocks } from '../composables/workspace/mermaidPreview'
 
 const ER_SOURCE = 'erDiagram\n  USER ||--o{ ORDER : places'
 

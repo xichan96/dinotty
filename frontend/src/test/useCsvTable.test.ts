@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
-import { useCsvTable } from '../composables/useCsvTable'
+import { useCsvTable } from '../composables/workspace/useCsvTable'
 
 const t = (key: string) => ({ 'csvPreview.column': 'Column' })[key] ?? key
 

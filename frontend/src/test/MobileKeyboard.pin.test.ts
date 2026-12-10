@@ -38,7 +38,7 @@ vi.mock('../composables/apiBase', () => ({
 }))
 
 import MobileKeyboard from '../components/keyboard/MobileKeyboard.vue'
-import { useSelectedPath } from '../composables/useFileNavigation'
+import { useSelectedPath } from '../composables/workspace/useFileNavigation'
 import { settings } from '../composables/useSettings'
 import { makeMobileKeyboardCtx } from './helpers/makeMobileKeyboardCtx'
 

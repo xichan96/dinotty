@@ -4,7 +4,7 @@ import type { Tab, TerminalTab, PluginTab } from '../types/pane'
 import type { Workspace } from '../types/workspace'
 import type { TabInfo } from '../components/terminal/TabBar.vue'
 import { findLeaf, findFirstLeaf, getAllLeaves, paneKind } from '../types/pane'
-import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../composables/useWorkspaces'
+import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../composables/workspace/useWorkspaces'
 import { resolveAbbr, resolveColor } from '../utils/workspaceIcon'
 
 export const useSessionStore = defineStore('session', () => {

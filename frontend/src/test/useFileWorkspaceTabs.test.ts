@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
-import { useEditorSplit } from '../composables/useEditorSplit'
-import { useFileNavigation } from '../composables/useFileNavigation'
+import { useEditorSplit } from '../composables/workspace/useEditorSplit'
+import { useFileNavigation } from '../composables/workspace/useFileNavigation'
 import { createTabBufferStore } from '../composables/useTabBufferStore'
-import { useFileWorkspaceTabs } from '../composables/useFileWorkspaceTabs'
+import { useFileWorkspaceTabs } from '../composables/workspace/useFileWorkspaceTabs'
 
 function setup() {
   const split = useEditorSplit({ paneId: () => 'p1' })

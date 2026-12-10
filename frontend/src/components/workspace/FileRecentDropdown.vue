@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Star, Clock } from 'lucide-vue-next'
-import { useWorkspaceBookmarks } from '../../composables/useWorkspaceBookmarks'
+import { useWorkspaceBookmarks } from '../../composables/workspace/useWorkspaceBookmarks'
 import { useRecentFiles } from '../../composables/useRecentAccess'
 import { useI18n } from '../../composables/useI18n'
 import { uiPrompt } from '../../composables/usePrompt'

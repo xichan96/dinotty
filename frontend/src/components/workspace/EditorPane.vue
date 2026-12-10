@@ -132,27 +132,27 @@ import { getApiBase, apiUrl, authFetch, getAuthToken } from '../../composables/a
 import type { DropPosition } from '../../types/pane'
 import { isTauri } from '../../composables/useTransport'
 import { uiConfirm } from '../../composables/useConfirm'
-import { createFileEditor, isEditableTextKind } from '../../composables/useFileEditor'
-import { useOfficePreview } from '../../composables/useOfficePreview'
+import { createFileEditor, isEditableTextKind } from '../../composables/workspace/useFileEditor'
+import { useOfficePreview } from '../../composables/workspace/useOfficePreview'
 import { useAudioPlayer } from '../../composables/useAudioPlayer'
 import {
   whenEditorReady,
   registerEditorPaneState,
   unregisterEditorPaneState,
-} from '../../composables/useEditorRegistry'
+} from '../../composables/workspace/useEditorRegistry'
 import { useCursorGroup, isCursorBroadcasting } from '../../composables/useCursorGroup'
 import { clearDiffTarget, useDiffTarget } from '../../composables/useDiffView'
 import { useTabBufferStore, type TabBuffer } from '../../composables/useTabBufferStore'
 import type { EditorLeafPane } from '../../types/editorPane'
 import { getActiveTab } from '../../types/editorTabs'
-import type { EditorDropPosition } from '../../composables/useEditorSplit'
+import type { EditorDropPosition } from '../../composables/workspace/useEditorSplit'
 import { useEditorPaneDrop } from './useEditorPaneDrop'
 import { useEditorTabActions } from './useEditorTabActions'
 import FilePreviewContent from './FilePreviewContent.vue'
 import OutlinePanel from './OutlinePanel.vue'
 import EditorTabBar from './EditorTabBar.vue'
 import EditorBreadcrumbs from './EditorBreadcrumbs.vue'
-import { useEditorOutline } from '../../composables/useEditorOutline'
+import { useEditorOutline } from '../../composables/workspace/useEditorOutline'
 
 // Monaco is heavy; keep it out of the normal-preview path (and out of tests
 // that never mount a diff target), mirroring FilePreviewContent's lazy editor.

@@ -133,7 +133,7 @@ import {
   useWorkspaceSearch,
   type WorkspaceSearchFile,
   type WorkspaceSearchMatch,
-} from '../../composables/useWorkspaceSearch'
+} from '../../composables/workspace/useWorkspaceSearch'
 import FileGlyph from './FileGlyph.vue'
 
 const props = defineProps<{

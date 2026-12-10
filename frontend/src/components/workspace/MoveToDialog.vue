@@ -47,7 +47,7 @@ import {
   asWorkspaceError,
   workspaceErrorKind,
   type WorkspaceError,
-} from '../../composables/useFileWorkspaceBoot'
+} from '../../composables/workspace/useFileWorkspaceBoot'
 
 const props = defineProps<{
   visible: boolean

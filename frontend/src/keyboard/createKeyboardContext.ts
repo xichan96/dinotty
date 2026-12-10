@@ -7,7 +7,7 @@ import type {
 import { settings } from '../composables/useSettings'
 import { useHistory } from '../composables/useHistory'
 import { useI18n } from '../composables/useI18n'
-import { useSelectedPath } from '../composables/useFileNavigation'
+import { useSelectedPath } from '../composables/workspace/useFileNavigation'
 
 export const KEYBOARD_API_VERSION = 1
 

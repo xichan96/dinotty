@@ -30,7 +30,7 @@ import { usePaneWarning } from './usePaneWarning'
 import { reconcilePaneMru, removePaneFromMru, touchPaneMru } from '../types/paneMru'
 import { getIsAppForeground } from './useAppForeground'
 import { markPaneReadIfUnread } from './useNotification'
-import { clearFileWorkspaceState } from './useFileWorkspaceState'
+import { clearFileWorkspaceState } from './workspace/useFileWorkspaceState'
 
 export function useSplitPane(opts: {
   tabs: Ref<Tab[]>

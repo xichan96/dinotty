@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
-import { useTreeContextMenu } from '../composables/useTreeContextMenu'
+import { useTreeContextMenu } from '../composables/workspace/useTreeContextMenu'
 import { buildRunCodeCommand, isRunnableCodeFile } from '../utils/runCodeCommand'
 
 describe('run code commands', function runCodeCommandSuite() {

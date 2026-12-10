@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   renderMermaidBlocks: vi.fn(async (_root: ParentNode, _options?: unknown) => {}),
 }))
 
-vi.mock('../composables/mermaidPreview', () => ({
+vi.mock('../composables/workspace/mermaidPreview', () => ({
   renderMermaidBlocks: mocks.renderMermaidBlocks,
 }))
 

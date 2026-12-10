@@ -135,7 +135,7 @@ import {
   DEFAULT_WORKSPACE_ID,
   useWorkspaces,
   workspaceBasename,
-} from '../../composables/useWorkspaces'
+} from '../../composables/workspace/useWorkspaces'
 import { useSettings } from '../../composables/useSettings'
 import { isTauri, tauriInvoke } from '../../composables/useTransport'
 import type { Workspace } from '../../types/workspace'

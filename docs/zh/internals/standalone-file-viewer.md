@@ -427,7 +427,7 @@ sandbox="allow-scripts"
 
 ### 6.3 Markdown 渲染
 
-从 `frontend/src/composables/useFileEditor.ts` 抽出：
+从 `frontend/src/composables/workspace/useFileEditor.ts` 抽出：
 
 ```ts
 renderMarkdownPreview(src, filePath, paneId): Promise<string>
@@ -439,7 +439,7 @@ renderMarkdownPreview(src, filePath, paneId): Promise<string>
 
 - `frontend/src/types/protocol.ts`：增加 `open_file_viewer` 消息类型；
 - `frontend/src/composables/useSyncWebSocket.ts`：增加 `onOpenFileViewer(handler)` 注册表并分发；
-- `frontend/src/composables/useFileViewerPresenter.ts`：
+- `frontend/src/composables/workspace/useFileViewerPresenter.ts`：
   - 仅在主窗口注册；
   - Tauri：`tauriInvoke('open_preview_window', { kind: 'file', sourcePaneId, path, title })`；
   - 调用失败回退到全屏浮层；
@@ -462,7 +462,7 @@ renderMarkdownPreview(src, filePath, paneId): Promise<string>
 - 渲染 `<FileViewer :source-pane-id="sourcePaneId" :path="filePath" />`；
 - 处理 `preview-window-navigate`，更新路径并重新加载；
 - `kind=file` 时**不安装** `usePreviewWindowDock`，不显示 dock 提示；
-- `frontend/src/composables/previewWindowBridge.ts` 的 kind 类型补充 `file`。
+- `frontend/src/composables/workspace/previewWindowBridge.ts` 的 kind 类型补充 `file`。
 
 ### 6.6 状态与边界
 

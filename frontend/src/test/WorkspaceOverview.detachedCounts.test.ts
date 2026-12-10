@@ -57,7 +57,7 @@ vi.mock('../composables/useConfirm', () => ({ uiConfirm: vi.fn() }))
 
 import WorkspaceOverview from '../components/overview/WorkspaceOverview.vue'
 import WorkspaceList from '../components/overview/WorkspaceList.vue'
-import { DEFAULT_WORKSPACE_ID } from '../composables/useWorkspaces'
+import { DEFAULT_WORKSPACE_ID } from '../composables/workspace/useWorkspaces'
 import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { useUiStore } from '../stores/uiStore'

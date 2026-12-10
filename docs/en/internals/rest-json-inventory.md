@@ -11,14 +11,29 @@ response body when the value is handed to `Json(...)` by an HTTP handler. A
 internal state is not a response body and is excluded from the migration
 candidates.
 
+## Status
+
+The baseline scan found 396 occurrences and 8 REST response bodies. All eight
+are now typed:
+
+- `POST /api/workspace/upload` (local and SSH backends) answers with
+  `WorkspaceUploadResponse` (4 calls, one type).
+- `GET /healthz` and `GET /readyz` answer with `HealthResponse` (3 calls, one
+  type).
+- `GET /api/info` answers with `InfoResponse` (1 call).
+
+No production `json!` call is an HTTP response body any more. What remains is
+protocol frames, test fixtures, and internal state; none of it should be typed
+as part of this effort.
+
 ## Method
 
 - Scan: `grep -rn 'json!' src --include='*.rs'`.
-- Count: 394 matching lines, **396 occurrences** (two lines each contain two
+- Count: 390 matching lines, **392 occurrences** (two lines each contain two
   calls).
-- Split: occurrences in test-named files (`*_tests.rs`, `*/tests/*.rs`,
-  `src/attention/tests.rs`) and occurrences after the first `#[cfg(test)]`
-  marker are test code. Everything else is production code.
+- Split: occurrences in test files (`tests.rs`, `*_tests.rs`, `*/tests/*.rs`)
+  and occurrences after the first `#[cfg(test)]` marker are test code.
+  Everything else is production code.
 - Every production file in the per-file appendix below was opened and the
   call sites were read in context; the classification is not derived from the
   grep count alone.
@@ -27,19 +42,22 @@ Production/test split:
 
 | Bucket | Occurrences |
 | --- | ---: |
-| Production code | 145 |
-| Test code and fixtures | 251 |
-| **Total** | **396** |
+| Production code | 137 |
+| Test code and fixtures | 255 |
+| **Total** | **392** |
 
 ## Classification
 
 | Category | Occurrences | Production? |
 | --- | ---: | --- |
-| HTTP REST response bodies | 8 | yes |
+| HTTP REST response bodies (typed) | 0 | yes |
 | WebSocket / JSON-RPC / stream protocol frames | 85 | yes |
-| Request bodies and test fixtures | 251 | no (tests) |
+| Request bodies and test fixtures | 255 | no (tests) |
 | Other (internal layout/state, audit, webhook, error details) | 52 | yes |
-| **Total** | **396** | |
+| **Total** | **392** | |
+
+The eight REST bodies that the baseline scan found are no longer part of this
+count; the second column above is what is left to migrate, not the baseline.
 
 The "Other" bucket breaks down as:
 
@@ -67,23 +85,29 @@ clients even if the Rust code became cleaner.
 
 ### Excluded: tests and fixtures
 
-251 occurrences live in unit/integration tests or are hand-built request
+255 occurrences live in unit/integration tests or are hand-built request
 bodies. They are not part of the production wire surface and are left as-is.
 
-## REST response bodies
+## REST response bodies (typed)
 
-Only eight production calls are actual HTTP response bodies:
+The baseline had only these eight production calls. All of them now serialize a
+named type; the wire shape was kept byte-for-byte, including field order and
+the omission of optional keys, and each type has a test that pins it.
 
-| File | Calls | Endpoint |
-| --- | ---: | --- |
-| `src/workspace/upload.rs` | 2 | `POST /api/workspace/upload` (local backend) |
-| `src/workspace/remote/mod.rs` | 2 | `POST /api/workspace/upload` (SSH/SFTP backend) |
-| `src/health.rs` | 3 | `GET /healthz`, `GET /readyz` |
-| `src/api/info.rs` | 1 | `GET /api/info` |
+| File | Calls | Endpoint | Type |
+| --- | ---: | --- | --- |
+| `src/workspace/upload.rs` | 2 | `POST /api/workspace/upload` (local backend) | `WorkspaceUploadResponse` |
+| `src/workspace/remote/mod.rs` | 2 | `POST /api/workspace/upload` (SSH/SFTP backend) | `WorkspaceUploadResponse` |
+| `src/health.rs` | 3 | `GET /healthz`, `GET /readyz` | `HealthResponse` |
+| `src/api/info.rs` | 1 | `GET /api/info` | `InfoResponse` |
+
+`WorkspaceUploadResponse` and `InfoResponse` are exported to TypeScript and
+consumed by the SPA from `frontend/src/types/generated/`. `HealthResponse` has
+no frontend consumer and stays Rust-only.
 
 ## Candidate domains and priority
 
-### 1. Workspace upload (selected)
+### 1. Workspace upload — done
 
 Both backends answer with the same object:
 
@@ -92,24 +116,29 @@ Both backends answer with the same object:
 ```
 
 `errors` is omitted entirely when every file succeeded. The frontend consumes
-this body in `useFileOperations.ts` and used to mirror the shape in a
-hand-written `saved?/errors?` interface. This is the highest-value, lowest-risk
-target: four `json!` calls collapse into one named type, the optional key is
-expressed once, and the payload is directly consumed by the SPA.
+this body in `useFileOperations.ts` from the generated type.
 
-### 2. `GET /api/info` (next)
+### 2. `GET /api/info` — done
 
-One call builds a fixed five-key payload (`lan_ip`, `port`, `version`,
-`repo_url`, `settings_version`, `capabilities`). It is consumed by the frontend
-and by remote-server probes, and the fields are stable. It should be typed
-next, but it is a cross-version probe contract, so it needs its own
-wire-shape test.
+A fixed six-key payload (`lan_ip`, `port`, `version`, `repo_url`,
+`settings_version`, `capabilities`). It is consumed by the frontend and by
+remote-server probes. Because it is a cross-version probe contract, the wire
+shape is pinned by a byte-level serialization test; the frontend reads
+`settings_version` and `capabilities` as optional, since a server older than
+either field omits it.
 
-### 3. Health probes (low value)
+### 3. Health probes — done
 
 Three tiny payloads (`{"status":"ok"}`, `{"status":"ready"}`,
 `{"status":"not_ready","reason":"settings_unavailable"}`). No frontend
-consumer; typing them buys little and can wait.
+consumer. `HealthResponse` keeps `reason` optional so the two healthy answers
+still carry a single key.
+
+### No REST candidate remains
+
+Every remaining production `json!` is a protocol frame, internal layout/state,
+audit metadata, a webhook body, or an error detail. None is handed to
+`Json(...)` by an HTTP handler.
 
 ### Tabs is not a candidate
 
@@ -134,23 +163,19 @@ response-typing batch.
 | `src/session/layout.rs` | 10 | internal layout construction |
 | `src/auth/handlers.rs` | 8 | audit metadata |
 | `src/agent.rs` | 7 | 5 WS frames, 2 audit metadata |
-| `src/plugin/exec/mod.rs` | 7 | plugin exec stream frames |
 | `src/tabs/handlers/panes.rs` | 7 | internal layout storage |
+| `src/plugin/exec/mod.rs` | 7 | plugin exec stream frames |
 | `src/tabs/handlers/non_terminal.rs` | 6 | internal layout storage |
 | `src/tabs/ssh.rs` | 4 | internal layout construction |
-| `src/health.rs` | 3 | HTTP response bodies |
 | `src/tabs/service.rs` | 3 | internal layout storage |
-| `src/session/manager/tabs.rs` | 2 | internal tab state |
+| `src/ws/sync.rs` | 2 | internal layout storage |
 | `src/session/restore.rs` | 2 | internal tab state |
 | `src/session/tab_entry.rs` | 2 | internal tab-entry serialization |
-| `src/workspace/remote/mod.rs` | 2 | HTTP response body |
-| `src/workspace/upload.rs` | 2 | HTTP response body |
-| `src/api/info.rs` | 1 | HTTP response body |
+| `src/session/manager/tabs.rs` | 2 | internal tab state |
 | `src/events/webhook.rs` | 1 | outbound webhook payload |
 | `src/mcp/resources.rs` | 1 | MCP protocol |
 | `src/plugin/exec/managed.rs` | 1 | plugin stream frame |
 | `src/plugin/helpers/mod.rs` | 1 | `AppError` details |
 | `src/templates/apply.rs` | 1 | internal layout storage |
-| `src/ws/sync.rs` | 2 | internal layout storage |
 
-The numbered rows above sum to 145 production occurrences.
+The numbered rows above sum to 137 production occurrences.

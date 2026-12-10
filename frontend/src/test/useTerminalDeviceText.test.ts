@@ -33,6 +33,7 @@ vi.mock('@xterm/xterm', () => ({
     }
     registerLinkProvider() {}
     onTitleChange() {}
+    onScroll() {}
     onData(handler: (data: string) => void) {
       this.dataHandler = handler
     }

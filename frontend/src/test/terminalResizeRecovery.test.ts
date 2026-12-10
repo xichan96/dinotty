@@ -11,6 +11,7 @@ vi.mock('@xterm/xterm', () => ({
     registerOscHandler() {}
     onTitleChange() {}
     onData() {}
+    onScroll() {}
     dispose() {}
     focus() {}
     blur() {}

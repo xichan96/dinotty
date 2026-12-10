@@ -1,6 +1,7 @@
 use super::super::{
     prepare_upload_base, upload_cap_label_bytes, upload_io_err, uploads_default_dir,
-    uploads_status, workspace_upload, workspace_uploads, UploadQuery, INSUFFICIENT_STORAGE,
+    uploads_status, workspace_upload, workspace_uploads, UploadQuery, WorkspaceUploadResponse,
+    INSUFFICIENT_STORAGE,
 };
 use super::{response_json, workspace_session};
 use axum::{
@@ -193,6 +194,53 @@ async fn workspace_upload_default_cap_zero_admits_large_file() {
 
     assert_eq!(response.status(), StatusCode::OK);
     assert!(tmp.path().join("large.bin").exists());
+}
+
+#[tokio::test]
+async fn workspace_upload_success_body_carries_only_saved() {
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path().to_path_buf();
+    let manager = Arc::new(SessionManager::new());
+    manager.insert_session("p1", workspace_session(root.clone()));
+    // Workspace upload pairs each `path` with the following `file` field; a
+    // nested destination directory must already exist (the handler validates
+    // the parent before writing).
+    fs::create_dir(root.join("sub")).unwrap();
+    let settings_state =
+        Arc::new(RwLock::new(Settings { upload_file_cap_mb: 0, ..Settings::default() }));
+
+    let response = workspace_upload_request(
+        manager,
+        settings_state,
+        vec![("a.txt", "a.txt", b"one".to_vec()), ("b.txt", "sub/b.txt", b"two".to_vec())],
+    )
+    .await;
+
+    let status = response.status();
+    let json = response_json(response).await;
+    assert_eq!(status, StatusCode::OK, "unexpected body: {json}");
+    // The wire shape is exact: `saved` always present, `errors` omitted when
+    // every file succeeded.
+    assert_eq!(json, serde_json::json!({ "saved": ["a.txt", "sub/b.txt"] }));
+    assert!(json.get("errors").is_none());
+    assert!(root.join("sub/b.txt").exists());
+}
+
+#[test]
+fn workspace_upload_response_serializes_errors_only_when_present() {
+    let clean = serde_json::to_value(WorkspaceUploadResponse {
+        saved: vec!["a.txt".to_owned()],
+        errors: None,
+    })
+    .unwrap();
+    assert_eq!(clean, serde_json::json!({ "saved": ["a.txt"] }));
+
+    let partial = serde_json::to_value(WorkspaceUploadResponse {
+        saved: vec![],
+        errors: Some(vec!["write b.txt: denied".to_owned()]),
+    })
+    .unwrap();
+    assert_eq!(partial, serde_json::json!({ "saved": [], "errors": ["write b.txt: denied"] }));
 }
 
 #[test]

@@ -16,7 +16,7 @@ use crate::settings::{default_upload_dir, Settings};
 use super::remote;
 use super::types::{
     UploadBase, UploadDefaultDirResponse, UploadDirStatus, UploadFileEntry, UploadOpResponse,
-    UploadQuery,
+    UploadQuery, WorkspaceUploadResponse,
 };
 use super::util::{normalize_join, path_contains_parent_dir, path_must_be_under, try_res, ws_err};
 use crate::context::SessionCtx;
@@ -474,11 +474,8 @@ pub async fn workspace_upload(
         }
     }
     tracing::info!("workspace_upload: done - {} saved, {} errors", saved.len(), errors.len());
-    let mut resp = serde_json::json!({ "saved": saved });
-    if !errors.is_empty() {
-        resp["errors"] = serde_json::json!(errors);
-    }
-    Json(resp).into_response()
+    Json(WorkspaceUploadResponse { saved, errors: (!errors.is_empty()).then_some(errors) })
+        .into_response()
 }
 
 #[allow(clippy::too_many_lines)]

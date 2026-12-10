@@ -91,6 +91,21 @@ pub(crate) struct UploadOpResponse {
     pub(crate) empty: bool,
 }
 
+/// Response of `POST /api/workspace/upload`, shared by the local and the SSH
+/// backends: the workspace-relative paths that were written, plus any
+/// per-file failures. `errors` is omitted entirely when every file succeeded,
+/// so a fully successful upload carries only `saved` (this optionality is part
+/// of the wire shape, not an implementation detail).
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize)]
+pub(crate) struct WorkspaceUploadResponse {
+    pub(crate) saved: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub(crate) errors: Option<Vec<String>>,
+}
+
 #[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 #[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
 #[derive(Serialize)]

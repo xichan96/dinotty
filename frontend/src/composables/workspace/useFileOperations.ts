@@ -13,12 +13,13 @@ import {
   updateTaskProgress as updateUploadTaskProgress,
 } from '../useUploadTracker'
 import type { DirEntry } from '../../components/workspace/TreeRows'
+import type { WorkspaceUploadResponse } from '../../types/generated'
 
-interface ParsedUploadBody {
-  saved?: string[]
-  errors?: string[]
-  error?: string
-}
+/** A lenient view of both body shapes this endpoint can answer with: the
+ *  typed `{ saved, errors? }` payload, or an error body carrying `error`.
+ *  Fields stay optional because a non-2xx response is not guaranteed to be
+ *  JSON at all. */
+type ParsedUploadBody = Partial<WorkspaceUploadResponse> & { error?: string }
 
 function parseUploadBody(body: string): ParsedUploadBody {
   try {

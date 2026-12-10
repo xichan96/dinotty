@@ -18,7 +18,7 @@ use crate::workspace::upload::upload_cap_label_bytes;
 use crate::workspace::{
     detect_language, media_kind, office_kind, skip_text_preview, truncate_utf8_prefix, ws_err,
     DirEntry, ListResponse, MetaResponse, OkRelResponse, PanePathQuery, RelResponse,
-    ResolveResponse, WorkspaceListQuery, MAX_DOWNLOAD, MAX_TEXT_PREVIEW,
+    ResolveResponse, WorkspaceListQuery, WorkspaceUploadResponse, MAX_DOWNLOAD, MAX_TEXT_PREVIEW,
 };
 use exec::{list_via_ssh_exec, read_via_ssh_exec};
 use path::{normalize_remote_join, resolve_remote_rel, resolve_remote_terminal_path};
@@ -621,9 +621,6 @@ pub async fn remote_upload(
         }
     }
     tracing::info!("remote_upload: done - {} saved, {} errors", saved.len(), errors.len());
-    let mut resp = serde_json::json!({ "saved": saved });
-    if !errors.is_empty() {
-        resp["errors"] = serde_json::json!(errors);
-    }
-    Json(resp).into_response()
+    Json(WorkspaceUploadResponse { saved, errors: (!errors.is_empty()).then_some(errors) })
+        .into_response()
 }

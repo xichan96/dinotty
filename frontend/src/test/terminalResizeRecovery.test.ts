@@ -20,7 +20,7 @@ vi.mock('@xterm/addon-fit', () => ({ FitAddon: class {} }))
 vi.mock('@xterm/addon-unicode11', () => ({ Unicode11Addon: class {} }))
 vi.mock('@xterm/addon-webgl', () => ({ WebglAddon: class {} }))
 vi.mock('@xterm/addon-search', () => ({ SearchAddon: class {} }))
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
   createTransport: () => ({
     onConnect() {},

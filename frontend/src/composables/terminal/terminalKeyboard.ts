@@ -3,7 +3,7 @@
 // shortcut handler. Extracted from useTerminal.attach.
 import type { Terminal as XTerm } from '@xterm/xterm'
 import { settings } from '../settings/useSettings'
-import { isTauri } from '../useTransport'
+import { isTauri } from '../app/useTransport'
 import { useKeybindings } from '../settings/useKeybindings'
 import { hasTouchHardware, handleTerminalShortcutKeydown } from '../../utils/terminalInput'
 import { copyToClipboard, readClipboardText } from '../../utils/clipboard'

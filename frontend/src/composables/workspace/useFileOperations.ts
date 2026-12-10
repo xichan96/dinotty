@@ -2,7 +2,7 @@ import { ref, computed, type Ref } from 'vue'
 import { getApiBase, apiUrl, authFetch, getAuthToken } from '../apiBase'
 import { uiConfirm } from '../useConfirm'
 import { uiAlert } from '../useAlert'
-import { isTauri, tauriInvoke } from '../useTransport'
+import { isTauri, tauriInvoke } from '../app/useTransport'
 import { settings } from '../settings/useSettings'
 import { postMultipartWithProgress, uploadErrorStatus, uploadErrorText } from '../useUpload'
 import {

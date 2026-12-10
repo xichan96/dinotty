@@ -137,7 +137,7 @@ import {
   workspaceBasename,
 } from '../../composables/workspace/useWorkspaces'
 import { useSettings } from '../../composables/settings/useSettings'
-import { isTauri, tauriInvoke } from '../../composables/useTransport'
+import { isTauri, tauriInvoke } from '../../composables/app/useTransport'
 import type { Workspace } from '../../types/workspace'
 import { autoMonogram, WORKSPACE_COLORS } from '../../utils/workspaceIcon'
 import FilePickerModal from '../preview/FilePickerModal.vue'

@@ -23,7 +23,7 @@ import {
   type LoadedPlugin,
   type PluginManifest,
 } from '../composables/plugin/usePluginLoader'
-import { useKeyboardProviders } from '../composables/useKeyboardProviders'
+import { useKeyboardProviders } from '../composables/keyboard/useKeyboardProviders'
 import { usePluginOverlaysStore } from '../stores/pluginOverlays'
 
 function loadedPlugin(manifest: PluginManifest): LoadedPlugin {

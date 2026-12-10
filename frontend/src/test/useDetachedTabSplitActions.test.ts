@@ -69,7 +69,7 @@ vi.mock('../composables/layout/useSplitPane', () => ({
   },
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
   tauriInvoke: vi.fn(async () => undefined),
 }))

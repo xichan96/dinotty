@@ -23,7 +23,7 @@ vi.mock('../composables/useUpload', async () => {
   return { ...actual, postMultipartWithProgress: mocks.postMultipart }
 })
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
   tauriInvoke: vi.fn(),
 }))

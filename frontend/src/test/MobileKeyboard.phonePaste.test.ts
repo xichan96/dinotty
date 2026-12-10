@@ -6,7 +6,7 @@ vi.mock('../composables/useUpload', () => ({
   formatMB: () => '0.0',
   useUpload: () => ({ uploadFiles: vi.fn(), uploadErrorStatus: vi.fn() }),
 }))
-vi.mock('../composables/useTransport', () => ({ isTauri: () => false }))
+vi.mock('../composables/app/useTransport', () => ({ isTauri: () => false }))
 vi.mock('vue-toastification', () => ({
   POSITION: { BOTTOM_CENTER: 'bottom-center' },
   useToast: () => ({ error: vi.fn(), success: vi.fn() }),

@@ -27,7 +27,7 @@ vi.mock('../composables/apiBase', () => ({
   getApiBase: vi.fn().mockResolvedValue(''),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: transportMocks.isTauri,
   tauriInvoke: transportMocks.tauriInvoke,
 }))

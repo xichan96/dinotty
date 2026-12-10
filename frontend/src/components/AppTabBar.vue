@@ -140,7 +140,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { Bell, Ellipsis, FolderTree, Globe, Radar, RefreshCw, Settings } from 'lucide-vue-next'
 import TabBar from './terminal/TabBar.vue'
-import type { useAppCore } from '../composables/useAppCore'
+import type { useAppCore } from '../composables/app/useAppCore'
 import {
   normalizePreviewToolbarItems,
   previewToolbarLabel as previewToolbarLabelPure,

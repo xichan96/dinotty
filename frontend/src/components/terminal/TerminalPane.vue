@@ -103,7 +103,7 @@ import { useTerminalContextMenu } from '../../composables/terminal/useTerminalCo
 import { useTerminalTouchSelection } from '../../composables/terminal/useTerminalTouchSelection'
 import { useTerminalPaneControls } from '../../composables/terminal/useTerminalPaneControls'
 import { readText as readClipboardText } from '@tauri-apps/plugin-clipboard-manager'
-import { isTauri, tauriInvoke } from '../../composables/useTransport'
+import { isTauri, tauriInvoke } from '../../composables/app/useTransport'
 import { apiUrl, authFetch, getApiBase } from '../../composables/apiBase'
 import SearchBar from './SearchBar.vue'
 import TerminalContextMenu from './TerminalContextMenu.vue'

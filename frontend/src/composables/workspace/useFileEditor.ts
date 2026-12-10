@@ -1,6 +1,6 @@
 import { ref, computed, watch, type Ref } from 'vue'
 import { getApiBase, apiUrl, authFetch, getAuthToken } from '../apiBase'
-import { isTauri } from '../useTransport'
+import { isTauri } from '../app/useTransport'
 import { loadKatex } from './markdownEnhance'
 import { esc, renderMarkdownCode } from '../../utils/markdownCode'
 import { outlineFromMarkedTokens } from '../../utils/markdownOutline'

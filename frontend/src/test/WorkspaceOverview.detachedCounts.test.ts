@@ -29,7 +29,7 @@ const hoisted = vi.hoisted(() => ({
   sendMcOp: vi.fn(),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => true,
   tauriInvoke: hoisted.invoke,
 }))
@@ -44,7 +44,7 @@ vi.mock('../composables/layout/useMissionControlState', () => ({
   sendMcOp: hoisted.sendMcOp,
 }))
 
-vi.mock('../composables/useAppCore', async () => {
+vi.mock('../composables/app/useAppCore', async () => {
   const { ref } = await import('vue')
   return {
     serverPickerOpen: ref(false),

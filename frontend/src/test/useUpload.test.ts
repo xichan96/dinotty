@@ -7,7 +7,7 @@ const uploadMocks = vi.hoisted(() => ({
   relayCsrfHeaders: vi.fn((_method?: string): Record<string, string> => ({})),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => uploadMocks.tauri,
 }))
 

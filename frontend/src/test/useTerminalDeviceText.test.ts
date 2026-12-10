@@ -58,7 +58,7 @@ vi.mock('@xterm/addon-webgl', () => ({
   },
 }))
 vi.mock('@xterm/addon-search', () => ({ SearchAddon: class {} }))
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: mocks.isTauri,
   createTransport: () => ({
     onConnect() {},

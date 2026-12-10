@@ -2,8 +2,8 @@ import { Terminal as XTerm } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import type { SearchAddon } from '@xterm/addon-search'
 import type { ClientMsg, SizeClaim } from '../../types/protocol'
-import { isTauri, type TransportOptions } from '../useTransport'
-import { markOp, recordThrottled } from '../useDebugRecorder'
+import { isTauri, type TransportOptions } from '../app/useTransport'
+import { markOp, recordThrottled } from '../debug/useDebugRecorder'
 import { onThemeChange } from '../settings/useSettings'
 import {
   FONT_SIZE_MAX,

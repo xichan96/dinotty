@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const transportMocks = vi.hoisted(() => ({ tauri: false }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => transportMocks.tauri,
   createTransport: vi.fn(),
   tauriInvoke: vi.fn(),

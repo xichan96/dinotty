@@ -3,7 +3,7 @@
 import { nextTick, ref } from 'vue'
 import { authFetch, apiUrl } from '../apiBase'
 import { getApiBase } from '../apiBase'
-import { tauriInvoke } from '../useTransport'
+import { tauriInvoke } from '../app/useTransport'
 import { openUrlInSystemBrowser } from '../../utils/openExternalUrl'
 import { readClipboardWithFallback } from '../../utils/clipboardFallback'
 import { resolveResponsiveToastPosition } from '../../utils/toastPosition'

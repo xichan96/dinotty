@@ -186,7 +186,7 @@ import {
   closeServerPicker,
   serverPickerOpen,
   toggleServerPicker,
-} from '../../composables/useAppCore'
+} from '../../composables/app/useAppCore'
 import { getAllLeaves } from '../../types/pane'
 import type { Workspace } from '../../types/workspace'
 import WorkspaceList from './WorkspaceList.vue'

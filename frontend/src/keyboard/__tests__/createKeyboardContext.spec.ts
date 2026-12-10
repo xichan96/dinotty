@@ -5,7 +5,7 @@ import { nextTick, ref } from 'vue'
 // useSyncWebSocket -> usePluginLoader cycle (same known issue as
 // terminalInput.spec.ts; onEvent is undefined when the cycle is entered
 // via useSettings first).
-vi.mock('../../composables/useEventBridge', () => ({
+vi.mock('../../composables/app/useEventBridge', () => ({
   subscribe: vi.fn(() => ({ dispose() {} })),
   emit: vi.fn(),
 }))

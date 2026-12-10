@@ -5,22 +5,22 @@ import {
   type ActionKey,
   type SettingsData,
   type SystemKeyboardConfig,
-} from './settings/useSettings'
+} from '../settings/useSettings'
 import { useSystemKeyboardGesture } from './useSystemKeyboardGesture'
 import { useKeyEditRecording } from './useKeyEditRecording'
-import { actionKeyToKeyDef } from '../utils/actionKeyDef'
+import { actionKeyToKeyDef } from '../../utils/actionKeyDef'
 import {
   keyboardSpecialEntry,
   parseKeyboardSpecial,
   serializeKeyboardSpecial,
   type KeyboardSpecialId,
-} from '../utils/keyboardSpecialKeys'
+} from '../../utils/keyboardSpecialKeys'
 import {
   APP_ACTIONS,
   APP_ACTION_IDS,
   SYSTEM_KEYBOARD_ACTIONS,
   SYSTEM_KEYBOARD_ACTION_IDS,
-} from '../utils/appActionCatalog'
+} from '../../utils/appActionCatalog'
 import { escapeForDisplay, unescapeFromDisplay } from './useKeySequenceUtils'
 import {
   canonicalLowerKeys,
@@ -32,12 +32,12 @@ import {
   systemKeyUnits,
   SYSTEM_ROW_UNITS,
   UPPER_USER_UNITS,
-} from '../utils/systemKeyboardLayout'
+} from '../../utils/systemKeyboardLayout'
 import {
   createAutoIconWatch,
   editHasAgentIcon,
   resolveAutoEnterForEdit,
-} from '../utils/keyboardEditUtils'
+} from '../../utils/keyboardEditUtils'
 
 type TFunc = (key: string, params?: Record<string, string | number>) => string
 

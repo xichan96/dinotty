@@ -7,7 +7,7 @@ import {
 } from '../notification/useNotification'
 import { uiConfirm } from '../useConfirm'
 import { toActiveWorkspaceId } from '../workspace/useWorkspaces'
-import type { useAppCore } from '../useAppCore'
+import type { useAppCore } from '../app/useAppCore'
 
 export interface PluginBridgeOptions {
   core: ReturnType<typeof useAppCore>

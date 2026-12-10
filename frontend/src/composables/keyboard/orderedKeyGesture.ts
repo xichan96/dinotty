@@ -1,5 +1,5 @@
 import { toRaw } from 'vue'
-import type { ActionKey } from './settings/useSettings'
+import type { ActionKey } from '../settings/useSettings'
 
 export function createOrderedKeyRegistry(prefix: string) {
   const ids = new WeakMap<ActionKey, string>()

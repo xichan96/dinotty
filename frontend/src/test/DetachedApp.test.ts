@@ -53,7 +53,7 @@ vi.mock('../composables/layout/useTabApi', async (importOriginal) => {
   }
 })
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => true,
   tauriInvoke: mocks.tauriInvoke,
   createTransport: vi.fn(),

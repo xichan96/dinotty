@@ -300,7 +300,7 @@ import {
 } from '../../composables/layout/useTabBarMenuState'
 import { buildTabContextItems } from '../../utils/tabContextItems'
 import { copyToClipboard } from '../../utils/clipboard'
-import { isTauri } from '../../composables/useTransport'
+import { isTauri } from '../../composables/app/useTransport'
 import { useToast } from 'vue-toastification'
 import { resolveResponsiveToastPosition } from '../../utils/toastPosition'
 import { singleElRef } from '../../utils/singleElRef'

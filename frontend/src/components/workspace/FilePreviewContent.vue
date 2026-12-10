@@ -325,7 +325,7 @@
 import { ref, computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useI18n } from '../../composables/settings/useI18n'
 import { apiUrl, authFetch, getAuthToken } from '../../composables/apiBase'
-import { isTauri } from '../../composables/useTransport'
+import { isTauri } from '../../composables/app/useTransport'
 import { isCsvPreviewFile } from '../../utils/csvPreview'
 import {
   injectBaseHref,

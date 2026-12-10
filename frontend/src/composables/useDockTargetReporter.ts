@@ -1,4 +1,4 @@
-import { isTauri } from './useTransport'
+import { isTauri } from './app/useTransport'
 import type { WindowRect } from '../utils/windowDock'
 import {
   DETACHED_DOCK_TARGET_EVENT,

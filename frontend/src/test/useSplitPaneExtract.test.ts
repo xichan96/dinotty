@@ -21,7 +21,7 @@ vi.mock('../composables/terminal/useTerminal', () => ({
   setKbTypingLock: () => {},
   isKbTypingLocked: () => termLock.locked,
 }))
-vi.mock('../composables/useAppForeground', () => ({
+vi.mock('../composables/app/useAppForeground', () => ({
   getIsAppForeground: () => true,
 }))
 vi.mock('../composables/notification/useNotification', () => ({

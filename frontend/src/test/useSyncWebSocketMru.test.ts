@@ -27,7 +27,7 @@ vi.mock('../composables/apiBase', () => ({
   wsUrl: (path: string) => `ws://localhost${path}`,
   hasAuthToken: () => false,
 }))
-vi.mock('../composables/useTransport', () => ({ isTauri: () => false }))
+vi.mock('../composables/app/useTransport', () => ({ isTauri: () => false }))
 vi.mock('../composables/plugin/usePluginLoader', () => ({ handlePluginChanged: vi.fn() }))
 vi.mock('../composables/workspace/useWorkspaceApi', () => ({
   apiListWorkspaces: vi.fn(async () => []),

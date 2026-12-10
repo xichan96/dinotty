@@ -1,7 +1,7 @@
 // The single fetch boundary for the frontend. Components and composables call
 // authFetch/apiUrl from here (directly or through the apiBase re-export shim);
 // only this file may touch the global `fetch` for API calls.
-import { isTauri, tauriInvoke } from '../composables/useTransport'
+import { isTauri, tauriInvoke } from '../composables/app/useTransport'
 import {
   activeServerId,
   isLocalActive,

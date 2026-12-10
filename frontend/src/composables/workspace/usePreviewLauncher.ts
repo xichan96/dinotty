@@ -6,7 +6,7 @@ import type { FloatWindowContent, PreviewOpenMode } from '../../types/floatWindo
 import { floatWindowId, resolvePreviewOpenMode } from '../../types/floatWindow'
 import { getAllLeaves, paneKind, type LeafPane, type Tab } from '../../types/pane'
 import { settings } from '../settings/useSettings'
-import { isTauri, tauriInvoke } from '../useTransport'
+import { isTauri, tauriInvoke } from '../app/useTransport'
 import { usePreviewDockReceiver, type PreviewDockOutcome } from './usePreviewDockReceiver'
 import type { PreviewDockRequest } from './previewWindowBridge'
 import type { usePluginFloatWindowsStore } from '../../stores/pluginFloatWindows'

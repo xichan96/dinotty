@@ -15,7 +15,7 @@ vi.mock('../composables/apiBase', () => ({
   getAuthToken: apiMocks.getAuthToken,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
 }))
 

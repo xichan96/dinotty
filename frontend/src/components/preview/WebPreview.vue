@@ -104,7 +104,7 @@ import { useI18n } from '../../composables/settings/useI18n'
 import { useWebBookmarks } from '../../composables/useWebBookmarks'
 import { useDevTools } from '../../composables/useDevTools'
 import { useRecentUrls } from '../../composables/useRecentAccess'
-import { markOp } from '../../composables/useDebugRecorder'
+import { markOp } from '../../composables/debug/useDebugRecorder'
 import { settings } from '../../composables/settings/useSettings'
 import {
   ChevronLeft,

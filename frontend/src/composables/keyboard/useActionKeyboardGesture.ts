@@ -7,7 +7,7 @@ import {
   type ActionKey,
   type ActionKeyboardConfig,
   type SettingsData,
-} from './settings/useSettings'
+} from '../settings/useSettings'
 import {
   createOrderedKeyRegistry,
   quantizedGestureValue,

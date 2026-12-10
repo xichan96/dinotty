@@ -16,8 +16,8 @@
   {
     "type": "dependency",
     "from": "src/api/client.ts",
-    "to": "src/composables/useTransport.ts",
-    "unresolvedTo": "../composables/useTransport",
+    "to": "src/composables/app/useTransport.ts",
+    "unresolvedTo": "../composables/app/useTransport",
     "dependencyTypes": [
       "local",
       "import"
@@ -153,8 +153,8 @@
   {
     "type": "cycle",
     "from": "src/api/client.ts",
-    "to": "src/composables/useTransport.ts",
-    "unresolvedTo": "../composables/useTransport",
+    "to": "src/composables/app/useTransport.ts",
+    "unresolvedTo": "../composables/app/useTransport",
     "dependencyTypes": [
       "local",
       "import"
@@ -165,7 +165,7 @@
     },
     "cycle": [
       {
-        "name": "src/composables/useTransport.ts",
+        "name": "src/composables/app/useTransport.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -465,7 +465,7 @@
   },
   {
     "type": "cycle",
-    "from": "src/composables/useTransport.ts",
+    "from": "src/composables/app/useTransport.ts",
     "to": "src/composables/remote/activeServer.ts",
     "unresolvedTo": "./remote/activeServer",
     "dependencyTypes": [
@@ -506,7 +506,7 @@
         ]
       },
       {
-        "name": "src/composables/useTransport.ts",
+        "name": "src/composables/app/useTransport.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -516,7 +516,7 @@
   },
   {
     "type": "cycle",
-    "from": "src/composables/useTransport.ts",
+    "from": "src/composables/app/useTransport.ts",
     "to": "src/composables/apiBase.ts",
     "unresolvedTo": "./apiBase",
     "dependencyTypes": [
@@ -550,7 +550,7 @@
         ]
       },
       {
-        "name": "src/composables/useTransport.ts",
+        "name": "src/composables/app/useTransport.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -661,7 +661,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/useAppActions.ts",
+    "from": "src/composables/app/useAppActions.ts",
     "to": "src/components/command/CommandPalette.vue",
     "unresolvedTo": "../components/command/CommandPalette.vue",
     "dependencyTypes": [
@@ -676,7 +676,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/useAppActions.ts",
+    "from": "src/composables/app/useAppActions.ts",
     "to": "src/components/keyboard/mkbTypes.ts",
     "unresolvedTo": "../components/keyboard/mkbTypes",
     "dependencyTypes": [
@@ -691,7 +691,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/useAppCore.ts",
+    "from": "src/composables/app/useAppCore.ts",
     "to": "src/components/terminal/TabBar.vue",
     "unresolvedTo": "../components/terminal/TabBar.vue",
     "dependencyTypes": [
@@ -705,7 +705,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/useAppCore.ts",
+    "from": "src/composables/app/useAppCore.ts",
     "to": "src/components/terminal/TerminalPane.vue",
     "unresolvedTo": "../components/terminal/TerminalPane.vue",
     "dependencyTypes": [
@@ -749,7 +749,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/useKeyboardHostState.ts",
+    "from": "src/composables/keyboard/useKeyboardHostState.ts",
     "to": "src/components/terminal/TerminalPane.vue",
     "unresolvedTo": "../components/terminal/TerminalPane.vue",
     "dependencyTypes": [
@@ -763,7 +763,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/useKeyboardLayout.ts",
+    "from": "src/composables/keyboard/useKeyboardLayout.ts",
     "to": "src/components/keyboard/mkbTypes.ts",
     "unresolvedTo": "../components/keyboard/mkbTypes",
     "dependencyTypes": [

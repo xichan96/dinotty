@@ -26,7 +26,7 @@ vi.mock('../composables/apiBase', () => ({
   getApiBase: apiMocks.getApiBase,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => transportMocks.isTauri,
   tauriInvoke: transportMocks.tauriInvoke,
 }))

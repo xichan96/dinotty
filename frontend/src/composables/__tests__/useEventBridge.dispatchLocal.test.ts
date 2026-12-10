@@ -22,7 +22,7 @@ vi.mock('../apiBase', () => ({
   wsUrl: (path: string) => `ws://localhost${path}`,
 }))
 
-import { subscribe, dispatchLocal } from '../useEventBridge'
+import { subscribe, dispatchLocal } from '../app/useEventBridge'
 import type { SyncEvent } from '../../types/protocol'
 
 // The module-level `onEvent((e) => dispatch(e))` registered at import time;

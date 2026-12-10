@@ -41,7 +41,7 @@ vi.mock('../composables/layout/useMissionControlState', () => ({
   sendMcOp: hoisted.sendMcOp,
 }))
 
-vi.mock('../composables/useAppCore', async () => {
+vi.mock('../composables/app/useAppCore', async () => {
   const { ref } = await import('vue')
   const serverPickerOpen = ref(false)
   return {

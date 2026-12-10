@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 // Breaks the useFileNavigation -> ... -> usePluginLoader -> useEventBridge ->
 // useSyncWebSocket -> usePluginLoader cycle (known issue, same as
 // createKeyboardContext.spec.ts).
-vi.mock('../../composables/useEventBridge', () => ({
+vi.mock('../../composables/app/useEventBridge', () => ({
   subscribe: vi.fn(() => ({ dispose() {} })),
   emit: vi.fn(),
 }))

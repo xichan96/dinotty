@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   readHostClipboard: vi.fn(),
 }))
 
-vi.mock('../composables/useTransport', () => ({ isTauri: mocks.isTauri }))
+vi.mock('../composables/app/useTransport', () => ({ isTauri: mocks.isTauri }))
 vi.mock('../utils/clipboard', () => ({
   readHostClipboard: mocks.readHostClipboard,
 }))

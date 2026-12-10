@@ -257,7 +257,7 @@ import type {
   KeyboardIncomingEventMap,
 } from '../../../../plugin-api/index'
 import type { AppActionOptions, KeyDef, ModState } from './mkbTypes'
-import { useKeyboardLayout } from '../../composables/useKeyboardLayout'
+import { useKeyboardLayout } from '../../composables/keyboard/useKeyboardLayout'
 import {
   DEFAULT_SYSTEM_KEYBOARD,
   type ActionKey,

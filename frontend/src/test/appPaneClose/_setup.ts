@@ -104,7 +104,7 @@ vi.mock('../../composables/apiBase', () => ({
   wsUrl: (path: string) => `ws://127.0.0.1:7681${path}`,
   checkTokenConfigured: async () => false,
 }))
-vi.mock('../../composables/useTransport', () => ({ isTauri: () => false, tauriInvoke: vi.fn() }))
+vi.mock('../../composables/app/useTransport', () => ({ isTauri: () => false, tauriInvoke: vi.fn() }))
 vi.mock('../../composables/useHistory', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   return {
@@ -242,7 +242,7 @@ vi.mock('../../composables/notification/useNotificationPresentation', async () =
     useNotificationPresentation: () => ({ settings: mocks.presentationSettings }),
   }
 })
-vi.mock('../../composables/useAppForeground', () => ({
+vi.mock('../../composables/app/useAppForeground', () => ({
   getIsAppForeground: () => true,
   onAppForegroundGain: vi.fn(() => mocks.stopForegroundGainSubscription),
 }))

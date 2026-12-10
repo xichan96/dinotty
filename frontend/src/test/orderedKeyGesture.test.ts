@@ -1,7 +1,7 @@
 import { reactive, toRaw } from 'vue'
 import { describe, expect, it } from 'vitest'
 import type { ActionKey } from '../composables/settings/useSettings'
-import { createOrderedKeyRegistry, quantizedGestureValue } from '../composables/orderedKeyGesture'
+import { createOrderedKeyRegistry, quantizedGestureValue } from '../composables/keyboard/orderedKeyGesture'
 
 describe('ordered key gesture mechanics', () => {
   it('keeps stable identities when source rows are cloned into a reactive draft', () => {

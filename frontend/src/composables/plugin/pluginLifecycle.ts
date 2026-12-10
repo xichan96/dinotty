@@ -10,7 +10,7 @@ import {
   pluginWatchSockets,
   removePluginCSS,
 } from './pluginLoaderState'
-import { useKeyboardProviders } from '../useKeyboardProviders'
+import { useKeyboardProviders } from '../keyboard/useKeyboardProviders'
 import type { LoadedPlugin, PluginExports, PluginManifest, PluginModule } from './pluginLoaderTypes'
 
 // Bypass Vite's static analysis of import()

@@ -1,4 +1,4 @@
-import { isTauri } from '../useTransport'
+import { isTauri } from '../app/useTransport'
 import {
   PREVIEW_DOCK_REQUEST_EVENT,
   PREVIEW_DOCK_RESULT_EVENT,

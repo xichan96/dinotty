@@ -149,7 +149,7 @@ Ordered; each step compiles, existing plugin tests stay green.
      else `getPreviewContent(id)` → `{content}`; null → not rendered. Drop separate `apis` (`:34-36`).
    - Keep the drop-`watch` (`:40-45`) spirit: close any open id whose entry can't be resolved.
    - Template passes `:plugin`/`:api`/`:content` from the entry.
-5. `composables/useAppCore.ts`:
+5. `composables/app/useAppCore.ts`:
    - `const previewFloatContents = shallowReactive<Record<string, FloatWindowContent>>({})`;
      `getPreviewFloatContent(id)` reads it.
    - `openPreviewFloat(content)`: record content, then `floatWindows.open(floatWindowId(content))`
@@ -195,8 +195,8 @@ no store/chrome changes.
 - New: `frontend/src/types/floatWindow.ts`
 - Edit: `components/plugin/PluginFloatWindow.vue`, `components/plugin/PluginFloatWindowHost.vue`,
   `components/preview/FileWorkspacePreview.vue` (isWindow gate only),
-  `composables/useAppCore.ts`, `stores/pluginFloatWindows.ts` (rename only), `App.vue`,
-  `composables/settings/useSettings.ts`, `composables/useAppActions.ts`,
+  `composables/app/useAppCore.ts`, `stores/pluginFloatWindows.ts` (rename only), `App.vue`,
+  `composables/settings/useSettings.ts`, `composables/app/useAppActions.ts`,
   `components/settings/GeneralTab.vue`, `composables/i18n/en.ts`, `zh.ts`
 - Not touched: backend, `PaneContent.vue`, `WebPreview.vue` body, `types/pane.ts`
 - Tests: existing `PluginFloatWindow.test.ts` / `PluginFloatWindowHost.test.ts` /

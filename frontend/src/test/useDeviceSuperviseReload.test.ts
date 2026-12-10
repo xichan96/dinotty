@@ -23,7 +23,7 @@ import {
   reloadOverrides,
   resetOverride,
   setOverride,
-} from '../composables/useDeviceSuperviseReload'
+} from '../composables/app/useDeviceSuperviseReload'
 
 const KEY = 'dinotty_device_supervise_reload_v1'
 

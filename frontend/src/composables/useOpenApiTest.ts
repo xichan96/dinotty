@@ -1,7 +1,7 @@
 import { ref, computed, type ComputedRef } from 'vue'
 import { apiUrl, authFetch, getApiBase } from './apiBase'
 import { errorDetail } from '../utils/apiError'
-import { unescapeData } from './useKeySequenceUtils'
+import { unescapeData } from './keyboard/useKeySequenceUtils'
 
 // Reserved as an options bag for future inputs.
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type

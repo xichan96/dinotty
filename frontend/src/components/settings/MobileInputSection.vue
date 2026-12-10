@@ -21,7 +21,7 @@ import {
   BUILTIN_KEYBOARD_ID,
   SYSTEM_KEYBOARD_ID,
   useKeyboardProviders,
-} from '../../composables/useKeyboardProviders'
+} from '../../composables/keyboard/useKeyboardProviders'
 import { applyAfterTerminalComposition } from '../../utils/terminalInput'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 

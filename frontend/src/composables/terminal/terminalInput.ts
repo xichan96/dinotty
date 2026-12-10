@@ -4,7 +4,7 @@
 // useTerminal; the host supplies IME/wheel state, claim consumption and the
 // transport send.
 import type { ClientMsg, SizeClaim } from '../../types/protocol'
-import { isTauri } from '../useTransport'
+import { isTauri } from '../app/useTransport'
 import { getActivePaneId } from './terminalFocus'
 import { recordImeInput } from '../../utils/imeDiagnostics'
 import {

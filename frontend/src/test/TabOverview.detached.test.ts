@@ -30,7 +30,7 @@ const hoisted = vi.hoisted(() => ({
   uiConfirm: vi.fn(),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => true,
   tauriInvoke: hoisted.invoke,
 }))

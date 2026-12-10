@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ isTauri: vi.fn(() => false), isLocalActive: vi.fn(() => true) }))
 
-vi.mock('../composables/useTransport', () => ({ isTauri: mocks.isTauri }))
+vi.mock('../composables/app/useTransport', () => ({ isTauri: mocks.isTauri }))
 vi.mock('../composables/remote/activeServer', () => ({ isLocalActive: mocks.isLocalActive }))
 vi.mock('../composables/settings/useSettings', () => ({
   useSettings: () => ({ settings: { bookmarks: [] }, saveSettings: vi.fn() }),

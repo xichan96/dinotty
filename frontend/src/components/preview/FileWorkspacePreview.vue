@@ -288,7 +288,7 @@ import {
   useTreeKeyboard,
   deleteShortcutLabel,
   isMacPlatform,
-} from '../../composables/useTreeKeyboard'
+} from '../../composables/keyboard/useTreeKeyboard'
 import { useInlineCreateRename } from '../../composables/useInlineCreateRename'
 import {
   useFileWorkspaceBoot,

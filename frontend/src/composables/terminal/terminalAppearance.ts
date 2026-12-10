@@ -3,7 +3,7 @@
 // Kept out of `useTerminal` so the theme/font mapping is a pure function of
 // the effective text settings and the CSS custom properties, testable without
 // a DOM terminal. Behaviour is unchanged from the inline object it replaced.
-import { isTauri } from '../useTransport'
+import { isTauri } from '../app/useTransport'
 import { hostTarget } from '../../utils/clientPlatform'
 
 export interface TerminalTextSettings {

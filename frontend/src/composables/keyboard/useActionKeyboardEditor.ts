@@ -9,23 +9,23 @@ import {
   type ActionKey,
   type ActionKeyboardConfig,
   type SettingsData,
-} from './settings/useSettings'
+} from '../settings/useSettings'
 import { useActionKeyboardGesture } from './useActionKeyboardGesture'
 import { useKeyEditRecording } from './useKeyEditRecording'
-import { actionKeyToKeyDef } from '../utils/actionKeyDef'
+import { actionKeyToKeyDef } from '../../utils/actionKeyDef'
 import {
   keyboardSpecialEntry,
   parseKeyboardSpecial,
   serializeKeyboardSpecial,
   type KeyboardSpecialId,
-} from '../utils/keyboardSpecialKeys'
-import { APP_ACTIONS, APP_ACTION_IDS, TOOLBAR_CONTEXT_ACTION_IDS } from '../utils/appActionCatalog'
+} from '../../utils/keyboardSpecialKeys'
+import { APP_ACTIONS, APP_ACTION_IDS, TOOLBAR_CONTEXT_ACTION_IDS } from '../../utils/appActionCatalog'
 import { escapeForDisplay, unescapeFromDisplay } from './useKeySequenceUtils'
 import {
   createAutoIconWatch,
   editHasAgentIcon,
   resolveAutoEnterForEdit,
-} from '../utils/keyboardEditUtils'
+} from '../../utils/keyboardEditUtils'
 
 export type AkEditScope = 'action' | 'bottom' | 'bottom-enter' | 'toolbar'
 

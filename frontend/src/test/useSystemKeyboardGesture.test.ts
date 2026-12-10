@@ -5,7 +5,7 @@ import {
   moveSystemKeyboardKey,
   resizeSystemKey,
   useSystemKeyboardGesture,
-} from '../composables/useSystemKeyboardGesture'
+} from '../composables/keyboard/useSystemKeyboardGesture'
 import { systemKeyUnits } from '../utils/systemKeyboardLayout'
 
 function layout(): SystemKeyboardConfig {

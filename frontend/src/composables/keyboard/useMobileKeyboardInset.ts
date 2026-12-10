@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { useIsMobile } from './useIsMobile'
+import { useIsMobile } from '../useIsMobile'
 
 /**
  * Lifts a fixed bottom sheet above the soft keyboard.

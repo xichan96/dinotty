@@ -9,7 +9,7 @@ import {
   type PreviewWindowPayload,
 } from './composables/workspace/previewWindowBridge'
 import { usePreviewWindowDock } from './composables/workspace/usePreviewWindowDock'
-import { tauriInvoke } from './composables/useTransport'
+import { tauriInvoke } from './composables/app/useTransport'
 import { t } from './composables/settings/useI18n'
 import FileWorkspacePreview from './components/preview/FileWorkspacePreview.vue'
 import FileViewer from './components/preview/FileViewer.vue'

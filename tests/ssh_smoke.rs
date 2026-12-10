@@ -118,7 +118,7 @@ impl Sshd {
                  KbdInteractiveAuthentication no\n\
                  UsePAM no\n\
                  StrictModes no\n\
-                 LogLevel VERBOSE\n\
+                 LogLevel DEBUG\n\
                  Subsystem sftp internal-sftp\n",
                 file("host_key").display(),
                 file("authorized_keys").display(),
@@ -385,13 +385,48 @@ async fn ssh_shell_takes_input_and_resizes_and_reports_its_exit() -> TestResult 
     let session = server.open_session(&harness.sshd, &request).await?;
 
     let mut terminal = server.attach(&session.pane_id, 100, 30).await?;
-    terminal.type_until("stty size", "30 100").await?;
+    let result = terminal.type_until("stty size", "30 100").await;
+    eprintln!("SSHD LOG:\n{}", harness.sshd.log());
+    eprintln!("SERVER LOG:\n{}", server.log.read());
+    result?;
     // The quotes keep the answer distinct from the echo of the command.
     terminal.type_until(r#"echo DINOTTY_SMOKE_"OK""#, "DINOTTY_SMOKE_OK").await?;
 
     terminal.type_text("exit\r").await?;
     terminal.wait_for_exit().await?;
     server.wait_until_tab_removed(&session.tab_id).await
+}
+
+/// TEMPORARY DIAGNOSTIC: repeat the first-attach resize until one is lost.
+#[tokio::test]
+async fn ssh_first_resize_stress() -> TestResult {
+    let Some(harness) = Harness::start().await? else {
+        return Ok(());
+    };
+    let (server, sshd) = (&harness.server, &harness.sshd);
+    for iteration in 0..150 {
+        let request = sshd.request(&inline_key(&sshd.accepted_key()?));
+        let session = server.open_session(sshd, &request).await?;
+        let mut terminal = server.attach(&session.pane_id, 100, 30).await?;
+        terminal.type_text("stty size\r").await?;
+        if let Err(error) = terminal.wait_until("30 100").await {
+            eprintln!("iteration {iteration}: the first resize was lost\n{error}");
+            eprintln!("--- sshd log ---\n{}", sshd.log());
+            terminal.resize(100, 30).await?;
+            terminal.type_text("stty size\r").await?;
+            let later = terminal.wait_until("30 100").await;
+            eprintln!(
+                "--- after an explicit resize (ok={}) ---\n{}",
+                later.is_ok(),
+                terminal.output
+            );
+            return Err(test_error(format!("the first resize was lost at iteration {iteration}")));
+        }
+        terminal.type_text("exit\r").await?;
+        terminal.wait_for_exit().await?;
+        server.wait_until_tab_removed(&session.tab_id).await?;
+    }
+    Ok(())
 }
 
 /// The server is met for the first time, then recognised, then refused when

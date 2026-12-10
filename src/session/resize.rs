@@ -141,7 +141,10 @@ impl Session {
             if let Some(tx) =
                 self.ssh_cmd_tx.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref()
             {
+                tracing::info!("resize_async: queued SSH resize {cols}x{rows}");
                 let _ = tx.send(SshCmd::Resize(cols, rows));
+            } else {
+                tracing::info!("resize_async: SSH cmd channel is gone, {cols}x{rows} not sent");
             }
         } else {
             let mut backend = self.backend.lock().await;

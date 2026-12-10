@@ -565,10 +565,11 @@ async fn ssh_reader_task(
                         }
                     }
                     Some(SshCmd::Resize(cols, rows)) => {
-                        debug!("SSH window_change: {cols}x{rows}, pane={pane_id}");
+                        info!("SSH window_change: {cols}x{rows}, pane={pane_id}");
                         if let Err(e) = channel.window_change(u32::from(cols), u32::from(rows), 0, 0).await {
                             error!("SSH resize failed: {e}, pane={}", pane_id);
                         }
+                        info!("SSH window_change returned, pane={pane_id}");
                     }
                     Some(SshCmd::Close) | None => {
                         let _ = channel.close().await;

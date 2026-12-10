@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSettingsStore } from './stores/settingsStore'
 import { loadThemePacks } from './composables/settings/useThemePacks'
 import { effectiveTheme } from './composables/useDeviceThemeSelection'
-import { probeWindowSession } from './composables/windowSessionProbe'
+import { probeWindowSession } from './composables/sync/windowSessionProbe'
 import {
   PREVIEW_WINDOW_NAVIGATE_EVENT,
   type PreviewWindowPayload,

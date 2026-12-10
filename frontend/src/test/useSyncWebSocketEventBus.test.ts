@@ -53,8 +53,8 @@ import {
   sendMarkRead,
   setPluginChangedHandler,
   useSyncWebSocket,
-} from '../composables/useSyncWebSocket'
-import type { DetachedSyncOptions } from '../composables/useSyncWebSocket'
+} from '../composables/sync/useSyncWebSocket'
+import type { DetachedSyncOptions } from '../composables/sync/useSyncWebSocket'
 import { useSessionStore } from '../stores/sessionStore'
 
 const cleanups: Array<() => void> = []

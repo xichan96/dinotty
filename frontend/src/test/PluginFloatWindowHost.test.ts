@@ -7,7 +7,7 @@ import { nextTick } from 'vue'
 // -> useHistory -> useSyncWebSocket forms a circular import; useHistory calls
 // onSuggestions at module scope, so the real useSyncWebSocket is in a temporal
 // dead zone by the time it is reached. Stub the module to break the cycle.
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onEvent: () => () => {},
   getClientId: () => null,
   onSuggestions: () => () => {},

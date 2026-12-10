@@ -172,17 +172,10 @@
         ]
       },
       {
-        "name": "src/composables/remote/activeServer.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
         "name": "src/composables/apiBase.ts",
         "dependencyTypes": [
           "local",
-          "dynamic-import"
+          "import"
         ]
       },
       {
@@ -639,9 +632,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/syncContext.ts",
+    "from": "src/composables/sync/syncContext.ts",
     "to": "src/components/terminal/TerminalPane.vue",
-    "unresolvedTo": "../components/terminal/TerminalPane.vue",
+    "unresolvedTo": "../../components/terminal/TerminalPane",
     "dependencyTypes": [
       "local",
       "type-only",
@@ -800,9 +793,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/useSyncWebSocket.ts",
+    "from": "src/composables/sync/useSyncWebSocket.ts",
     "to": "src/components/terminal/TerminalPane.vue",
-    "unresolvedTo": "../components/terminal/TerminalPane.vue",
+    "unresolvedTo": "../../components/terminal/TerminalPane",
     "dependencyTypes": [
       "local",
       "type-only",

@@ -63,7 +63,7 @@ import type { PreviewDockRequest } from './workspace/previewWindowBridge'
 import { setMcSender, sendMcOp, useMissionControlState } from './layout/useMissionControlState'
 import { ensureCapabilities } from './remote/serverCapabilities'
 import { useSplitPane } from './layout/useSplitPane'
-import { useSyncWebSocket, setPluginChangedHandler } from './useSyncWebSocket'
+import { useSyncWebSocket, setPluginChangedHandler } from './sync/useSyncWebSocket'
 import type { SyncClientMsg } from '../types/protocol'
 import { workspaceIdFromPaneId } from '../utils/pluginPaneId'
 import {

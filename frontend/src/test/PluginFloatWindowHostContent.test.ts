@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onEvent: () => () => {},
   getClientId: () => null,
   onSuggestions: () => () => {},

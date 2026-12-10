@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   isTauri: vi.fn(() => true),
 }))
 
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onOpenFileViewer: (handler: (msg: SyncOpenFileViewer) => void) => {
     mocks.handlers.add(handler)
     return () => {

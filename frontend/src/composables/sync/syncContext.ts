@@ -1,8 +1,8 @@
 import type { Ref } from 'vue'
-import type { Tab } from '../types/pane'
-import type { Workspace } from '../types/workspace'
-import type { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
-import type TerminalPane from '../components/terminal/TerminalPane.vue'
+import type { Tab } from '../../types/pane'
+import type { Workspace } from '../../types/workspace'
+import type { useDetachedWindowsStore } from '../../stores/detachedWindowsStore'
+import type TerminalPane from '../../components/terminal/TerminalPane.vue'
 
 /**
  * Single-tab detached-window mode.

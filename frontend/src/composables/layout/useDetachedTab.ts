@@ -12,7 +12,7 @@ import {
 import { initializePaneMru } from '../../types/paneMru'
 import type TerminalPane from '../../components/terminal/TerminalPane.vue'
 import { apiListTabs, type ListTabsResult } from './useTabApi'
-import { useSyncWebSocket } from '../useSyncWebSocket'
+import { useSyncWebSocket } from '../sync/useSyncWebSocket'
 import { useSshAuth } from '../remote/useSshAuth'
 import { useSplitPane } from './useSplitPane'
 import { useSessionStore } from '../../stores/sessionStore'

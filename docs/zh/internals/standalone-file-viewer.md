@@ -438,7 +438,7 @@ renderMarkdownPreview(src, filePath, paneId): Promise<string>
 ### 6.4 主窗口投递
 
 - `frontend/src/types/protocol.ts`：增加 `open_file_viewer` 消息类型；
-- `frontend/src/composables/useSyncWebSocket.ts`：增加 `onOpenFileViewer(handler)` 注册表并分发；
+- `frontend/src/composables/sync/useSyncWebSocket.ts`：增加 `onOpenFileViewer(handler)` 注册表并分发；
 - `frontend/src/composables/workspace/useFileViewerPresenter.ts`：
   - 仅在主窗口注册；
   - Tauri：`tauriInvoke('open_preview_window', { kind: 'file', sourcePaneId, path, title })`；
@@ -602,7 +602,7 @@ curl -s -X POST "$DINOTTY_URL/api/sessions/$DINOTTY_PANE_ID/viewer" \
 | 窗口入口 | `frontend/preview.html`、`frontend/src/preview.ts`、`frontend/src/PreviewWindowApp.vue` |
 | 文件预览渲染 | `frontend/src/components/workspace/FilePreviewContent.vue`、`EditorPane.vue` |
 | 工作区 API | `src/workspace/handlers.rs`、`src/workspace/util.rs` |
-| Sync 协议 | `src/session/types.rs`、`src/ws/sync.rs`、`frontend/src/composables/useSyncWebSocket.ts` |
+| Sync 协议 | `src/session/types.rs`、`src/ws/sync.rs`、`frontend/src/composables/sync/useSyncWebSocket.ts` |
 | MCP | `src/mcp/tools.rs`、`src/mcp/server.rs` |
 | 路由与鉴权 | `src/main.rs`、`src-tauri/src/embedded_server/router.rs`、`src/auth/mod.rs`、`src/token.rs` |
 | 现有设计参考 | `docs/zh/internals/detached-terminal-window.md`、`docs/en/internals/float-previews.md` |

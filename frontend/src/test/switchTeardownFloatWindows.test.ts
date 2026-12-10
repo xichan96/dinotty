@@ -6,7 +6,7 @@ import { nextTick } from 'vue'
 // useAppCore's module graph reaches useSyncWebSocket through useMonitor /
 // useEventBridge, which register handlers at module scope. Stub the transport
 // so importing the helper below does not drag a live socket into the test.
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onEvent: () => () => {},
   getClientId: () => null,
   onSuggestions: () => () => {},

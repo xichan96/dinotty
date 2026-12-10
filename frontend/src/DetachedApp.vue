@@ -2,7 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useToast } from 'vue-toastification'
 import { AppWindow } from 'lucide-vue-next'
-import { probeWindowSession } from './composables/windowSessionProbe'
+import { probeWindowSession } from './composables/sync/windowSessionProbe'
 import { loadThemePacks } from './composables/settings/useThemePacks'
 import { effectiveTheme } from './composables/useDeviceThemeSelection'
 import { useSettingsStore } from './stores/settingsStore'

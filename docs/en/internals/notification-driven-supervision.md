@@ -208,7 +208,7 @@ to expose supervision events rather than the admin-side script adapting to notif
 - Broadcast/ledger: `src/notification/broadcast.rs`, `src/attention/ledger.rs`
 - PTY OSC detect: `src/pty.rs:476,505-517`
 - Sync WS: `src/ws/sync.rs`, route `src/main.rs:426`, origin check `src/auth`
-- Frontend consume: `frontend/src/composables/useSyncWebSocket.ts:712-719`
+- Frontend consume: `frontend/src/composables/sync/useSyncWebSocket.ts:712-719`
 - Notify settings: `src/settings/types/notification.rs`
 - Agent subprocess + OSC 133: `src/agent.rs`, `/ws/events` `src/main.rs:584`
 - Docs: `docs/{zh,en}/features/notifications.md`

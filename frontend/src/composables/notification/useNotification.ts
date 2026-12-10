@@ -14,7 +14,7 @@ import {
   type PresentationEvent,
   type PresentationOutput,
 } from './useNotificationPresentation'
-import { getClientId, onNotification, sendMarkRead } from '../useSyncWebSocket'
+import { getClientId, onNotification, sendMarkRead } from '../sync/useSyncWebSocket'
 import {
   loadNotificationSessionHistory,
   persistNotificationSessionHistory,

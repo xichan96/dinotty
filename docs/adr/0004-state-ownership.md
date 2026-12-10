@@ -38,7 +38,7 @@ disconnect. Recent work made the gap concrete:
   before `tab_list` arrives. It is useful as a boot cache, but it is not a
   third authority: `applyTabList` reconciles against the server catalogue and
   prunes terminal tabs the server no longer lists
-  (`frontend/src/composables/syncTabMessages.ts`).
+  (`frontend/src/composables/sync/syncTabMessages.ts`).
 - Pane MRU is neither server state nor a store: it is a per-window recency
   list attached to a `TerminalTab` (`frontend/src/types/paneMru.ts`) and is
   not written by `useTabPersistence`. The server separately synchronizes
@@ -279,8 +279,8 @@ Reviewers should ask:
   order
 - `src/ws/sync.rs`, `src/ws/terminal.rs`, `src/ws/types.rs` — snapshot,
   reconnect and replay
-- `frontend/src/stores/`, `frontend/src/composables/useSyncWebSocket.ts`,
-  `frontend/src/composables/syncTabMessages.ts`,
+- `frontend/src/stores/`, `frontend/src/composables/sync/useSyncWebSocket.ts`,
+  `frontend/src/composables/sync/syncTabMessages.ts`,
   `frontend/src/composables/layout/useDetachedTab.ts`,
   `frontend/src/composables/layout/useTabPersistence.ts`,
   `frontend/src/composables/layout/tabsStorage.ts`, `frontend/src/types/paneMru.ts`

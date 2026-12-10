@@ -10,7 +10,7 @@ const ws = vi.hoisted(() => ({
   getClientId: vi.fn(() => 'client-1'),
 }))
 
-vi.mock('../useSyncWebSocket', () => ({
+vi.mock('../sync/useSyncWebSocket', () => ({
   onEvent: ws.onEvent,
   getClientId: ws.getClientId,
 }))

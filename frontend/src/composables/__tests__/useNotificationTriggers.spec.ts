@@ -17,7 +17,7 @@ const syncMock = vi.hoisted(() => ({
   sentPayloads: [] as any[],
   clientId: 'client-test',
 }))
-vi.mock('../useSyncWebSocket', () => ({
+vi.mock('../sync/useSyncWebSocket', () => ({
   onNotification: () => () => {},
   getClientId: () => syncMock.clientId,
   sendMarkRead: (payload: any) => {

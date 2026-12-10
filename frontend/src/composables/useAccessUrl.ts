@@ -2,6 +2,7 @@ import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import QRCode from 'qrcode'
 import { apiUrl, authFetch, getApiBase } from './apiBase'
 import { copyToClipboard } from '../utils/clipboard'
+import type { InfoResponse } from '../types/generated'
 
 export interface AccessUrlOptions {
   t: (key: string) => string
@@ -44,7 +45,7 @@ export function useAccessUrl(opts: AccessUrlOptions): AccessUrl {
     try {
       await getApiBase()
       const res = await authFetch(apiUrl('/api/info'))
-      const info = await res.json()
+      const info: Partial<InfoResponse> = await res.json()
       accessUrl.value = `http://${info.lan_ip}:${info.port}`
     } catch {
       const { hostname } = window.location

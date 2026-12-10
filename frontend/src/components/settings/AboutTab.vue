@@ -194,6 +194,7 @@ import { useSettings } from '../../composables/settings/useSettings'
 import { useUpdateCheck } from '../../composables/useUpdateCheck'
 import { isTauri } from '../../composables/useTransport'
 import { openExternalUrl, openReleaseAssetUrl } from '../../utils/openExternalUrl'
+import type { InfoResponse } from '../../types/generated'
 
 const emit = defineEmits<{
   'open-about': []
@@ -261,7 +262,7 @@ async function loadInfo() {
   try {
     await getApiBase()
     const res = await authFetch(apiUrl('/api/info'))
-    const data = await res.json()
+    const data: Partial<InfoResponse> = await res.json()
     info.value = {
       version: data.version || '',
       repo_url: data.repo_url || '',

@@ -1,5 +1,6 @@
 import { activeServerId } from './activeServer'
 import { apiUrl, authFetch } from './apiBase'
+import type { InfoResponse } from '../types/generated'
 
 /// Which calls the *active* server has told us it understands.
 ///
@@ -42,7 +43,7 @@ export async function ensureCapabilities(): Promise<Set<string> | null> {
   try {
     const res = await authFetch(apiUrl('/api/info'))
     if (!res.ok) return null
-    const body = await res.json()
+    const body: Partial<InfoResponse> | null = await res.json()
     if (!Array.isArray(body?.capabilities)) return null
     const set = new Set<string>(body.capabilities.filter((c: unknown) => typeof c === 'string'))
     // Cached only on a real answer, so a failure is retried rather than

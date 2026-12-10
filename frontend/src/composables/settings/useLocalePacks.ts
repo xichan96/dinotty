@@ -3,6 +3,7 @@ import { apiUrl, authFetch } from '../apiBase'
 import { errorDetail } from '../../utils/apiError'
 import { parseLocalePack, type PackParseResult } from '../i18n/localePack'
 import { referenceKeys, setInstalledPacks } from '../i18n/tables'
+import type { InfoResponse } from '../../types/generated'
 
 /**
  * Language packs installed on this Dinotty instance.
@@ -127,7 +128,7 @@ async function fetchAppVersion(): Promise<string | undefined> {
   try {
     const res = await authFetch(apiUrl('/api/info'))
     if (!res.ok) return undefined
-    const body = await res.json()
+    const body: Partial<InfoResponse> | null = await res.json()
     return typeof body?.version === 'string' ? body.version : undefined
   } catch {
     return undefined

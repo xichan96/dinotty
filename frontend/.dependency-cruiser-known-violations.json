@@ -741,96 +741,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/useFileOperations.ts",
-    "to": "src/components/workspace/TreeRows.ts",
-    "unresolvedTo": "../components/workspace/TreeRows",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/useFileWorkspaceBoot.ts",
-    "to": "src/components/workspace/TreeRows.ts",
-    "unresolvedTo": "../components/workspace/TreeRows",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/useFileWorkspaceSearch.ts",
-    "to": "src/components/workspace/FileSearchPanel.vue",
-    "unresolvedTo": "../components/workspace/FileSearchPanel.vue",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/useFileWorkspaceState.ts",
-    "to": "src/components/workspace/TreeRows.ts",
-    "unresolvedTo": "../components/workspace/TreeRows",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/useFileWorkspaceTree.ts",
-    "to": "src/components/workspace/TreeRows.ts",
-    "unresolvedTo": "../components/workspace/TreeRows",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/useFileWorkspaceWatch.ts",
-    "to": "src/components/workspace/TreeRows.ts",
-    "unresolvedTo": "../components/workspace/TreeRows",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/composables/useInlineCreateRename.ts",
     "to": "src/components/workspace/TreeRows.ts",
     "unresolvedTo": "../components/workspace/TreeRows",
@@ -920,9 +830,99 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/useTreeContextMenu.ts",
+    "from": "src/composables/workspace/useFileOperations.ts",
     "to": "src/components/workspace/TreeRows.ts",
-    "unresolvedTo": "../components/workspace/TreeRows",
+    "unresolvedTo": "../../components/workspace/TreeRows",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/workspace/useFileWorkspaceBoot.ts",
+    "to": "src/components/workspace/TreeRows.ts",
+    "unresolvedTo": "../../components/workspace/TreeRows",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/workspace/useFileWorkspaceSearch.ts",
+    "to": "src/components/workspace/FileSearchPanel.vue",
+    "unresolvedTo": "../../components/workspace/FileSearchPanel.vue",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/workspace/useFileWorkspaceState.ts",
+    "to": "src/components/workspace/TreeRows.ts",
+    "unresolvedTo": "../../components/workspace/TreeRows",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/workspace/useFileWorkspaceTree.ts",
+    "to": "src/components/workspace/TreeRows.ts",
+    "unresolvedTo": "../../components/workspace/TreeRows",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/workspace/useFileWorkspaceWatch.ts",
+    "to": "src/components/workspace/TreeRows.ts",
+    "unresolvedTo": "../../components/workspace/TreeRows",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/workspace/useTreeContextMenu.ts",
+    "to": "src/components/workspace/TreeRows.ts",
+    "unresolvedTo": "../../components/workspace/TreeRows",
     "dependencyTypes": [
       "local",
       "type-only",

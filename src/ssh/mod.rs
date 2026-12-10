@@ -522,12 +522,17 @@ async fn ssh_reader_task(
     pane_id: String,
     manager: Arc<SessionManager>,
 ) {
+    let mut saw_output = false;
     loop {
         tokio::select! {
             // 从 SSH channel 读取服务端数据
             msg = channel.wait() => {
                 match msg {
                     Some(russh::ChannelMsg::Data { data }) => {
+                        if !saw_output {
+                            saw_output = true;
+                            info!("SSH first output, pane={pane_id}");
+                        }
                         let bytes = data.to_vec();
                         // CWD sniffing (same as local PTY in pty.rs)
                         session.on_pty_output(&bytes);

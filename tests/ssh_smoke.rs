@@ -415,14 +415,15 @@ async fn ssh_first_resize_stress_worker(worker: u32, iterations: u32) -> TestRes
             let log = sshd.log();
             let start = log.len().saturating_sub(20_000);
             eprintln!("--- sshd log (tail) ---\n{}", &log[start..]);
-            terminal.resize(100, 30).await?;
+            // A claim of a *different* size goes through claim_and_resize, which
+            // does not short-circuit: it must reach sshd with 90x20.
+            terminal.claim(90, 20).await?;
             terminal.type_text("stty size\r").await?;
-            let later = terminal.wait_until("30 100").await;
-            eprintln!(
-                "--- after an explicit resize (ok={}) ---\n{}",
-                later.is_ok(),
-                terminal.output
-            );
+            let later = terminal.wait_until("20 90").await;
+            eprintln!("--- after a claim of 90x20 (ok={}) ---\n{}", later.is_ok(), terminal.output);
+            let log = sshd.log();
+            let start = log.len().saturating_sub(4000);
+            eprintln!("--- sshd log after the second claim ---\n{}", &log[start..]);
             return Err(test_error(format!(
                 "worker {worker} iteration {iteration}: the first resize was lost"
             )));
@@ -438,7 +439,7 @@ async fn ssh_first_resize_stress_worker(worker: u32, iterations: u32) -> TestRes
 async fn ssh_first_resize_stress() -> TestResult {
     let mut workers = tokio::task::JoinSet::new();
     for worker in 0..4 {
-        workers.spawn(ssh_first_resize_stress_worker(worker, 60));
+        workers.spawn(ssh_first_resize_stress_worker(worker, 100));
     }
     let mut failures = Vec::new();
     while let Some(joined) = workers.join_next().await {

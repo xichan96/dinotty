@@ -264,7 +264,7 @@ import {
   type SettingsData,
   type SystemKeyboardConfig,
 } from '../../composables/settings/useSettings'
-import type { SuggestionItem } from '../../composables/useHistory'
+import type { SuggestionItem } from '../../composables/keyboard/useHistory'
 import {
   applyMobileTerminalModifiers,
   emptyMobileTerminalModifiers,
@@ -272,7 +272,7 @@ import {
   type MobileTerminalModifiers,
 } from '../../utils/terminalInput'
 import { shellEscapePath } from '../../utils/shell'
-import { useUpload } from '../../composables/useUpload'
+import { useUpload } from '../../composables/workspace/useUpload'
 import { POSITION, useToast } from 'vue-toastification'
 import { actionKeyToKeyDef } from '../../utils/actionKeyDef'
 import {

@@ -1,8 +1,8 @@
-import type { Tab, PaneLayout } from '../types/pane'
-import { getAllLeaves, findLeaf } from '../types/pane'
-import type TerminalPane from '../components/terminal/TerminalPane.vue'
-import type { TerminalInstance } from './terminal/useTerminal'
-import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
+import type { Tab, PaneLayout } from '../../types/pane'
+import { getAllLeaves, findLeaf } from '../../types/pane'
+import type TerminalPane from '../../components/terminal/TerminalPane.vue'
+import type { TerminalInstance } from '../terminal/useTerminal'
+import { useDetachedWindowsStore } from '../../stores/detachedWindowsStore'
 
 const MAX_PREVIEW_ROWS = 28
 const MAX_PREVIEW_COLS = 120 // beyond this, preview chars are <2px wide and invisible

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { useInlineCreateRename } from '../useInlineCreateRename'
-import { authFetch } from '../apiBase'
+import { useInlineCreateRename } from '../workspace/useInlineCreateRename'
+import { authFetch } from '../shared/apiBase'
 import type { DirEntry } from '../../components/workspace/TreeRows'
 
-vi.mock('../apiBase', () => ({
+vi.mock('../shared/apiBase', () => ({
   getApiBase: vi.fn(async () => {}),
   apiUrl: (path: string) => path,
   authFetch: vi.fn(),

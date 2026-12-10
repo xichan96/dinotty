@@ -1,7 +1,7 @@
 // HTTP surface of the plugin host API: the routes a plugin context can call,
 // plus the URLs for its websockets. Transport stays in `client.ts`; the
 // protocol/state half of the host lives in `composables/usePluginLoader.ts`.
-import { authFetch, apiUrl, wsUrl } from '../composables/apiBase'
+import { authFetch, apiUrl, wsUrl } from '../composables/shared/apiBase'
 import { describeHttpError } from '../utils/httpError'
 import type {
   PluginReadDirResponse,

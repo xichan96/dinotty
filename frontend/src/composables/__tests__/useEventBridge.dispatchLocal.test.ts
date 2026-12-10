@@ -15,7 +15,7 @@ vi.mock('../sync/useSyncWebSocket', () => ({
   getClientId: ws.getClientId,
 }))
 
-vi.mock('../apiBase', () => ({
+vi.mock('../shared/apiBase', () => ({
   authFetch: api.authFetch,
   apiUrl: (path: string) => path,
   getApiBase: api.getApiBase,

@@ -48,7 +48,7 @@ vi.mock('../composables/app/useTransport', () => ({
   tauriInvoke: transportMocks.tauriInvoke,
   createTransport: vi.fn(),
 }))
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: apiBaseMocks.getApiBase,
   authFetch: apiBaseMocks.authFetch,
   apiUrl: (path: string) => path,

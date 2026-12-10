@@ -36,7 +36,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { validateToken, authFetch, hubApiUrl } from '../composables/apiBase'
+import { validateToken, authFetch, hubApiUrl } from '../composables/shared/apiBase'
 import { useI18n } from '../composables/settings/useI18n'
 import { RefreshCw } from 'lucide-vue-next'
 

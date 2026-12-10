@@ -14,7 +14,7 @@ vi.mock('../composables/sync/useSyncWebSocket', () => ({
 }))
 
 import OverlayDragItem from '../components/plugin/OverlayDragItem.vue'
-import { FOCUS_ACTIVE_KEY } from '../composables/useFocusActive'
+import { FOCUS_ACTIVE_KEY } from '../composables/ui/useFocusActive'
 import { usePluginOverlaysStore } from '../stores/pluginOverlays'
 import type { RegisteredOverlay } from '../stores/pluginOverlays'
 

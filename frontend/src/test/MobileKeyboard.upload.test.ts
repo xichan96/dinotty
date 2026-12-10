@@ -8,7 +8,7 @@ const mobileMocks = vi.hoisted(() => ({
   success: vi.fn(),
 }))
 
-vi.mock('../composables/useUpload', () => ({
+vi.mock('../composables/workspace/useUpload', () => ({
   formatMB: (bytes: number) => (bytes / 1048576).toFixed(1),
   useUpload: () => ({
     uploadFiles: mobileMocks.uploadFiles,
@@ -26,7 +26,7 @@ vi.mock('vue-toastification', () => ({
   useToast: () => ({ error: mobileMocks.error, success: mobileMocks.success }),
 }))
 
-vi.mock('../composables/useHistory', async () => {
+vi.mock('../composables/keyboard/useHistory', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useHistory: () => ({
@@ -37,7 +37,7 @@ vi.mock('../composables/useHistory', async () => {
   }
 })
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: vi.fn(async () => ({ ok: true, json: async () => [] })),
   getApiBase: vi.fn(async () => 'http://127.0.0.1:7681'),

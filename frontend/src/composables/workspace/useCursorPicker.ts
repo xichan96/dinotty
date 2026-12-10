@@ -1,9 +1,9 @@
 import { ref } from 'vue'
 import type { Ref } from 'vue'
-import { apiUrl, authFetch, getApiBase } from './apiBase'
-import { getActiveLeaf, getEditor } from './workspace/useEditorRegistry'
+import { apiUrl, authFetch, getApiBase } from '../shared/apiBase'
+import { getActiveLeaf, getEditor } from './useEditorRegistry'
 import { useCursorGroup, type SearchMatch, type PickerItem } from './useCursorGroup'
-import { errorDetail } from '../utils/apiError'
+import { errorDetail } from '../../utils/apiError'
 
 export interface CursorPickerOptions {
   tabs: Ref<Array<{ paneId: string; type: string; activePaneId?: string }>>
@@ -75,7 +75,7 @@ export function useCursorPicker(opts: CursorPickerOptions): CursorPicker {
         toast.error(errorDetail(j) || `search failed (${res.status})`)
         return
       }
-      const data = (await res.json()) as import('../types/generated').SearchResponse
+      const data = (await res.json()) as import('../../types/generated').SearchResponse
       const matches: SearchMatch[] = (data.matches ?? []).map((m) => ({
         filePath: m.file_path,
         line: m.line,

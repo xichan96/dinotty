@@ -1,37 +1,9 @@
 [
   {
     "type": "dependency",
-    "from": "src/api/client.ts",
-    "to": "src/composables/remote/activeServer.ts",
-    "unresolvedTo": "../composables/remote/activeServer",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-api-to-ui-or-composables"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/api/client.ts",
-    "to": "src/composables/app/useTransport.ts",
-    "unresolvedTo": "../composables/app/useTransport",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-api-to-ui-or-composables"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/api/plugins.ts",
-    "to": "src/composables/apiBase.ts",
-    "unresolvedTo": "../composables/apiBase",
+    "to": "src/composables/shared/apiBase.ts",
+    "unresolvedTo": "../composables/shared/apiBase",
     "dependencyTypes": [
       "local",
       "import"
@@ -44,8 +16,8 @@
   {
     "type": "dependency",
     "from": "src/api/tabs.ts",
-    "to": "src/composables/apiBase.ts",
-    "unresolvedTo": "../composables/apiBase",
+    "to": "src/composables/shared/apiBase.ts",
+    "unresolvedTo": "../composables/shared/apiBase",
     "dependencyTypes": [
       "local",
       "import"
@@ -58,8 +30,8 @@
   {
     "type": "dependency",
     "from": "src/api/workspaces.ts",
-    "to": "src/composables/apiBase.ts",
-    "unresolvedTo": "../composables/apiBase",
+    "to": "src/composables/shared/apiBase.ts",
+    "unresolvedTo": "../composables/shared/apiBase",
     "dependencyTypes": [
       "local",
       "import"
@@ -91,6 +63,13 @@
         ]
       },
       {
+        "name": "src/composables/app/useTransport.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
         "name": "src/composables/remote/activeServer.ts",
         "dependencyTypes": [
           "local",
@@ -98,7 +77,7 @@
         ]
       },
       {
-        "name": "src/composables/apiBase.ts",
+        "name": "src/composables/shared/apiBase.ts",
         "dependencyTypes": [
           "local",
           "dynamic-import"
@@ -106,43 +85,6 @@
       },
       {
         "name": "src/api/auth.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "src/api/client.ts",
-    "to": "src/composables/remote/activeServer.ts",
-    "unresolvedTo": "../composables/remote/activeServer",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "src/composables/remote/activeServer.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/composables/apiBase.ts",
-        "dependencyTypes": [
-          "local",
-          "dynamic-import"
-        ]
-      },
-      {
-        "name": "src/api/client.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -172,10 +114,17 @@
         ]
       },
       {
-        "name": "src/composables/apiBase.ts",
+        "name": "src/composables/remote/activeServer.ts",
         "dependencyTypes": [
           "local",
           "import"
+        ]
+      },
+      {
+        "name": "src/composables/shared/apiBase.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
         ]
       },
       {
@@ -189,6 +138,364 @@
   },
   {
     "type": "cycle",
+    "from": "src/api/client.ts",
+    "to": "src/composables/remote/activeServer.ts",
+    "unresolvedTo": "../composables/remote/activeServer",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/composables/remote/activeServer.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/composables/shared/apiBase.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/api/client.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/composables/app/useTransport.ts",
+    "to": "src/composables/shared/apiBase.ts",
+    "unresolvedTo": "../shared/apiBase",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/composables/shared/apiBase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/api/auth.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "src/api/client.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/composables/app/useTransport.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/composables/remote/activeServer.ts",
+    "to": "src/composables/shared/apiBase.ts",
+    "unresolvedTo": "../shared/apiBase",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/composables/shared/apiBase.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/api/auth.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "src/api/client.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/composables/remote/activeServer.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/composables/settings/useSettings.ts",
+    "to": "src/composables/ui/useDeviceThemeSelection.ts",
+    "unresolvedTo": "../ui/useDeviceThemeSelection",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/composables/ui/useDeviceThemeSelection.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/composables/settings/useSettings.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/composables/settings/useThemePacks.ts",
+    "to": "src/composables/ui/useDeviceThemeSelection.ts",
+    "unresolvedTo": "../ui/useDeviceThemeSelection",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/composables/ui/useDeviceThemeSelection.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "src/composables/settings/useThemePacks.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/composables/settings/useThemePacks.ts",
+    "to": "src/utils/themeImport.ts",
+    "unresolvedTo": "../../utils/themeImport",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/utils/themeImport.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/composables/ui/useDeviceThemeSelection.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "src/composables/settings/useThemePacks.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/composables/settings/useThemePacks.ts",
+    "to": "src/utils/themePack.ts",
+    "unresolvedTo": "../../utils/themePack",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/utils/themePack.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/composables/ui/useDeviceThemeSelection.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "src/composables/settings/useThemePacks.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/composables/shared/apiBase.ts",
+    "to": "src/api/client.ts",
+    "unresolvedTo": "../../api/client",
+    "dependencyTypes": [
+      "local",
+      "export"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/api/client.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "src/composables/app/useTransport.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/composables/shared/apiBase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/workspace/useInlineCreateRename.ts",
+    "to": "src/components/workspace/TreeRows.ts",
+    "unresolvedTo": "../../components/workspace/TreeRows",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/workspace/useTabPreview.ts",
+    "to": "src/components/terminal/TerminalPane.vue",
+    "unresolvedTo": "../../components/terminal/TerminalPane.vue",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/api/client.ts",
+    "to": "src/composables/app/useTransport.ts",
+    "unresolvedTo": "../composables/app/useTransport",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "ignore",
+      "name": "no-api-to-ui-or-composables"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/api/client.ts",
+    "to": "src/composables/remote/activeServer.ts",
+    "unresolvedTo": "../composables/remote/activeServer",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "ignore",
+      "name": "no-api-to-ui-or-composables"
+    }
+  },
+  {
+    "type": "cycle",
     "from": "src/components/terminal/TabBar.vue",
     "to": "src/stores/index.ts",
     "unresolvedTo": "../../stores",
@@ -197,7 +504,7 @@
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-circular"
     },
     "cycle": [
@@ -227,6 +534,37 @@
   },
   {
     "type": "cycle",
+    "from": "src/composables/notification/useNotification.ts",
+    "to": "src/composables/notification/useNotificationPresentation.ts",
+    "unresolvedTo": "./useNotificationPresentation",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "ignore",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/composables/notification/useNotificationPresentation.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/composables/notification/useNotification.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "src/composables/settings/settingsTypes.ts",
     "to": "src/composables/settings/useKeybindings.ts",
     "unresolvedTo": "./useKeybindings",
@@ -236,7 +574,7 @@
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-circular"
     },
     "cycle": [
@@ -266,107 +604,15 @@
   },
   {
     "type": "cycle",
-    "from": "src/composables/useDeviceThemeSelection.ts",
-    "to": "src/composables/settings/useSettings.ts",
-    "unresolvedTo": "./useSettings",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "src/composables/settings/useSettings.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/composables/useDeviceThemeSelection.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "src/composables/useDeviceThemeSelection.ts",
-    "to": "src/composables/settings/useThemePacks.ts",
-    "unresolvedTo": "./useThemePacks",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "src/composables/settings/useThemePacks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/composables/useDeviceThemeSelection.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "src/composables/notification/useNotification.ts",
-    "to": "src/composables/notification/useNotificationPresentation.ts",
-    "unresolvedTo": "./useNotificationPresentation",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "src/composables/notification/useNotificationPresentation.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/composables/notification/useNotification.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
     "from": "src/composables/settings/useSettings.ts",
     "to": "src/utils/systemKeyboardLayout.ts",
-    "unresolvedTo": "../utils/systemKeyboardLayout",
+    "unresolvedTo": "../../utils/systemKeyboardLayout",
     "dependencyTypes": [
       "local",
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-circular"
     },
     "cycle": [
@@ -389,177 +635,6 @@
   },
   {
     "type": "cycle",
-    "from": "src/composables/settings/useThemePacks.ts",
-    "to": "src/utils/themeImport.ts",
-    "unresolvedTo": "../utils/themeImport",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "src/utils/themeImport.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/composables/useDeviceThemeSelection.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "src/composables/settings/useThemePacks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "src/composables/settings/useThemePacks.ts",
-    "to": "src/utils/themePack.ts",
-    "unresolvedTo": "../utils/themePack",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "src/utils/themePack.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/composables/useDeviceThemeSelection.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "src/composables/settings/useThemePacks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "src/composables/app/useTransport.ts",
-    "to": "src/composables/remote/activeServer.ts",
-    "unresolvedTo": "./remote/activeServer",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "src/composables/remote/activeServer.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/composables/apiBase.ts",
-        "dependencyTypes": [
-          "local",
-          "dynamic-import"
-        ]
-      },
-      {
-        "name": "src/api/auth.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "src/api/client.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/composables/app/useTransport.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "src/composables/app/useTransport.ts",
-    "to": "src/composables/apiBase.ts",
-    "unresolvedTo": "./apiBase",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "src/composables/apiBase.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/api/auth.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "src/api/client.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/composables/app/useTransport.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
     "from": "src/types/generated/PaneLayout.ts",
     "to": "src/types/generated/SplitPane.ts",
     "unresolvedTo": "./SplitPane",
@@ -569,7 +644,7 @@
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-circular"
     },
     "cycle": [
@@ -595,14 +670,14 @@
     "type": "cycle",
     "from": "src/utils/agentShortcutIcon.ts",
     "to": "src/composables/settings/useSettings.ts",
-    "unresolvedTo": "../composables/useSettings",
+    "unresolvedTo": "../composables/settings/useSettings",
     "dependencyTypes": [
       "local",
       "type-only",
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-circular"
     },
     "cycle": [
@@ -632,16 +707,148 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/sync/syncContext.ts",
-    "to": "src/components/terminal/TerminalPane.vue",
-    "unresolvedTo": "../../components/terminal/TerminalPane",
+    "from": "src/composables/app/useAppActions.ts",
+    "to": "src/components/command/CommandPalette.vue",
+    "unresolvedTo": "../../components/command/CommandPalette.vue",
     "dependencyTypes": [
       "local",
       "type-only",
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/app/useAppActions.ts",
+    "to": "src/components/keyboard/mkbTypes.ts",
+    "unresolvedTo": "../../components/keyboard/mkbTypes",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "ignore",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/app/useAppCore.ts",
+    "to": "src/components/terminal/TabBar.vue",
+    "unresolvedTo": "../../components/terminal/TabBar.vue",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "ignore",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/app/useAppCore.ts",
+    "to": "src/components/terminal/TerminalPane.vue",
+    "unresolvedTo": "../../components/terminal/TerminalPane.vue",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "ignore",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/keyboard/useKeyboardHostState.ts",
+    "to": "src/components/terminal/TerminalPane.vue",
+    "unresolvedTo": "../../components/terminal/TerminalPane.vue",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "ignore",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/keyboard/useKeyboardLayout.ts",
+    "to": "src/components/keyboard/mkbTypes.ts",
+    "unresolvedTo": "../../components/keyboard/mkbTypes",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "ignore",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/layout/useDetachedTab.ts",
+    "to": "src/components/terminal/TerminalPane.vue",
+    "unresolvedTo": "../../components/terminal/TerminalPane.vue",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "ignore",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/layout/useSplitPane.ts",
+    "to": "src/components/terminal/TerminalPane.vue",
+    "unresolvedTo": "../../components/terminal/TerminalPane.vue",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "ignore",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/sync/syncContext.ts",
+    "to": "src/components/terminal/TerminalPane.vue",
+    "unresolvedTo": "../../components/terminal/TerminalPane.vue",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "ignore",
+      "name": "no-composables-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/composables/sync/useSyncWebSocket.ts",
+    "to": "src/components/terminal/TerminalPane.vue",
+    "unresolvedTo": "../../components/terminal/TerminalPane.vue",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "ignore",
       "name": "no-composables-to-components"
     }
   },
@@ -655,169 +862,7 @@
       "import"
     ],
     "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/app/useAppActions.ts",
-    "to": "src/components/command/CommandPalette.vue",
-    "unresolvedTo": "../components/command/CommandPalette.vue",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/app/useAppActions.ts",
-    "to": "src/components/keyboard/mkbTypes.ts",
-    "unresolvedTo": "../components/keyboard/mkbTypes",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/app/useAppCore.ts",
-    "to": "src/components/terminal/TabBar.vue",
-    "unresolvedTo": "../components/terminal/TabBar.vue",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/app/useAppCore.ts",
-    "to": "src/components/terminal/TerminalPane.vue",
-    "unresolvedTo": "../components/terminal/TerminalPane.vue",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/layout/useDetachedTab.ts",
-    "to": "src/components/terminal/TerminalPane.vue",
-    "unresolvedTo": "../components/terminal/TerminalPane.vue",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/useInlineCreateRename.ts",
-    "to": "src/components/workspace/TreeRows.ts",
-    "unresolvedTo": "../components/workspace/TreeRows",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/keyboard/useKeyboardHostState.ts",
-    "to": "src/components/terminal/TerminalPane.vue",
-    "unresolvedTo": "../components/terminal/TerminalPane.vue",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/keyboard/useKeyboardLayout.ts",
-    "to": "src/components/keyboard/mkbTypes.ts",
-    "unresolvedTo": "../components/keyboard/mkbTypes",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/layout/useSplitPane.ts",
-    "to": "src/components/terminal/TerminalPane.vue",
-    "unresolvedTo": "../components/terminal/TerminalPane.vue",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/sync/useSyncWebSocket.ts",
-    "to": "src/components/terminal/TerminalPane.vue",
-    "unresolvedTo": "../../components/terminal/TerminalPane",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-composables-to-components"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/composables/useTabPreview.ts",
-    "to": "src/components/terminal/TerminalPane.vue",
-    "unresolvedTo": "../components/terminal/TerminalPane.vue",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-composables-to-components"
     }
   },
@@ -832,7 +877,7 @@
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-composables-to-components"
     }
   },
@@ -847,7 +892,7 @@
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-composables-to-components"
     }
   },
@@ -862,7 +907,7 @@
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-composables-to-components"
     }
   },
@@ -877,7 +922,7 @@
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-composables-to-components"
     }
   },
@@ -892,7 +937,7 @@
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-composables-to-components"
     }
   },
@@ -907,7 +952,7 @@
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-composables-to-components"
     }
   },
@@ -922,7 +967,7 @@
       "import"
     ],
     "rule": {
-      "severity": "error",
+      "severity": "ignore",
       "name": "no-composables-to-components"
     }
   }

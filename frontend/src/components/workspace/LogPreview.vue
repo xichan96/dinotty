@@ -130,7 +130,7 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from '../../composables/settings/useI18n'
-import { authFetch } from '../../composables/apiBase'
+import { authFetch } from '../../composables/shared/apiBase'
 import { ansiStyleToCss, parseAnsiLines } from '../../utils/ansi'
 import {
   capLogText,

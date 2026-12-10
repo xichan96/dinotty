@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../composables/useUpload', () => ({
+vi.mock('../composables/workspace/useUpload', () => ({
   formatMB: () => '0.0',
   useUpload: () => ({ uploadFiles: vi.fn(), uploadErrorStatus: vi.fn() }),
 }))
@@ -11,7 +11,7 @@ vi.mock('vue-toastification', () => ({
   POSITION: { BOTTOM_CENTER: 'bottom-center' },
   useToast: () => ({ error: vi.fn(), success: vi.fn() }),
 }))
-vi.mock('../composables/useHistory', async () => {
+vi.mock('../composables/keyboard/useHistory', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useHistory: () => ({

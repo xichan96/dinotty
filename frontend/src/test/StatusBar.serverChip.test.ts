@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 const mobile = vi.hoisted(() => ({ isMobile: false }))
 
-vi.mock('../composables/useIsMobile', async () => {
+vi.mock('../composables/ui/useIsMobile', async () => {
   const { computed } = await import('vue')
   return {
     useIsMobile: () => ({ isMobile: computed(() => mobile.isMobile) }),
@@ -35,8 +35,8 @@ vi.mock('../composables/remote/activeServer', async () => {
 
 // Spread the real module: `uiStore` and friends reach for other members of it
 // (`hasAuthToken`), and only the fetch itself needs to be a stub.
-vi.mock('../composables/apiBase', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../composables/apiBase')>()),
+vi.mock('../composables/shared/apiBase', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../composables/shared/apiBase')>()),
   authFetch: mocks.authFetch,
   hubApiUrl: (p: string) => p,
 }))
@@ -73,7 +73,7 @@ vi.mock('../composables/settings/useSettings', async () => {
 
 // The bar is not about the samples themselves - only about whether the items
 // beside the chip are gated by the master switch.
-vi.mock('../composables/useMonitor', async () => {
+vi.mock('../composables/system/useMonitor', async () => {
   const { ref } = await import('vue')
   return {
     monitorData: ref(null),

@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { authFetch, hubApiUrl } from '../apiBase'
+import { authFetch, hubApiUrl } from '../shared/apiBase'
 import { activeServerId, LOCAL_SERVER_ID, setActiveServerId } from './activeServer'
 
 /**

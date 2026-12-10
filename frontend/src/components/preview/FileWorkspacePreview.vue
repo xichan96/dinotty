@@ -264,7 +264,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, toRef } from 'vue'
 import { useI18n } from '../../composables/settings/useI18n'
-import { getApiBase } from '../../composables/apiBase'
+import { getApiBase } from '../../composables/shared/apiBase'
 import { copyToClipboard } from '../../utils/clipboard'
 import { usePaneResize } from '../../composables/layout/usePaneResize'
 import { useFileNavigation, useSelectedPath } from '../../composables/workspace/useFileNavigation'
@@ -280,7 +280,7 @@ import { setActiveLeaf } from '../../composables/workspace/useEditorRegistry'
 import { useFileWorkspaceActiveEditor } from '../../composables/workspace/useFileWorkspaceActiveEditor'
 import { provideTabBufferStore } from '../../composables/layout/useTabBufferStore'
 import { saveFileWorkspaceState } from '../../composables/workspace/useFileWorkspaceState'
-import { setEditorSplitForCursorGroup } from '../../composables/useCursorGroup'
+import { setEditorSplitForCursorGroup } from '../../composables/workspace/useCursorGroup'
 import { useFileOperations } from '../../composables/workspace/useFileOperations'
 import { singleElRef } from '../../utils/singleElRef'
 import { useTreeContextMenu } from '../../composables/workspace/useTreeContextMenu'
@@ -289,7 +289,7 @@ import {
   deleteShortcutLabel,
   isMacPlatform,
 } from '../../composables/keyboard/useTreeKeyboard'
-import { useInlineCreateRename } from '../../composables/useInlineCreateRename'
+import { useInlineCreateRename } from '../../composables/workspace/useInlineCreateRename'
 import {
   useFileWorkspaceBoot,
   withWorkspaceErrorRel,
@@ -303,8 +303,8 @@ import {
   registerWorkspaceNavigator,
   unregisterWorkspaceNavigator,
 } from '../../lsp/workspaceNavigator'
-import { useChangesView } from '../../composables/useChangesView'
-import { bumpDiffEpoch } from '../../composables/useDiffView'
+import { useChangesView } from '../../composables/workspace/useChangesView'
+import { bumpDiffEpoch } from '../../composables/workspace/useDiffView'
 import { takePendingFileReveal } from '../../composables/workspace/pendingFileReveal'
 import { TreeRows } from '../workspace/TreeRows'
 import type { DirEntry } from '../workspace/TreeRows'
@@ -313,7 +313,7 @@ import FileWorkspaceOverlays from '../workspace/FileWorkspaceOverlays.vue'
 import FileSearchPanel from '../workspace/FileSearchPanel.vue'
 import ChangesPanel from '../workspace/ChangesPanel.vue'
 import FileWorkspaceLeftHeader from '../workspace/FileWorkspaceLeftHeader.vue'
-import { useRecentFiles } from '../../composables/useRecentAccess'
+import { useRecentFiles } from '../../composables/workspace/useRecentAccess'
 import { useWorkspaceBookmarks } from '../../composables/workspace/useWorkspaceBookmarks'
 import FileRecentDropdown from '../workspace/FileRecentDropdown.vue'
 import {

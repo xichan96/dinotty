@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   isTauri: false,
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: mocks.authFetch,
   getAuthToken: () => '',
@@ -23,7 +23,7 @@ vi.mock('../composables/app/useTransport', () => ({
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 vi.mock('qrcode', () => ({ default: { toCanvas: vi.fn() }, toCanvas: vi.fn() }))
 vi.mock('../utils/clipboard', () => ({ copyToClipboard: vi.fn(async () => true) }))
-vi.mock('../composables/useConfirm', () => ({
+vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: (message: string) => window.confirm(message),
   confirmState: { visible: false },
 }))

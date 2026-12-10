@@ -19,7 +19,7 @@ vi.mock('../composables/layout/useTabApi', () => ({
   apiCreateSshTab: api.createSshTab,
   apiGetPaneCwd: api.getPaneCwd,
 }))
-vi.mock('../composables/useTemplateApi', () => ({
+vi.mock('../composables/workspace/useTemplateApi', () => ({
   apiApplyTemplate: api.applyTemplate,
 }))
 vi.mock('../composables/terminal/useTerminal', () => ({

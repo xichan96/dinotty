@@ -1,5 +1,5 @@
 import type { Terminal as XTerm } from '@xterm/xterm'
-import { computeWheelPlan, type TrackingWheelState, type WheelPlanInput } from '../computeWheelPlan'
+import { computeWheelPlan, type TrackingWheelState, type WheelPlanInput } from '../shared/computeWheelPlan'
 import { settings } from '../settings/useSettings'
 
 export interface WheelHost {

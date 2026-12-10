@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import { apiUrl, authFetch, getApiBase } from '../apiBase'
+import { apiUrl, authFetch, getApiBase } from '../shared/apiBase'
 import { errorDetail } from '../../utils/apiError'
 import {
   clearFileWorkspaceState,

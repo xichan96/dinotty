@@ -2,7 +2,7 @@ import { type Ref, nextTick } from 'vue'
 import type { Tab, TerminalTab } from '../../types/pane'
 import type { LoadedPlugin } from './usePluginLoader'
 import { apiCreatePluginTab } from '../layout/useTabApi'
-import { isTouchDevice } from '../useIsMobile'
+import { isTouchDevice } from '../ui/useIsMobile'
 
 export type PluginOpenMode = 'tab' | 'floating' | 'pane'
 

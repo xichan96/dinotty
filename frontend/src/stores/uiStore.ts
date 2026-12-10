@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { hasAuthToken } from '../composables/apiBase'
+import { hasAuthToken } from '../composables/shared/apiBase'
 
 export const useUiStore = defineStore('ui', () => {
   // ── State ──────────────────────────────────────────────

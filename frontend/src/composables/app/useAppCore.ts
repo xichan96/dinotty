@@ -18,7 +18,7 @@ import type { Tab } from '../../types/pane'
 import { getAllLeaves, findLeaf, ensureSplitRoot } from '../../types/pane'
 import { createFrozenSendFn, type SendDataFn } from '../../utils/frozenSend'
 import { setTauriWindowTitle, updateDocumentTitle } from '../../utils/windowTitle'
-import { getApiBase, markCookieAuthenticated } from '../apiBase'
+import { getApiBase, markCookieAuthenticated } from '../shared/apiBase'
 import { isTauri, tauriInvoke } from './useTransport'
 import { isTouchDevice, setKbTypingLock } from '../terminal/useTerminal'
 import { useI18n } from '../settings/useI18n'
@@ -28,11 +28,11 @@ import {
   setImeDiagnosticsEnabled,
   syncImeDiagnosticsFromLocation,
 } from '../../utils/imeDiagnostics'
-import { FOCUS_ACTIVE_KEY } from '../useFocusActive'
+import { FOCUS_ACTIVE_KEY } from '../ui/useFocusActive'
 import { useSshAuth } from '../remote/useSshAuth'
 import type { SshConnectResult } from '../remote/useSshConnectFlow'
-import { useCursorPicker } from '../useCursorPicker'
-import { useOverviewCallbacks } from '../useOverviewCallbacks'
+import { useCursorPicker } from '../workspace/useCursorPicker'
+import { useOverviewCallbacks } from '../layout/useOverviewCallbacks'
 import { markServerVerified, reconcileActiveServer, useRemoteServers } from '../remote/useRemoteServers'
 import { useNotificationPresentation } from '../notification/useNotificationPresentation'
 import {
@@ -51,7 +51,7 @@ import { useDetachedWindows } from '../layout/useDetachedWindows'
 import { usePreviewLauncher } from '../workspace/usePreviewLauncher'
 import { useServerSwitchHooks } from '../remote/useServerSwitchHooks'
 import { useKeyboardHostState } from '../keyboard/useKeyboardHostState'
-import { useTemplateDialogs } from '../useTemplateDialogs'
+import { useTemplateDialogs } from '../workspace/useTemplateDialogs'
 import { usePaneCloseActions } from '../layout/usePaneCloseActions'
 import { usePluginActivePane } from '../plugin/usePluginActivePane'
 import { useTerminalSendFocus } from '../terminal/useTerminalSendFocus'
@@ -81,15 +81,15 @@ import {
   netTxHistory,
   gpuUtilHistory,
   gpuMemHistory,
-} from '../useMonitor'
+} from '../system/useMonitor'
 import {
   registerServerTargetResolver,
   registerSwitchReconnect,
   registerSwitchTeardown,
 } from '../remote/activeServer'
 import { activeServerIdRef, closeAllFloatWindows, closeServerPicker } from '../remote/serverPicker'
-import { refreshPluginPreview } from '../useTabPreview'
-import { useIsMobile } from '../useIsMobile'
+import { refreshPluginPreview } from '../workspace/useTabPreview'
+import { useIsMobile } from '../ui/useIsMobile'
 import { useWorkspaces, DEFAULT_WORKSPACE_ID, toActiveWorkspaceId } from '../workspace/useWorkspaces'
 import { resolveAbbr, resolveColor } from '../../utils/workspaceIcon'
 import { canFixShellErrorInSettings, shellErrorMessage } from '../../utils/shellError'

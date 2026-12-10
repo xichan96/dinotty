@@ -6,8 +6,8 @@ const hook = vi.hoisted(() => ({
 }))
 
 vi.mock('../composables/settings/useI18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }))
-vi.mock('../composables/usePrompt', () => ({ uiPrompt: vi.fn(async () => null) }))
-vi.mock('../composables/useDevTools', async () => {
+vi.mock('../composables/ui/usePrompt', () => ({ uiPrompt: vi.fn(async () => null) }))
+vi.mock('../composables/system/useDevTools', async () => {
   const { ref, computed } = await import('vue')
   return {
     useDevTools: () => ({
@@ -21,7 +21,7 @@ vi.mock('../composables/useDevTools', async () => {
     }),
   }
 })
-vi.mock('../composables/useWebBookmarks', async () => {
+vi.mock('../composables/workspace/useWebBookmarks', async () => {
   const { ref } = await import('vue')
   return {
     useWebBookmarks: () => ({
@@ -32,7 +32,7 @@ vi.mock('../composables/useWebBookmarks', async () => {
     }),
   }
 })
-vi.mock('../composables/useRecentAccess', () => ({
+vi.mock('../composables/workspace/useRecentAccess', () => ({
   useRecentUrls: () => ({ removeUrl: vi.fn(), recordUrl: vi.fn() }),
 }))
 

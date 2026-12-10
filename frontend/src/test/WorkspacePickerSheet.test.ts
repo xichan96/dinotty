@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { Workspace } from '../types/workspace'
 
 const confirmMock = vi.hoisted(() => vi.fn())
-vi.mock('../composables/useConfirm', () => ({ uiConfirm: confirmMock }))
+vi.mock('../composables/ui/useConfirm', () => ({ uiConfirm: confirmMock }))
 
 // BaseDialog teleports to <body>, which would put the sheet content outside the
 // wrapper in these focused tests. The dialog behaviour itself is covered by

@@ -20,7 +20,7 @@ const eventMocks = vi.hoisted(() => ({
   unlisten: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: apiMocks.authFetch,
   getApiBase: apiMocks.getApiBase,
@@ -64,7 +64,7 @@ function emitProgress(payload: unknown) {
 
 async function freshUpdateCheck() {
   vi.resetModules()
-  return import('../composables/useUpdateCheck')
+  return import('../composables/system/useUpdateCheck')
 }
 
 describe('useUpdateCheck', () => {

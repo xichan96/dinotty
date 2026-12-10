@@ -128,20 +128,20 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from '../../composables/settings/useI18n'
-import { getApiBase, apiUrl, authFetch, getAuthToken } from '../../composables/apiBase'
+import { getApiBase, apiUrl, authFetch, getAuthToken } from '../../composables/shared/apiBase'
 import type { DropPosition } from '../../types/pane'
 import { isTauri } from '../../composables/app/useTransport'
-import { uiConfirm } from '../../composables/useConfirm'
+import { uiConfirm } from '../../composables/ui/useConfirm'
 import { createFileEditor, isEditableTextKind } from '../../composables/workspace/useFileEditor'
 import { useOfficePreview } from '../../composables/workspace/useOfficePreview'
-import { useAudioPlayer } from '../../composables/useAudioPlayer'
+import { useAudioPlayer } from '../../composables/ui/useAudioPlayer'
 import {
   whenEditorReady,
   registerEditorPaneState,
   unregisterEditorPaneState,
 } from '../../composables/workspace/useEditorRegistry'
-import { useCursorGroup, isCursorBroadcasting } from '../../composables/useCursorGroup'
-import { clearDiffTarget, useDiffTarget } from '../../composables/useDiffView'
+import { useCursorGroup, isCursorBroadcasting } from '../../composables/workspace/useCursorGroup'
+import { clearDiffTarget, useDiffTarget } from '../../composables/workspace/useDiffView'
 import { useTabBufferStore, type TabBuffer } from '../../composables/layout/useTabBufferStore'
 import type { EditorLeafPane } from '../../types/editorPane'
 import { getActiveTab } from '../../types/editorTabs'

@@ -1,4 +1,4 @@
-import { uiConfirm } from '../../composables/useConfirm'
+import { uiConfirm } from '../../composables/ui/useConfirm'
 import { savedTabs, tabsExcept, tabsRightOf, type EditorTab } from '../../types/editorTabs'
 import type { EditorLeafPane } from '../../types/editorPane'
 import type { TabBufferStore } from '../../composables/layout/useTabBufferStore'

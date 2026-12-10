@@ -1,6 +1,6 @@
 // Save/apply template dialog state and their toast handling.
 import { computed, ref, type Ref } from 'vue'
-import type { PaneLayout, Tab } from '../types/pane'
+import type { PaneLayout, Tab } from '../../types/pane'
 
 export interface TemplateDialogsDeps {
   tabs: Ref<Tab[]>

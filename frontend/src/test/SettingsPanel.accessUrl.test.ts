@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   authFetch: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: mocks.authFetch,
   getAuthToken: () => '',
@@ -30,7 +30,7 @@ vi.mock('../utils/clipboard', () => ({
   copyToClipboard: vi.fn(async () => true),
 }))
 
-vi.mock('../composables/useConfirm', () => ({
+vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: (message: string) => window.confirm(message),
   confirmState: {
     visible: false,

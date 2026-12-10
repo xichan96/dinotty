@@ -171,17 +171,17 @@ import { Motion, AnimatePresence } from 'motion-v'
 import { ChevronDown, Search, Server, Unplug, X } from 'lucide-vue-next'
 import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../composables/workspace/useWorkspaces'
 import { useI18n } from '../../composables/settings/useI18n'
-import { uiConfirm } from '../../composables/useConfirm'
+import { uiConfirm } from '../../composables/ui/useConfirm'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
 import { useDetachedWindowsStore } from '../../stores/detachedWindowsStore'
-import { useTabPreview, type TabCard } from '../../composables/useTabPreview'
+import { useTabPreview, type TabCard } from '../../composables/workspace/useTabPreview'
 import { resolveAbbr, resolveColor } from '../../utils/workspaceIcon'
 import { useMissionControlState, sendMcOp } from '../../composables/layout/useMissionControlState'
 import {
   useWorkspacePaneResizer,
   WS_PANE_MIN_WIDTH,
-} from '../../composables/useWorkspacePaneResizer'
+} from '../../composables/workspace/useWorkspacePaneResizer'
 import {
   closeServerPicker,
   serverPickerOpen,

@@ -11,15 +11,15 @@ vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => uploadMocks.tauri,
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: uploadMocks.authFetch,
   authHeaders: uploadMocks.authHeaders,
   relayCsrfHeaders: (method?: string) => uploadMocks.relayCsrfHeaders(method),
 }))
 
-import { formatMB, useUpload, uploadErrorStatus } from '../composables/useUpload'
-import { useUploadTracker } from '../composables/useUploadTracker'
+import { formatMB, useUpload, uploadErrorStatus } from '../composables/workspace/useUpload'
+import { useUploadTracker } from '../composables/workspace/useUploadTracker'
 
 function jsonResponse(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status })

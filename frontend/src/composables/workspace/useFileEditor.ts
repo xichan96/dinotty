@@ -1,5 +1,5 @@
 import { ref, computed, watch, type Ref } from 'vue'
-import { getApiBase, apiUrl, authFetch, getAuthToken } from '../apiBase'
+import { getApiBase, apiUrl, authFetch, getAuthToken } from '../shared/apiBase'
 import { isTauri } from '../app/useTransport'
 import { loadKatex } from './markdownEnhance'
 import { esc, renderMarkdownCode } from '../../utils/markdownCode'

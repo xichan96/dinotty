@@ -1,6 +1,6 @@
 import { computed } from 'vue'
-import { useSettings } from './settings/useSettings'
-import { randomId } from '../utils/id'
+import { useSettings } from '../settings/useSettings'
+import { randomId } from '../../utils/id'
 
 export function useWebBookmarks() {
   const { settings, saveSettings } = useSettings()

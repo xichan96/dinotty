@@ -37,7 +37,7 @@ vi.mock('../composables/settings/useI18n', () => ({
   }),
 }))
 
-vi.mock('../composables/useConfirm', () => ({
+vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: mocks.confirm,
 }))
 

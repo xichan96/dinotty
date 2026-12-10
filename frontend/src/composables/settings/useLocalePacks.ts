@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import { apiUrl, authFetch } from '../apiBase'
+import { apiUrl, authFetch } from '../shared/apiBase'
 import { errorDetail } from '../../utils/apiError'
 import { parseLocalePack, type PackParseResult } from '../i18n/localePack'
 import { referenceKeys, setInstalledPacks } from '../i18n/tables'

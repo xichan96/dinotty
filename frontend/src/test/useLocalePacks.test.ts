@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: vi.fn(),
   apiUrl: (path: string) => path,
 }))
 
-import { authFetch } from '../composables/apiBase'
+import { authFetch } from '../composables/shared/apiBase'
 import {
   installFromRegistry,
   installLocalePack,

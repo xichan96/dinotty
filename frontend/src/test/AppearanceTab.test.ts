@@ -23,7 +23,7 @@ const appearanceMocks = vi.hoisted(() => ({
   isFontAvailable: vi.fn(() => true),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: appearanceMocks.authFetch,
   getApiBase: vi.fn(async () => ''),

@@ -2,7 +2,7 @@
 // server messages to one handler, reconnect with backoff, and expose send/close.
 // Message semantics stay in useTerminal; this owns only the connection.
 import { createTransport, type Transport } from '../app/useTransport'
-import { wsUrl } from '../apiBase'
+import { wsUrl } from '../shared/apiBase'
 import type { ClientMsg, ServerMsg } from '../../types/protocol'
 
 export interface ConnectionHost {

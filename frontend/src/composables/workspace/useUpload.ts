@@ -1,5 +1,5 @@
-import { apiUrl, authFetch, authHeaders, relayCsrfHeaders } from './apiBase'
-import { isTauri } from './app/useTransport'
+import { apiUrl, authFetch, authHeaders, relayCsrfHeaders } from '../shared/apiBase'
+import { isTauri } from '../app/useTransport'
 import {
   addTask as addUploadTask,
   finishTask as finishUploadTask,
@@ -8,7 +8,7 @@ import {
   updateTaskProgress as updateUploadTaskProgress,
 } from './useUploadTracker'
 
-import type { UploadBatchResult, UploadResponse } from '../types/uploads'
+import type { UploadBatchResult, UploadResponse } from '../../types/uploads'
 
 export interface UploadProgress {
   loaded: number

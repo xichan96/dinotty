@@ -152,7 +152,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '../../composables/settings/useI18n'
-import { authFetch } from '../../composables/apiBase'
+import { authFetch } from '../../composables/shared/apiBase'
 import { useIpynbRender } from '../../composables/workspace/useIpynbRender'
 import { IPYNB_MAX_FULL_BYTES, imageDataUrl, parseIpynb, type IpynbCell } from '../../utils/ipynb'
 import {

@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const authFetch = vi.hoisted(() => vi.fn())
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch,
   apiUrl: (path: string) => path,
 }))
 
 import { apiCreateTab, apiSplitPane } from '../composables/layout/useTabApi'
-import { apiApplyTemplate } from '../composables/useTemplateApi'
+import { apiApplyTemplate } from '../composables/workspace/useTemplateApi'
 import { ApiError } from '../utils/apiError'
 import { canFixShellErrorInSettings, shellErrorMessage } from '../utils/shellError'
 

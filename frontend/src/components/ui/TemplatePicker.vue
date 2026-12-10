@@ -99,7 +99,7 @@ import {
   apiListTemplates,
   apiGetTemplate,
   apiDeleteTemplate,
-} from '../../composables/useTemplateApi'
+} from '../../composables/workspace/useTemplateApi'
 import TemplateLayoutPreview from './TemplateLayoutPreview.vue'
 import ConfirmModal from './ConfirmModal.vue'
 import BaseDialog from './BaseDialog.vue'

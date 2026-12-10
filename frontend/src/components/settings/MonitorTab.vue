@@ -133,7 +133,7 @@ import {
 import { Line } from 'vue-chartjs'
 import { useSettings } from '../../composables/settings/useSettings'
 import { useI18n } from '../../composables/settings/useI18n'
-import { monitorData } from '../../composables/useMonitor'
+import { monitorData } from '../../composables/system/useMonitor'
 import {
   cpuHistory,
   memHistory,
@@ -141,7 +141,7 @@ import {
   netTxHistory,
   gpuUtilHistory,
   gpuMemHistory,
-} from '../../composables/useMonitor'
+} from '../../composables/system/useMonitor'
 import {
   baseOptions,
   pctChartOptions,
@@ -150,7 +150,7 @@ import {
   gpuColors,
   fmtBytes,
   labelsFor,
-} from '../../composables/useChartOptions'
+} from '../../composables/ui/useChartOptions'
 import { usePluginMonitorStore, type RegisteredSeries } from '../../stores/pluginMonitor'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip)

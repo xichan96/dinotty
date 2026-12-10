@@ -27,7 +27,7 @@ class MockWebSocket {
 }
 
 // Mock apiBase module
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: vi.fn().mockResolvedValue('http://localhost:8999'),
   apiUrl: (path: string) => `http://localhost:8999${path}`,
   authFetch: vi.fn(),

@@ -75,7 +75,7 @@ import {
   validateCode,
   requestCode,
   checkTokenConfigured,
-} from '../composables/apiBase'
+} from '../composables/shared/apiBase'
 import { useI18n } from '../composables/settings/useI18n'
 
 const emit = defineEmits<{ (e: 'success'): void }>()

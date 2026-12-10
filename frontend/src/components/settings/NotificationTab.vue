@@ -282,7 +282,7 @@ import {
   getBuiltinSoundNames,
   type NotificationType,
 } from '../../composables/notification/useNotification'
-import { getApiBase, authFetch } from '../../composables/apiBase'
+import { getApiBase, authFetch } from '../../composables/shared/apiBase'
 import {
   useNotificationPresentation,
   type DndLevel,

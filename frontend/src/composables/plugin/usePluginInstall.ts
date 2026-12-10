@@ -2,7 +2,7 @@
 // archive, uninstall. The host answers 428 with the permissions an install
 // wants; these operations surface that list to the caller's confirmation UI
 // (the component owns the modal and the i18n) and retry with `approve_native`.
-import { authFetch, apiUrl } from '../apiBase'
+import { authFetch, apiUrl } from '../shared/apiBase'
 import { errorPermissions } from '../../utils/apiError'
 import { describeHttpError, describeRequestError } from '../../utils/httpError'
 

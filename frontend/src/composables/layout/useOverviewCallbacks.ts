@@ -1,13 +1,13 @@
 import { computed, nextTick } from 'vue'
 import type { Ref } from 'vue'
-import { apiCreateSshTab } from './layout/useTabApi'
-import { ensureSplitRoot, parsePaneLayout } from '../types/pane'
-import type { TerminalTab, Tab } from '../types/pane'
-import type { SyncClientMsg } from '../types/protocol'
-import { sendMcOp, useMissionControlState } from './layout/useMissionControlState'
-import { toActiveWorkspaceId } from './workspace/useWorkspaces'
-import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
-import { useI18n } from './settings/useI18n'
+import { apiCreateSshTab } from './useTabApi'
+import { ensureSplitRoot, parsePaneLayout } from '../../types/pane'
+import type { TerminalTab, Tab } from '../../types/pane'
+import type { SyncClientMsg } from '../../types/protocol'
+import { sendMcOp, useMissionControlState } from './useMissionControlState'
+import { toActiveWorkspaceId } from '../workspace/useWorkspaces'
+import { useDetachedWindowsStore } from '../../stores/detachedWindowsStore'
+import { useI18n } from '../settings/useI18n'
 
 export interface OverviewCallbacksOptions {
   tabs: Ref<Tab[]>

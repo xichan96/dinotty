@@ -11,7 +11,7 @@ import {
 } from '../composables/settings/useKeybindings'
 import { isMacClient } from '../utils/clientPlatform'
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: vi.fn(async () => ({ ok: true, json: async () => ({}) })),
   getApiBase: async () => 'http://127.0.0.1:7681',

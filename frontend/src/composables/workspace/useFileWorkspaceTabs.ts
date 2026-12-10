@@ -7,7 +7,7 @@ import type { useEditorSplit } from './useEditorSplit'
 import type { TabBufferStore } from '../layout/useTabBufferStore'
 import type { FileNavigation } from './useFileNavigation'
 import { copyToClipboard } from '../../utils/clipboard'
-import { uiConfirm } from '../useConfirm'
+import { uiConfirm } from '../ui/useConfirm'
 
 type Translate = (key: string, params?: Record<string, string | number>) => string
 

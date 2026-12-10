@@ -25,7 +25,7 @@ class MockWebSocket {
 
 vi.stubGlobal('WebSocket', MockWebSocket)
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: async () => '',
   wsUrl: (path: string) => `ws://localhost${path}`,
   // uiStore seeds its `authenticated` ref from this at store creation.

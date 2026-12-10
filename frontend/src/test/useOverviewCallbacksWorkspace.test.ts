@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import { useOverviewCallbacks } from '../composables/useOverviewCallbacks'
+import { useOverviewCallbacks } from '../composables/layout/useOverviewCallbacks'
 import type { Tab } from '../types/pane'
 
 const mocks = vi.hoisted(() => ({

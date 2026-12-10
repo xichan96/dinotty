@@ -1,7 +1,7 @@
 import { ref } from 'vue'
-import { authFetch, apiUrl, getApiBase } from './apiBase'
-import { describeHttpError, describeRequestError } from '../utils/httpError'
-import { errorPermissions } from '../utils/apiError'
+import { authFetch, apiUrl, getApiBase } from '../shared/apiBase'
+import { describeHttpError, describeRequestError } from '../../utils/httpError'
+import { errorPermissions } from '../../utils/apiError'
 
 export interface MarketPlugin {
   id: string

@@ -4,7 +4,7 @@ import KeyboardTab from '../components/settings/KeyboardTab.vue'
 
 const apiMocks = vi.hoisted(() => ({ authFetch: vi.fn() }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: apiMocks.authFetch,
   getApiBase: vi.fn(async () => ''),

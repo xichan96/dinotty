@@ -32,7 +32,7 @@ const splitMocks = vi.hoisted(() => ({
   toggleBroadcast: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: async () => 'http://localhost',
   apiUrl: (path: string) => path,
   wsUrl: (path: string) => `ws://localhost${path}`,
@@ -75,7 +75,7 @@ vi.mock('../composables/plugin/usePluginLoader', () => ({
   usePluginLoader: () => ({ loadAll: mocks.loadAllPlugins }),
 }))
 
-vi.mock('../composables/useDeviceThemeSelection', async () => {
+vi.mock('../composables/ui/useDeviceThemeSelection', async () => {
   const { ref } = await import('vue')
   return { effectiveTheme: ref('dark') }
 })

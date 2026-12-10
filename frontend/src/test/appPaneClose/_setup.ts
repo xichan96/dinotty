@@ -91,7 +91,7 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('../../composables/apiBase', () => ({
+vi.mock('../../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: mocks.authFetch,
   getAuthToken: () => 'token',
@@ -105,7 +105,7 @@ vi.mock('../../composables/apiBase', () => ({
   checkTokenConfigured: async () => false,
 }))
 vi.mock('../../composables/app/useTransport', () => ({ isTauri: () => false, tauriInvoke: vi.fn() }))
-vi.mock('../../composables/useHistory', async () => {
+vi.mock('../../composables/keyboard/useHistory', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useHistory: () => ({
@@ -202,7 +202,7 @@ vi.mock('../../composables/settings/useKeybindings', () => ({
   keyEventMatchesBinding: (e: KeyboardEvent, binding: { key: string; shift: boolean }) =>
     e.key.toLowerCase() === binding.key.toLowerCase() && e.shiftKey === binding.shift,
 }))
-vi.mock('../../composables/useMonitor', () => ({
+vi.mock('../../composables/system/useMonitor', () => ({
   initMonitorHistory: () => {},
   monitorData: { value: null },
   cpuHistory: { value: [] },

@@ -1,17 +1,17 @@
-import { isTauri } from './app/useTransport'
-import type { WindowRect } from '../utils/windowDock'
+import { isTauri } from '../app/useTransport'
+import type { WindowRect } from '../../utils/windowDock'
 import {
   DETACHED_DOCK_TARGET_EVENT,
   DETACHED_DOCK_TARGET_REQUEST_EVENT,
   type DockTargetReply,
   type DockTargetRequest,
-} from './layout/detachedWindowBridge'
+} from '../layout/detachedWindowBridge'
 import {
   PREVIEW_DOCK_TARGET_EVENT,
   PREVIEW_DOCK_TARGET_REQUEST_EVENT,
   type PreviewDockTargetReply,
   type PreviewDockTargetRequest,
-} from './workspace/previewWindowBridge'
+} from '../workspace/previewWindowBridge'
 
 interface TauriWindowLike {
   innerPosition?(): Promise<{ x: number; y: number }>

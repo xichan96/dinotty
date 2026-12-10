@@ -1,5 +1,5 @@
 import * as monaco from 'monaco-editor'
-import { apiUrl, authFetch, getApiBase } from '../../composables/apiBase'
+import { apiUrl, authFetch, getApiBase } from '../../composables/shared/apiBase'
 
 export interface GitChange {
   type: 'added' | 'modified' | 'deleted'

@@ -1,6 +1,6 @@
 // Phone file upload and clipboard paste for the mobile keyboard.
 import { ref, type Ref } from 'vue'
-import { formatMB, type UploadProgress } from '../useUpload'
+import { formatMB, type UploadProgress } from '../workspace/useUpload'
 import type { UploadResponse } from '../../types/uploads'
 import { shellEscapePath } from '../../utils/shell'
 import { resolveResponsiveToastPosition } from '../../utils/toastPosition'

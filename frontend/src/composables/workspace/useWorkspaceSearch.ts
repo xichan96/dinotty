@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { apiUrl, authFetch, getApiBase } from '../apiBase'
+import { apiUrl, authFetch, getApiBase } from '../shared/apiBase'
 
 export interface WorkspaceSearchMatch {
   file_path: string

@@ -10,7 +10,7 @@ vi.mock('../composables/app/useTransport', () => ({
   tauriInvoke: mocks.invoke,
 }))
 
-import { useAutostart, type AutostartStatus } from '../composables/useAutostart'
+import { useAutostart, type AutostartStatus } from '../composables/ui/useAutostart'
 
 function status(overrides: Partial<AutostartStatus> = {}): AutostartStatus {
   return {

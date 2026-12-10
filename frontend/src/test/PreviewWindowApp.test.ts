@@ -48,7 +48,7 @@ vi.mock('../composables/settings/useThemePacks', () => ({
   loadThemePacks: vi.fn(),
 }))
 
-vi.mock('../composables/useDeviceThemeSelection', () => ({
+vi.mock('../composables/ui/useDeviceThemeSelection', () => ({
   effectiveTheme: ref('dark'),
 }))
 

@@ -308,9 +308,9 @@ import LoginPage from './components/LoginPage.vue'
 import SetupPage from './components/SetupPage.vue'
 import { useFileViewerPresenter } from './composables/workspace/useFileViewerPresenter'
 import { useTabPlacement } from './composables/layout/useTabPlacement'
-import { confirmState, confirmResolve, confirmCancel } from './composables/useConfirm'
-import { alertState, alertResolve } from './composables/useAlert'
-import { promptState, promptResolve, promptCancel } from './composables/usePrompt'
+import { confirmState, confirmResolve, confirmCancel } from './composables/ui/useConfirm'
+import { alertState, alertResolve } from './composables/ui/useAlert'
+import { promptState, promptResolve, promptCancel } from './composables/ui/usePrompt'
 import {
   getApiBase,
   checkTokenConfigured,
@@ -318,14 +318,14 @@ import {
   validateToken,
   apiUrl,
   authFetch,
-} from './composables/apiBase'
+} from './composables/shared/apiBase'
 import { reconcileActiveServer } from './composables/remote/useRemoteServers'
 import { useToast } from 'vue-toastification'
 import {
   useNotification,
   disposeNotificationPresentationScheduler,
 } from './composables/notification/useNotification'
-import { initMonitorHistory } from './composables/useMonitor'
+import { initMonitorHistory } from './composables/system/useMonitor'
 import { apiListTabs } from './composables/layout/useTabApi'
 import {
   getAllLeaves,
@@ -343,7 +343,7 @@ import { useUiStore } from './stores/uiStore'
 import { useSettingsStore } from './stores/settingsStore'
 import { useTabPersistence } from './composables/layout/useTabPersistence'
 import { useDesktopLifecycle } from './composables/app/useDesktopLifecycle'
-import { useDockTargetReporter } from './composables/useDockTargetReporter'
+import { useDockTargetReporter } from './composables/ui/useDockTargetReporter'
 import { useAppCore } from './composables/app/useAppCore'
 import { isTauri } from './composables/app/useTransport'
 import { useSettingsSync } from './composables/settings/useSettingsSync'

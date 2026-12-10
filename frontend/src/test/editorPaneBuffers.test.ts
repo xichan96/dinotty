@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 const confirmMock = vi.hoisted(() => vi.fn(async () => true))
-vi.mock('../composables/useConfirm', () => ({ uiConfirm: confirmMock }))
+vi.mock('../composables/ui/useConfirm', () => ({ uiConfirm: confirmMock }))
 import { defineComponent, h, nextTick, reactive } from 'vue'
 import EditorPane from '../components/workspace/EditorPane.vue'
 import { useEditorSplit } from '../composables/workspace/useEditorSplit'

@@ -1,17 +1,17 @@
 import { ref, computed, type Ref } from 'vue'
-import { getApiBase, apiUrl, authFetch, getAuthToken } from '../apiBase'
-import { uiConfirm } from '../useConfirm'
-import { uiAlert } from '../useAlert'
+import { getApiBase, apiUrl, authFetch, getAuthToken } from '../shared/apiBase'
+import { uiConfirm } from '../ui/useConfirm'
+import { uiAlert } from '../ui/useAlert'
 import { isTauri, tauriInvoke } from '../app/useTransport'
 import { settings } from '../settings/useSettings'
-import { postMultipartWithProgress, uploadErrorStatus, uploadErrorText } from '../useUpload'
+import { postMultipartWithProgress, uploadErrorStatus, uploadErrorText } from './useUpload'
 import {
   addTask as addUploadTask,
   finishTask as finishUploadTask,
   runWithConcurrency,
   setTaskStatus as setUploadTaskStatus,
   updateTaskProgress as updateUploadTaskProgress,
-} from '../useUploadTracker'
+} from './useUploadTracker'
 import type { DirEntry } from '../../components/workspace/TreeRows'
 import type { WorkspaceUploadResponse } from '../../types/generated'
 

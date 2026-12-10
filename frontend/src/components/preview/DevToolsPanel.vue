@@ -120,7 +120,7 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import { Bug, Trash2, X, Globe } from 'lucide-vue-next'
 import { useI18n } from '../../composables/settings/useI18n'
-import type { ConsoleEntry, NetworkEntry } from '../../composables/useDevTools'
+import type { ConsoleEntry, NetworkEntry } from '../../composables/system/useDevTools'
 
 const props = defineProps<{
   visible: boolean

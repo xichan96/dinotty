@@ -12,7 +12,7 @@ function asTauri() {
 async function load() {
   vi.resetModules()
   asTauri()
-  return import('../composables/apiBase')
+  return import('../composables/shared/apiBase')
 }
 
 function storedTokens(): Record<string, string> {

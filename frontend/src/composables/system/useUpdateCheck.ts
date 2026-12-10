@@ -1,7 +1,7 @@
 import { readonly, ref } from 'vue'
-import { apiUrl, authFetch, getApiBase } from './apiBase'
-import { isTauri, tauriInvoke } from './app/useTransport'
-import { isOfficialDinottyAssetUrl, isOfficialDinottyReleaseUrl } from '../utils/openExternalUrl'
+import { apiUrl, authFetch, getApiBase } from '../shared/apiBase'
+import { isTauri, tauriInvoke } from '../app/useTransport'
+import { isOfficialDinottyAssetUrl, isOfficialDinottyReleaseUrl } from '../../utils/openExternalUrl'
 
 export type UpdateCheckStatus =
   | 'idle'

@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { isTauri, tauriInvoke } from './app/useTransport'
+import { isTauri, tauriInvoke } from '../app/useTransport'
 
 export type AutostartPackageKind =
   | 'windowsDesktop'

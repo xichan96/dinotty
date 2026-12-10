@@ -1,7 +1,7 @@
 import { computed, reactive, readonly, ref, watch, type WritableComputedRef } from 'vue'
 import { applyThemeToDOM, getXtermTheme } from '../../themes'
-import { getApiBase, apiUrl, authFetch, hasAuthToken } from '../apiBase'
-import { resolveEffectiveTheme } from '../useDeviceThemeSelection'
+import { getApiBase, apiUrl, authFetch, hasAuthToken } from '../shared/apiBase'
+import { resolveEffectiveTheme } from '../ui/useDeviceThemeSelection'
 import { isWindowsClient } from '../../utils/clientPlatform'
 import { canonicalizeSystemKeyboard } from '../../utils/systemKeyboardLayout'
 import {

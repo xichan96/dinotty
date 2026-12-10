@@ -1,5 +1,5 @@
 import { computed, ref, type ComputedRef } from 'vue'
-import type { DiffTarget } from '../types/workspaceChanges'
+import type { DiffTarget } from '../../types/workspaceChanges'
 
 /**
  * Per-editor-leaf diff targets, keyed by leaf id.

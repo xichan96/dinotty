@@ -13,7 +13,7 @@ import { isRenamingTabTitle } from '../../utils/renameFocusGuard'
 import { pickSuccessorTab } from '../../utils/tabSuccessor'
 import { isKbTypingLocked } from '../terminal/useTerminal'
 import { clearFileWorkspaceState } from '../workspace/useFileWorkspaceState'
-import { invalidatePluginPreview } from '../useTabPreview'
+import { invalidatePluginPreview } from '../workspace/useTabPreview'
 import {
   apiActivatePane,
   apiCloseTab,
@@ -21,7 +21,7 @@ import {
   apiCreateSshTab,
   apiGetPaneCwd,
 } from './useTabApi'
-import { apiApplyTemplate } from '../useTemplateApi'
+import { apiApplyTemplate } from '../workspace/useTemplateApi'
 import type { SshConnectResult } from '../remote/useSshConnectFlow'
 import type { MarkReadReason } from '../notification/useNotification'
 import type { SyncClientMsg } from '../../types/protocol'

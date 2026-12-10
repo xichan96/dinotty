@@ -1,9 +1,9 @@
 import { ref } from 'vue'
-import { coalesceLatest } from '../utils/coalesceLatest'
+import { coalesceLatest } from '../../utils/coalesceLatest'
 import {
   onMonitorData as onSyncMonitorData,
   onMonitorHistory as onSyncMonitorHistory,
-} from './sync/useSyncWebSocket'
+} from '../sync/useSyncWebSocket'
 
 export interface CpuData {
   usage: number
@@ -180,6 +180,6 @@ export function initMonitorHistory() {
     // Plugin-contributed series sample on the same cadence as system metrics.
     // Lazy import avoids a circular dep: pluginMonitor store imports from useSettings
     // which transitively reads monitorData.
-    void import('../stores/pluginMonitor').then((m) => m.usePluginMonitorStore().sample())
+    void import('../../stores/pluginMonitor').then((m) => m.usePluginMonitorStore().sample())
   })
 }

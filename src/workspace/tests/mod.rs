@@ -8,7 +8,11 @@ use crate::session::{CwdState, Session, SessionBackend, SessionStatus, SyncState
 use crate::vt_screen::VirtualScreen;
 
 mod listing;
+mod meta;
+mod misc;
+mod mutations;
 mod path;
+mod raw;
 mod resolve;
 mod search;
 mod upload;

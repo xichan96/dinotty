@@ -78,8 +78,13 @@ pub(crate) fn write_upload_marker(base: &Path) -> Result<(), Response> {
     let marker = base.join(UPLOAD_MARKER);
     match std::fs::OpenOptions::new().write(true).create_new(true).open(&marker) {
         Ok(_) => Ok(()),
-        Err(e) if e.kind() == ErrorKind::AlreadyExists && upload_marker_present(base) => Ok(()),
-        Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(ws_err(
+        // The marker path already being occupied is idempotent when it is the
+        // expected regular file. When it is something else (e.g. a directory),
+        // the OS error kind differs by platform - Windows reports access denied
+        // rather than `AlreadyExists` - so classify from the filesystem state
+        // instead of the error kind to keep the response stable everywhere.
+        Err(_) if upload_marker_present(base) => Ok(()),
+        Err(_) if marker.exists() => Err(ws_err(
             StatusCode::CONFLICT,
             "upload_dir_not_managed",
             "uploads marker is not a regular file",
@@ -697,3 +702,7 @@ pub async fn uploads_adopt(
     })
     .into_response()
 }
+
+#[cfg(test)]
+#[path = "upload_tests.rs"]
+mod tests;

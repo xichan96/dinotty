@@ -103,3 +103,34 @@ fn validate_removes_expired_session_even_within_throttle_window() {
     assert!(store.sessions.get(&id).is_none());
     assert!(!store.validate(&id));
 }
+
+#[test]
+fn list_excludes_sessions_past_their_ttl() {
+    let store = SessionStore::with_throttle(1, Duration::from_mins(1));
+    let fresh = store.create(None, None);
+    let stale = store.create(None, None);
+    backdate_last_used(&store, &stale, Duration::from_secs(2));
+
+    let ids: Vec<String> = store.list().into_iter().map(|info| info.id).collect();
+    assert_eq!(ids, vec![fresh]);
+}
+
+#[test]
+fn revoke_all_except_an_unknown_id_clears_everything() {
+    let store = SessionStore::new(7);
+    let _a = store.create(None, None);
+    let _b = store.create(None, None);
+    store.revoke_all_except("not-a-session");
+    assert!(store.list().is_empty());
+}
+
+#[test]
+fn session_info_carries_optional_source_fields() {
+    let store = SessionStore::new(7);
+    let id = store.create(None, None);
+    let info = store.list().into_iter().find(|info| info.id == id).expect("session listed");
+    assert!(info.source_ip.is_none());
+    assert!(info.user_agent.is_none());
+    assert!(info.created_at > 0);
+    assert!(info.last_used > 0);
+}

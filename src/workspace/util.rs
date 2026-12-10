@@ -503,6 +503,97 @@ mod tests {
     }
 
     #[test]
+    fn validate_entry_name_trims_and_rejects_separators() {
+        assert_eq!(validate_entry_name("  notes.txt  ").unwrap(), "notes.txt");
+        for name in ["", "   ", ".", "..", "a/b", "a\\b"] {
+            let response = validate_entry_name(name).expect_err(name);
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{name:?}");
+        }
+    }
+
+    #[test]
+    fn normalize_join_trims_whitespace_and_repeated_slashes() {
+        let root = Path::new("/workspace");
+        assert_eq!(normalize_join(root, "  sub/file.txt  ").unwrap(), root.join("sub/file.txt"));
+        assert_eq!(normalize_join(root, "///sub//file.txt").unwrap(), root.join("sub/file.txt"));
+        assert_eq!(normalize_join(root, "./sub/./file.txt").unwrap(), root.join("sub/file.txt"));
+    }
+
+    #[test]
+    fn parent_dir_must_be_in_workspace_checks_the_parent_not_the_target() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let outside = tempfile::TempDir::new().unwrap();
+        let root = tmp.path();
+
+        assert!(parent_dir_must_be_in_workspace(root, &root.join("new.txt")).is_ok());
+        assert!(parent_dir_must_be_in_workspace(root, &root.join("sub/new.txt")).is_err());
+
+        let escaped = outside.path().join("file.txt");
+        let response = parent_dir_must_be_in_workspace(root, &escaped).expect_err("outside");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[test]
+    fn resolve_byte_range_covers_the_spec_matrix() {
+        assert!(matches!(resolve_byte_range("bytes=0-1", 0), ByteRangeResult::Full));
+        assert!(matches!(resolve_byte_range("items=0-1", 10), ByteRangeResult::Full));
+        assert!(matches!(resolve_byte_range("bytes=", 10), ByteRangeResult::Full));
+        assert!(matches!(resolve_byte_range("bytes=x-y", 10), ByteRangeResult::Full));
+        assert!(matches!(resolve_byte_range("bytes=-", 10), ByteRangeResult::Full));
+
+        assert!(matches!(
+            resolve_byte_range("bytes=2-5", 10),
+            ByteRangeResult::Partial { start: 2, end: 5 }
+        ));
+        assert!(matches!(
+            resolve_byte_range("bytes=7-", 10),
+            ByteRangeResult::Partial { start: 7, end: 9 }
+        ));
+        assert!(matches!(
+            resolve_byte_range("bytes=-3", 10),
+            ByteRangeResult::Partial { start: 7, end: 9 }
+        ));
+        // A range end past EOF is clamped instead of rejected.
+        assert!(matches!(
+            resolve_byte_range("bytes=8-99", 10),
+            ByteRangeResult::Partial { start: 8, end: 9 }
+        ));
+        // A suffix longer than the file starts at zero.
+        assert!(matches!(
+            resolve_byte_range("bytes=-99", 10),
+            ByteRangeResult::Partial { start: 0, end: 9 }
+        ));
+
+        assert!(matches!(resolve_byte_range("bytes=10-", 10), ByteRangeResult::NotSatisfiable));
+        assert!(matches!(resolve_byte_range("bytes=5-2", 10), ByteRangeResult::NotSatisfiable));
+        assert!(matches!(resolve_byte_range("bytes=-0", 10), ByteRangeResult::NotSatisfiable));
+    }
+
+    #[test]
+    fn rel_from_root_and_parent_dir_detection() {
+        let root = Path::new("/workspace");
+        assert_eq!(rel_from_root(root, &root.join("a/b")).as_deref(), Some("a/b"));
+        assert_eq!(rel_from_root(root, Path::new("/elsewhere/a")).as_deref(), None);
+
+        assert!(path_contains_parent_dir(Path::new("a/../b")));
+        assert!(!path_contains_parent_dir(Path::new("a/b")));
+    }
+
+    #[test]
+    fn language_and_file_kind_detection() {
+        assert_eq!(detect_language(Path::new("main.RS")), "rust");
+        assert_eq!(detect_language(Path::new("main.tsx")), "typescript");
+        assert_eq!(detect_language(Path::new("Makefile")), "plaintext");
+
+        assert_eq!(media_kind(Path::new("clip.mp4")).map(|(k, _)| k), Some("video"));
+        assert_eq!(media_kind(Path::new("sound.flac")).map(|(k, _)| k), Some("audio"));
+        assert_eq!(media_kind(Path::new("doc.pdf")).map(|(k, _)| k), Some("pdf"));
+        assert_eq!(media_kind(Path::new("note.md")), None);
+        assert!(skip_text_preview(Path::new("grade.LUT")));
+        assert!(!skip_text_preview(Path::new("note.md")));
+    }
+
+    #[test]
     fn truncate_utf8_never_splits_a_code_point() {
         // "a中b": 中 is three bytes (E4 B8 AD).
         let bytes = "a中b".as_bytes();

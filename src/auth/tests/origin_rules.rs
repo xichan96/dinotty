@@ -215,6 +215,123 @@ fn check_token_query_param_ignored() {
     assert!(!check_token(&req, "my-secret-token"));
 }
 
+#[test]
+fn check_token_scheme_is_case_sensitive() {
+    // RFC 7235 makes the scheme case-insensitive, but this gate has always
+    // required `Bearer `; keep that contract explicit.
+    let req = Request::builder()
+        .header(header::AUTHORIZATION, "bearer my-secret-token")
+        .body(Body::empty())
+        .unwrap();
+    assert!(!check_token(&req, "my-secret-token"));
+}
+
+#[test]
+fn check_token_requires_the_space_after_bearer() {
+    let req =
+        Request::builder().header(header::AUTHORIZATION, "Bearer").body(Body::empty()).unwrap();
+    assert!(!check_token(&req, "my-secret-token"));
+}
+
+// ── extract_session_cookie ─────────────────────────────────────
+
+#[test]
+fn extract_session_cookie_handles_missing_and_malformed_headers() {
+    let no_cookie = Request::builder().body(Body::empty()).unwrap();
+    assert_eq!(extract_session_cookie(&no_cookie, 8999), None);
+
+    let empty = Request::builder().header(header::COOKIE, "").body(Body::empty()).unwrap();
+    assert_eq!(extract_session_cookie(&empty, 8999), None);
+
+    // Prefix match must include the port delimiter, not just the name prefix.
+    let wrong_port_prefix = Request::builder()
+        .header(header::COOKIE, "dinotty_session_89990=other")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(extract_session_cookie(&wrong_port_prefix, 8999), None);
+}
+
+// ── is_agent_managed_path ──────────────────────────────────────
+
+#[test]
+fn agent_managed_paths_cover_only_the_token_routes() {
+    for path in [
+        "/api/sessions/p1/run",
+        "/api/sessions/p1/send",
+        "/api/sessions/p1/read",
+        "/api/sessions/p1/viewer",
+        "/api/tokens",
+        "/api/tokens/abc",
+        "/mcp/sse",
+        "/mcp/message",
+    ] {
+        assert!(is_agent_managed_path(path), "{path} must be delegated to the token middleware");
+    }
+
+    for path in [
+        "/api/sessions/p1/kill",
+        "/api/sessions/p1/run/extra",
+        "/api/settings",
+        "/api/tokensx",
+        "/mcp/other",
+        "/ws/events",
+        "/",
+    ] {
+        assert!(!is_agent_managed_path(path), "{path} must stay on the main auth gate");
+    }
+}
+
+// ── real_client_ip ─────────────────────────────────────────────
+
+fn headers_with(name: &'static str, value: &'static str) -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    headers.insert(name, value.parse().unwrap());
+    headers
+}
+
+#[test]
+fn real_client_ip_ignores_forwarding_headers_from_an_untrusted_peer() {
+    let peer: IpAddr = "203.0.113.5".parse().unwrap();
+    let headers = headers_with("x-forwarded-for", "198.51.100.7");
+    assert_eq!(real_client_ip(&headers, peer, &[]), peer);
+    assert_eq!(
+        real_client_ip(&headers, peer, &["127.0.0.1".to_string()]),
+        peer,
+        "a direct peer outside the trusted list is authoritative"
+    );
+}
+
+#[test]
+fn real_client_ip_reads_the_first_untrusted_hop_from_a_trusted_proxy() {
+    let proxy: IpAddr = "127.0.0.1".parse().unwrap();
+    let trusted = vec!["127.0.0.1".to_string()];
+
+    let single = headers_with("x-forwarded-for", "198.51.100.7");
+    assert_eq!(real_client_ip(&single, proxy, &trusted), "198.51.100.7".parse::<IpAddr>().unwrap());
+
+    // Chained proxies: skip the trusted hops.
+    let chain = headers_with("x-forwarded-for", "127.0.0.1, 198.51.100.8, 10.0.0.1");
+    assert_eq!(real_client_ip(&chain, proxy, &trusted), "198.51.100.8".parse::<IpAddr>().unwrap());
+
+    // All hops trusted: fall back to the direct peer.
+    let all_trusted = headers_with("x-forwarded-for", "127.0.0.1, 127.0.0.1");
+    assert_eq!(real_client_ip(&all_trusted, proxy, &trusted), proxy);
+}
+
+#[test]
+fn real_client_ip_ignores_missing_invalid_and_empty_headers() {
+    let proxy: IpAddr = "127.0.0.1".parse().unwrap();
+    let trusted = vec!["127.0.0.1".to_string()];
+
+    assert_eq!(real_client_ip(&HeaderMap::new(), proxy, &trusted), proxy);
+
+    let invalid = headers_with("x-forwarded-for", "not-an-ip");
+    assert_eq!(real_client_ip(&invalid, proxy, &trusted), proxy);
+
+    let empty = headers_with("x-forwarded-for", "");
+    assert_eq!(real_client_ip(&empty, proxy, &trusted), proxy);
+}
+
 // ── check_ws_origin ────────────────────────────────────────────
 // Origin/Host reconciliation for WebSocket upgrades. X-Forwarded-Host is only
 // consulted for a configured trusted proxy, and a plain localhost origin gets

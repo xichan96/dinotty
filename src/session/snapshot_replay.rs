@@ -53,7 +53,7 @@ impl Session {
         // An identical size needs no PTY work and no peer broadcast; only the
         // ownership transfer matters.
         let needs_resize = should_resize && current != (cols, rows);
-        tracing::info!(
+        tracing::debug!(
             "snapshot request: client={client_id} requested={cols}x{rows} claim={claim} current={current:?} should_resize={should_resize} needs_resize={needs_resize}"
         );
         let (snap_cols, snap_rows) = if needs_resize {

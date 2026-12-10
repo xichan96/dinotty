@@ -514,6 +514,29 @@ async fn try_keyboard_interactive_auth(
     }
 }
 
+/// How long after a resize the size is sent once more.
+///
+/// A pane's first claim arrives a few milliseconds after the shell request,
+/// often before the remote session is ready. sshd can drop the
+/// `window-change` that carries it and keep the size the pty was requested
+/// with, which leaves the remote at the 80x24 of the request until the pane is
+/// resized again. A `window-change` has no acknowledgement to wait for, so the
+/// size that is current once the session has had time to start is sent again.
+const RESIZE_RECHECK: Duration = Duration::from_secs(1);
+
+/// Asks the remote to resize its pty. A failure leaves the remote at its old
+/// size; there is nothing more to do about it here.
+async fn send_window_change(
+    channel: &russh::Channel<russh::client::Msg>,
+    cols: u16,
+    rows: u16,
+    pane_id: &str,
+) {
+    if let Err(e) = channel.window_change(u32::from(cols), u32::from(rows), 0, 0).await {
+        error!("SSH resize failed: {e}, pane={pane_id}");
+    }
+}
+
 /// SSH reader task: 从 SSH channel 读取数据并广播
 async fn ssh_reader_task(
     session: Arc<Session>,
@@ -522,17 +545,27 @@ async fn ssh_reader_task(
     pane_id: String,
     manager: Arc<SessionManager>,
 ) {
-    let mut saw_output = false;
+    let recheck = tokio::time::sleep(RESIZE_RECHECK);
+    tokio::pin!(recheck);
+    let mut recheck_armed = false;
     loop {
         tokio::select! {
+            // The remote may have missed a window-change that arrived while it
+            // was starting; sending the size again once it is up costs one
+            // request and heals the pane's first size.
+            () = &mut recheck, if recheck_armed => {
+                recheck_armed = false;
+                if !session.is_exited() {
+                    let (cols, rows) =
+                        *session.size.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                    debug!("SSH re-sending {cols}x{rows} after a resize, pane={pane_id}");
+                    send_window_change(&channel, cols, rows, &pane_id).await;
+                }
+            }
             // 从 SSH channel 读取服务端数据
             msg = channel.wait() => {
                 match msg {
                     Some(russh::ChannelMsg::Data { data }) => {
-                        if !saw_output {
-                            saw_output = true;
-                            info!("SSH first output, pane={pane_id}");
-                        }
                         let bytes = data.to_vec();
                         // CWD sniffing (same as local PTY in pty.rs)
                         session.on_pty_output(&bytes);
@@ -570,11 +603,10 @@ async fn ssh_reader_task(
                         }
                     }
                     Some(SshCmd::Resize(cols, rows)) => {
-                        info!("SSH window_change: {cols}x{rows}, pane={pane_id}");
-                        if let Err(e) = channel.window_change(u32::from(cols), u32::from(rows), 0, 0).await {
-                            error!("SSH resize failed: {e}, pane={}", pane_id);
-                        }
-                        info!("SSH window_change returned, pane={pane_id}");
+                        debug!("SSH window_change: {cols}x{rows}, pane={pane_id}");
+                        send_window_change(&channel, cols, rows, &pane_id).await;
+                        recheck.as_mut().reset(tokio::time::Instant::now() + RESIZE_RECHECK);
+                        recheck_armed = true;
                     }
                     Some(SshCmd::Close) | None => {
                         let _ = channel.close().await;

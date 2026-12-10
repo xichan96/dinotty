@@ -55,8 +55,8 @@ Rust 行数据来自 `cargo llvm-cov --workspace --all-targets --json --summary-
 
 已知不稳定项登记在这里，必须有 owner 与复核期限；修复后删除对应行并把回归断言留在正常测试里。
 
-| 测试 | 症状 | Owner | 复核期限 | 处理 |
-| --- | --- | --- | --- | --- |
-| `ssh_smoke::ssh_shell_takes_input_and_resizes_and_reports_its_exit`（Linux） | resize 事件偶发未到达远端，断言超时 | @xichan96 | 2026-12-31 | 先 `gh run rerun --failed`；连续失败再按缺陷处理。本机连跑 5 次稳定 |
+当前没有已知的 flaky 测试。
+
+`ssh_smoke::ssh_shell_takes_input_and_resizes_and_reports_its_exit` 在 2026-12-10 之前登记在本表中：远端 `sshd` 在会话尚未就绪时会丢掉第一次 resize；现在 SSH 会话在会话启动后补发一次尺寸，`ssh_smoke::ssh_shell_ends_at_the_claimed_size_after_the_remote_resets_it` 覆盖该行为。
 
 `scripts/repro-*.mjs` 是历史复现脚本；对应的回归断言进入测试后应删除脚本，删除时在 PR 里注明替代的测试文件。

@@ -57,8 +57,8 @@ the code; when updating the table, paste the before/after command output in the 
 
 Known unstable tests are registered here with an owner and a review deadline. When one is fixed, delete its row and keep the regression assertion in the normal suite.
 
-| Test | Symptom | Owner | Review by | Handling |
-| --- | --- | --- | --- | --- |
-| `ssh_smoke::ssh_shell_takes_input_and_resizes_and_reports_its_exit` (Linux) | resize occasionally does not reach the remote and the assertion times out | @xichan96 | 2026-12-31 | `gh run rerun --failed` first; repeated failures are a defect. Five consecutive local runs pass |
+There are no known flaky tests.
+
+`ssh_smoke::ssh_shell_takes_input_and_resizes_and_reports_its_exit` was listed here until 2026-12-10. The remote `sshd` occasionally dropped the first resize when it arrived before the session was ready; the SSH session now sends the size again once the session has had time to start, and `ssh_smoke::ssh_shell_ends_at_the_claimed_size_after_the_remote_resets_it` covers it.
 
 `scripts/repro-*.mjs` are historical reproductions; delete a script once its regression assertion is in the suite, and say which test replaces it in the PR.

@@ -1,6 +1,6 @@
 import { ref, nextTick, type Ref } from 'vue'
-import type { SettingsData } from './settings/useSettings'
-import type { KeyBinding, KeyBindingDef } from './settings/useKeybindings'
+import type { SettingsData } from '../settings/useSettings'
+import type { KeyBinding, KeyBindingDef } from '../settings/useKeybindings'
 
 type TFunc = (key: string, params?: Record<string, string | number>) => string
 

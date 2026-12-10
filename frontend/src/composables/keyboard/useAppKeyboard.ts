@@ -1,12 +1,12 @@
 import { computed, ref, watch, nextTick, type Ref, type ComponentPublicInstance } from 'vue'
-import { createKeyboardContext } from '../keyboard/createKeyboardContext'
-import { useKeyboardBand } from '../keyboard/useKeyboardBand'
-import type { KeyboardHostEventMap } from '../../../plugin-api/index'
-import { useViewportResize } from './layout/useViewportResize'
-import { useViewportPanLock } from './useViewportPanLock'
+import { createKeyboardContext } from '../../keyboard/createKeyboardContext'
+import { useKeyboardBand } from '../../keyboard/useKeyboardBand'
+import type { KeyboardHostEventMap } from '../../../../plugin-api/index'
+import { useViewportResize } from '../layout/useViewportResize'
+import { useViewportPanLock } from '../useViewportPanLock'
 import { useOverlayKeyboardBroadcast } from './useOverlayKeyboardBroadcast'
 import { useKeyboardOverlap } from './useKeyboardOverlap'
-import { imeKeyboardOverlapPx, type MobileInputMode } from './settings/useSettings'
+import { imeKeyboardOverlapPx, type MobileInputMode } from '../settings/useSettings'
 import {
   isTouchDevice,
   isKbTypingLocked,
@@ -15,14 +15,14 @@ import {
   configureAllMobileInputTextareas,
   applyAfterTerminalComposition,
   setActivePaneId,
-} from './terminal/useTerminal'
-import { hasCollapseGuard, hasOpenGuard } from '../utils/keyboardGuardMode'
-import { emptyMobileTerminalModifiers, type MobileTerminalModifiers } from '../utils/terminalInput'
-import { getAllLeaves, paneKind } from '../types/pane'
-import { createFrozenSendFn, type SendDataFn } from '../utils/frozenSend'
-import { useSettingsStore } from '../stores/settingsStore'
-import type { useAppCore } from './useAppCore'
-import type { useAppActions } from './useAppActions'
+} from '../terminal/useTerminal'
+import { hasCollapseGuard, hasOpenGuard } from '../../utils/keyboardGuardMode'
+import { emptyMobileTerminalModifiers, type MobileTerminalModifiers } from '../../utils/terminalInput'
+import { getAllLeaves, paneKind } from '../../types/pane'
+import { createFrozenSendFn, type SendDataFn } from '../../utils/frozenSend'
+import { useSettingsStore } from '../../stores/settingsStore'
+import type { useAppCore } from '../useAppCore'
+import type { useAppActions } from '../useAppActions'
 
 export interface AppKeyboardOptions {
   core: ReturnType<typeof useAppCore>

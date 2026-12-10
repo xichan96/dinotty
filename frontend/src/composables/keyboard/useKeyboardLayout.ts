@@ -5,10 +5,10 @@ import {
   type ActionBottomCluster,
   type ActionKey,
   type SettingsData,
-} from './settings/useSettings'
-import { actionKeyToKeyDef, mapActionKeys } from '../utils/actionKeyDef'
+} from '../settings/useSettings'
+import { actionKeyToKeyDef, mapActionKeys } from '../../utils/actionKeyDef'
 import { Keyboard, SquareTerminal } from 'lucide-vue-next'
-import type { KeyDef } from '../components/keyboard/mkbTypes'
+import type { KeyDef } from '../../components/keyboard/mkbTypes'
 
 export interface KeyboardLayoutOptions {
   kbMode: Ref<'default' | 'action'>

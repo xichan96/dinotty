@@ -459,7 +459,7 @@ import {
   saveSystemKeyboardUserDefault,
   useSettings,
 } from '../../composables/settings/useSettings'
-import { useSystemKeyboardEditor } from '../../composables/useSystemKeyboardEditor'
+import { useSystemKeyboardEditor } from '../../composables/keyboard/useSystemKeyboardEditor'
 import { useI18n } from '../../composables/settings/useI18n'
 import { previewLabel } from '../../utils/keyboardEditUtils'
 import { KEYBOARD_SPECIAL_KEYS } from '../../utils/keyboardSpecialKeys'

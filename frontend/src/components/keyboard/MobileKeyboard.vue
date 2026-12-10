@@ -347,7 +347,7 @@ import {
   KeyboardOff,
 } from 'lucide-vue-next'
 import { useSelectedPath } from '@/composables/workspace/useFileNavigation'
-import { useMobileKeyboardUpload } from '@/composables/useMobileKeyboardUpload'
+import { useMobileKeyboardUpload } from '@/composables/keyboard/useMobileKeyboardUpload'
 import { isTauri } from '@/composables/useTransport'
 import { formatMB, useUpload, type UploadProgress } from '@/composables/useUpload'
 import type { UploadResponse } from '@/types/uploads'
@@ -356,7 +356,7 @@ import { useTextareaMetrics } from '@/composables/useTextareaMetrics'
 import { useSwipePanel } from '@/composables/layout/useSwipePanel'
 import { useMobileKeyboardViewport } from './useMobileKeyboardViewport'
 import { useMobileKeyboardCommands } from './useMobileKeyboardCommands'
-import { useKeyboardLayout } from '@/composables/useKeyboardLayout'
+import { useKeyboardLayout } from '@/composables/keyboard/useKeyboardLayout'
 import type { KeyboardContext, KeyboardHostEventMap } from '../../../../plugin-api/index'
 import { hasCollapseGuard } from '@/utils/keyboardGuardMode'
 import {

@@ -120,7 +120,7 @@ import ServerManagerMobileList from './ServerManagerMobileList.vue'
 import { useI18n } from '../../composables/settings/useI18n'
 import { uiConfirm } from '../../composables/useConfirm'
 import { useIsMobile } from '../../composables/useIsMobile'
-import { useMobileKeyboardInset } from '../../composables/useMobileKeyboardInset'
+import { useMobileKeyboardInset } from '../../composables/keyboard/useMobileKeyboardInset'
 import { LOCAL_SERVER_ID, activeServerId, switchServer } from '../../composables/remote/activeServer'
 import { useRemoteServers } from '../../composables/remote/useRemoteServers'
 import {

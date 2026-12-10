@@ -3,8 +3,8 @@
 // pane/session refs the renderer binds to. Extracted from useAppCore.
 import { computed, ref, shallowReactive, shallowRef, type Ref } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
-import { findLeaf, paneKind, type Tab } from '../types/pane'
-import type { MobileInputMode } from './settings/useSettings'
+import { findLeaf, paneKind, type Tab } from '../../types/pane'
+import type { MobileInputMode } from '../settings/useSettings'
 import {
   initHostKeyboardProviders,
   SYSTEM_KEYBOARD_ID,
@@ -14,9 +14,9 @@ import {
   isImeDiagnosticsEnabled,
   setImeDiagnosticsEnabled,
   syncImeDiagnosticsFromLocation,
-} from '../utils/imeDiagnostics'
-import TerminalPane from '../components/terminal/TerminalPane.vue'
-import type { SshConnectResult } from './remote/useSshConnectFlow'
+} from '../../utils/imeDiagnostics'
+import TerminalPane from '../../components/terminal/TerminalPane.vue'
+import type { SshConnectResult } from '../remote/useSshConnectFlow'
 
 export interface KeyboardHostDeps {
   appSettings: { mobile_input_mode: MobileInputMode | null; system_toolbar_mode: string }

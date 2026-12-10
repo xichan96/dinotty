@@ -4,7 +4,7 @@ import * as useI18n from '../composables/settings/useI18n'
 import * as useFileNavigation from '../composables/workspace/useFileNavigation'
 import * as useUpload from '../composables/useUpload'
 import * as useTransport from '../composables/useTransport'
-import * as useKeyboardLayout from '../composables/useKeyboardLayout'
+import * as useKeyboardLayout from '../composables/keyboard/useKeyboardLayout'
 import { useToast, POSITION } from 'vue-toastification'
 import FilePickerModal from '../components/preview/FilePickerModal.vue'
 

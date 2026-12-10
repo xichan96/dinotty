@@ -381,7 +381,7 @@ import {
   saveActionKeyboardUserDefault,
   useSettings,
 } from '../../composables/settings/useSettings'
-import { useActionKeyboardEditor } from '../../composables/useActionKeyboardEditor'
+import { useActionKeyboardEditor } from '../../composables/keyboard/useActionKeyboardEditor'
 import { useI18n } from '../../composables/settings/useI18n'
 import { previewLabel } from '../../utils/keyboardEditUtils'
 import { KEYBOARD_SPECIAL_KEYS } from '../../utils/keyboardSpecialKeys'

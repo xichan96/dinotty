@@ -50,7 +50,7 @@ import { useTabLifecycle } from './layout/useTabLifecycle'
 import { useDetachedWindows } from './layout/useDetachedWindows'
 import { usePreviewLauncher } from './workspace/usePreviewLauncher'
 import { useServerSwitchHooks } from './remote/useServerSwitchHooks'
-import { useKeyboardHostState } from './useKeyboardHostState'
+import { useKeyboardHostState } from './keyboard/useKeyboardHostState'
 import { useTemplateDialogs } from './useTemplateDialogs'
 import { usePaneCloseActions } from './layout/usePaneCloseActions'
 import { usePluginActivePane } from './plugin/usePluginActivePane'
@@ -97,7 +97,7 @@ import {
   initHostKeyboardProviders,
   SYSTEM_KEYBOARD_ID,
   useKeyboardProviders,
-} from './useKeyboardProviders'
+} from './keyboard/useKeyboardProviders'
 import type { MobileInputMode } from './settings/useSettings'
 import { useSessionStore } from '../stores/sessionStore'
 import { useUiStore } from '../stores/uiStore'

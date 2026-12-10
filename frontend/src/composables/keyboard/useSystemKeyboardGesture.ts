@@ -7,7 +7,7 @@ import {
   type ActionKey,
   type SettingsData,
   type SystemKeyboardConfig,
-} from './settings/useSettings'
+} from '../settings/useSettings'
 import { akResolveDropIndex } from './useActionKeyboardGesture'
 import {
   createOrderedKeyRegistry,
@@ -20,7 +20,7 @@ import {
   canonicalLowerKeys,
   systemKeyboardCandidateAllowed,
   systemKeyUnits,
-} from '../utils/systemKeyboardLayout'
+} from '../../utils/systemKeyboardLayout'
 
 export type SystemKeyboardLoc = {
   region: 'upper' | 'lower'

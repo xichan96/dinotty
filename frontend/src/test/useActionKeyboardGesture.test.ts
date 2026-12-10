@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { settings, type ActionKeyboardConfig } from '../composables/settings/useSettings'
-import { useActionKeyboardGesture } from '../composables/useActionKeyboardGesture'
+import { useActionKeyboardGesture } from '../composables/keyboard/useActionKeyboardGesture'
 
 function keyboard(): ActionKeyboardConfig {
   return {

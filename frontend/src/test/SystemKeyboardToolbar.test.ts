@@ -55,7 +55,7 @@ describe('SystemKeyboardToolbar', () => {
   it('rides the keyboard edge as a fixed bar with host-owned height and bottom offset', () => {
     const app = readFileSync(join(process.cwd(), 'src/App.vue'), 'utf8')
     const keyboardSource = readFileSync(
-      join(process.cwd(), 'src/composables/useAppKeyboard.ts'),
+      join(process.cwd(), 'src/composables/keyboard/useAppKeyboard.ts'),
       'utf8'
     )
     const toolbar = readFileSync(

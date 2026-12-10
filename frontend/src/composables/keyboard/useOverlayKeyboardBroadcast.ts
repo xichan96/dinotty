@@ -1,5 +1,5 @@
 import { computed, watch, type Ref } from 'vue'
-import { dispatchLocal } from './useEventBridge'
+import { dispatchLocal } from '../useEventBridge'
 
 /**
  * Host keyboard-open broadcast for overlay plugins. Mirrors the --kb-open CSS

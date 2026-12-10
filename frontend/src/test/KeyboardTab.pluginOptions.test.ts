@@ -3,7 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import KeyboardTab from '../components/settings/KeyboardTab.vue'
 import { settings } from '../composables/settings/useSettings'
-import { useKeyboardProviders } from '../composables/useKeyboardProviders'
+import { useKeyboardProviders } from '../composables/keyboard/useKeyboardProviders'
 import { loadedPlugins } from '../composables/plugin/usePluginLoader'
 
 // Phase 3 contract: an installed third-party keyboard plugin surfaces as an

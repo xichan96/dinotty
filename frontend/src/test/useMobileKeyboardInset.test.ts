@@ -14,7 +14,7 @@ vi.mock('../composables/useIsMobile', async () => {
   }
 })
 
-import { useMobileKeyboardInset } from '../composables/useMobileKeyboardInset'
+import { useMobileKeyboardInset } from '../composables/keyboard/useMobileKeyboardInset'
 
 class FakeVisualViewport extends EventTarget {
   height = 800

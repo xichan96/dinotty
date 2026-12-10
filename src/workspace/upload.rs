@@ -697,3 +697,7 @@ pub async fn uploads_adopt(
     })
     .into_response()
 }
+
+#[cfg(test)]
+#[path = "upload_tests.rs"]
+mod tests;

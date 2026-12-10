@@ -36,19 +36,22 @@ Coverage is reported, not gated. Both commands produce a local report; a PR auth
 - Rust: `scripts/coverage-rust.sh` (requires `rustup component add llvm-tools-preview` and `cargo install cargo-llvm-cov --locked`).
 - Frontend: `pnpm --dir frontend run test:coverage`, configured in `frontend/vitest.config.ts` (v8 provider, excludes `src/test/**` and generated types).
 
-### Baseline (2026-12-08)
+### Baseline (2026-12-08; Rust re-measured 2026-12-10)
 
 | Scope | Metric | Baseline |
 | --- | --- | --- |
 | Frontend | Statements / Lines | 78.14% |
 | Frontend | Branches | 79.45% |
 | Frontend | Functions | 63.80% |
-| Rust workspace | Line coverage | 58.89% (31600 lines) |
-| `session` module | Line coverage | 83.77% (3246/3875) |
-| `token.rs` | Line coverage | 51.59% (260/504) |
-| `workspace` module | Line coverage | 43.64% (1648/3776) |
+| Rust workspace | Line coverage | 52.99% (16835/31769) |
+| `session` module | Line coverage | 82.37% (2869/3483) |
+| `token.rs` | Line coverage | 48.18% (212/440) |
+| `auth` module | Line coverage | 84.32% (925/1097) |
+| `workspace` module | Line coverage | 59.62% (2228/3737) |
 
-The baseline moves with the code; when updating the table, paste the before/after command output in the PR.
+Rust rows come from `cargo llvm-cov --workspace --all-targets --json --summary-only`;
+the frontend rows are unchanged from the 2026-12-08 run. The baseline moves with
+the code; when updating the table, paste the before/after command output in the PR.
 
 ## Flaky tests
 

@@ -16,7 +16,7 @@ import {
   getEffectivePlacement,
   reloadPlacement,
   resetPlacement,
-} from '../composables/useTabPlacement'
+} from '../composables/layout/useTabPlacement'
 
 const appearanceMocks = vi.hoisted(() => ({
   authFetch: vi.fn(),

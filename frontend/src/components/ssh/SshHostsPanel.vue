@@ -210,7 +210,7 @@ import {
   apiCreateSshQuickTab,
   apiCreateSshTab,
   type SshTabResult,
-} from '../../composables/useTabApi'
+} from '../../composables/layout/useTabApi'
 import SshHostEditDialog from './SshHostEditDialog.vue'
 import SshPasswordDialog from './SshPasswordDialog.vue'
 

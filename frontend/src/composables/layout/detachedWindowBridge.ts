@@ -1,4 +1,4 @@
-import type { WindowRect } from '../utils/windowDock'
+import type { WindowRect } from '../../utils/windowDock'
 
 /**
  * Event names shared by the main window and detached tab windows.

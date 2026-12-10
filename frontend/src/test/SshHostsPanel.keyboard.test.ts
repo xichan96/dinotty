@@ -17,7 +17,7 @@ const settingsMocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiCreateSshTab: tabApiMocks.apiCreateSshTab,
   apiCreateSshQuickTab: tabApiMocks.apiCreateSshQuickTab,
 }))

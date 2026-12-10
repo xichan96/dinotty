@@ -726,7 +726,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/useDetachedTab.ts",
+    "from": "src/composables/layout/useDetachedTab.ts",
     "to": "src/components/terminal/TerminalPane.vue",
     "unresolvedTo": "../components/terminal/TerminalPane.vue",
     "dependencyTypes": [
@@ -785,7 +785,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/composables/useSplitPane.ts",
+    "from": "src/composables/layout/useSplitPane.ts",
     "to": "src/components/terminal/TerminalPane.vue",
     "unresolvedTo": "../components/terminal/TerminalPane.vue",
     "dependencyTypes": [

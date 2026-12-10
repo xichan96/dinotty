@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
-import type { McOp } from '../types/protocol'
-import { cachedCapabilities, ensureCapabilities } from './serverCapabilities'
+import type { McOp } from '../../types/protocol'
+import { cachedCapabilities, ensureCapabilities } from '../serverCapabilities'
 
 /// Global Mission Control state mirror. The backend is the single source of
 /// truth; this reactive object is updated from `mission_control_toggled` /

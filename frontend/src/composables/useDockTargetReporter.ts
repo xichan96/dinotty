@@ -5,7 +5,7 @@ import {
   DETACHED_DOCK_TARGET_REQUEST_EVENT,
   type DockTargetReply,
   type DockTargetRequest,
-} from './detachedWindowBridge'
+} from './layout/detachedWindowBridge'
 import {
   PREVIEW_DOCK_TARGET_EVENT,
   PREVIEW_DOCK_TARGET_REQUEST_EVENT,

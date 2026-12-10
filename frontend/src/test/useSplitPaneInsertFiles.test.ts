@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({
   createWeb: vi.fn(),
 }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiSplitPane: vi.fn(),
   apiClosePane: vi.fn(),
   apiCreatePluginPane: api.createPlugin,
@@ -29,7 +29,7 @@ vi.mock('../composables/useNotification', () => ({
   markPaneReadIfUnread: vi.fn(),
 }))
 
-import { useSplitPane } from '../composables/useSplitPane'
+import { useSplitPane } from '../composables/layout/useSplitPane'
 
 function leaf(paneId: string): PaneLayout {
   return { type: 'leaf', paneId, title: paneId, ratio: 1, zoomed: false }

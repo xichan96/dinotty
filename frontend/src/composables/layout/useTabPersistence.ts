@@ -1,5 +1,5 @@
 import { type Ref } from 'vue'
-import type { Tab } from '../types/pane'
+import type { Tab } from '../../types/pane'
 import { savePersistedTabs } from './tabsStorage'
 
 export interface TabPersistenceOptions {

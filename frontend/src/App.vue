@@ -307,7 +307,7 @@ import KbToggleButton from './components/keyboard/KbToggleButton.vue'
 import LoginPage from './components/LoginPage.vue'
 import SetupPage from './components/SetupPage.vue'
 import { useFileViewerPresenter } from './composables/workspace/useFileViewerPresenter'
-import { useTabPlacement } from './composables/useTabPlacement'
+import { useTabPlacement } from './composables/layout/useTabPlacement'
 import { confirmState, confirmResolve, confirmCancel } from './composables/useConfirm'
 import { alertState, alertResolve } from './composables/useAlert'
 import { promptState, promptResolve, promptCancel } from './composables/usePrompt'
@@ -326,7 +326,7 @@ import {
   disposeNotificationPresentationScheduler,
 } from './composables/useNotification'
 import { initMonitorHistory } from './composables/useMonitor'
-import { apiListTabs } from './composables/useTabApi'
+import { apiListTabs } from './composables/layout/useTabApi'
 import {
   getAllLeaves,
   findLeaf,
@@ -341,7 +341,7 @@ import { storeToRefs } from 'pinia'
 import { useSessionStore } from './stores/sessionStore'
 import { useUiStore } from './stores/uiStore'
 import { useSettingsStore } from './stores/settingsStore'
-import { useTabPersistence } from './composables/useTabPersistence'
+import { useTabPersistence } from './composables/layout/useTabPersistence'
 import { useDesktopLifecycle } from './composables/useDesktopLifecycle'
 import { useDockTargetReporter } from './composables/useDockTargetReporter'
 import { useAppCore } from './composables/useAppCore'

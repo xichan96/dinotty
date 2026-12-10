@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { useEditorSplit } from '../workspace/useEditorSplit'
 import { useFileNavigation } from '../workspace/useFileNavigation'
-import { createTabBufferStore } from '../useTabBufferStore'
+import { createTabBufferStore } from '../layout/useTabBufferStore'
 import { useFileWorkspaceTabs } from '../workspace/useFileWorkspaceTabs'
 
 function setup(isNarrow = false) {

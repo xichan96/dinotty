@@ -1,6 +1,6 @@
 import { computed, ref, watch, onMounted, onBeforeUnmount, type Ref } from 'vue'
-import type { Tab } from '../types/pane'
-import { getAllLeaves } from '../types/pane'
+import type { Tab } from '../../types/pane'
+import { getAllLeaves } from '../../types/pane'
 
 export interface ViewportResizeOptions {
   kbVisible: Ref<boolean>

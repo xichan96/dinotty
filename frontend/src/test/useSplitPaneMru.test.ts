@@ -12,7 +12,7 @@ const triggers = vi.hoisted(() => ({
 }))
 const termLock = vi.hoisted(() => ({ locked: false }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiSplitPane: api.split,
   apiClosePane: api.close,
 }))
@@ -28,7 +28,7 @@ vi.mock('../composables/useNotification', () => ({
   markPaneReadIfUnread: triggers.markPaneReadIfUnread,
 }))
 
-import { useSplitPane } from '../composables/useSplitPane'
+import { useSplitPane } from '../composables/layout/useSplitPane'
 import { setActivePaneId } from '../composables/terminal/useTerminal'
 
 function leaf(paneId: string): PaneLayout {

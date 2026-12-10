@@ -741,7 +741,7 @@ C1 剩余两批合并在一个 PR 内，按两个独立 commit：
 
 先确认了两个权威边界都已在写入/读取时规范化：服务端 `PaneLayout::from_raw` 会填 split id 并把 `left/right/top/bottom` 归一为 axis，restore 重新序列化的是已解析的树；localStorage 则是此前唯一没被覆盖的输入。
 
-- 新增 `composables/tabsStorage.ts`：持久化 payload 带 `version`；读到旧版本（或尚未命名空间的全局 key）时，把整棵布局树归一（方向 + 缺失的 split id）后按当前版本写回，并删除已迁移的全局 key。之后读路径直接返回存储内容，不再逐次兜底。`useTabPersistence` 与 `useSyncWebSocket` 的保存/读取都走这个模块。
+- 新增 `composables/layout/tabsStorage.ts`：持久化 payload 带 `version`；读到旧版本（或尚未命名空间的全局 key）时，把整棵布局树归一（方向 + 缺失的 split id）后按当前版本写回，并删除已迁移的全局 key。之后读路径直接返回存储内容，不再逐次兜底。`useTabPersistence` 与 `useSyncWebSocket` 的保存/读取都走这个模块。
 - `pane.ts` 删除 `normalizeDirection` / `normalizeSplitTree` / `ensureSplitId`；`ensureSplitRoot` 只负责把叶子包成根 split，split 原样返回。
 - 回归测试：`tabsStorage.test.ts` 覆盖嵌套的 legacy 方向（top→vertical、right→horizontal）、缺失 id 的补全与二次读取稳定性、全局 key 迁移并删除、v2 payload 不重写、损坏数据、保存版本；`paneParseLayout`、`migratePreview`、`paneMru` 现有用例全绿。
 

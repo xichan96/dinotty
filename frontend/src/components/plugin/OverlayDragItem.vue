@@ -38,7 +38,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onErrorCaptured, onMounted, ref } from 'vue'
 import { X } from 'lucide-vue-next'
-import { useFloatingDrag } from '../../composables/useFloatingDrag'
+import { useFloatingDrag } from '../../composables/layout/useFloatingDrag'
 import { FOCUS_ACTIVE_KEY } from '../../composables/useFocusActive'
 import { subscribe } from '../../composables/useEventBridge'
 import { useI18n } from '../../composables/useI18n'

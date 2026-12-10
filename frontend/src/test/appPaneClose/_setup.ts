@@ -127,7 +127,7 @@ vi.mock('../../composables/terminal/useTerminal', () => ({
   setKbTypingLock: () => {},
   setSystemImeAuthorized: (open: boolean) => mocks.setSystemImeAuthorized(open),
 }))
-vi.mock('../../composables/useViewportResize', async () => {
+vi.mock('../../composables/layout/useViewportResize', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useViewportResize: (options: { onSystemKeyboardClose?: () => void }) => {
@@ -258,7 +258,7 @@ vi.mock('../../composables/usePluginLoader', () => ({
   handlePluginChanged: vi.fn(),
 }))
 
-vi.mock('../../composables/useTabApi', () => ({
+vi.mock('../../composables/layout/useTabApi', () => ({
   apiCreateTab: mocks.apiCreateTab,
   apiCloseTab: mocks.apiCloseTab,
   apiClosePane: vi.fn(async () => ({ tab_closed: false })),
@@ -298,7 +298,7 @@ vi.mock('../../composables/useI18n', () => ({
   useI18n: () => ({ t: (k: string) => k, locale: { value: 'zh' }, setLocale: vi.fn() }),
 }))
 
-vi.mock('../../composables/useSplitPane', () => ({
+vi.mock('../../composables/layout/useSplitPane', () => ({
   useSplitPane: () => ({
     closePane: mocks.closePane,
     splitPane: mocks.splitPane,

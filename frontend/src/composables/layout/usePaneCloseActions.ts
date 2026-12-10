@@ -1,6 +1,6 @@
 // Close-pane/close-tab confirmation flow for the app shell.
 import type { Ref } from 'vue'
-import { findLeaf, paneKind, type Tab } from '../types/pane'
+import { findLeaf, paneKind, type Tab } from '../../types/pane'
 
 export interface PaneCloseDeps {
   tabs: Ref<Tab[]>

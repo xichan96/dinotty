@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 import { useEditorSplit } from '../composables/workspace/useEditorSplit'
 import { useFileNavigation } from '../composables/workspace/useFileNavigation'
-import { createTabBufferStore } from '../composables/useTabBufferStore'
+import { createTabBufferStore } from '../composables/layout/useTabBufferStore'
 import { useFileWorkspaceTabs } from '../composables/workspace/useFileWorkspaceTabs'
 
 function setup() {

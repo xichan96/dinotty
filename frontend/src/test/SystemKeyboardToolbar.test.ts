@@ -64,7 +64,7 @@ describe('SystemKeyboardToolbar', () => {
     )
     const css = readFileSync(join(process.cwd(), 'src/styles/mobile-keyboard.css'), 'utf8')
     const viewport = readFileSync(
-      join(process.cwd(), 'src/composables/useViewportResize.ts'),
+      join(process.cwd(), 'src/composables/layout/useViewportResize.ts'),
       'utf8'
     )
 

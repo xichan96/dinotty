@@ -346,7 +346,7 @@ import {
   FONT_SIZE_MIN,
   useDeviceTextSettings,
 } from '../../composables/useDeviceTextSettings'
-import { TAB_PLACEMENT_MODES, useTabPlacement } from '../../composables/useTabPlacement'
+import { TAB_PLACEMENT_MODES, useTabPlacement } from '../../composables/layout/useTabPlacement'
 import {
   isPreviewToolbarItemToggleable,
   normalizePreviewToolbarItems,

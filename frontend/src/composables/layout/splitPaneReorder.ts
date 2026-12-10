@@ -1,4 +1,4 @@
-import type { TerminalTab, DropPosition, SplitPane } from '../types/pane'
+import type { TerminalTab, DropPosition, SplitPane } from '../../types/pane'
 import {
   findLeaf,
   findParentSplit,
@@ -6,7 +6,7 @@ import {
   replaceNode,
   redistributeRatios,
   genSplitId,
-} from '../types/pane'
+} from '../../types/pane'
 
 /**
  * Reorder a pane by dragging: move source to the indicated edge of target

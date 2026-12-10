@@ -1,10 +1,10 @@
 import { nextTick, watch, type Ref } from 'vue'
-import type { Tab } from '../types/pane'
-import { findLeaf } from '../types/pane'
-import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
-import { isTauri } from './useTransport'
+import type { Tab } from '../../types/pane'
+import { findLeaf } from '../../types/pane'
+import { useDetachedWindowsStore } from '../../stores/detachedWindowsStore'
+import { isTauri } from '../useTransport'
 import { apiSetTabWorkspace } from './useTabApi'
-import { DEFAULT_WORKSPACE_ID } from './workspace/useWorkspaces'
+import { DEFAULT_WORKSPACE_ID } from '../workspace/useWorkspaces'
 import { useDetachedWindowFeedback } from './detachedWindowFeedback'
 import {
   DETACHED_DOCK_HINT_EVENT,

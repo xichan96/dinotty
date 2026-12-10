@@ -33,7 +33,7 @@ disconnect. Recent work made the gap concrete:
 - A detached window is a second view of one tab. It reads the tab over REST,
   mirrors changes through the sync socket in `detached` mode, and must not
   write the main window's `dinotty_tabs` snapshot or move the server-global
-  active pane (`frontend/src/composables/useDetachedTab.ts`).
+  active pane (`frontend/src/composables/layout/useDetachedTab.ts`).
 - `localStorage` still holds a tab/layout payload (`dinotty_tabs`) that is read
   before `tab_list` arrives. It is useful as a boot cache, but it is not a
   third authority: `applyTabList` reconciles against the server catalogue and
@@ -281,7 +281,7 @@ Reviewers should ask:
   reconnect and replay
 - `frontend/src/stores/`, `frontend/src/composables/useSyncWebSocket.ts`,
   `frontend/src/composables/syncTabMessages.ts`,
-  `frontend/src/composables/useDetachedTab.ts`,
-  `frontend/src/composables/useTabPersistence.ts`,
-  `frontend/src/composables/tabsStorage.ts`, `frontend/src/types/paneMru.ts`
+  `frontend/src/composables/layout/useDetachedTab.ts`,
+  `frontend/src/composables/layout/useTabPersistence.ts`,
+  `frontend/src/composables/layout/tabsStorage.ts`, `frontend/src/types/paneMru.ts`
 - `frontend/src/api/` — the API layer and its single `fetch` boundary

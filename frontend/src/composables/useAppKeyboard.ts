@@ -2,7 +2,7 @@ import { computed, ref, watch, nextTick, type Ref, type ComponentPublicInstance 
 import { createKeyboardContext } from '../keyboard/createKeyboardContext'
 import { useKeyboardBand } from '../keyboard/useKeyboardBand'
 import type { KeyboardHostEventMap } from '../../../plugin-api/index'
-import { useViewportResize } from './useViewportResize'
+import { useViewportResize } from './layout/useViewportResize'
 import { useViewportPanLock } from './useViewportPanLock'
 import { useOverlayKeyboardBroadcast } from './useOverlayKeyboardBroadcast'
 import { useKeyboardOverlap } from './useKeyboardOverlap'

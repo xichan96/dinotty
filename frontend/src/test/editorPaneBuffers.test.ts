@@ -13,7 +13,7 @@ import {
   TAB_BUFFER_STORE_KEY,
   type TabBuffer,
   type TabBufferStore,
-} from '../composables/useTabBufferStore'
+} from '../composables/layout/useTabBufferStore'
 import type { EditorLeafPane } from '../types/editorPane'
 import { createEditorTab, getActiveTab, type EditorTab } from '../types/editorTabs'
 

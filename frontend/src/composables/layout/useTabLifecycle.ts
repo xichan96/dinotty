@@ -1,19 +1,19 @@
 import { type Ref, type ShallowRef, nextTick } from 'vue'
-import type { Tab, TerminalTab } from '../types/pane'
+import type { Tab, TerminalTab } from '../../types/pane'
 import {
   getAllLeaves,
   findLeaf,
   findFirstLeaf,
   ensureSplitRoot,
   parsePaneLayout,
-} from '../types/pane'
-import type { Workspace } from '../types/workspace'
-import { nextRevealNavGen, currentRevealNavGen } from '../utils/navGen'
-import { isRenamingTabTitle } from '../utils/renameFocusGuard'
-import { pickSuccessorTab } from '../utils/tabSuccessor'
-import { isKbTypingLocked } from './terminal/useTerminal'
-import { clearFileWorkspaceState } from './workspace/useFileWorkspaceState'
-import { invalidatePluginPreview } from './useTabPreview'
+} from '../../types/pane'
+import type { Workspace } from '../../types/workspace'
+import { nextRevealNavGen, currentRevealNavGen } from '../../utils/navGen'
+import { isRenamingTabTitle } from '../../utils/renameFocusGuard'
+import { pickSuccessorTab } from '../../utils/tabSuccessor'
+import { isKbTypingLocked } from '../terminal/useTerminal'
+import { clearFileWorkspaceState } from '../workspace/useFileWorkspaceState'
+import { invalidatePluginPreview } from '../useTabPreview'
 import {
   apiActivatePane,
   apiCloseTab,
@@ -21,11 +21,11 @@ import {
   apiCreateSshTab,
   apiGetPaneCwd,
 } from './useTabApi'
-import { apiApplyTemplate } from './useTemplateApi'
-import type { SshConnectResult } from './useSshConnectFlow'
-import type { MarkReadReason } from './useNotification'
-import type { SyncClientMsg } from '../types/protocol'
-import { toActiveWorkspaceId } from './workspace/useWorkspaces'
+import { apiApplyTemplate } from '../useTemplateApi'
+import type { SshConnectResult } from '../useSshConnectFlow'
+import type { MarkReadReason } from '../useNotification'
+import type { SyncClientMsg } from '../../types/protocol'
+import { toActiveWorkspaceId } from '../workspace/useWorkspaces'
 
 export interface TabLifecycleOptions {
   tabs: Ref<Tab[]>

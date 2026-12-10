@@ -1,6 +1,6 @@
 // Open/alignment/overflow state for TabBar's two sideways menus.
 import { ref } from 'vue'
-import { singleElRef } from '../utils/singleElRef'
+import { singleElRef } from '../../utils/singleElRef'
 
 export const NEW_MENU_WIDTH = 220
 export const PLUGIN_MENU_WIDTH = 260

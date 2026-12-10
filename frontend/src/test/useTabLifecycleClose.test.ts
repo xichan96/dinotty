@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   invalidatePluginPreview: vi.fn(),
 }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiActivatePane: vi.fn(),
   apiCloseTab: mocks.apiCloseTab,
   apiCreateTab: vi.fn(),
@@ -25,7 +25,7 @@ vi.mock('../composables/useTabPreview', () => ({
   invalidatePluginPreview: mocks.invalidatePluginPreview,
 }))
 
-import { useTabLifecycle } from '../composables/useTabLifecycle'
+import { useTabLifecycle } from '../composables/layout/useTabLifecycle'
 
 function terminalTab(tabId: string, paneId: string): Tab {
   return {

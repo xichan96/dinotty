@@ -7,9 +7,9 @@
 // the stored schema version is older, and written back in the current form.
 // After that read paths use the stored tree as-is — there is no per-read
 // normalization fallback.
-import { genSplitId } from '../types/pane'
-import { scopedKey } from './serverScope'
-import { isLocalActive } from './activeServer'
+import { genSplitId } from '../../types/pane'
+import { scopedKey } from '../serverScope'
+import { isLocalActive } from '../activeServer'
 
 /** Bump when a future build changes the persisted tab/layout shape. */
 export const TABS_STORAGE_VERSION = 2

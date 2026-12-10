@@ -12,7 +12,7 @@ vi.mock('../composables/useTransport', () => ({
   tauriInvoke: mocks.invoke,
 }))
 
-vi.mock('../composables/useTabApi', () => ({ apiCreateSshTab: vi.fn() }))
+vi.mock('../composables/layout/useTabApi', () => ({ apiCreateSshTab: vi.fn() }))
 
 // Pin the capability answer so `sendMcOp` takes the ordinary `set` path.
 vi.mock('../composables/serverCapabilities', () => ({
@@ -27,7 +27,7 @@ vi.mock('../composables/useI18n', () => ({
 
 import { useOverviewCallbacks } from '../composables/useOverviewCallbacks'
 import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
-import { setMcSender, useMissionControlState } from '../composables/useMissionControlState'
+import { setMcSender, useMissionControlState } from '../composables/layout/useMissionControlState'
 import type { SyncClientMsg } from '../types/protocol'
 
 const mcState = useMissionControlState()

@@ -177,7 +177,7 @@ import { useUiStore } from '../../stores/uiStore'
 import { useDetachedWindowsStore } from '../../stores/detachedWindowsStore'
 import { useTabPreview, type TabCard } from '../../composables/useTabPreview'
 import { resolveAbbr, resolveColor } from '../../utils/workspaceIcon'
-import { useMissionControlState, sendMcOp } from '../../composables/useMissionControlState'
+import { useMissionControlState, sendMcOp } from '../../composables/layout/useMissionControlState'
 import {
   useWorkspacePaneResizer,
   WS_PANE_MIN_WIDTH,

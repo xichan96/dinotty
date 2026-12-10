@@ -3,7 +3,7 @@ import {
   TABS_STORAGE_VERSION,
   loadPersistedTabs,
   savePersistedTabs,
-} from '../composables/tabsStorage'
+} from '../composables/layout/tabsStorage'
 import { scopedKey } from '../composables/serverScope'
 
 const SCOPED = scopedKey('dinotty_tabs')

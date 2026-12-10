@@ -1,7 +1,7 @@
 import { defineComponent, ref, h } from 'vue'
 import type { VNode } from 'vue'
 import { useI18n } from '../../composables/useI18n'
-import { setInternalDrag, clearInternalDrag } from '../../composables/internalDragState'
+import { setInternalDrag, clearInternalDrag } from '../../composables/layout/internalDragState'
 import { fileTypeGlyph } from './fileTypeIcons'
 import { folderIconUrl } from './folderIcons'
 import { TreeInlineInput } from './TreeInlineInput'

@@ -95,6 +95,9 @@ and `CODEOWNERS` in the same PR.
   [CONTRIBUTING.md](https://github.com/xichan96/dinotty/blob/dev/CONTRIBUTING.md).
 - **Docs**: keep `docs/zh/` and `docs/en/` page sets in sync; run
   `node docs/scripts/check-bilingual-docs.mjs` and `pnpm docs:build`.
+- **State ownership**: before adding state, decide whether the server, a Pinia
+  store, or a composable owns it, and how it recovers after a reconnect; see
+  [ADR 0004](../../adr/0004-state-ownership.md).
 - **Commits**: Conventional Commits, English, no assistant attribution.
 
 ## Related docs

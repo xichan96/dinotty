@@ -110,6 +110,25 @@ make a field optional in the output; write `#[ts(optional = nullable)]` for a
 field clients may omit. `u64` becomes `bigint`; a field that is a JSON number
 on the wire needs `#[ts(type = "number")]`.
 
+### State ownership
+
+Before adding state, decide who owns it and write that down in the PR. The
+short rule:
+
+- **Server data goes through the API layer.** `frontend/src/api/` is the
+  normal `fetch` boundary; components and composables do not call `fetch`
+  directly except the documented CSV-preview raw URL. A client-side copy is a
+  projection or cache, never a second authority.
+- **Cross-component, long-lived client state uses a Pinia store.** A store has
+  one write path and no resources with a teardown hook (sockets, timers, DOM
+  listeners).
+- **Behavior and resources scoped to a component stay in a composable.** Do
+  not create an implicit module-level singleton for shared state.
+
+Every new piece of state must answer: who is authoritative, who persists it,
+and how it recovers after a disconnect or reload. See
+[ADR 0004](docs/adr/0004-state-ownership.md).
+
 ### Docs
 
 If you change documentation, make sure the site still builds:

@@ -20,7 +20,7 @@ vi.mock('../composables/shared/apiBase', () => ({
 vi.mock('../composables/ui/useConfirm', () => ({ uiConfirm: vi.fn() }))
 vi.mock('../utils/clipboard', () => ({ copyToClipboard: vi.fn() }))
 
-import { useTokenManagement, type TokenManagement } from '../composables/useTokenManagement'
+import { useTokenManagement, type TokenManagement } from '../composables/settings/useTokenManagement'
 
 describe('useTokenManagement', () => {
   beforeEach(() => {

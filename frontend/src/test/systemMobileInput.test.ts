@@ -7,7 +7,7 @@ import {
   setKbTypingLock,
   setSystemImeAuthorized,
   terminalTextareaEdit,
-} from '../composables/useTerminal'
+} from '../composables/terminal/useTerminal'
 import { settings } from '../composables/useSettings'
 
 const originalMaxTouchPoints = Object.getOwnPropertyDescriptor(navigator, 'maxTouchPoints')

@@ -57,7 +57,7 @@ invent names; fill the cell when a contributor actually takes the role.
 | Workspace | `src/workspace/`, `src/workspace_mgmt/` | File browser/editor API, upload, git, remote mirror, workspace registry | @xichan96 | TBD |
 | Auth and tokens | `src/auth/`, `src/token.rs` | Login and session auth, token capabilities and path scope, middleware | @xichan96 | TBD |
 | Desktop / Tauri | `src-tauri/src/` | Tauri commands, embedded server router, autostart, windows, tray, platform code | @xichan96 | TBD |
-| Frontend terminal | `frontend/src/composables/useTerminal.ts`, `frontend/src/composables/terminal*.ts`, `frontend/src/components/terminal/` | xterm assembly, input/IME, grid ownership, write pump, touch selection | @xichan96 | TBD |
+| Frontend terminal | `frontend/src/composables/terminal/`, `frontend/src/components/terminal/` | xterm assembly, input/IME, grid ownership, write pump, touch selection | @xichan96 | TBD |
 | Frontend app shell | `frontend/src/composables/`, `frontend/src/App.vue`, `frontend/src/stores/` | Tab/pane orchestration, previews, settings and plugin UI wiring | @xichan96 | TBD |
 
 [`.github/CODEOWNERS`](https://github.com/xichan96/dinotty/blob/dev/.github/CODEOWNERS)

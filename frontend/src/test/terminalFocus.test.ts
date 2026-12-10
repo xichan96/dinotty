@@ -23,7 +23,7 @@ import {
   setActivePaneId,
   setKbTypingLock,
   setSystemImeAuthorized,
-} from '../composables/terminalFocus'
+} from '../composables/terminal/terminalFocus'
 
 function textarea(): HTMLTextAreaElement {
   const el = document.createElement('textarea')

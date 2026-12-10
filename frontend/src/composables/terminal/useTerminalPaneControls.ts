@@ -2,7 +2,7 @@
 // forwarding, paste, search toggle and font adjustment. Thin over TerminalInstance.
 import { ref, type Ref } from 'vue'
 import type { TerminalInstance } from './useTerminal'
-import type { MobileTerminalModifiers } from '../utils/terminalInput'
+import type { MobileTerminalModifiers } from '../../utils/terminalInput'
 
 export interface PaneControlsDeps {
   getTerminal: () => TerminalInstance | null

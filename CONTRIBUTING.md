@@ -173,7 +173,7 @@ Core modules:
 | Workspace and workspace management | `src/workspace/`, `src/workspace_mgmt/` |
 | Auth and tokens | `src/auth/`, `src/token.rs` |
 | Desktop shell and Tauri commands | `src-tauri/src/` |
-| Terminal frontend | `frontend/src/composables/useTerminal.ts`, `frontend/src/composables/terminal*.ts`, `frontend/src/components/terminal/` |
+| Terminal frontend | `frontend/src/composables/terminal/`, `frontend/src/components/terminal/` |
 | Frontend app shell and composables | `frontend/src/composables/`, `frontend/src/App.vue`, `frontend/src/stores/` |
 
 The module owner and the suggested second reader for each module are listed in

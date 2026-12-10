@@ -11,7 +11,7 @@ import type { Workspace } from '../types/workspace'
 import { nextRevealNavGen, currentRevealNavGen } from '../utils/navGen'
 import { isRenamingTabTitle } from '../utils/renameFocusGuard'
 import { pickSuccessorTab } from '../utils/tabSuccessor'
-import { isKbTypingLocked } from './useTerminal'
+import { isKbTypingLocked } from './terminal/useTerminal'
 import { clearFileWorkspaceState } from './useFileWorkspaceState'
 import { invalidatePluginPreview } from './useTabPreview'
 import {

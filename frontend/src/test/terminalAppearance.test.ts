@@ -13,7 +13,7 @@ import {
   buildTerminalTheme,
   resolveTerminalFontFamily,
   type TerminalTextSettings,
-} from '../composables/terminalAppearance'
+} from '../composables/terminal/terminalAppearance'
 
 const text: TerminalTextSettings = {
   font_family: '',

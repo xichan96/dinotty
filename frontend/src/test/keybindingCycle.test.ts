@@ -3,7 +3,7 @@ import { settings } from '../composables/useSettings'
 import { defs, useKeybindings } from '../composables/useKeybindings'
 import { APP_ACTIONS, getAppAction, getTerminalSequenceAppAction } from '../utils/appActionCatalog'
 import { canonicalizeSystemKeyboard } from '../utils/systemKeyboardLayout'
-import { handleTerminalShortcutKeydown } from '../composables/useTerminal'
+import { handleTerminalShortcutKeydown } from '../composables/terminal/useTerminal'
 
 // Regression guard for the former module cycle
 // useSettings -> systemKeyboardLayout -> appActionCatalog -> useKeybindings -> useSettings.

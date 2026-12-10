@@ -31,7 +31,7 @@ const clipboardMocks = vi.hoisted(() => ({
 
 const externalUrlMocks = vi.hoisted(() => ({ openUrlInSystemBrowser: vi.fn() }))
 
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   TerminalInstance: paneMocks.TerminalInstance,
   setKbTypingLock: () => {},
 }))

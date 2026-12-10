@@ -83,7 +83,7 @@ vi.mock('../utils/clientPlatform', () => ({
   isWindowsClient: true,
   isMacClient: false,
 }))
-vi.mock('../composables/useTerminalWheel', () => ({
+vi.mock('../composables/terminal/useTerminalWheel', () => ({
   createTerminalWheel: () => ({
     setup: vi.fn(),
     cleanup: vi.fn(),
@@ -92,7 +92,7 @@ vi.mock('../composables/useTerminalWheel', () => ({
   }),
 }))
 
-import { TerminalInstance } from '../composables/useTerminal'
+import { TerminalInstance } from '../composables/terminal/useTerminal'
 
 class MemoryStorage implements Storage {
   private data = new Map<string, string>()

@@ -59,7 +59,7 @@ vi.mock('../composables/useTransport', () => ({
   tauriInvoke: vi.fn(async () => undefined),
 }))
 
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   setActivePaneId: vi.fn(),
 }))
 

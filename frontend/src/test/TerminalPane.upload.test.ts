@@ -26,7 +26,7 @@ const paneMocks = vi.hoisted(() => {
   return state
 })
 
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   TerminalInstance: paneMocks.TerminalInstance,
   setKbTypingLock: () => {},
 }))

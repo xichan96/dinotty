@@ -74,7 +74,7 @@ vi.mock('../utils/clientPlatform', () => ({
   isWindowsClient: false,
   isMacClient: false,
 }))
-vi.mock('../composables/useTerminalWheel', () => ({
+vi.mock('../composables/terminal/useTerminalWheel', () => ({
   createTerminalWheel: () => ({
     setup: vi.fn(),
     cleanup: vi.fn(),
@@ -83,7 +83,7 @@ vi.mock('../composables/useTerminalWheel', () => ({
   }),
 }))
 
-import { TerminalInstance } from '../composables/useTerminal'
+import { TerminalInstance } from '../composables/terminal/useTerminal'
 import { settings, notifyTextChange } from '../composables/useSettings'
 import {
   getEffectiveText,

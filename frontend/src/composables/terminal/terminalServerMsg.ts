@@ -1,6 +1,6 @@
 import type { Terminal as XTerm } from '@xterm/xterm'
-import type { ServerMsg } from '../types/protocol'
-import { t } from './useI18n'
+import type { ServerMsg } from '../../types/protocol'
+import { t } from '../useI18n'
 import type { TerminalTransactions } from './terminalTransactions'
 import type { TerminalWritePump } from './terminalWritePump'
 import type { TerminalOwnership } from './terminalOwnership'

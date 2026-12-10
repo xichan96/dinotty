@@ -115,7 +115,7 @@ vi.mock('../../composables/useHistory', async () => {
     }),
   }
 })
-vi.mock('../../composables/useTerminal', () => ({
+vi.mock('../../composables/terminal/useTerminal', () => ({
   applyAfterTerminalComposition: (apply: () => void) => {
     apply()
     return true

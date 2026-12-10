@@ -50,7 +50,7 @@ Owner 负责方向与最终评审。第二读者是预期能独立评审、并�
 | 工作区 | `src/workspace/`、`src/workspace_mgmt/` | 文件浏览/编辑 API、上传、git、远程镜像、工作区注册表 | @xichan96 | 待指定 |
 | 鉴权与 token | `src/auth/`、`src/token.rs` | 登录与会话鉴权、token capability 与路径 scope、中间件 | @xichan96 | 待指定 |
 | 桌面 / Tauri | `src-tauri/src/` | Tauri command、内嵌服务端路由、自启动、窗口、托盘、平台代码 | @xichan96 | 待指定 |
-| 前端终端 | `frontend/src/composables/useTerminal.ts`、`frontend/src/composables/terminal*.ts`、`frontend/src/components/terminal/` | xterm 装配、输入/IME、尺寸所有权、写队列、触屏选区 | @xichan96 | 待指定 |
+| 前端终端 | `frontend/src/composables/terminal/`、`frontend/src/components/terminal/` | xterm 装配、输入/IME、尺寸所有权、写队列、触屏选区 | @xichan96 | 待指定 |
 | 前端应用外壳 | `frontend/src/composables/`、`frontend/src/App.vue`、`frontend/src/stores/` | tab/pane 编排、预览、设置与插件 UI 接线 | @xichan96 | 待指定 |
 
 [`.github/CODEOWNERS`](https://github.com/xichan96/dinotty/blob/dev/.github/CODEOWNERS)

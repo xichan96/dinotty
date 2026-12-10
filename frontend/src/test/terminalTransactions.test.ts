@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { TerminalTransactions, type TransactionHost } from '../composables/terminalTransactions'
+import {
+  TerminalTransactions,
+  type TransactionHost,
+} from '../composables/terminal/terminalTransactions'
 
 function setup(overrides: Partial<TransactionHost> = {}) {
   const writes: string[] = []

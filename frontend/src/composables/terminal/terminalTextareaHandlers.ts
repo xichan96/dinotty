@@ -1,12 +1,12 @@
 import type { Terminal as XTerm } from '@xterm/xterm'
-import { isTauri } from './useTransport'
-import { settings } from './useSettings'
+import { isTauri } from '../useTransport'
+import { settings } from '../useSettings'
 import {
   hasTouchHardware,
   isShiftSymbolChar,
   isTouchDevice,
   stripImeConfirmSpace,
-} from '../utils/terminalInput'
+} from '../../utils/terminalInput'
 import { configureMobileInputTextarea } from './terminalFocus'
 import type { TerminalIme229 } from './terminalIme229'
 

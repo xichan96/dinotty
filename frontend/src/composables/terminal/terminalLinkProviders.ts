@@ -1,5 +1,5 @@
-import { findTerminalFileLinks, type TerminalFileTarget } from '../utils/terminalFileLink'
-import type { LogicalTerminalLine } from '../utils/terminalLogicalLine'
+import { findTerminalFileLinks, type TerminalFileTarget } from '../../utils/terminalFileLink'
+import type { LogicalTerminalLine } from '../../utils/terminalLogicalLine'
 
 /**
  * Convert a match's string offsets to an xterm buffer range. Wrapped rows and

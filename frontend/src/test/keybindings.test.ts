@@ -3,7 +3,7 @@ import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import KeyboardTab from '../components/settings/KeyboardTab.vue'
 import { settings } from '../composables/useSettings'
-import { handleTerminalShortcutKeydown } from '../composables/useTerminal'
+import { handleTerminalShortcutKeydown } from '../composables/terminal/useTerminal'
 import {
   keyBindingDefs,
   keyEventMatchesBinding,

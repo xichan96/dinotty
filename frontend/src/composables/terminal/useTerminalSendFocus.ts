@@ -1,19 +1,19 @@
 // Send/focus helpers for the active terminal: broadcast-aware frozen send,
 // active terminal ref, system-input focus restoration and paste.
 import type { Ref } from 'vue'
-import { findLeaf, getAllLeaves, paneKind, type LeafPane, type Tab } from '../types/pane'
-import { createFrozenSendFn, type SendDataFn } from '../utils/frozenSend'
-import { isTouchDevice } from '../utils/terminalInput'
-import { hasOpenGuard, type KeyboardGuardMode } from '../utils/keyboardGuardMode'
+import { findLeaf, getAllLeaves, paneKind, type LeafPane, type Tab } from '../../types/pane'
+import { createFrozenSendFn, type SendDataFn } from '../../utils/frozenSend'
+import { isTouchDevice } from '../../utils/terminalInput'
+import { hasOpenGuard, type KeyboardGuardMode } from '../../utils/keyboardGuardMode'
 import { setKbTypingLock } from './terminalFocus'
 import {
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
   getEffectiveText,
   setOverride,
-} from './useDeviceTextSettings'
-import type { MobileInputMode } from './useSettings'
-import TerminalPane from '../components/terminal/TerminalPane.vue'
+} from '../useDeviceTextSettings'
+import type { MobileInputMode } from '../useSettings'
+import TerminalPane from '../../components/terminal/TerminalPane.vue'
 
 export interface SendFocusDeps {
   activePaneId: Ref<string | null>

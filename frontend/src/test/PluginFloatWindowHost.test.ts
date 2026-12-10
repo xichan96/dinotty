@@ -20,9 +20,9 @@ vi.mock('../composables/useSettings', async (importOriginal) => {
 
 import PluginFloatWindowHost from '../components/plugin/PluginFloatWindowHost.vue'
 import PluginFloatWindow from '../components/plugin/PluginFloatWindow.vue'
-import { loadedPlugins } from '../composables/usePluginLoader'
+import { loadedPlugins } from '../composables/plugin/usePluginLoader'
 import { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
-import type { LoadedPlugin } from '../composables/usePluginLoader'
+import type { LoadedPlugin } from '../composables/plugin/usePluginLoader'
 
 const fakeApi = { open: () => {} }
 

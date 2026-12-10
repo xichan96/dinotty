@@ -56,7 +56,7 @@ import { HOST_PLUGIN_VIEWS } from '../../utils/hostPluginViews'
 import { useI18n } from '../../composables/useI18n'
 import { saveSettings } from '../../composables/useSettings'
 import { usePluginOverlaysStore, type RegisteredOverlay } from '../../stores/pluginOverlays'
-import type { LoadedPlugin, PluginContext } from '../../composables/usePluginLoader'
+import type { LoadedPlugin, PluginContext } from '../../composables/plugin/usePluginLoader'
 
 const props = withDefaults(
   defineProps<{

@@ -71,7 +71,7 @@ vi.mock('../composables/useThemePacks', () => ({
   loadThemePacks: vi.fn(),
 }))
 
-vi.mock('../composables/usePluginLoader', () => ({
+vi.mock('../composables/plugin/usePluginLoader', () => ({
   usePluginLoader: () => ({ loadAll: mocks.loadAllPlugins }),
 }))
 

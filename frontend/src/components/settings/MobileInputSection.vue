@@ -16,7 +16,7 @@
 import { computed } from 'vue'
 import { useSettings, type MobileInputMode } from '../../composables/useSettings'
 import { useI18n } from '../../composables/useI18n'
-import { usePluginLoader } from '../../composables/usePluginLoader'
+import { usePluginLoader } from '../../composables/plugin/usePluginLoader'
 import {
   BUILTIN_KEYBOARD_ID,
   SYSTEM_KEYBOARD_ID,

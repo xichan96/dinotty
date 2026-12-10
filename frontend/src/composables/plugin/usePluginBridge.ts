@@ -1,13 +1,13 @@
-import { getAllLeaves } from '../types/pane'
+import { getAllLeaves } from '../../types/pane'
 import { usePluginNotifyBridge } from './usePluginNotifyBridge'
 import {
   pushNotification,
   mintNotificationRequestId,
   getNotificationClientId,
-} from './useNotification'
-import { uiConfirm } from './useConfirm'
-import { toActiveWorkspaceId } from './workspace/useWorkspaces'
-import type { useAppCore } from './useAppCore'
+} from '../useNotification'
+import { uiConfirm } from '../useConfirm'
+import { toActiveWorkspaceId } from '../workspace/useWorkspaces'
+import type { useAppCore } from '../useAppCore'
 
 export interface PluginBridgeOptions {
   core: ReturnType<typeof useAppCore>

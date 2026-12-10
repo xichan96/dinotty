@@ -79,7 +79,7 @@ import {
   createSystemStatusBarItems,
   type MetricKey,
 } from '../../composables/useSystemStatusBarItems'
-import { pluginSeriesToStatusBarItem } from '../../composables/usePluginStatusBarAdapter'
+import { pluginSeriesToStatusBarItem } from '../../composables/plugin/usePluginStatusBarAdapter'
 import { serverPickerOpen } from '../../composables/useAppCore'
 import StatusBarItemRenderer from './StatusBarItemRenderer.vue'
 import StatusBarServerPicker from './StatusBarServerPicker.vue'

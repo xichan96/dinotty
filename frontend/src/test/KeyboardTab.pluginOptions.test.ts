@@ -4,7 +4,7 @@ import { defineComponent } from 'vue'
 import KeyboardTab from '../components/settings/KeyboardTab.vue'
 import { settings } from '../composables/useSettings'
 import { useKeyboardProviders } from '../composables/useKeyboardProviders'
-import { loadedPlugins } from '../composables/usePluginLoader'
+import { loadedPlugins } from '../composables/plugin/usePluginLoader'
 
 // Phase 3 contract: an installed third-party keyboard plugin surfaces as an
 // extra mobile_input_mode choice, named from its manifest, alongside the two

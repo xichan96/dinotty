@@ -246,7 +246,7 @@ vi.mock('../../composables/useAppForeground', () => ({
   getIsAppForeground: () => true,
   onAppForegroundGain: vi.fn(() => mocks.stopForegroundGainSubscription),
 }))
-vi.mock('../../composables/usePluginLoader', () => ({
+vi.mock('../../composables/plugin/usePluginLoader', () => ({
   usePluginLoader: () => ({
     loadedPlugins: new Map(),
     loadAll: vi.fn(),

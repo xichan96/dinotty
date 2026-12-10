@@ -12,7 +12,7 @@ vi.mock('../composables/useSettings', async (importOriginal) => {
 
 import PluginView from '../components/plugin/PluginView.vue'
 import { usePluginOverlaysStore } from '../stores/pluginOverlays'
-import type { LoadedPlugin, PluginContext } from '../composables/usePluginLoader'
+import type { LoadedPlugin, PluginContext } from '../composables/plugin/usePluginLoader'
 import type { OverlayContribution } from '../../../plugin-api/index'
 
 const fakeApi = {} as PluginContext

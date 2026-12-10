@@ -32,7 +32,7 @@ vi.mock('../composables/useTransport', () => ({
   tauriInvoke: transportMocks.tauriInvoke,
 }))
 
-vi.mock('../composables/usePluginLoader', () => ({
+vi.mock('../composables/plugin/usePluginLoader', () => ({
   usePluginLoader: () => ({
     loadedPlugins: pluginMocks.loadedPlugins,
     loadAll: pluginMocks.loadAll,

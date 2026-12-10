@@ -43,7 +43,7 @@ import { FOCUS_ACTIVE_KEY } from '../../composables/useFocusActive'
 import { subscribe } from '../../composables/useEventBridge'
 import { useI18n } from '../../composables/useI18n'
 import { usePluginOverlaysStore } from '../../stores/pluginOverlays'
-import type { PluginContext } from '../../composables/usePluginLoader'
+import type { PluginContext } from '../../composables/plugin/usePluginLoader'
 import type { RegisteredOverlay } from '../../stores/pluginOverlays'
 import ContextMenu, { type ContextMenuItem } from '../ui/ContextMenu.vue'
 

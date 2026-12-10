@@ -20,10 +20,10 @@ vi.mock('../composables/useSyncWebSocket', () => ({
 
 import { closeAllFloatWindows } from '../composables/useAppCore'
 import PluginFloatWindowHost from '../components/plugin/PluginFloatWindowHost.vue'
-import { loadedPlugins } from '../composables/usePluginLoader'
+import { loadedPlugins } from '../composables/plugin/usePluginLoader'
 import { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
 import type { FloatWindowContent } from '../types/floatWindow'
-import type { LoadedPlugin } from '../composables/usePluginLoader'
+import type { LoadedPlugin } from '../composables/plugin/usePluginLoader'
 
 function activePlugin(id: string): LoadedPlugin {
   return {

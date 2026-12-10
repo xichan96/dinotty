@@ -14,7 +14,7 @@
 import { computed } from 'vue'
 import { usePluginOverlaysStore } from '../../stores/pluginOverlays'
 import type { RegisteredOverlay } from '../../stores/pluginOverlays'
-import type { PluginContext } from '../../composables/usePluginLoader'
+import type { PluginContext } from '../../composables/plugin/usePluginLoader'
 import OverlayDragItem from './OverlayDragItem.vue'
 
 const props = defineProps<{

@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { usePaneDrag } from '../paneDragContext'
-import { useTabDrag } from '../useTabDrag'
+import { usePaneDrag } from '../layout/paneDragContext'
+import { useTabDrag } from '../layout/useTabDrag'
 
 function mouse(type: string, target: EventTarget, options: MouseEventInit = {}) {
   const event = new MouseEvent(type, { bubbles: true, ...options })

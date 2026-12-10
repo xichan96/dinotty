@@ -1,7 +1,7 @@
 import { uiConfirm } from '../../composables/useConfirm'
 import { savedTabs, tabsExcept, tabsRightOf, type EditorTab } from '../../types/editorTabs'
 import type { EditorLeafPane } from '../../types/editorPane'
-import type { TabBufferStore } from '../../composables/useTabBufferStore'
+import type { TabBufferStore } from '../../composables/layout/useTabBufferStore'
 import type { TabMenuCommand } from './EditorTabContextMenu.vue'
 
 type Translate = (key: string, params?: Record<string, string | number>) => string

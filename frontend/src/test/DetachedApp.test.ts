@@ -44,8 +44,8 @@ vi.mock('../composables/apiBase', () => ({
   hasAuthToken: () => false,
 }))
 
-vi.mock('../composables/useTabApi', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/useTabApi')>()
+vi.mock('../composables/layout/useTabApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/layout/useTabApi')>()
   return {
     ...actual,
     apiListTabs: mocks.apiListTabs,
@@ -63,7 +63,7 @@ vi.mock('../composables/terminal/useTerminal', () => ({
   setActivePaneId: vi.fn(),
 }))
 
-vi.mock('../composables/useSplitPane', () => ({
+vi.mock('../composables/layout/useSplitPane', () => ({
   useSplitPane: () => splitMocks,
 }))
 

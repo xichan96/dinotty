@@ -31,7 +31,7 @@ vi.mock('../composables/workspace/useWorkspaces', async () => {
   }
 })
 
-import { useSuperviseTabs } from '../composables/useSuperviseTabs'
+import { useSuperviseTabs } from '../composables/layout/useSuperviseTabs'
 import { currentRevealNavGen, nextRevealNavGen } from '../utils/navGen'
 
 interface Deferred<T> {

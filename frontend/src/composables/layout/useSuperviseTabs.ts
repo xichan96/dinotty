@@ -1,10 +1,10 @@
 import { getCurrentScope, onScopeDispose } from 'vue'
-import { useSessionStore } from '../stores/sessionStore'
-import { getAllLeaves, type Tab } from '../types/pane'
-import { currentRevealNavGen, nextRevealNavGen } from '../utils/navGen'
-import { pickSupervisedTab, type TabCandidate } from '../utils/superviseTabs'
-import { useNotification } from './useNotification'
-import { useWorkspaces } from './workspace/useWorkspaces'
+import { useSessionStore } from '../../stores/sessionStore'
+import { getAllLeaves, type Tab } from '../../types/pane'
+import { currentRevealNavGen, nextRevealNavGen } from '../../utils/navGen'
+import { pickSupervisedTab, type TabCandidate } from '../../utils/superviseTabs'
+import { useNotification } from '../useNotification'
+import { useWorkspaces } from '../workspace/useWorkspaces'
 
 function paneIdsOf(tab: Tab): string[] {
   if (tab.type === 'plugin') return [tab.paneId]

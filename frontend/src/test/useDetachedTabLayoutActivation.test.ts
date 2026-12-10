@@ -38,7 +38,7 @@ vi.mock('../composables/useSyncWebSocket', () => ({
   }),
 }))
 
-vi.mock('../composables/useSplitPane', () => ({
+vi.mock('../composables/layout/useSplitPane', () => ({
   useSplitPane: (opts: {
     sendLayoutSync: (tabPaneId: string, layout: unknown, activePaneId: string) => void
   }) => {
@@ -63,7 +63,7 @@ vi.mock('../composables/terminal/useTerminal', () => ({
   setActivePaneId: vi.fn(),
 }))
 
-import { useDetachedTab } from '../composables/useDetachedTab'
+import { useDetachedTab } from '../composables/layout/useDetachedTab'
 import { useSessionStore } from '../stores/sessionStore'
 import type { TerminalTab } from '../types/pane'
 

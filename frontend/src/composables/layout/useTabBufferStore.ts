@@ -1,5 +1,5 @@
 import { inject, provide, reactive, type InjectionKey } from 'vue'
-import type { EditorTab } from '../types/editorTabs'
+import type { EditorTab } from '../../types/editorTabs'
 
 /** Everything an editor group keeps for a tab that is not currently visible. */
 export interface TabBuffer {

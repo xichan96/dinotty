@@ -18,8 +18,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { AppWindow, SquareArrowOutUpRight } from 'lucide-vue-next'
-import { usePaneDrag } from '../../composables/paneDragContext'
-import { useDetachedWindowFeedback } from '../../composables/detachedWindowFeedback'
+import { usePaneDrag } from '../../composables/layout/paneDragContext'
+import { useDetachedWindowFeedback } from '../../composables/layout/detachedWindowFeedback'
 import { t } from '../../composables/useI18n'
 
 /**

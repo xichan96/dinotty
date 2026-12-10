@@ -72,7 +72,7 @@ import {
 } from '../../composables/useMonitor'
 import { useIsMobile } from '../../composables/useIsMobile'
 import { useSettings } from '../../composables/useSettings'
-import { usePaneWarning } from '../../composables/usePaneWarning'
+import { usePaneWarning } from '../../composables/layout/usePaneWarning'
 import { useStatusBarItemsStore } from '../../stores/statusBarItems'
 import { usePluginMonitorStore } from '../../stores/pluginMonitor'
 import {

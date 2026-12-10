@@ -31,7 +31,7 @@ const hoisted = vi.hoisted(() => ({
   closeServerPicker: vi.fn(),
 }))
 
-vi.mock('../composables/useMissionControlState', () => ({
+vi.mock('../composables/layout/useMissionControlState', () => ({
   useMissionControlState: () => ({
     open: true,
     selectedWorkspaceId: null,

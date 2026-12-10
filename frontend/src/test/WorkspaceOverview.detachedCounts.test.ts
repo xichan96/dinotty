@@ -34,7 +34,7 @@ vi.mock('../composables/useTransport', () => ({
   tauriInvoke: hoisted.invoke,
 }))
 
-vi.mock('../composables/useMissionControlState', () => ({
+vi.mock('../composables/layout/useMissionControlState', () => ({
   useMissionControlState: () => ({
     open: true,
     selectedWorkspaceId: null,

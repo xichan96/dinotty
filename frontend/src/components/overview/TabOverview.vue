@@ -211,7 +211,7 @@ import type { ContextMenuItem } from '../ui/ContextMenu.vue'
 import { useI18n } from '../../composables/useI18n'
 import { uiConfirm } from '../../composables/useConfirm'
 import { uiPrompt } from '../../composables/usePrompt'
-import { useMissionControlState, sendMcOp } from '../../composables/useMissionControlState'
+import { useMissionControlState, sendMcOp } from '../../composables/layout/useMissionControlState'
 import { useDetachedWindowsStore } from '../../stores/detachedWindowsStore'
 
 const { t } = useI18n()

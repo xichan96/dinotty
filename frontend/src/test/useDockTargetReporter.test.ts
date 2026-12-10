@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DETACHED_DOCK_TARGET_EVENT,
   DETACHED_DOCK_TARGET_REQUEST_EVENT,
-} from '../composables/detachedWindowBridge'
+} from '../composables/layout/detachedWindowBridge'
 import {
   PREVIEW_DOCK_TARGET_EVENT,
   PREVIEW_DOCK_TARGET_REQUEST_EVENT,

@@ -55,7 +55,7 @@ vi.mock('../composables/useSyncWebSocket', () => ({
   },
 }))
 
-vi.mock('../composables/useSplitPane', () => ({
+vi.mock('../composables/layout/useSplitPane', () => ({
   useSplitPane: (opts: { persist: () => void }) => {
     mocks.splitOpts = opts
     return {
@@ -82,7 +82,7 @@ vi.mock('../utils/openExternalUrl', () => ({
   openUrlInSystemBrowser: mocks.openUrlInSystemBrowser,
 }))
 
-import { useDetachedTab } from '../composables/useDetachedTab'
+import { useDetachedTab } from '../composables/layout/useDetachedTab'
 import { t } from '../composables/useI18n'
 import { useSessionStore } from '../stores/sessionStore'
 import type { TerminalTab } from '../types/pane'

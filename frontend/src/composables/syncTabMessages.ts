@@ -25,7 +25,7 @@ import {
   removePaneFromMru,
   touchPaneMru,
 } from '../types/paneMru'
-import { apiCreatePluginTab } from './useTabApi'
+import { apiCreatePluginTab } from './layout/useTabApi'
 import { clearFileWorkspaceState } from './workspace/useFileWorkspaceState'
 import { pickSuccessorTab } from '../utils/tabSuccessor'
 import { currentRevealNavGen, nextRevealNavGen } from '../utils/navGen'

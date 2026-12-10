@@ -7,7 +7,7 @@ vi.mock('../composables/apiBase', () => ({
   authFetch: (...args: unknown[]) => authFetch(...args),
 }))
 
-import { apiCreateSshQuickTab, type SshConnectRequest } from '../composables/useTabApi'
+import { apiCreateSshQuickTab, type SshConnectRequest } from '../composables/layout/useTabApi'
 
 const request: SshConnectRequest = {
   host: 'example.internal',

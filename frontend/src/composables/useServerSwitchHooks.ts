@@ -8,7 +8,7 @@ import type { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
 import { markCookieAuthenticated } from './apiBase'
 import { markServerVerified, useRemoteServers } from './useRemoteServers'
 import { ensureCapabilities } from './serverCapabilities'
-import { sendMcOp, useMissionControlState } from './useMissionControlState'
+import { sendMcOp, useMissionControlState } from './layout/useMissionControlState'
 import {
   activeServerId,
   registerServerTargetResolver,

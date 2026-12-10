@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   apiCreateSshTab: vi.fn(),
 }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiCreateSshTab: mocks.apiCreateSshTab,
 }))
 

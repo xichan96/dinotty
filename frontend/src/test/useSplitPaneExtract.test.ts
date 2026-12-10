@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({
 }))
 const termLock = vi.hoisted(() => ({ locked: false }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiSplitPane: vi.fn(),
   apiClosePane: vi.fn(),
   apiCreatePluginPane: vi.fn(),
@@ -28,7 +28,7 @@ vi.mock('../composables/useNotification', () => ({
   markPaneReadIfUnread: vi.fn(),
 }))
 
-import { useSplitPane } from '../composables/useSplitPane'
+import { useSplitPane } from '../composables/layout/useSplitPane'
 
 function leaf(paneId: string): PaneLayout {
   return { type: 'leaf', paneId, title: paneId, ratio: 1, zoomed: false }

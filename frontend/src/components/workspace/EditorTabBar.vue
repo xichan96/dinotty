@@ -122,7 +122,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronDown, Columns2, X } from 'lucide-vue-next'
 import { useI18n } from '../../composables/useI18n'
-import { useTabBufferStore } from '../../composables/useTabBufferStore'
+import { useTabBufferStore } from '../../composables/layout/useTabBufferStore'
 import {
   beginTabDrag,
   endTabDrag,

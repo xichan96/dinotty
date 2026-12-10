@@ -35,7 +35,7 @@ const hoisted = vi.hoisted(() => ({
   closeServerPicker: vi.fn(),
 }))
 
-vi.mock('../composables/useMissionControlState', async () => {
+vi.mock('../composables/layout/useMissionControlState', async () => {
   const { reactive } = await import('vue')
   hoisted.mc = reactive({
     open: true,

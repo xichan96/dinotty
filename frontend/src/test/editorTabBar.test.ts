@@ -9,7 +9,7 @@ import {
   createTabBufferStore,
   TAB_BUFFER_STORE_KEY,
   type TabBufferStore,
-} from '../composables/useTabBufferStore'
+} from '../composables/layout/useTabBufferStore'
 import type { EditorTab } from '../types/editorTabs'
 
 class ResizeObserverStub {

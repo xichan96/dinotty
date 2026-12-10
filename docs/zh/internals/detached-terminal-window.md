@@ -639,7 +639,7 @@ v1 约定：
 | Tab 状态 | `frontend/src/stores/sessionStore.ts:10-19` |
 | 传输选择 | `frontend/src/composables/useTransport.ts:302-307` |
 | Sync 处理 | `frontend/src/composables/useSyncWebSocket.ts:271-416`、`:539-553` |
-| Tab 持久化 | `frontend/src/composables/useTabPersistence.ts:22-48` |
+| Tab 持久化 | `frontend/src/composables/layout/useTabPersistence.ts:22-48` |
 | 工作区解析 | `frontend/src/composables/workspace/useWorkspaces.ts:147-205` |
 | 默认工作区视图 | `frontend/src/composables/useAppCore.ts:312-336` |
 | MC 激活 | `frontend/src/composables/useOverviewCallbacks.ts:90-97` |

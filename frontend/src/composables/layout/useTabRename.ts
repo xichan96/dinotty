@@ -1,6 +1,6 @@
 // Inline tab-title editing: start/commit/cancel and outside-click dismissal.
 import { nextTick, ref } from 'vue'
-import { singleElRef } from '../utils/singleElRef'
+import { singleElRef } from '../../utils/singleElRef'
 
 interface EditableTab {
   paneId: string

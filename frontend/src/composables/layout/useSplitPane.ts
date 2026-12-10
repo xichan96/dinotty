@@ -1,5 +1,5 @@
 import { type Ref, nextTick } from 'vue'
-import type { Tab, TerminalTab, PaneLayout, LeafPane, DropPosition } from '../types/pane'
+import type { Tab, TerminalTab, PaneLayout, LeafPane, DropPosition } from '../../types/pane'
 import {
   findLeaf,
   findParentSplit,
@@ -11,10 +11,10 @@ import {
   removeLeaf,
   ensureSplitRoot,
   parsePaneLayout,
-} from '../types/pane'
+} from '../../types/pane'
 import { reorderPaneInLayout } from './splitPaneReorder'
-import type TerminalPane from '../components/terminal/TerminalPane.vue'
-import type { SyncClientMsg } from '../types/protocol'
+import type TerminalPane from '../../components/terminal/TerminalPane.vue'
+import type { SyncClientMsg } from '../../types/protocol'
 import {
   apiSplitPane,
   apiClosePane,
@@ -24,13 +24,13 @@ import {
   apiMovePane,
   apiExtractPane,
 } from './useTabApi'
-import { isKbTypingLocked, setActivePaneId } from './terminal/useTerminal'
-import { useI18n } from './useI18n'
+import { isKbTypingLocked, setActivePaneId } from '../terminal/useTerminal'
+import { useI18n } from '../useI18n'
 import { usePaneWarning } from './usePaneWarning'
-import { reconcilePaneMru, removePaneFromMru, touchPaneMru } from '../types/paneMru'
-import { getIsAppForeground } from './useAppForeground'
-import { markPaneReadIfUnread } from './useNotification'
-import { clearFileWorkspaceState } from './workspace/useFileWorkspaceState'
+import { reconcilePaneMru, removePaneFromMru, touchPaneMru } from '../../types/paneMru'
+import { getIsAppForeground } from '../useAppForeground'
+import { markPaneReadIfUnread } from '../useNotification'
+import { clearFileWorkspaceState } from '../workspace/useFileWorkspaceState'
 
 export function useSplitPane(opts: {
   tabs: Ref<Tab[]>

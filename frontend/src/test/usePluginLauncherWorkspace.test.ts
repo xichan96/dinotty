@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   apiCreatePluginTab: vi.fn(),
 }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiCreatePluginTab: mocks.apiCreatePluginTab,
 }))
 

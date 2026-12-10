@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { ref } from 'vue'
-import { useFloatingDrag, type FloatingDrag } from '../useFloatingDrag'
+import { useFloatingDrag, type FloatingDrag } from '../layout/useFloatingDrag'
 
 const raf = () => new Promise((r) => requestAnimationFrame(r))
 

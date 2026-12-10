@@ -7,7 +7,7 @@ vi.mock('../composables/workspace/pendingFileReveal', () => ({
   setPendingFileReveal: mocks.setPendingFileReveal,
 }))
 
-import { useAppPaneActions } from '../composables/useAppPaneActions'
+import { useAppPaneActions } from '../composables/layout/useAppPaneActions'
 
 /**
  * Characterization of the shell's pane event handlers: title / shell metadata,

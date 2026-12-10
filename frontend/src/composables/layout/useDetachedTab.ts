@@ -1,26 +1,26 @@
 import { computed, nextTick, ref, watch } from 'vue'
-import { randomId } from '../utils/id'
+import { randomId } from '../../utils/id'
 import { storeToRefs } from 'pinia'
-import type { DropPosition, TerminalTab } from '../types/pane'
+import type { DropPosition, TerminalTab } from '../../types/pane'
 import {
   ensureSplitRoot,
   findFirstLeaf,
   findLeaf,
   getAllLeaves,
   parsePaneLayout,
-} from '../types/pane'
-import { initializePaneMru } from '../types/paneMru'
-import type TerminalPane from '../components/terminal/TerminalPane.vue'
+} from '../../types/pane'
+import { initializePaneMru } from '../../types/paneMru'
+import type TerminalPane from '../../components/terminal/TerminalPane.vue'
 import { apiListTabs, type ListTabsResult } from './useTabApi'
-import { useSyncWebSocket } from './useSyncWebSocket'
-import { useSshAuth } from './useSshAuth'
+import { useSyncWebSocket } from '../useSyncWebSocket'
+import { useSshAuth } from '../useSshAuth'
 import { useSplitPane } from './useSplitPane'
-import { useSessionStore } from '../stores/sessionStore'
-import { setActivePaneId } from './terminal/useTerminal'
-import { isTauri, tauriInvoke } from './useTransport'
-import { setTauriWindowTitle } from '../utils/windowTitle'
-import { openUrlInSystemBrowser } from '../utils/openExternalUrl'
-import { useI18n } from './useI18n'
+import { useSessionStore } from '../../stores/sessionStore'
+import { setActivePaneId } from '../terminal/useTerminal'
+import { isTauri, tauriInvoke } from '../useTransport'
+import { setTauriWindowTitle } from '../../utils/windowTitle'
+import { openUrlInSystemBrowser } from '../../utils/openExternalUrl'
+import { useI18n } from '../useI18n'
 
 type LoadResult = 'ok' | 'not-found'
 

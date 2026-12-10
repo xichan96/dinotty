@@ -57,7 +57,7 @@ vi.mock('vue-toastification', () => ({
 }))
 
 import TerminalPane from '../components/terminal/TerminalPane.vue'
-import { useSplitPane } from '../composables/useSplitPane'
+import { useSplitPane } from '../composables/layout/useSplitPane'
 import type { Tab } from '../types/pane'
 
 function mountPane() {

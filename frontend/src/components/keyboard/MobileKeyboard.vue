@@ -353,7 +353,7 @@ import { formatMB, useUpload, type UploadProgress } from '@/composables/useUploa
 import type { UploadResponse } from '@/types/uploads'
 import { useToast } from 'vue-toastification'
 import { useTextareaMetrics } from '@/composables/useTextareaMetrics'
-import { useSwipePanel } from '@/composables/useSwipePanel'
+import { useSwipePanel } from '@/composables/layout/useSwipePanel'
 import { useMobileKeyboardViewport } from './useMobileKeyboardViewport'
 import { useMobileKeyboardCommands } from './useMobileKeyboardCommands'
 import { useKeyboardLayout } from '@/composables/useKeyboardLayout'

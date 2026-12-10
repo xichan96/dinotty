@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useViewportResize, type ViewportResizeState } from '../composables/useViewportResize'
+import { useViewportResize, type ViewportResizeState } from '../composables/layout/useViewportResize'
 import type { Tab } from '../types/pane'
 
 class FakeVisualViewport extends EventTarget {

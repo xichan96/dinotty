@@ -2,8 +2,8 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
 import DetachedWindowDropHint from '../components/terminal/DetachedWindowDropHint.vue'
-import { usePaneDrag } from '../composables/paneDragContext'
-import { useDetachedWindowFeedback } from '../composables/detachedWindowFeedback'
+import { usePaneDrag } from '../composables/layout/paneDragContext'
+import { useDetachedWindowFeedback } from '../composables/layout/detachedWindowFeedback'
 
 function mountTabBar(): void {
   const element = document.createElement('div')

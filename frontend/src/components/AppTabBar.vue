@@ -147,7 +147,7 @@ import {
   splitPreviewToolbarItems,
   type PreviewToolbarId,
 } from '../utils/previewToolbar'
-import { useTabPlacement } from '../composables/useTabPlacement'
+import { useTabPlacement } from '../composables/layout/useTabPlacement'
 
 const props = defineProps<{
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

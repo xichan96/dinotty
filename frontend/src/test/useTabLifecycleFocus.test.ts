@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({
   activatePane: vi.fn(async () => {}),
 }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiActivatePane: api.activatePane,
   apiCloseTab: vi.fn(),
   apiCreateTab: vi.fn(),
@@ -21,7 +21,7 @@ vi.mock('../composables/terminal/useTerminal', () => ({
   isKbTypingLocked: () => false,
 }))
 
-import { useTabLifecycle } from '../composables/useTabLifecycle'
+import { useTabLifecycle } from '../composables/layout/useTabLifecycle'
 import { TAB_TITLE_INPUT_CLASS } from '../utils/renameFocusGuard'
 
 function terminalTab(): Tab {

@@ -43,6 +43,7 @@ import { buildTerminalAppearance, resolveTerminalFontFamily } from './terminalAp
 import { TerminalIme229 } from './terminalIme229'
 import { TerminalTransactions } from './terminalTransactions'
 import { TerminalWritePump } from './terminalWritePump'
+import { installScrollPin } from './terminalScrollPin'
 import { TerminalOwnership } from './terminalOwnership'
 import { TerminalGrid } from './terminalGrid'
 import { TerminalInput } from './terminalInput'
@@ -398,6 +399,7 @@ export class TerminalInstance {
     this.xterm.loadAddon(this.fitAddon)
 
     this.xterm.open(wrapper)
+    installScrollPin(this.xterm, this.pump)
     installTrustedActivityTracker()
     this.own.installTriggers(wrapper)
 

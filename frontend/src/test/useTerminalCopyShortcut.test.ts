@@ -43,6 +43,7 @@ vi.mock('@xterm/xterm', () => ({
     registerLinkProvider() {}
     onTitleChange() {}
     onData() {}
+    onScroll() {}
     hasSelection() {
       return true
     }

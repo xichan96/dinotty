@@ -5,7 +5,7 @@ import {
   PREVIEW_DOCK_RESULT_EVENT,
   PREVIEW_DOCK_TARGET_EVENT,
   PREVIEW_DOCK_TARGET_REQUEST_EVENT,
-} from '../composables/previewWindowBridge'
+} from '../composables/workspace/previewWindowBridge'
 
 const mocks = vi.hoisted(() => ({
   tauri: true,
@@ -20,7 +20,7 @@ vi.mock('../composables/useTransport', () => ({
 import {
   usePreviewWindowDock,
   type PreviewWindowDockOptions,
-} from '../composables/usePreviewWindowDock'
+} from '../composables/workspace/usePreviewWindowDock'
 
 interface FakeWindow {
   label: string

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
-import { useCsvPagination } from '../composables/useCsvPagination'
-import type { VisibleCsvRow } from '../composables/useCsvFilter'
+import { useCsvPagination } from '../composables/workspace/useCsvPagination'
+import type { VisibleCsvRow } from '../composables/workspace/useCsvFilter'
 
 function rows(count: number): VisibleCsvRow[] {
   return Array.from({ length: count }, (_, sourceIndex) => ({

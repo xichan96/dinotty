@@ -1,8 +1,8 @@
 import { computed, nextTick, ref, watch, type Ref } from 'vue'
-import type { useEditorSplit } from './useEditorSplit'
+import type { useEditorSplit } from './workspace/useEditorSplit'
 import { bumpDiffEpoch, setDiffTarget } from './useDiffView'
-import { useWorkspaceChanges } from './useWorkspaceChanges'
-import { loadFileWorkspaceLeftView, type FileWorkspaceLeftView } from './useFileWorkspaceState'
+import { useWorkspaceChanges } from './workspace/useWorkspaceChanges'
+import { loadFileWorkspaceLeftView, type FileWorkspaceLeftView } from './workspace/useFileWorkspaceState'
 import { countStagedChanges, groupChangesByDirectory } from '../utils/changeGroups'
 import type { WorkspaceChangeFile } from '../types/workspaceChanges'
 

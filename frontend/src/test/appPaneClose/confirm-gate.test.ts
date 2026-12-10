@@ -9,7 +9,7 @@ import {
 } from './_setup'
 import { settings } from '../../composables/useSettings'
 import { useSessionStore } from '../../stores/sessionStore'
-import { useWorkspaces } from '../../composables/useWorkspaces'
+import { useWorkspaces } from '../../composables/workspace/useWorkspaces'
 import { currentRevealNavGen } from '../../utils/navGen'
 import type { Tab } from '../../types/pane'
 

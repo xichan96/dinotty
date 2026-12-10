@@ -44,7 +44,7 @@ vi.mock('../composables/apiBase', () => ({
   hasAuthToken: vi.fn(() => false),
 }))
 
-vi.mock('../composables/useFileNavigation', async () => {
+vi.mock('../composables/workspace/useFileNavigation', async () => {
   const { ref } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useSelectedPath: () => ({ selectedPath: ref<string | null>(null) }),

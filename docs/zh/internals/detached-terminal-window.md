@@ -91,7 +91,7 @@ Dinotty 的数据必须分成两层理解：
 
 一个游离窗口 = 一个 tab = 一个工作区。窗口跟随 tab 的有效工作区，不持有自己的 workspace 状态。
 
-有效工作区解析顺序（沿用现有规则，见 `frontend/src/composables/useWorkspaces.ts:147-184`）：
+有效工作区解析顺序（沿用现有规则，见 `frontend/src/composables/workspace/useWorkspaces.ts:147-184`）：
 
 1. 显式 `tab.workspaceId`；
 2. SSH tab 按 `connectionId` 对应的工作区；
@@ -640,7 +640,7 @@ v1 约定：
 | 传输选择 | `frontend/src/composables/useTransport.ts:302-307` |
 | Sync 处理 | `frontend/src/composables/useSyncWebSocket.ts:271-416`、`:539-553` |
 | Tab 持久化 | `frontend/src/composables/useTabPersistence.ts:22-48` |
-| 工作区解析 | `frontend/src/composables/useWorkspaces.ts:147-205` |
+| 工作区解析 | `frontend/src/composables/workspace/useWorkspaces.ts:147-205` |
 | 默认工作区视图 | `frontend/src/composables/useAppCore.ts:312-336` |
 | MC 激活 | `frontend/src/composables/useOverviewCallbacks.ts:90-97` |
 | MC 预览抓取 | `frontend/src/composables/useTabPreview.ts:166-202` |

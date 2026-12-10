@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { useEditorSplit } from '../useEditorSplit'
-import { useFileNavigation } from '../useFileNavigation'
+import { useEditorSplit } from '../workspace/useEditorSplit'
+import { useFileNavigation } from '../workspace/useFileNavigation'
 import { createTabBufferStore } from '../useTabBufferStore'
-import { useFileWorkspaceTabs } from '../useFileWorkspaceTabs'
+import { useFileWorkspaceTabs } from '../workspace/useFileWorkspaceTabs'
 
 function setup(isNarrow = false) {
   const split = useEditorSplit({ paneId: () => 'p1' })

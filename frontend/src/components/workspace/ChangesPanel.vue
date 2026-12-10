@@ -112,8 +112,8 @@ import {
   isStagedChange,
   type ChangesGroup,
 } from '../../utils/changeGroups'
-import type { WorkspaceError } from '../../composables/useFileWorkspaceBoot'
-import type { WorkspaceChangesState } from '../../composables/useWorkspaceChanges'
+import type { WorkspaceError } from '../../composables/workspace/useFileWorkspaceBoot'
+import type { WorkspaceChangesState } from '../../composables/workspace/useWorkspaceChanges'
 import type { WorkspaceChangeFile, WorkspaceChangesResponse } from '../../types/workspaceChanges'
 
 const props = defineProps<{

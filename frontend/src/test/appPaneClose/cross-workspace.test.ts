@@ -3,7 +3,7 @@ import { nextTick } from 'vue'
 import { mountWithTabs, mocks, SplitContainerStub, TabBarStub, localStorageMock } from './_setup'
 import { settings } from '../../composables/useSettings'
 import { useSessionStore } from '../../stores/sessionStore'
-import { useWorkspaces } from '../../composables/useWorkspaces'
+import { useWorkspaces } from '../../composables/workspace/useWorkspaces'
 import type { Tab } from '../../types/pane'
 
 describe('App.vue - activateTab cross-workspace', () => {

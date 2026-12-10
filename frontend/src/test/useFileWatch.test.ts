@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
-import { useFileWatch, type FileWatchOptions } from '../composables/useFileWatch'
+import { useFileWatch, type FileWatchOptions } from '../composables/workspace/useFileWatch'
 
 // Mock WebSocket - must be defined before tests run
 const mockInstances: any[] = []

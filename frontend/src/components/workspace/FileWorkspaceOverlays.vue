@@ -155,7 +155,7 @@
 
 <script setup lang="ts">
 import { useI18n } from '../../composables/useI18n'
-import type { useTreeContextMenu } from '../../composables/useTreeContextMenu'
+import type { useTreeContextMenu } from '../../composables/workspace/useTreeContextMenu'
 import { revealInFileManagerKey } from '../../utils/clientPlatform'
 import type { DirEntry } from './TreeRows'
 import ConfirmModal from '../ui/ConfirmModal.vue'

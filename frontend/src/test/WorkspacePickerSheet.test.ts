@@ -37,7 +37,7 @@ vi.mock('../composables/useI18n', () => ({
 }))
 
 import WorkspacePickerSheet from '../components/overview/WorkspacePickerSheet.vue'
-import { DEFAULT_WORKSPACE_ID } from '../composables/useWorkspaces'
+import { DEFAULT_WORKSPACE_ID } from '../composables/workspace/useWorkspaces'
 
 const workspaces: Workspace[] = [
   { id: 'default', name: 'Default', path: '~', order: 0 },

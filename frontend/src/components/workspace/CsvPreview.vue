@@ -332,10 +332,10 @@ import {
   X,
 } from 'lucide-vue-next'
 import { useI18n } from '../../composables/useI18n'
-import { useCsvFilter } from '../../composables/useCsvFilter'
-import { useCsvEncoding } from '../../composables/useCsvEncoding'
-import { useCsvTable } from '../../composables/useCsvTable'
-import { useCsvPagination } from '../../composables/useCsvPagination'
+import { useCsvFilter } from '../../composables/workspace/useCsvFilter'
+import { useCsvEncoding } from '../../composables/workspace/useCsvEncoding'
+import { useCsvTable } from '../../composables/workspace/useCsvTable'
+import { useCsvPagination } from '../../composables/workspace/useCsvPagination'
 import CsvColumnDialog from './CsvColumnDialog.vue'
 
 const props = withDefaults(

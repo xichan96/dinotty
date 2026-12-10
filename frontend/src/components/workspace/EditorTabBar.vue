@@ -129,7 +129,7 @@ import {
   getTabDrag,
   isTabDragEvent,
   TAB_DRAG_MIME,
-} from '../../composables/useEditorTabDrag'
+} from '../../composables/workspace/useEditorTabDrag'
 import type { EditorTab } from '../../types/editorTabs'
 import FileGlyph from './FileGlyph.vue'
 import EditorTabContextMenu, { type TabMenuCommand } from './EditorTabContextMenu.vue'

@@ -5,7 +5,7 @@ import {
   toActiveWorkspaceId,
   useWorkspaces,
   workspaceBasename,
-} from '../useWorkspaces'
+} from '../workspace/useWorkspaces'
 import { settings } from '../useSettings'
 import type { Workspace } from '../../types/workspace'
 import type { TerminalTab } from '../../types/pane'

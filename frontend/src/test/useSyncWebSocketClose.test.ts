@@ -32,7 +32,7 @@ vi.mock('../composables/apiBase', () => ({
   hasAuthToken: () => false,
 }))
 vi.mock('../composables/usePluginLoader', () => ({ handlePluginChanged: vi.fn() }))
-vi.mock('../composables/useWorkspaceApi', () => ({
+vi.mock('../composables/workspace/useWorkspaceApi', () => ({
   apiListWorkspaces: vi.fn(async () => []),
   apiCreateWorkspace: vi.fn(),
   apiUpdateWorkspace: vi.fn(),

@@ -4,7 +4,7 @@
 // whole orchestration graph.
 import { getAllLeaves } from '../types/pane'
 import type { Tab } from '../types/pane'
-import { DEFAULT_WORKSPACE_ID, toActiveWorkspaceId } from '../composables/useWorkspaces'
+import { DEFAULT_WORKSPACE_ID, toActiveWorkspaceId } from '../composables/workspace/useWorkspaces'
 import { workspaceIdFromPaneId } from './pluginPaneId'
 
 export interface WorkspaceMatch {

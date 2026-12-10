@@ -6,7 +6,7 @@ import {
 import {
   PREVIEW_DOCK_TARGET_EVENT,
   PREVIEW_DOCK_TARGET_REQUEST_EVENT,
-} from '../composables/previewWindowBridge'
+} from '../composables/workspace/previewWindowBridge'
 
 const mocks = vi.hoisted(() => ({
   tauri: true,

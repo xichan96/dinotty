@@ -18,12 +18,12 @@ vi.mock('../types/editorPane', () => ({
 import {
   useFileWorkspaceBoot,
   type FileWorkspaceBootOptions,
-} from '../composables/useFileWorkspaceBoot'
+} from '../composables/workspace/useFileWorkspaceBoot'
 import {
   clearFileWorkspaceState,
   loadFileWorkspaceState,
   saveFileWorkspaceState,
-} from '../composables/useFileWorkspaceState'
+} from '../composables/workspace/useFileWorkspaceState'
 
 const layout = {
   type: 'editor-leaf' as const,

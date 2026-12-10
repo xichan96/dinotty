@@ -84,7 +84,7 @@ vi.mock('../stores/settingsStore', () => ({
   useSettingsStore: () => mocks.settings,
 }))
 
-vi.mock('../composables/useWorkspaceApi', () => ({
+vi.mock('../composables/workspace/useWorkspaceApi', () => ({
   apiListWorkspaces: vi.fn(async () => []),
   apiCreateWorkspace: vi.fn(),
   apiUpdateWorkspace: vi.fn(),

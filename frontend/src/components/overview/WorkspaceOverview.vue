@@ -169,7 +169,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Motion, AnimatePresence } from 'motion-v'
 import { ChevronDown, Search, Server, Unplug, X } from 'lucide-vue-next'
-import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../composables/useWorkspaces'
+import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../composables/workspace/useWorkspaces'
 import { useI18n } from '../../composables/useI18n'
 import { uiConfirm } from '../../composables/useConfirm'
 import { useSessionStore } from '../../stores/sessionStore'

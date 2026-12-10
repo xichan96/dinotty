@@ -362,7 +362,7 @@ import {
 } from '../../utils/outlineTree'
 import { shouldCloseOnSwipe } from '../../utils/outlineSwipe'
 import { iconClass, iconText, labelSegments, metaFor } from '../../utils/outlinePresentation'
-import { useOutlineWidth } from '../../composables/useOutlineWidth'
+import { useOutlineWidth } from '../../composables/workspace/useOutlineWidth'
 import {
   OUTLINE_ROW_HEIGHT,
   OUTLINE_ROW_HEIGHT_MOBILE,

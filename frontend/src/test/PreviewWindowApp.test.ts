@@ -3,7 +3,7 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import type { PreviewWindowDockOptions } from '../composables/usePreviewWindowDock'
+import type { PreviewWindowDockOptions } from '../composables/workspace/usePreviewWindowDock'
 
 /**
  * The native preview window is a standalone view of one built-in preview.
@@ -36,7 +36,7 @@ vi.mock('../composables/useTransport', () => ({
   isTauri: () => true,
 }))
 
-vi.mock('../composables/usePreviewWindowDock', () => ({
+vi.mock('../composables/workspace/usePreviewWindowDock', () => ({
   usePreviewWindowDock: mocks.usePreviewWindowDock,
 }))
 

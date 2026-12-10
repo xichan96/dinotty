@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ref } from 'vue'
-import { useOutlineWidth } from '../composables/useOutlineWidth'
+import { useOutlineWidth } from '../composables/workspace/useOutlineWidth'
 
 const KEY = 'dinotty.outline.width'
 

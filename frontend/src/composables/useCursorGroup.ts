@@ -1,7 +1,7 @@
 import { ref, type Ref } from 'vue'
 import type * as monaco from 'monaco-editor'
-import { getEditor, whenEditorReady } from './useEditorRegistry'
-import type { useEditorSplit } from './useEditorSplit'
+import { getEditor, whenEditorReady } from './workspace/useEditorRegistry'
+import type { useEditorSplit } from './workspace/useEditorSplit'
 
 export interface SearchMatch {
   filePath: string

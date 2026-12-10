@@ -43,8 +43,8 @@ Coverage is reported, not gated. Both commands produce a local report; a PR auth
 | Frontend | Statements / Lines | 78.14% |
 | Frontend | Branches | 79.45% |
 | Frontend | Functions | 63.80% |
-| Rust workspace | Line coverage | 52.99% (16835/31769) |
-| `session` module | Line coverage | 82.37% (2869/3483) |
+| Rust workspace | Line coverage | 52.93% (16819/31773) |
+| `session` module | Line coverage | 82.31% (2867/3483) |
 | `token.rs` | Line coverage | 48.18% (212/440) |
 | `auth` module | Line coverage | 84.32% (925/1097) |
 | `workspace` module | Line coverage | 59.62% (2228/3737) |

@@ -97,6 +97,8 @@ async fn write_upload_marker_is_idempotent_but_refuses_a_directory() {
     let other = TempDir::new().unwrap();
     fs::create_dir(other.path().join(UPLOAD_MARKER)).unwrap();
     let response = write_upload_marker(other.path()).expect_err("marker is a directory");
+    // The error kind differs by platform, but the mapping must not: a marker
+    // path occupied by a non-file is a conflict on every OS.
     assert_eq!(response.status(), StatusCode::CONFLICT);
     assert_eq!(response_json_code(response).await, "upload_dir_not_managed");
 }

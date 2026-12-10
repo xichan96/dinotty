@@ -2,8 +2,34 @@ use super::*;
 
 use crate::test_support::EnvGuard;
 
-fn make_manager() -> Arc<TokenManager> {
-    Arc::new(TokenManager::new(Arc::new(RwLock::new("test-global-token".into()))))
+/// Redirect `config_dir()` at an isolated directory for the duration of a test.
+///
+/// `DINOTTY_CONFIG_DIR` is the only override that works on every platform
+/// (Windows resolves the roaming `AppData` folder regardless of `HOME` or
+/// `XDG_CONFIG_HOME`). The `EnvGuard` also serializes config-touching tests, so
+/// no test observes another test's temporary directory.
+struct IsolatedConfig {
+    _env: EnvGuard,
+    dir: tempfile::TempDir,
+}
+
+impl IsolatedConfig {
+    fn new() -> Self {
+        let env = EnvGuard::new(&["DINOTTY_CONFIG_DIR"]);
+        let dir = tempfile::TempDir::new().unwrap();
+        std::env::set_var("DINOTTY_CONFIG_DIR", dir.path());
+        Self { _env: env, dir }
+    }
+
+    fn tokens_path(&self) -> PathBuf {
+        self.dir.path().join("tokens.json")
+    }
+}
+
+fn make_manager() -> (IsolatedConfig, Arc<TokenManager>) {
+    let cfg = IsolatedConfig::new();
+    let mgr = Arc::new(TokenManager::new(Arc::new(RwLock::new("test-global-token".into()))));
+    (cfg, mgr)
 }
 
 fn sample_token() -> AgentToken {
@@ -45,7 +71,7 @@ fn test_view_omits_token_hash_but_persisted_record_keeps_it() {
 
 #[test]
 fn test_create_and_validate() {
-    let mgr = make_manager();
+    let (_cfg, mgr) = make_manager();
     let caps: HashSet<String> =
         ["terminal:read", "terminal:write"].iter().map(|s| s.to_string()).collect();
     let (raw, token) =
@@ -63,7 +89,7 @@ fn test_create_and_validate() {
 
 #[test]
 fn test_validate_global_token() {
-    let mgr = make_manager();
+    let (_cfg, mgr) = make_manager();
     let info = mgr.validate("test-global-token").unwrap();
     assert!(info.is_global);
     assert!(info.has_capability("terminal:read"));
@@ -72,7 +98,7 @@ fn test_validate_global_token() {
 
 #[test]
 fn test_revoke() {
-    let mgr = make_manager();
+    let (_cfg, mgr) = make_manager();
     let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
     let (raw, token) = mgr.create("test".into(), "".into(), caps, HashMap::new(), None).unwrap();
     assert!(mgr.validate(&raw).is_some());
@@ -83,7 +109,7 @@ fn test_revoke() {
 
 #[test]
 fn test_expiration() {
-    let mgr = make_manager();
+    let (_cfg, mgr) = make_manager();
     let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
     // expires_in=1 so it expires 1 second from now, then manually set to past
     let (raw, mut token) =
@@ -96,7 +122,7 @@ fn test_expiration() {
 
 #[test]
 fn test_update() {
-    let mgr = make_manager();
+    let (_cfg, mgr) = make_manager();
     let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
     let (_, token) = mgr.create("test".into(), "".into(), caps, HashMap::new(), None).unwrap();
 
@@ -183,7 +209,7 @@ fn test_path_scope_check() {
 
 #[test]
 fn test_created_token_stores_hash_and_short_prefix_not_the_raw_value() {
-    let mgr = make_manager();
+    let (_cfg, mgr) = make_manager();
     let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
     let (raw, token) = mgr.create("test".into(), "".into(), caps, HashMap::new(), None).unwrap();
 
@@ -198,7 +224,7 @@ fn test_created_token_stores_hash_and_short_prefix_not_the_raw_value() {
 
 #[test]
 fn test_validate_rejects_unknown_token() {
-    let mgr = make_manager();
+    let (_cfg, mgr) = make_manager();
     assert!(mgr
         .validate("dnt_0000000000000000000000000000000000000000000000000000000000000000")
         .is_none());
@@ -207,6 +233,7 @@ fn test_validate_rejects_unknown_token() {
 
 #[test]
 fn test_empty_global_token_is_never_valid() {
+    let _cfg = IsolatedConfig::new();
     // An empty stored token must not authenticate an empty Bearer value.
     let mgr = TokenManager::new(Arc::new(RwLock::new(String::new())));
     assert!(mgr.validate("").is_none());
@@ -215,14 +242,14 @@ fn test_empty_global_token_is_never_valid() {
 
 #[test]
 fn test_update_and_revoke_unknown_ids_error() {
-    let mgr = make_manager();
+    let (_cfg, mgr) = make_manager();
     assert_eq!(mgr.update("missing", Some("x".into()), None, None).unwrap_err(), "token not found");
     assert_eq!(mgr.revoke("missing").unwrap_err(), "token not found");
 }
 
 #[test]
 fn test_update_replaces_scopes_and_can_clear_them() {
-    let mgr = make_manager();
+    let (_cfg, mgr) = make_manager();
     let caps: HashSet<String> = ["workspace:read"].iter().map(|s| s.to_string()).collect();
     let scopes = HashMap::from([("workspace:read".to_string(), vec!["/a".to_string()])]);
     let (_, token) = mgr.create("test".into(), "".into(), caps, scopes, None).unwrap();
@@ -237,7 +264,7 @@ fn test_update_replaces_scopes_and_can_clear_them() {
 
 #[test]
 fn test_touch_updates_last_used_only_for_the_matching_token() {
-    let mgr = make_manager();
+    let (_cfg, mgr) = make_manager();
     let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
     let (raw, token) = mgr.create("test".into(), "".into(), caps, HashMap::new(), None).unwrap();
     assert!(mgr.get(&token.id).unwrap().last_used_at.is_none());
@@ -255,7 +282,7 @@ fn test_touch_updates_last_used_only_for_the_matching_token() {
 
 #[test]
 fn test_expires_in_sets_absolute_expiry() {
-    let mgr = make_manager();
+    let (_cfg, mgr) = make_manager();
     let caps: HashSet<String> = ["terminal:read"].iter().map(|s| s.to_string()).collect();
     let before = now_unix();
     let (_, token) = mgr.create("test".into(), "".into(), caps, HashMap::new(), Some(60)).unwrap();
@@ -301,9 +328,8 @@ fn test_global_info_has_every_capability() {
 
 #[test]
 fn test_tokens_persist_and_reload_from_disk() {
-    let _env = EnvGuard::new(&["DINOTTY_CONFIG_DIR"]);
-    let dir = tempfile::TempDir::new().unwrap();
-    std::env::set_var("DINOTTY_CONFIG_DIR", dir.path());
+    let cfg = IsolatedConfig::new();
+    let path = cfg.tokens_path();
 
     let global = Arc::new(RwLock::new("test-global-token".into()));
     let mgr = TokenManager::new(Arc::clone(&global));
@@ -311,7 +337,9 @@ fn test_tokens_persist_and_reload_from_disk() {
     let (raw, token) =
         mgr.create("persisted".into(), "d".into(), caps, HashMap::new(), None).unwrap();
 
-    let persisted = std::fs::read_to_string(dir.path().join("tokens.json")).unwrap();
+    // The persisted record lives in the same isolated config dir the manager
+    // was redirected to.
+    let persisted = std::fs::read_to_string(&path).unwrap();
     assert!(!persisted.contains(&raw), "the raw token must never be written to disk");
     assert!(persisted.contains(&hash_token(&raw)), "the hash is what gets persisted");
 
@@ -325,10 +353,8 @@ fn test_tokens_persist_and_reload_from_disk() {
 
 #[test]
 fn test_corrupt_token_file_is_ignored_instead_of_panicking() {
-    let _env = EnvGuard::new(&["DINOTTY_CONFIG_DIR"]);
-    let dir = tempfile::TempDir::new().unwrap();
-    std::env::set_var("DINOTTY_CONFIG_DIR", dir.path());
-    std::fs::write(dir.path().join("tokens.json"), b"not json").unwrap();
+    let cfg = IsolatedConfig::new();
+    std::fs::write(cfg.tokens_path(), b"not json").unwrap();
 
     let mgr = TokenManager::new(Arc::new(RwLock::new("g".into())));
     assert!(mgr.list().is_empty());

@@ -143,11 +143,14 @@ async fn free_browse_requires_an_absolute_existing_directory() {
     assert_eq!(relative.status(), StatusCode::BAD_REQUEST);
     assert_eq!(response_json(relative).await["error"]["code"], "path_not_absolute");
 
+    // An absolute path on every platform: `/foo` is not absolute on Windows.
+    let missing_path =
+        std::env::temp_dir().join(format!("dinotty-free-browse-missing-{}", uuid::Uuid::new_v4()));
     let missing = list(
         manager,
         WorkspaceListQuery {
             pane_id: String::new(),
-            path: "/definitely/not/here".into(),
+            path: missing_path.to_string_lossy().into_owned(),
             root: None,
             free: true,
         },

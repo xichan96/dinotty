@@ -43,7 +43,7 @@ fn state_with(
         local_access,
         sessions: Arc::new(SessionStore::new(7)),
         code_store: Arc::new(code_store),
-        audit: Arc::new(AuditLogger::new()),
+        audit: Arc::new(AuditLogger::detached()),
     }
 }
 
@@ -90,11 +90,7 @@ where
     let dir = tempfile::TempDir::new().unwrap();
     std::env::set_var("DINOTTY_CONFIG_DIR", dir.path());
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-    runtime.block_on(async {
-        test().await;
-        // Let the audit task drain while the temp config dir is still in place.
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    });
+    runtime.block_on(test());
 }
 
 #[test]

@@ -13,7 +13,7 @@
 </template>
 
 <script setup lang="ts">
-import type { PanePreviewNode } from '../../composables/useTabPreview'
+import type { PanePreviewNode } from '../../composables/workspace/useTabPreview'
 
 defineOptions({ name: 'SplitPreviewNode' })
 

@@ -18,8 +18,8 @@ vi.mock('../composables/shared/apiBase', () => ({
   relayCsrfHeaders: (method?: string) => uploadMocks.relayCsrfHeaders(method),
 }))
 
-import { formatMB, useUpload, uploadErrorStatus } from '../composables/useUpload'
-import { useUploadTracker } from '../composables/useUploadTracker'
+import { formatMB, useUpload, uploadErrorStatus } from '../composables/workspace/useUpload'
+import { useUploadTracker } from '../composables/workspace/useUploadTracker'
 
 function jsonResponse(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status })

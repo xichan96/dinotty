@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Clock } from 'lucide-vue-next'
-import { useRecentFiles } from '../../composables/useRecentAccess'
+import { useRecentFiles } from '../../composables/workspace/useRecentAccess'
 import { useI18n } from '../../composables/settings/useI18n'
 import { settings } from '../../composables/settings/useSettings'
 import { uiConfirm } from '../../composables/ui/useConfirm'

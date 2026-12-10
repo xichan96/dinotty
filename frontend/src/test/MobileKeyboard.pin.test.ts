@@ -2,7 +2,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../composables/useUpload', () => ({
+vi.mock('../composables/workspace/useUpload', () => ({
   formatMB: (bytes: number) => (bytes / 1048576).toFixed(1),
   useUpload: () => ({
     uploadFiles: vi.fn(),

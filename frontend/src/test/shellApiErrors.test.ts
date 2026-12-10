@@ -8,7 +8,7 @@ vi.mock('../composables/shared/apiBase', () => ({
 }))
 
 import { apiCreateTab, apiSplitPane } from '../composables/layout/useTabApi'
-import { apiApplyTemplate } from '../composables/useTemplateApi'
+import { apiApplyTemplate } from '../composables/workspace/useTemplateApi'
 import { ApiError } from '../utils/apiError'
 import { canFixShellErrorInSettings, shellErrorMessage } from '../utils/shellError'
 

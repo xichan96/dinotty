@@ -1,5 +1,5 @@
-import { authFetch, apiUrl } from './shared/apiBase'
-import { apiErrorFromResponse } from '../utils/apiError'
+import { authFetch, apiUrl } from '../shared/apiBase'
+import { apiErrorFromResponse } from '../../utils/apiError'
 import type {
   LayoutTemplate,
   TemplateListResponse,
@@ -8,7 +8,7 @@ import type {
   ListTemplatesQuery,
   ApplyTemplateBody,
   ApplyTemplateResult,
-} from '../types/template'
+} from '../../types/template'
 
 function qs(params: Record<string, string | undefined>): string {
   const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== '')

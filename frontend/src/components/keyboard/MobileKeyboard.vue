@@ -349,7 +349,7 @@ import {
 import { useSelectedPath } from '@/composables/workspace/useFileNavigation'
 import { useMobileKeyboardUpload } from '@/composables/keyboard/useMobileKeyboardUpload'
 import { isTauri } from '@/composables/app/useTransport'
-import { formatMB, useUpload, type UploadProgress } from '@/composables/useUpload'
+import { formatMB, useUpload, type UploadProgress } from '@/composables/workspace/useUpload'
 import type { UploadResponse } from '@/types/uploads'
 import { useToast } from 'vue-toastification'
 import { useTextareaMetrics } from '@/composables/ui/useTextareaMetrics'

@@ -16,9 +16,9 @@ vi.mock('../composables/shared/apiBase', () => ({
   getAuthToken: () => 'token',
 }))
 
-vi.mock('../composables/useUpload', async () => {
-  const actual = await vi.importActual<typeof import('../composables/useUpload')>(
-    '../composables/useUpload'
+vi.mock('../composables/workspace/useUpload', async () => {
+  const actual = await vi.importActual<typeof import('../composables/workspace/useUpload')>(
+    '../composables/workspace/useUpload'
   )
   return { ...actual, postMultipartWithProgress: mocks.postMultipart }
 })

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { useInlineCreateRename } from '../useInlineCreateRename'
+import { useInlineCreateRename } from '../workspace/useInlineCreateRename'
 import { authFetch } from '../shared/apiBase'
 import type { DirEntry } from '../../components/workspace/TreeRows'
 

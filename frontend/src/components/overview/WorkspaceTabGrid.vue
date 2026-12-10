@@ -90,7 +90,7 @@ import { ChevronLeft, X, Puzzle, Plus, Pencil, Square, AppWindow } from 'lucide-
 import { useI18n } from '../../composables/settings/useI18n'
 import { DEFAULT_WORKSPACE_ID } from '../../composables/workspace/useWorkspaces'
 import { uiPrompt } from '../../composables/ui/usePrompt'
-import type { TabCard } from '../../composables/useTabPreview'
+import type { TabCard } from '../../composables/workspace/useTabPreview'
 import type { Workspace } from '../../types/workspace'
 import ContextMenu from '../ui/ContextMenu.vue'
 import type { ContextMenuItem } from '../ui/ContextMenu.vue'

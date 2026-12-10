@@ -21,7 +21,7 @@ vi.mock('../composables/system/useDevTools', async () => {
     }),
   }
 })
-vi.mock('../composables/useWebBookmarks', async () => {
+vi.mock('../composables/workspace/useWebBookmarks', async () => {
   const { ref } = await import('vue')
   return {
     useWebBookmarks: () => ({
@@ -32,7 +32,7 @@ vi.mock('../composables/useWebBookmarks', async () => {
     }),
   }
 })
-vi.mock('../composables/useRecentAccess', () => ({
+vi.mock('../composables/workspace/useRecentAccess', () => ({
   useRecentUrls: () => ({ removeUrl: vi.fn(), recordUrl: vi.fn() }),
 }))
 

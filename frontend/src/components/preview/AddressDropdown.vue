@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Star, Clock } from 'lucide-vue-next'
-import { useWebBookmarks } from '../../composables/useWebBookmarks'
-import { useRecentUrls } from '../../composables/useRecentAccess'
+import { useWebBookmarks } from '../../composables/workspace/useWebBookmarks'
+import { useRecentUrls } from '../../composables/workspace/useRecentAccess'
 import { useI18n } from '../../composables/settings/useI18n'
 import { uiPrompt } from '../../composables/ui/usePrompt'
 import { settings } from '../../composables/settings/useSettings'

@@ -204,7 +204,7 @@ import {
   AppWindow,
   Import,
 } from 'lucide-vue-next'
-import type { TabCard, PanePreviewNode } from '../../composables/useTabPreview'
+import type { TabCard, PanePreviewNode } from '../../composables/workspace/useTabPreview'
 import SplitPreviewNode from './SplitPreviewNode.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import type { ContextMenuItem } from '../ui/ContextMenu.vue'

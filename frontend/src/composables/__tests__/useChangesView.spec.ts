@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { useChangesView } from '../useChangesView'
+import { useChangesView } from '../workspace/useChangesView'
 import { useEditorSplit } from '../workspace/useEditorSplit'
-import { clearDiffTarget, useDiffTarget } from '../useDiffView'
+import { clearDiffTarget, useDiffTarget } from '../workspace/useDiffView'
 import { saveFileWorkspaceState } from '../workspace/useFileWorkspaceState'
 import type { WorkspaceChangeFile, WorkspaceChangesResponse } from '../../types/workspaceChanges'
 

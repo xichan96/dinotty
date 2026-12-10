@@ -42,7 +42,7 @@ vi.mock('../composables/ui/useConfirm', () => ({
 import TabOverview from '../components/overview/TabOverview.vue'
 import { useDetachedWindowsStore } from '../stores/detachedWindowsStore'
 import { t } from '../composables/settings/useI18n'
-import type { TabCard } from '../composables/useTabPreview'
+import type { TabCard } from '../composables/workspace/useTabPreview'
 
 function makeCard(overrides: Partial<TabCard> = {}): TabCard {
   return {

@@ -101,9 +101,9 @@ import {
 } from '../../utils/previewRouting'
 import { apiUrl, getApiBase } from '../../composables/shared/apiBase'
 import { useI18n } from '../../composables/settings/useI18n'
-import { useWebBookmarks } from '../../composables/useWebBookmarks'
+import { useWebBookmarks } from '../../composables/workspace/useWebBookmarks'
 import { useDevTools } from '../../composables/system/useDevTools'
-import { useRecentUrls } from '../../composables/useRecentAccess'
+import { useRecentUrls } from '../../composables/workspace/useRecentAccess'
 import { markOp } from '../../composables/debug/useDebugRecorder'
 import { settings } from '../../composables/settings/useSettings'
 import {

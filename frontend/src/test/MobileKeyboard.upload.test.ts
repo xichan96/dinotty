@@ -8,7 +8,7 @@ const mobileMocks = vi.hoisted(() => ({
   success: vi.fn(),
 }))
 
-vi.mock('../composables/useUpload', () => ({
+vi.mock('../composables/workspace/useUpload', () => ({
   formatMB: (bytes: number) => (bytes / 1048576).toFixed(1),
   useUpload: () => ({
     uploadFiles: mobileMocks.uploadFiles,

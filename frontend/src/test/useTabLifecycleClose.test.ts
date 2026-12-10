@@ -16,12 +16,12 @@ vi.mock('../composables/layout/useTabApi', () => ({
   apiCreateTab: vi.fn(),
   apiCreateSshTab: vi.fn(),
 }))
-vi.mock('../composables/useTemplateApi', () => ({ apiApplyTemplate: mocks.apiApplyTemplate }))
+vi.mock('../composables/workspace/useTemplateApi', () => ({ apiApplyTemplate: mocks.apiApplyTemplate }))
 vi.mock('../composables/terminal/useTerminal', () => ({ isKbTypingLocked: () => false }))
 vi.mock('../composables/workspace/useFileWorkspaceState', () => ({
   clearFileWorkspaceState: mocks.clearFileWorkspaceState,
 }))
-vi.mock('../composables/useTabPreview', () => ({
+vi.mock('../composables/workspace/useTabPreview', () => ({
   invalidatePluginPreview: mocks.invalidatePluginPreview,
 }))
 

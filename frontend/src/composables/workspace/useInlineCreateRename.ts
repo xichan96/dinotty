@@ -1,7 +1,7 @@
 import { ref, type Ref } from 'vue'
-import { apiUrl, authFetch, getApiBase } from './shared/apiBase'
-import { workspaceErrorFromResponse, workspaceErrorKind } from './workspace/useFileWorkspaceBoot'
-import type { DirEntry } from '../components/workspace/TreeRows'
+import { apiUrl, authFetch, getApiBase } from '../shared/apiBase'
+import { workspaceErrorFromResponse, workspaceErrorKind } from './useFileWorkspaceBoot'
+import type { DirEntry } from '../../components/workspace/TreeRows'
 
 export interface InlineCreateState {
   parentRel: string

@@ -1,7 +1,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../composables/useUpload', () => ({
+vi.mock('../composables/workspace/useUpload', () => ({
   formatMB: () => '0.0',
   useUpload: () => ({ uploadFiles: vi.fn(), uploadErrorStatus: vi.fn() }),
 }))

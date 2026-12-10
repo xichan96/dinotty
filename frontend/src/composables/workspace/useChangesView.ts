@@ -1,10 +1,10 @@
 import { computed, nextTick, ref, watch, type Ref } from 'vue'
-import type { useEditorSplit } from './workspace/useEditorSplit'
+import type { useEditorSplit } from './useEditorSplit'
 import { bumpDiffEpoch, setDiffTarget } from './useDiffView'
-import { useWorkspaceChanges } from './workspace/useWorkspaceChanges'
-import { loadFileWorkspaceLeftView, type FileWorkspaceLeftView } from './workspace/useFileWorkspaceState'
-import { countStagedChanges, groupChangesByDirectory } from '../utils/changeGroups'
-import type { WorkspaceChangeFile } from '../types/workspaceChanges'
+import { useWorkspaceChanges } from './useWorkspaceChanges'
+import { loadFileWorkspaceLeftView, type FileWorkspaceLeftView } from './useFileWorkspaceState'
+import { countStagedChanges, groupChangesByDirectory } from '../../utils/changeGroups'
+import type { WorkspaceChangeFile } from '../../types/workspaceChanges'
 
 type Translate = (key: string, params?: Record<string, string | number>) => string
 

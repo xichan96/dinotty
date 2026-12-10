@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveWorkspaceBadgeMode } from '../composables/useWorkspaceBadgeMode'
+import { resolveWorkspaceBadgeMode } from '../composables/workspace/useWorkspaceBadgeMode'
 import type { WorkspaceBadgeMode } from '../composables/settings/useSettings'
 
 describe('workspace badge mode resolution', () => {

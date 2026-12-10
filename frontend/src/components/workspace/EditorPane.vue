@@ -140,8 +140,8 @@ import {
   registerEditorPaneState,
   unregisterEditorPaneState,
 } from '../../composables/workspace/useEditorRegistry'
-import { useCursorGroup, isCursorBroadcasting } from '../../composables/useCursorGroup'
-import { clearDiffTarget, useDiffTarget } from '../../composables/useDiffView'
+import { useCursorGroup, isCursorBroadcasting } from '../../composables/workspace/useCursorGroup'
+import { clearDiffTarget, useDiffTarget } from '../../composables/workspace/useDiffView'
 import { useTabBufferStore, type TabBuffer } from '../../composables/layout/useTabBufferStore'
 import type { EditorLeafPane } from '../../types/editorPane'
 import { getActiveTab } from '../../types/editorTabs'

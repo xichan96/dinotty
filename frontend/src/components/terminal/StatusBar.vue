@@ -84,7 +84,7 @@ import { serverPickerOpen } from '../../composables/app/useAppCore'
 import StatusBarItemRenderer from './StatusBarItemRenderer.vue'
 import StatusBarServerPicker from './StatusBarServerPicker.vue'
 import UploadTracker from '../uploads/UploadTracker.vue'
-import { useUploadTracker } from '../../composables/useUploadTracker'
+import { useUploadTracker } from '../../composables/workspace/useUploadTracker'
 
 const MonitorPopover = defineAsyncComponent(() => import('./MonitorPopover.vue'))
 const PluginSeriesPopover = defineAsyncComponent(() => import('./PluginSeriesPopover.vue'))

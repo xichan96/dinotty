@@ -175,13 +175,13 @@ import { uiConfirm } from '../../composables/ui/useConfirm'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
 import { useDetachedWindowsStore } from '../../stores/detachedWindowsStore'
-import { useTabPreview, type TabCard } from '../../composables/useTabPreview'
+import { useTabPreview, type TabCard } from '../../composables/workspace/useTabPreview'
 import { resolveAbbr, resolveColor } from '../../utils/workspaceIcon'
 import { useMissionControlState, sendMcOp } from '../../composables/layout/useMissionControlState'
 import {
   useWorkspacePaneResizer,
   WS_PANE_MIN_WIDTH,
-} from '../../composables/useWorkspacePaneResizer'
+} from '../../composables/workspace/useWorkspacePaneResizer'
 import {
   closeServerPicker,
   serverPickerOpen,

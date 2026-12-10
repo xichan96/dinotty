@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { PreviewOpenMode } from '../../types/floatWindow'
 import type { WorkspaceBadgeMode } from '../settings/useSettings'
-import { resolveWorkspaceBadgeMode } from '../useWorkspaceBadgeMode'
+import { resolveWorkspaceBadgeMode } from '../workspace/useWorkspaceBadgeMode'
 import { isTauri } from '../app/useTransport'
 
 type PreviewPaneKind = 'files' | 'web'

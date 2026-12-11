@@ -5,7 +5,7 @@ import { defineComponent, ref } from 'vue'
 import { useSettingsTabs } from '../composables/settings/useSettingsTabs'
 import { useUiStore } from '../stores/uiStore'
 
-const ids = ['general', 'appearance', 'keyboard', 'monitor', 'notification', 'about']
+const ids = ['general', 'appearance', 'keyboard', 'monitor', 'notification', 'advanced', 'about']
 
 function host(onOpenAbout = vi.fn()) {
   const Host = defineComponent({

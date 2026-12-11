@@ -54,11 +54,15 @@ vi.mock('../composables/ui/useConfirm', () => ({
   confirmCancel: vi.fn(),
 }))
 
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import GeneralTab from '../components/settings/GeneralTab.vue'
 import ShellPicker from '../components/settings/ShellPicker.vue'
-import { __resetSettingsLoadStateForTest, loadSettings, settings } from '../composables/settings/useSettings'
+import {
+  __resetSettingsLoadStateForTest,
+  loadSettings,
+  settings,
+} from '../composables/settings/useSettings'
 
 // Spec: openspec/changes/confirm-before-close-tab/spec.md
 //   "### Requirement: Setting UI In General Settings"
@@ -143,21 +147,6 @@ describe('GeneralTab - confirm-before-close-tab toggle', () => {
     expect(web.element.value).toBe('floating')
 
     wrapper.unmount()
-  })
-
-  it('refreshes the access URL whenever the General settings tab becomes visible', async () => {
-    const wrapper = mount(GeneralTab, { props: { visible: false } })
-
-    expect(infoRequestCount()).toBe(0)
-
-    await wrapper.setProps({ visible: true })
-    await flushPromises()
-    expect(infoRequestCount()).toBe(1)
-
-    await wrapper.setProps({ visible: false })
-    await wrapper.setProps({ visible: true })
-    await flushPromises()
-    expect(infoRequestCount()).toBe(2)
   })
 
   it('renders the opt-in new-tab cwd inheritance toggle', async () => {
@@ -298,88 +287,6 @@ describe('GeneralTab - confirm-before-close-tab toggle', () => {
     })
   })
 
-  it('shows an inline upload_dir error when status validation returns 400', async () => {
-    const wrapper = mount(GeneralTab)
-    await flush()
-    generalMocks.uploadStatus = 400
-
-    const input = wrapper.find<HTMLInputElement>('[data-testid="upload-dir-input"]')
-    await input.setValue('/missing-dir')
-    await input.trigger('change')
-    await flush()
-
-    const error = wrapper.find('[data-testid="upload-dir-error"]')
-    expect(error.exists()).toBe(true)
-    expect(error.text().trim().length).toBeGreaterThan(0)
-    const hintTexts = wrapper.findAll('p.settings-hint').map((hint) => hint.text())
-    expect(
-      hintTexts.some(
-        (text) =>
-          text.includes('Upload directory status unavailable') ||
-          text.includes('无法获取上传目录状态')
-      )
-    ).toBe(false)
-  })
-
-  it('keeps the neutral upload status hint when status validation returns 500', async () => {
-    const wrapper = mount(GeneralTab)
-    await flush()
-    generalMocks.uploadStatus = 500
-
-    const input = wrapper.find<HTMLInputElement>('[data-testid="upload-dir-input"]')
-    await input.setValue('/server-error-dir')
-    await input.trigger('change')
-    await flush()
-
-    expect(wrapper.find('[data-testid="upload-dir-error"]').exists()).toBe(false)
-    const hintTexts = wrapper.findAll('p.settings-hint').map((hint) => hint.text())
-    expect(
-      hintTexts.some(
-        (text) =>
-          text.includes('Upload directory status unavailable') ||
-          text.includes('无法获取上传目录状态')
-      )
-    ).toBe(true)
-  })
-
-  it('clears a stale upload_dir error when an upload status event succeeds', async () => {
-    const wrapper = mount(GeneralTab)
-    await flush()
-    generalMocks.uploadStatus = 400
-
-    const input = wrapper.find<HTMLInputElement>('[data-testid="upload-dir-input"]')
-    await input.setValue('/missing-dir')
-    await input.trigger('change')
-    await flush()
-    expect(wrapper.find('[data-testid="upload-dir-error"]').exists()).toBe(true)
-
-    window.dispatchEvent(
-      new CustomEvent('dinotty-upload-status', {
-        detail: { managed: true, foreign: false, empty: true },
-      })
-    )
-    await flush()
-
-    expect(wrapper.find('[data-testid="upload-dir-error"]').exists()).toBe(false)
-  })
-
-  it('restores the backend default upload directory into the input', async () => {
-    generalMocks.defaultDir = '/var/tmp/dinotty'
-    const wrapper = mount(GeneralTab)
-    await flush()
-
-    await wrapper.find('[data-testid="restore-upload-default"]').trigger('click')
-    await flush()
-
-    expect(generalMocks.authFetch).toHaveBeenCalledWith('/api/uploads/default-dir', {
-      method: 'GET',
-    })
-    expect(settings.upload_dir).toBe('/var/tmp/dinotty')
-    expect(wrapper.find<HTMLInputElement>('[data-testid="upload-dir-input"]').element.value).toBe(
-      '/var/tmp/dinotty'
-    )
-  })
-
   it('explains Windows portable risks and keeps autostart off when cancelled', async () => {
     generalMocks.isTauri = true
     generalMocks.tauriInvoke.mockResolvedValue({
@@ -464,10 +371,6 @@ function response(data: unknown, status = 200) {
     json: async () => data,
     text: async () => JSON.stringify(data),
   } as Response
-}
-
-function infoRequestCount() {
-  return generalMocks.authFetch.mock.calls.filter(([url]) => url === '/api/info').length
 }
 
 async function flush() {

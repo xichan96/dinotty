@@ -5,7 +5,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { useUiStore } from '../../stores/uiStore'
 
 export type SettingsTabId =
-  'general' | 'appearance' | 'keyboard' | 'monitor' | 'notification' | 'about'
+  'general' | 'appearance' | 'keyboard' | 'monitor' | 'notification' | 'advanced' | 'about'
 
 export interface SettingsTabsOptions {
   open: Ref<boolean>

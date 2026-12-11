@@ -23,7 +23,8 @@
             @click="activeTab = tab.id"
             @keydown="onTabKeydown"
           >
-            <span class="settings-tab-icon"><component :is="tab.icon" :size="24" /></span>
+            <span class="settings-tab-icon"><component :is="tab.icon" :size="15" /></span>
+            <span class="settings-tab-label">{{ tab.label }}</span>
           </button>
         </div>
       </div>
@@ -34,8 +35,7 @@
           id="settings-tabpanel-general"
           role="tabpanel"
           :aria-labelledby="`settings-tab-general`"
-          :visible="open && activeTab === 'general'"
-          @token-changed="emit('token-changed')"
+          @open-advanced="activeTab = 'advanced'"
         />
         <AppearanceTab
           v-show="activeTab === 'appearance'"
@@ -61,6 +61,14 @@
           role="tabpanel"
           :aria-labelledby="`settings-tab-notification`"
         />
+        <AdvancedTab
+          v-show="activeTab === 'advanced'"
+          id="settings-tabpanel-advanced"
+          role="tabpanel"
+          :aria-labelledby="`settings-tab-advanced`"
+          :visible="open && activeTab === 'advanced'"
+          @token-changed="emit('token-changed')"
+        />
         <AboutTab
           v-show="activeTab === 'about'"
           id="settings-tabpanel-about"
@@ -83,6 +91,7 @@ import {
   Keyboard,
   Activity,
   Bell,
+  Shield,
   Info,
   X,
 } from 'lucide-vue-next'
@@ -91,6 +100,7 @@ import AppearanceTab from './settings/AppearanceTab.vue'
 import KeyboardTab from './settings/KeyboardTab.vue'
 const MonitorTab = defineAsyncComponent(() => import('./settings/MonitorTab.vue'))
 import NotificationTab from './settings/NotificationTab.vue'
+import AdvancedTab from './settings/AdvancedTab.vue'
 import AboutTab from './settings/AboutTab.vue'
 
 const props = defineProps<{ open: boolean }>()
@@ -132,6 +142,12 @@ const tabs = computed(() => [
     label: t('settings.tab.notification'),
     header: t('settings.header.notification'),
     icon: Bell,
+  },
+  {
+    id: 'advanced' as const,
+    label: t('settings.tab.advanced'),
+    header: t('settings.header.advanced'),
+    icon: Shield,
   },
   {
     id: 'about' as const,

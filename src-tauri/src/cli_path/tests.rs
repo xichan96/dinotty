@@ -73,6 +73,7 @@ fn find_command_returns_the_first_executable_match() {
     assert_eq!(lookup, Some((cli_copy, CommandMatch::Other)));
 }
 
+#[cfg(unix)]
 #[test]
 fn find_command_skips_non_executable_files_on_unix() {
     let temp = tempfile::tempdir().unwrap();

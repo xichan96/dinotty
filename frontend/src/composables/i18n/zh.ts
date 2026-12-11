@@ -1196,6 +1196,7 @@ export default {
   'autostart.operation.verificationFailed': '修改后无法验证启动项状态。',
   'cliPath.title': '命令行工具',
   'cliPath.command': '命令',
+  'cliPath.installLocation': '安装位置',
   'cliPath.onPath': 'dinotty 已在 PATH 中可用。',
   'cliPath.notOnPath': '安装 dinotty 命令后，终端和脚本即可直接调用。',
   'cliPath.install': '加入 PATH',

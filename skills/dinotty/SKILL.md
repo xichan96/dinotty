@@ -28,10 +28,12 @@ The core table below is a map, not the full contract.
 ## Prerequisites
 
 - Dinotty is running (default `http://127.0.0.1:8999`).
-- The `dinotty` binary is available. The desktop installer puts it on PATH
-  (macOS `/usr/local/bin/dinotty`, Windows the install directory, Linux deb
-  `/usr/bin/dinotty`). Older installs may not have it on PATH yet: the bundled
-  binaries live at `/Applications/Dinotty.app/Contents/MacOS/dinotty` (or under
+- The `dinotty` binary is available. The desktop app can put it on PATH
+  (macOS offers a `/usr/local/bin/dinotty` symlink when the app is in
+  `/Applications` or `~/Applications`; the Windows installer adds the install
+  directory; the Linux deb installs `/usr/bin/dinotty`). Older installs may not
+  have it on PATH yet: the bundled binaries live at
+  `/Applications/Dinotty.app/Contents/MacOS/dinotty` (or under
   `~/Applications`) and `%LOCALAPPDATA%\Dinotty\dinotty.exe`.
   `references/cli.md` shows how to resolve either form.
 - `sessions`, `screen`, `input send`, and `wait` need **Settings → Open API**

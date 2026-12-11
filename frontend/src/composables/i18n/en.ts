@@ -1241,6 +1241,7 @@ export default {
     'The startup entry could not be verified after the change.',
   'cliPath.title': 'Command line tool',
   'cliPath.command': 'Command',
+  'cliPath.installLocation': 'Install location',
   'cliPath.onPath': 'dinotty is available on your PATH.',
   'cliPath.notOnPath': 'Install the dinotty command so terminals and scripts can call it.',
   'cliPath.install': 'Add to PATH',

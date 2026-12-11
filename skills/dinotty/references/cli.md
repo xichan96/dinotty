@@ -22,7 +22,7 @@ The Dinotty desktop installer bundles the CLI with the app:
 
 | Platform | Bundled location | PATH |
 |---|---|---|
-| macOS (DMG) | `/Applications/Dinotty.app/Contents/MacOS/dinotty` | First launch offers a `/usr/local/bin/dinotty` symlink; retry from Settings → Advanced |
+| macOS (DMG) | `/Applications/Dinotty.app/Contents/MacOS/dinotty` | First launch offers a `/usr/local/bin/dinotty` symlink when the app is in `/Applications` or `~/Applications`; retry from Settings → Advanced |
 | Windows (NSIS) | `%LOCALAPPDATA%\Dinotty\dinotty.exe` (next to `Dinotty.exe`) | The installer adds the install directory to the user PATH |
 | Linux (deb) | `/usr/bin/dinotty` | Already on PATH |
 | Linux (AppImage) | copied to `~/.local/bin/dinotty` (or another writable PATH directory) | Settings → Advanced → Command line tool |

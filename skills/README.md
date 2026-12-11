@@ -39,10 +39,11 @@ Two scripts remain under `scripts/`, both outside the CLI's control plane:
 ## Requirements
 
 - A running Dinotty instance.
-- The `dinotty` binary. The desktop installer bundles it and puts it on PATH
-  (`Dinotty.app/Contents/MacOS/dinotty` on macOS, next to `Dinotty.exe` on
-  Windows, `/usr/bin/dinotty` in the deb). AppImage users can install it from
-  Settings. Older installs may still need the bundled path; `references/cli.md`
+- The `dinotty` binary. The desktop app can put it on PATH (macOS offers a
+  `/usr/local/bin/dinotty` symlink when the app is in `/Applications` or
+  `~/Applications`; the Windows installer adds the install directory; the deb
+  installs `/usr/bin/dinotty`). AppImage users can install it from Settings.
+  Older installs may still need the bundled path; `references/cli.md`
   shows how to resolve it. A release artifact or `cargo install --path cli`
   also works.
 - For `sessions`, `screen`, `input send`, and `wait`: enable

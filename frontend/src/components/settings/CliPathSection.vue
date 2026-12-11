@@ -2,7 +2,7 @@
   <section v-if="visible" class="settings-section" data-testid="cli-path-card">
     <h3>{{ t('cliPath.title') }}</h3>
     <div class="settings-row">
-      <label>{{ t('cliPath.command') }}</label>
+      <label>{{ pathLabel }}</label>
       <code class="cli-path-value">{{ displayPath }}</code>
     </div>
     <p v-if="status?.onPath" class="settings-hint">{{ t('cliPath.onPath') }}</p>
@@ -44,9 +44,19 @@ const displayPath = computed(() => {
   return value?.commandPath ?? value?.installPath ?? value?.cliPath ?? ''
 })
 
+// Only claim a "command" when a shell would actually resolve one. Otherwise the
+// row shows the planned install location, so nobody tries to run a path that
+// does not exist yet.
+const pathLabel = computed(() =>
+  status.value?.commandPath ? t('cliPath.command') : t('cliPath.installLocation')
+)
+
 const supportText = computed(() => {
   const value = status.value
-  if (!value?.supportReason) return ''
+  // Support reasons explain why installation is blocked. Once a shell resolves
+  // our command, there is nothing left to install, so the note would only
+  // contradict the "available on PATH" hint.
+  if (!value?.supportReason || value.onPath) return ''
   if (value.supportReason === 'pathDirectoryNotOnPath') {
     return t('cliPath.support.pathDirectoryNotOnPath', { path: value.installPath ?? '' })
   }

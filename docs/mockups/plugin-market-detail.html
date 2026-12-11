@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinotty 插件市场 · 列表 + 详情原型</title>
+<style>
+  :root {
+    --bg: #1e1e1e;
+    --surface: #252526;
+    --card: #232324;
+    --input: #2a2a2c;
+    --border: #3c3c3c;
+    --divider: #2d2d2d;
+    --fg: #cccccc;
+    --bright: #e0e0e0;
+    --muted: #858585;
+    --dim: #6f6f6f;
+    --accent: #6796e6;
+    --accent-soft: rgba(103, 150, 230, 0.14);
+    --danger: #f44747;
+    --success: #49cc90;
+    --warning: #d7a34a;
+    --mono: 'JetBrains Mono', 'Fira Code', Menlo, monospace;
+    --ui: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(1100px 560px at 72% -10%, rgba(103,150,230,.09), transparent 60%),
+      #121213;
+    color: var(--fg);
+    font-family: var(--ui);
+    font-size: 14px;
+    line-height: 1.5;
+    padding: 40px 28px 80px;
+  }
+  .gallery { max-width: 1480px; margin: 0 auto; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .18em;
+    color: var(--accent); text-transform: uppercase; margin-bottom: 10px;
+  }
+  h1 { font-size: 26px; font-weight: 600; letter-spacing: -.02em; color: #f0f0f0; }
+  .lede { color: var(--muted); font-size: 13.5px; margin-top: 8px; max-width: 820px; }
+  .version-switch { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .version-switch button {
+    font: inherit; font-size: 13px; color: var(--muted);
+    background: #1c1c1e; border: 1px solid #333;
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; transition: .15s;
+  }
+  .version-switch button:hover { border-color: #4a4a4a; color: var(--fg); }
+  .version-switch button.active {
+    color: #fff; border-color: rgba(103,150,230,.6); background: var(--accent-soft);
+  }
+  .version { display: none; margin-top: 30px; }
+  .version.active { display: block; }
+  .version-intro {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 24px; flex-wrap: wrap; margin-bottom: 18px;
+  }
+  .version-intro h2 { font-size: 18px; font-weight: 600; color: #ededed; display: flex; align-items: center; gap: 10px; }
+  .version-letter {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 7px;
+    background: var(--accent-soft); border: 1px solid rgba(103,150,230,.4);
+    color: #9dbcff; font-size: 13px; font-weight: 700;
+  }
+  .version-intro p { color: var(--muted); font-size: 13px; margin-top: 8px; max-width: 680px; }
+  .points { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; }
+  .points li { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: #b9b9b9; }
+  .scorecard {
+    display: flex; gap: 16px; align-items: center;
+    border: 1px solid #333; background: #1b1b1d; border-radius: 9px;
+    padding: 10px 14px; font-size: 12px; color: var(--muted); white-space: nowrap;
+  }
+  .scorecard b { color: #dedede; font-weight: 600; }
+  .pin {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 17px; height: 17px; border-radius: 50%;
+    background: var(--accent); color: #0d1117;
+    font-size: 10px; font-weight: 700; flex-shrink: 0;
+    box-shadow: 0 0 0 3px rgba(103,150,230,.18);
+  }
+  .stage {
+    display: flex; flex-wrap: wrap; gap: 26px; align-items: flex-start;
+    padding: 22px; border: 1px solid #2c2c2e; border-radius: 16px;
+    background: linear-gradient(180deg, #18181a, #141416); overflow-x: auto;
+  }
+  .frame-block { display: flex; flex-direction: column; gap: 9px; }
+  .frame-label {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em;
+    color: #777; text-transform: uppercase;
+  }
+
+  /* app frame */
+  .app-frame {
+    position: relative; width: 1180px; height: 720px;
+    background: #161617; border: 1px solid #353538; border-radius: 12px;
+    overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.55);
+    display: flex; flex-direction: column;
+  }
+  .app-topbar {
+    height: 34px; flex-shrink: 0; display: flex; align-items: center; gap: 7px;
+    padding: 0 13px; background: #181818; border-bottom: 1px solid #2a2a2c;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot.r { background: #f44747; } .dot.y { background: #d7a34a; } .dot.g { background: #49cc90; }
+  .app-title { margin-left: 8px; font-size: 11.5px; color: #777; font-family: var(--mono); }
+
+  .tabbar {
+    height: 40px; flex-shrink: 0; display: flex; align-items: stretch;
+    background: #181818; border-bottom: 1px solid #2a2a2c;
+  }
+  .mc { width: 38px; display: flex; align-items: center; justify-content: center; color: #858585; flex-shrink: 0; }
+  .tabs { display: flex; align-items: stretch; min-width: 0; flex: 1; overflow: hidden; }
+  .tab {
+    display: flex; align-items: center; gap: 7px; padding: 0 13px;
+    color: #8a8a8a; font-size: 12.5px; border-right: 1px solid #222;
+    position: relative; white-space: nowrap;
+  }
+  .tab:hover { background: #222; color: #c8c8c8; }
+  .tab.active { background: #1e1e1e; color: #e6e6e6; }
+  .tab.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); }
+  .tab .idx { font-size: 10px; color: #666; }
+  .tab svg { width: 13px; height: 13px; opacity: .7; }
+  .tab.active svg { opacity: 1; color: var(--accent); }
+  .tab .x { color: #6a6a6a; font-size: 14px; margin-left: 2px; }
+  .tools { display: flex; align-items: stretch; flex-shrink: 0; padding-right: 4px; }
+  .tool {
+    width: 36px; display: flex; align-items: center; justify-content: center;
+    color: #858585; position: relative;
+  }
+  .tool:hover { color: #e0e0e0; background: #242426; }
+  .tool.active { color: var(--accent); background: var(--accent-soft); }
+  .tool svg { width: 16px; height: 16px; }
+
+  /* page */
+  .page {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    padding: 16px 22px 20px; background: var(--bg);
+  }
+  .page-head { display: flex; align-items: flex-start; gap: 14px; flex-shrink: 0; margin-bottom: 12px; }
+  .page-head h2 { font-size: 18px; font-weight: 600; color: #ededed; }
+  .page-head p { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .page-tabs { display: flex; gap: 1px; margin-bottom: 12px; flex-shrink: 0; border-bottom: 1px solid var(--border); }
+  .page-tab {
+    padding: 7px 13px; font: inherit; font-size: 12.5px; color: var(--muted);
+    background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer;
+  }
+  .page-tab.active { color: var(--bright); border-bottom-color: var(--accent); }
+  .page-tab .count { color: var(--dim); font-size: 11px; }
+
+  .split {
+    flex: 1; min-height: 0; display: flex;
+    border: 1px solid var(--border); border-radius: 9px; overflow: hidden;
+    background: var(--bg-surface);
+  }
+  .list-pane {
+    width: 312px; flex-shrink: 0; min-height: 0;
+    display: flex; flex-direction: column;
+    border-right: 1px solid var(--border); background: #202022;
+  }
+  .list-head { padding: 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+  .search {
+    display: flex; align-items: center; gap: 7px;
+    background: #262628; border: 1px solid #38383b; border-radius: 6px;
+    padding: 6px 9px; color: #777; font-size: 11.5px;
+  }
+  .search svg { width: 13px; height: 13px; }
+  .filters { display: flex; align-items: center; gap: 7px; }
+  .filter-select {
+    flex: 1; min-width: 0; background: #262628; border: 1px solid #38383b;
+    border-radius: 6px; color: #b9b9b9; font-size: 11px; padding: 4px 6px;
+  }
+  .filter-check { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .filter-check input { accent-color: var(--accent); }
+  .list-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px; }
+  .list-scroll::-webkit-scrollbar, .detail-scroll::-webkit-scrollbar { width: 8px; }
+  .list-scroll::-webkit-scrollbar-thumb, .detail-scroll::-webkit-scrollbar-thumb { background: #3d3d3f; border-radius: 4px; }
+
+  .item {
+    display: flex; align-items: flex-start; gap: 9px; width: 100%;
+    text-align: left; padding: 8px 9px; border: none; border-radius: 6px;
+    background: none; color: inherit; cursor: pointer; font: inherit;
+    border-left: 2px solid transparent;
+  }
+  .item:hover { background: #28282a; }
+  .item.active { background: #2b2d31; border-left-color: var(--accent); }
+  .item-icon {
+    width: 30px; height: 30px; border-radius: 7px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: #dbe7ff;
+    background: linear-gradient(140deg, #2f4a78, #233049);
+    border: 1px solid rgba(103,150,230,.3);
+  }
+  .item-icon.green { background: linear-gradient(140deg, #2a4a3a, #21342b); border-color: rgba(73,204,144,.3); color: #c9f2dc; }
+  .item-icon.orange { background: linear-gradient(140deg, #4a3a28, #342a1f); border-color: rgba(215,163,74,.3); color: #f3dfbc; }
+  .item-icon.purple { background: linear-gradient(140deg, #3d3050, #2a2338); border-color: rgba(197,134,192,.3); color: #efd9ee; }
+  .item-main { flex: 1; min-width: 0; }
+  .item-name { font-size: 12.5px; font-weight: 500; color: var(--bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-meta { font-size: 10.5px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-desc { font-size: 10.5px; color: #7d7d7d; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-badges { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
+  .badge { font-size: 9px; border-radius: 999px; padding: 1px 6px; border: 1px solid; white-space: nowrap; }
+  .badge.installed { color: #7ddcac; border-color: rgba(73,204,144,.3); background: rgba(73,204,144,.08); }
+  .badge.update { color: #e2bb79; border-color: rgba(215,163,74,.3); background: rgba(215,163,74,.08); }
+  .badge.dev { color: #9dbcff; border-color: rgba(103,150,230,.3); background: rgba(103,150,230,.08); }
+  .badge.system { color: #b7b7b7; border-color: #4a4a4d; background: #2c2c2f; }
+
+  .detail-pane { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
+  .detail-empty {
+    height: 100%; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 10px; color: var(--muted); font-size: 12.5px;
+  }
+  .detail-empty-icon {
+    width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+    background: #242427; border: 1px solid #38383b; color: #666;
+  }
+  .detail-empty-icon svg { width: 24px; height: 24px; }
+  .detail { padding: 20px 24px 30px; max-width: 900px; }
+  .detail-head { display: flex; align-items: flex-start; gap: 14px; }
+  .detail-icon {
+    width: 48px; height: 48px; border-radius: 11px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700; color: #dbe7ff;
+    background: linear-gradient(140deg, #2f4a78, #233049);
+    border: 1px solid rgba(103,150,230,.3);
+  }
+  .detail-icon.green { background: linear-gradient(140deg, #2a4a3a, #21342b); border-color: rgba(73,204,144,.3); color: #c9f2dc; }
+  .detail-icon.orange { background: linear-gradient(140deg, #4a3a28, #342a1f); border-color: rgba(215,163,74,.3); color: #f3dfbc; }
+  .detail-icon.purple { background: linear-gradient(140deg, #3d3050, #2a2338); border-color: rgba(197,134,192,.3); color: #efd9ee; }
+  .detail-title { flex: 1; min-width: 0; }
+  .detail-name { font-size: 18px; font-weight: 600; color: #f0f0f0; }
+  .detail-version { font-size: 11px; color: var(--dim); font-weight: 400; margin-left: 6px; }
+  .detail-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .detail-badges { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .detail-badges .badge { font-size: 9.5px; padding: 1px 7px; }
+  .detail-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  .btn {
+    font: inherit; font-size: 11.5px; color: #cfcfcf; background: #2c2c2e;
+    border: 1px solid #3d3d40; border-radius: 6px; padding: 5px 11px; cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #343437; }
+  .btn.primary { background: rgba(103,150,230,.16); border-color: rgba(103,150,230,.45); color: #b7ccf3; }
+  .btn.primary:hover { background: rgba(103,150,230,.24); }
+  .btn.danger { color: #f19a9a; border-color: rgba(244,71,71,.35); background: rgba(244,71,71,.08); }
+  .btn.ghost { background: none; border-color: #3a3a3d; color: #a9a9a9; }
+  .link { color: #9dbcff; font-size: 11.5px; text-decoration: none; margin-left: auto; }
+
+  .detail-desc { font-size: 12.5px; line-height: 1.75; color: #b4b4b4; margin-top: 16px; }
+  .section { margin-top: 20px; }
+  .section-title {
+    font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+    color: #7e7e7e; margin-bottom: 8px;
+  }
+  .perms { display: flex; flex-wrap: wrap; gap: 5px; }
+  .perms code {
+    font-family: var(--mono); font-size: 10px; color: #b9b9b9;
+    background: #242427; border: 1px solid #353538; border-radius: 4px; padding: 2px 7px;
+  }
+  .readme {
+    background: #19191b; border: 1px solid #303033; border-radius: 8px;
+    padding: 14px; font-family: var(--mono); font-size: 11px; line-height: 1.8;
+    color: #9d9d9d; white-space: pre-wrap;
+  }
+  .prefs { display: flex; flex-direction: column; gap: 9px; }
+  .pref-row { display: flex; align-items: center; gap: 9px; font-size: 11.5px; color: #b9b9b9; }
+  .pref-row .switch {
+    margin-left: auto; width: 32px; height: 18px; border-radius: 999px; background: var(--accent); position: relative;
+  }
+  .pref-row .switch::after {
+    content: ''; position: absolute; top: 2px; left: 16px; width: 14px; height: 14px;
+    border-radius: 50%; background: #fff;
+  }
+  .pref-select {
+    margin-left: auto; background: #262628; border: 1px solid #38383b; border-radius: 5px;
+    color: #b9b9b9; font-size: 11px; padding: 3px 6px;
+  }
+  .detail-back { display: none; }
+
+  /* B: unified list + filter chips */
+  .chips { display: flex; gap: 5px; flex-wrap: wrap; }
+  .chip {
+    font-size: 10.5px; color: #9a9a9a; border: 1px solid #353538;
+    background: #202022; border-radius: 999px; padding: 3px 9px; cursor: pointer;
+  }
+  .chip.on { color: #dce8ff; border-color: rgba(103,150,230,.5); background: var(--accent-soft); }
+
+  /* C: grouped list */
+  .group-title {
+    font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase;
+    color: #6f6f6f; padding: 8px 9px 4px;
+  }
+
+  /* phone */
+  .phone {
+    width: 390px; height: 740px; border-radius: 40px; background: #0c0c0d;
+    padding: 9px; box-shadow: 0 30px 70px rgba(0,0,0,.6);
+    border: 1px solid #2c2c2e; flex-shrink: 0;
+  }
+  .phone-screen {
+    width: 100%; height: 100%; border-radius: 32px; overflow: hidden;
+    background: var(--bg); position: relative; display: flex; flex-direction: column;
+  }
+  .phone-status {
+    height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; font-size: 10.5px; color: #b5b5b5; font-family: var(--mono);
+  }
+  .phone-head { display: flex; align-items: center; gap: 10px; padding: 4px 16px 10px; flex-shrink: 0; }
+  .phone-head h3 { font-size: 17px; font-weight: 600; color: #ededed; flex: 1; }
+  .phone-head .back { color: #9dbcff; font-size: 18px; background: none; border: none; }
+  .phone-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px 18px; }
+  .phone-body::-webkit-scrollbar { width: 0; }
+  .phone .item { padding: 9px 6px; }
+  .phone .item-icon { width: 32px; height: 32px; }
+  .phone .detail { padding: 8px 4px 20px; }
+  .phone .detail-head { gap: 10px; }
+  .phone .detail-icon { width: 42px; height: 42px; font-size: 16px; }
+  .phone .detail-name { font-size: 16px; }
+  .phone .readme { font-size: 10.5px; }
+  .phone .detail-meta { font-size: 10.5px; }
+
+  .compare {
+    max-width: 980px; margin-top: 34px; border: 1px solid #2f2f31;
+    border-radius: 12px; overflow: hidden;
+  }
+  .compare table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .compare th, .compare td { text-align: left; padding: 11px 14px; border-bottom: 1px solid #2b2b2d; }
+  .compare th { background: #1c1c1e; color: #9a9a9a; font-weight: 500; font-size: 11.5px; }
+  .compare tr:last-child td { border-bottom: none; }
+  .compare td { color: #a7a7a7; }
+  .compare td:first-child { color: #bdbdbd; }
+  .compare b { color: #e0e0e0; font-weight: 600; }
+  .foot-note { margin-top: 26px; color: #707070; font-size: 12px; max-width: 900px; }
+  .foot-note code { font-family: var(--mono); font-size: 11px; color: #9a9a9a; }
+</style>
+</head>
+<body>
+<div class="gallery">
+  <div class="eyebrow">Dinotty · Plugin Market</div>
+  <h1>插件市场 · 列表 + 详情原型</h1>
+  <p class="lede">
+    目标是把现在的全宽卡片 / 整页详情改成 VS Code 扩展视图：左侧固定宽度列表，点击后在右侧查看详情，安装、更新、卸载都放在详情里。
+  </p>
+
+  <div class="version-switch">
+    <button data-version="a" class="active">A · VS Code 扩展视图（推荐）</button>
+    <button data-version="b">B · 统一列表 + 状态筛选</button>
+    <button data-version="c">C · 分组列表 + 紧凑详情</button>
+  </div>
+
+  <!-- ═══════════════════════ A ═══════════════════════ -->
+  <section class="version active" id="v-a">
+    <div class="version-intro">
+      <div>
+        <h2><span class="version-letter">A</span> VS Code 扩展视图</h2>
+        <p>保留「市场 / 已安装」两个入口；左侧 312px 列表，右侧详情。详情头部放安装/更新/打开/卸载，下面是描述、权限、偏好和 README。</p>
+        <ul class="points">
+          <li><span class="pin">1</span> 左侧固定宽度列表</li>
+          <li><span class="pin">2</span> 点击切换右侧详情</li>
+          <li><span class="pin">3</span> 安装 / 更新 / 卸载在详情页</li>
+          <li><span class="pin">4</span> 手机端列表 → 详情</li>
+        </ul>
+      </div>
+      <div class="scorecard">改动 <b>中</b> · 风险 <b>低</b> · 推荐</div>
+    </div>
+
+    <div class="stage">
+      <div class="frame-block">
+        <div class="frame-label">桌面端 · 插件市场 Tab</div>
+        <div class="app-frame">
+          <div class="app-topbar">
+            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+            <span class="app-title">dinotty — ~/project/rust/dinotty</span>
+          </div>
+          <div class="tabbar">
+            <div class="mc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+            <div class="tabs">
+              <div class="tab"><span class="idx">1</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6M12 19h8"/></svg><span>zsh</span><span class="x">×</span></div>
+              <div class="tab"><span class="idx">2</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6M12 19h8"/></svg><span>claude</span><span class="x">×</span></div>
+              <div class="tab active"><span class="idx">3</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>插件市场</span><span class="x">×</span></div>
+            </div>
+            <div class="tools">
+              <div class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M4 12a8 8 0 0 1 16 0M7 12a5 5 0 0 1 10 0"/></svg></div>
+              <div class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></div>
+              <div class="tool active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+              <div class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h7l2 2h9v9a2 2 0 0 1-2 2H3z"/></svg></div>
+              <div class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></div>
+              <div class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6"/><path d="M20 4v7h-7"/></svg></div>
+              <div class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
+              <div class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/></svg></div>
+            </div>
+          </div>
+
+          <div class="page" data-plugin-page>
+            <div class="page-head">
+              <div><h2>插件市场</h2><p>浏览、安装和管理插件</p></div>
+            </div>
+            <div class="page-tabs">
+              <button class="page-tab active" data-list-tab="market">市场</button>
+              <button class="page-tab" data-list-tab="installed">已安装 <span class="count">3</span></button>
+            </div>
+
+            <div class="split">
+              <aside class="list-pane">
+                <div class="list-head">
+                  <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>搜索插件、作者或关键词…</div>
+                  <div class="filters">
+                    <select class="filter-select"><option>全部分类</option><option>开发</option><option>AI</option><option>网络</option><option>系统</option></select>
+                    <label class="filter-check"><input type="checkbox">显示不兼容</label>
+                  </div>
+                </div>
+                <div class="list-scroll" data-list="market">
+                  <button class="item active" data-plugin="docker">
+                    <span class="item-icon">D</span>
+                    <span class="item-main"><span class="item-name">docker-tools</span><span class="item-meta">dinotty-labs · v1.4.0</span><span class="item-desc">管理容器与镜像</span></span>
+                    <span class="item-badges"><span class="badge installed">已安装</span></span>
+                  </button>
+                  <button class="item" data-plugin="git">
+                    <span class="item-icon green">G</span>
+                    <span class="item-main"><span class="item-name">git-status</span><span class="item-meta">community · v0.9.2</span><span class="item-desc">查看仓库状态与 diff</span></span>
+                  </button>
+                  <button class="item" data-plugin="ai">
+                    <span class="item-icon purple">AI</span>
+                    <span class="item-main"><span class="item-name">ai-commit</span><span class="item-meta">community · v1.1.0</span><span class="item-desc">生成 commit message</span></span>
+                  </button>
+                  <button class="item" data-plugin="feishu">
+                    <span class="item-icon orange">F</span>
+                    <span class="item-main"><span class="item-name">feishu-notify</span><span class="item-meta">dinotty-labs · v1.2.0</span><span class="item-desc">推送终端通知到飞书</span></span>
+                    <span class="item-badges"><span class="badge update">可更新</span></span>
+                  </button>
+                  <button class="item" data-plugin="tmux">
+                    <span class="item-icon">T</span>
+                    <span class="item-main"><span class="item-name">tmux-sessions</span><span class="item-meta">community · v0.4.1</span><span class="item-desc">管理 tmux 会话</span></span>
+                  </button>
+                </div>
+                <div class="list-scroll" data-list="installed" style="display:none">
+                  <button class="item active" data-plugin="docker">
+                    <span class="item-icon">D</span>
+                    <span class="item-main"><span class="item-name">docker-tools</span><span class="item-meta">v1.4.0 · 开发</span></span>
+                  </button>
+                  <button class="item" data-plugin="feishu">
+                    <span class="item-icon orange">F</span>
+                    <span class="item-main"><span class="item-name">feishu-notify</span><span class="item-meta">v1.2.0 · 网络</span></span>
+                    <span class="item-badges"><span class="badge update">可更新</span></span>
+                  </button>
+                  <button class="item" data-plugin="keyboard">
+                    <span class="item-icon purple">B</span>
+                    <span class="item-main"><span class="item-name">builtin-keyboard</span><span class="item-meta">v0.1.1 · 系统</span></span>
+                    <span class="item-badges"><span class="badge system">系统</span></span>
+                  </button>
+                </div>
+              </aside>
+
+              <section class="detail-pane" data-detail-pane>
+                <div class="detail-empty" data-detail-empty>
+                  <div class="detail-empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+                  <p>从左侧选择一个插件查看详情</p>
+                </div>
+
+                <!-- docker -->
+                <div class="detail" data-detail="docker" style="display:none">
+                  <div class="detail-head">
+                    <div class="detail-icon">D</div>
+                    <div class="detail-title">
+                      <div class="detail-name">docker-tools<span class="detail-version">v1.4.0</span></div>
+                      <div class="detail-meta">dinotty-labs · 开发</div>
+                      <div class="detail-badges"><span class="badge installed">已安装</span></div>
+                    </div>
+                  </div>
+                  <div class="detail-actions">
+                    <button class="btn primary">打开</button>
+                    <button class="btn danger">卸载</button>
+                    <a class="link" href="#">在 GitHub 查看</a>
+                  </div>
+                  <p class="detail-desc">在侧栏管理 Docker 容器与镜像，支持一键进入容器 shell。安装后会在工具栏和插件市场同时出现入口。</p>
+                  <div class="section"><div class="section-title">声明的能力</div><div class="perms"><code>workspace:read</code><code>process:exec</code></div></div>
+                  <div class="section"><div class="section-title">偏好</div><div class="prefs"><div class="pref-row">在工具栏显示<span class="switch"></span></div><div class="pref-row">打开方式<select class="pref-select"><option>标签页</option><option>浮窗</option><option>分屏</option></select></div></div></div>
+                  <div class="section"><div class="section-title">README</div><div class="readme"># docker-tools
+
+在 Dinotty 侧栏查看容器列表、日志和资源占用。
+
+## 使用
+安装后从插件市场或工具栏打开。</div></div>
+                </div>
+
+                <!-- git -->
+                <div class="detail" data-detail="git" style="display:none">
+                  <div class="detail-head">
+                    <div class="detail-icon green">G</div>
+                    <div class="detail-title">
+                      <div class="detail-name">git-status<span class="detail-version">v0.9.2</span></div>
+                      <div class="detail-meta">community · 开发</div>
+                    </div>
+                  </div>
+                  <div class="detail-actions">
+                    <button class="btn primary">安装</button>
+                    <a class="link" href="#">在 GitHub 查看</a>
+                  </div>
+                  <p class="detail-desc">在终端旁查看仓库状态、暂存区与 diff，不用切窗口。</p>
+                  <div class="section"><div class="section-title">README</div><div class="readme"># git-status
+
+在侧栏显示当前仓库的分支、变更和 diff。
+
+## 权限
+- 读取工作区文件</div></div>
+                </div>
+
+                <!-- ai -->
+                <div class="detail" data-detail="ai" style="display:none">
+                  <div class="detail-head">
+                    <div class="detail-icon purple">AI</div>
+                    <div class="detail-title">
+                      <div class="detail-name">ai-commit<span class="detail-version">v1.1.0</span></div>
+                      <div class="detail-meta">community · AI</div>
+                    </div>
+                  </div>
+                  <div class="detail-actions">
+                    <button class="btn primary">安装</button>
+                    <a class="link" href="#">在 GitHub 查看</a>
+                  </div>
+                  <p class="detail-desc">根据当前 diff 生成 commit message，支持多语言。</p>
+                  <div class="section"><div class="section-title">README</div><div class="readme"># ai-commit
+
+读取暂存区 diff，生成符合 Conventional Commits 的提交信息。</div></div>
+                </div>
+
+                <!-- feishu -->
+                <div class="detail" data-detail="feishu" style="display:none">
+                  <div class="detail-head">
+                    <div class="detail-icon orange">F</div>
+                    <div class="detail-title">
+                      <div class="detail-name">feishu-notify<span class="detail-version">v1.2.0</span></div>
+                      <div class="detail-meta">dinotty-labs · 网络</div>
+                      <div class="detail-badges"><span class="badge installed">已安装</span><span class="badge update">可更新到 v1.3.0</span></div>
+                    </div>
+                  </div>
+                  <div class="detail-actions">
+                    <button class="btn primary">更新</button>
+                    <button class="btn ghost">打开</button>
+                    <button class="btn danger">卸载</button>
+                  </div>
+                  <p class="detail-desc">把终端通知推送到飞书，支持验证码登录与任务提醒。</p>
+                  <div class="section"><div class="section-title">声明的能力</div><div class="perms"><code>network:http</code><code>notification:send</code></div></div>
+                  <div class="section"><div class="section-title">README</div><div class="readme"># feishu-notify
+
+在终端发出通知时推送到飞书群或私聊。
+
+## 配置
+在插件偏好中填写 webhook。</div></div>
+                </div>
+
+                <!-- tmux -->
+                <div class="detail" data-detail="tmux" style="display:none">
+                  <div class="detail-head">
+                    <div class="detail-icon">T</div>
+                    <div class="detail-title">
+                      <div class="detail-name">tmux-sessions<span class="detail-version">v0.4.1</span></div>
+                      <div class="detail-meta">community · 系统</div>
+                    </div>
+                  </div>
+                  <div class="detail-actions"><button class="btn primary">安装</button></div>
+                  <p class="detail-desc">列出、切换和恢复 tmux 会话，适合长任务管理。</p>
+                </div>
+
+                <!-- keyboard -->
+                <div class="detail" data-detail="keyboard" style="display:none">
+                  <div class="detail-head">
+                    <div class="detail-icon purple">B</div>
+                    <div class="detail-title">
+                      <div class="detail-name">builtin-keyboard<span class="detail-version">v0.1.1</span></div>
+                      <div class="detail-meta">系统 · 随应用分发</div>
+                      <div class="detail-badges"><span class="badge system">系统插件</span></div>
+                    </div>
+                  </div>
+                  <div class="detail-actions"><button class="btn ghost">去设置 → 键盘配置</button></div>
+                  <p class="detail-desc">内置移动端虚拟键盘，始终可用，不可卸载。布局与行为统一在「设置 → 键盘」中配置。</p>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame-block">
+        <div class="frame-label">手机端 · 列表</div>
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-status"><span>9:41</span><span>◔ ▮▮▮</span></div>
+            <div class="phone-head"><h3>插件市场</h3></div>
+            <div class="phone-body">
+              <div class="search" style="margin-bottom:10px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>搜索插件…</div>
+              <button class="item active" data-phone-plugin="docker">
+                <span class="item-icon">D</span>
+                <span class="item-main"><span class="item-name">docker-tools</span><span class="item-meta">dinotty-labs · v1.4.0</span><span class="item-desc">管理容器与镜像</span></span>
+                <span class="item-badges"><span class="badge installed">已安装</span></span>
+              </button>
+              <button class="item" data-phone-plugin="git">
+                <span class="item-icon green">G</span>
+                <span class="item-main"><span class="item-name">git-status</span><span class="item-meta">community · v0.9.2</span><span class="item-desc">查看仓库状态与 diff</span></span>
+              </button>
+              <button class="item" data-phone-plugin="feishu">
+                <span class="item-icon orange">F</span>
+                <span class="item-main"><span class="item-name">feishu-notify</span><span class="item-meta">dinotty-labs · v1.2.0</span><span class="item-desc">推送终端通知到飞书</span></span>
+                <span class="item-badges"><span class="badge update">可更新</span></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame-block">
+        <div class="frame-label">手机端 · 详情（点击列表进入）</div>
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-status"><span>9:41</span><span>◔ ▮▮▮</span></div>
+            <div class="phone-head"><button class="back">‹</button><h3>docker-tools</h3></div>
+            <div class="phone-body">
+              <div class="detail">
+                <div class="detail-head">
+                  <div class="detail-icon">D</div>
+                  <div class="detail-title">
+                    <div class="detail-name">docker-tools<span class="detail-version">v1.4.0</span></div>
+                    <div class="detail-meta">dinotty-labs · 开发</div>
+                    <div class="detail-badges"><span class="badge installed">已安装</span></div>
+                  </div>
+                </div>
+                <div class="detail-actions">
+                  <button class="btn primary">打开</button>
+                  <button class="btn danger">卸载</button>
+                </div>
+                <p class="detail-desc">在侧栏管理 Docker 容器与镜像，支持一键进入容器 shell。</p>
+                <div class="section"><div class="section-title">README</div><div class="readme"># docker-tools
+
+在侧栏查看容器列表、日志和资源占用。</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════ B ═══════════════════════ -->
+  <section class="version" id="v-b">
+    <div class="version-intro">
+      <div>
+        <h2><span class="version-letter">B</span> 统一列表 + 状态筛选</h2>
+        <p>不再分「市场 / 已安装」两个 tab；左侧列表用「全部 / 已安装 / 可更新」筛选。少一层导航，但列表会混合市场插件和已安装插件。</p>
+        <ul class="points">
+          <li><span class="pin">1</span> 一个列表覆盖市场和已安装</li>
+          <li><span class="pin">2</span> 状态筛选放在列表顶部</li>
+          <li><span class="pin">3</span> 详情布局与 A 相同</li>
+        </ul>
+      </div>
+      <div class="scorecard">改动 <b>中</b> · 风险 <b>中</b> · 备选</div>
+    </div>
+
+    <div class="stage">
+      <div class="frame-block">
+        <div class="frame-label">桌面端 · 统一列表</div>
+        <div class="app-frame">
+          <div class="app-topbar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="app-title">dinotty — ~/project/rust/dinotty</span></div>
+          <div class="tabbar">
+            <div class="mc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+            <div class="tabs"><div class="tab active"><span class="idx">3</span><span>插件市场</span><span class="x">×</span></div></div>
+            <div class="tools"><div class="tool active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div></div>
+          </div>
+          <div class="page">
+            <div class="page-head"><div><h2>插件市场</h2><p>浏览、安装和管理插件</p></div></div>
+            <div class="split">
+              <aside class="list-pane">
+                <div class="list-head">
+                  <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>搜索插件…</div>
+                  <div class="chips"><span class="chip on">全部</span><span class="chip">已安装</span><span class="chip">可更新</span><span class="chip">系统</span></div>
+                </div>
+                <div class="list-scroll">
+                  <button class="item active" data-b-plugin="docker"><span class="item-icon">D</span><span class="item-main"><span class="item-name">docker-tools</span><span class="item-meta">dinotty-labs · v1.4.0</span></span><span class="item-badges"><span class="badge installed">已安装</span></span></button>
+                  <button class="item" data-b-plugin="git"><span class="item-icon green">G</span><span class="item-main"><span class="item-name">git-status</span><span class="item-meta">community · v0.9.2</span></span></button>
+                  <button class="item" data-b-plugin="feishu"><span class="item-icon orange">F</span><span class="item-main"><span class="item-name">feishu-notify</span><span class="item-meta">dinotty-labs · v1.2.0</span></span><span class="item-badges"><span class="badge update">可更新</span></span></button>
+                  <button class="item" data-b-plugin="keyboard"><span class="item-icon purple">B</span><span class="item-main"><span class="item-name">builtin-keyboard</span><span class="item-meta">系统 · v0.1.1</span></span><span class="item-badges"><span class="badge system">系统</span></span></button>
+                </div>
+              </aside>
+              <section class="detail-pane">
+                <div class="detail">
+                  <div class="detail-head"><div class="detail-icon">D</div><div class="detail-title"><div class="detail-name">docker-tools<span class="detail-version">v1.4.0</span></div><div class="detail-meta">dinotty-labs · 开发</div><div class="detail-badges"><span class="badge installed">已安装</span></div></div></div>
+                  <div class="detail-actions"><button class="btn primary">打开</button><button class="btn danger">卸载</button></div>
+                  <p class="detail-desc">在侧栏管理 Docker 容器与镜像，支持一键进入容器 shell。</p>
+                  <div class="section"><div class="section-title">README</div><div class="readme"># docker-tools
+
+在侧栏查看容器列表、日志和资源占用。</div></div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════ C ═══════════════════════ -->
+  <section class="version" id="v-c">
+    <div class="version-intro">
+      <div>
+        <h2><span class="version-letter">C</span> 分组列表 + 紧凑详情</h2>
+        <p>列表按分类分组，宽度收窄到 260px，详情内容单列。操作栏放在详情头部，适合插件数量多、需要快速扫视分类的场景。</p>
+        <ul class="points">
+          <li><span class="pin">1</span> 分类分组，列表更紧凑</li>
+          <li><span class="pin">2</span> 详情单列，操作固定在头部</li>
+          <li><span class="pin">3</span> 适合插件数量较多的市场</li>
+        </ul>
+      </div>
+      <div class="scorecard">改动 <b>中</b> · 风险 <b>低</b> · 备选</div>
+    </div>
+
+    <div class="stage">
+      <div class="frame-block">
+        <div class="frame-label">桌面端 · 分组列表</div>
+        <div class="app-frame" style="width:1040px">
+          <div class="app-topbar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="app-title">dinotty — ~/project/rust/dinotty</span></div>
+          <div class="tabbar">
+            <div class="mc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+            <div class="tabs"><div class="tab active"><span class="idx">3</span><span>插件市场</span><span class="x">×</span></div></div>
+            <div class="tools"><div class="tool active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div></div>
+          </div>
+          <div class="page">
+            <div class="page-head"><div><h2>插件市场</h2><p>浏览、安装和管理插件</p></div></div>
+            <div class="split">
+              <aside class="list-pane" style="width:260px">
+                <div class="list-head"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>搜索…</div></div>
+                <div class="list-scroll">
+                  <div class="group-title">开发</div>
+                  <button class="item active"><span class="item-icon">D</span><span class="item-main"><span class="item-name">docker-tools</span><span class="item-meta">v1.4.0</span></span><span class="item-badges"><span class="badge installed">已安装</span></span></button>
+                  <button class="item"><span class="item-icon green">G</span><span class="item-main"><span class="item-name">git-status</span><span class="item-meta">v0.9.2</span></span></button>
+                  <div class="group-title">AI</div>
+                  <button class="item"><span class="item-icon purple">AI</span><span class="item-main"><span class="item-name">ai-commit</span><span class="item-meta">v1.1.0</span></span></button>
+                  <div class="group-title">网络</div>
+                  <button class="item"><span class="item-icon orange">F</span><span class="item-main"><span class="item-name">feishu-notify</span><span class="item-meta">v1.2.0</span></span><span class="item-badges"><span class="badge update">可更新</span></span></button>
+                  <div class="group-title">系统</div>
+                  <button class="item"><span class="item-icon purple">B</span><span class="item-main"><span class="item-name">builtin-keyboard</span><span class="item-meta">v0.1.1</span></span></button>
+                </div>
+              </aside>
+              <section class="detail-pane">
+                <div class="detail" style="max-width:720px">
+                  <div class="detail-head"><div class="detail-icon">D</div><div class="detail-title"><div class="detail-name">docker-tools<span class="detail-version">v1.4.0</span></div><div class="detail-meta">dinotty-labs · 开发</div><div class="detail-badges"><span class="badge installed">已安装</span></div></div></div>
+                  <div class="detail-actions"><button class="btn primary">打开</button><button class="btn danger">卸载</button><a class="link" href="#">在 GitHub 查看</a></div>
+                  <p class="detail-desc">在侧栏管理 Docker 容器与镜像，支持一键进入容器 shell。</p>
+                  <div class="section"><div class="section-title">README</div><div class="readme"># docker-tools
+
+在侧栏查看容器列表、日志和资源占用。</div></div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <table>
+      <thead><tr><th>维度</th><th>A · VS Code 扩展视图</th><th>B · 统一列表</th><th>C · 分组列表</th></tr></thead>
+      <tbody>
+        <tr><td>左侧列表</td><td><b>312px，市场 / 已安装</b></td><td>312px，全部 / 已安装 / 可更新</td><td><b>260px，按分类分组</b></td></tr>
+        <tr><td>导航层级</td><td>两个入口</td><td><b>一个入口 + 筛选</b></td><td>一个入口 + 分组</td></tr>
+        <tr><td>详情操作</td><td><b>安装 / 更新 / 打开 / 卸载</b></td><td>同 A</td><td>同 A</td></tr>
+        <tr><td>适合</td><td><b>当前插件量</b></td><td>插件数量多、想减少 tab</td><td>分类清晰、列表很长</td></tr>
+        <tr><td>结论</td><td><b>首选</b></td><td>备选</td><td>备选</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="foot-note">
+    原型说明：A 里的列表项可以点击，右侧详情会切换；「市场 / 已安装」tab 也可以切换。B、C 主要展示列表形态差异，详情布局与 A 一致。
+    实现上继续复用现有 <code>PluginsTab</code> 的数据和安装逻辑，只重排模板与样式。
+  </p>
+</div>
+
+<script>
+  // version switch
+  document.querySelectorAll('.version-switch button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.version-switch button').forEach((b) => b.classList.remove('active'))
+      btn.classList.add('active')
+      document.querySelectorAll('.version').forEach((v) => v.classList.remove('active'))
+      document.getElementById('v-' + btn.dataset.version).classList.add('active')
+    })
+  })
+
+  // A: list tabs + item selection
+  const page = document.querySelector('#v-a .page')
+  const detailEmpty = page.querySelector('[data-detail-empty]')
+  const details = page.querySelectorAll('[data-detail]')
+  const listTabs = page.querySelectorAll('[data-list-tab]')
+  const listPanes = page.querySelectorAll('[data-list]')
+
+  function showDetail(id) {
+    let found = false
+    details.forEach((d) => {
+      const on = d.dataset.detail === id
+      d.style.display = on ? 'block' : 'none'
+      if (on) found = true
+    })
+    detailEmpty.style.display = found ? 'none' : 'flex'
+    page.querySelectorAll('[data-plugin]').forEach((item) => {
+      item.classList.toggle('active', item.dataset.plugin === id)
+    })
+  }
+
+  page.querySelectorAll('[data-plugin]').forEach((item) => {
+    item.addEventListener('click', () => showDetail(item.dataset.plugin))
+  })
+
+  listTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      listTabs.forEach((t) => t.classList.toggle('active', t === tab))
+      const name = tab.dataset.listTab
+      listPanes.forEach((pane) => {
+        pane.style.display = pane.dataset.list === name ? 'block' : 'none'
+      })
+      const first = page.querySelector(`[data-list="${name}"] [data-plugin]`)
+      showDetail(first ? first.dataset.plugin : null)
+    })
+  })
+
+  // initialize A with docker selected
+  showDetail('docker')
+
+  // B: item selection
+  const bPage = document.querySelector('#v-b .page')
+  bPage.querySelectorAll('[data-b-plugin]').forEach((item) => {
+    item.addEventListener('click', () => {
+      bPage.querySelectorAll('[data-b-plugin]').forEach((x) => x.classList.toggle('active', x === item))
+    })
+  })
+</script>
+</body>
+</html>

@@ -1,0 +1,1381 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinotty 设置页重设计 · 原型对比</title>
+<style>
+  :root {
+    --bg: #1e1e1e;
+    --surface: #252526;
+    --card: #232324;
+    --input: #2a2a2c;
+    --border: #3c3c3c;
+    --divider: #2d2d2d;
+    --fg: #cccccc;
+    --bright: #e0e0e0;
+    --muted: #858585;
+    --dim: #6f6f6f;
+    --accent: #6796e6;
+    --accent-soft: rgba(103, 150, 230, 0.14);
+    --danger: #f44747;
+    --success: #49cc90;
+    --warning: #d7a34a;
+    --mono: 'JetBrains Mono', 'Fira Code', Menlo, monospace;
+    --ui: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(1200px 600px at 70% -10%, rgba(103,150,230,.08), transparent 60%),
+      #121213;
+    color: var(--fg);
+    font-family: var(--ui);
+    font-size: 14px;
+    line-height: 1.5;
+    padding: 40px 28px 80px;
+  }
+  .gallery { max-width: 1480px; margin: 0 auto; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: .18em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  h1 { font-size: 26px; font-weight: 600; letter-spacing: -.02em; color: #f0f0f0; }
+  .lede { color: var(--muted); font-size: 13.5px; margin-top: 8px; max-width: 780px; }
+  .version-switch {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px;
+  }
+  .version-switch button {
+    font: inherit; font-size: 13px; color: var(--muted);
+    background: #1c1c1e; border: 1px solid #333;
+    padding: 8px 14px; border-radius: 8px; cursor: pointer;
+    transition: .15s;
+  }
+  .version-switch button:hover { border-color: #4a4a4a; color: var(--fg); }
+  .version-switch button.active {
+    color: #fff; border-color: rgba(103,150,230,.6);
+    background: var(--accent-soft);
+  }
+  .version { display: none; margin-top: 30px; }
+  .version.active { display: block; }
+  .version-intro {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 24px; flex-wrap: wrap; margin-bottom: 18px;
+  }
+  .version-intro h2 { font-size: 18px; font-weight: 600; color: #ededed; display: flex; align-items: center; gap: 10px; }
+  .version-letter {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 7px;
+    background: var(--accent-soft); border: 1px solid rgba(103,150,230,.4);
+    color: #9dbcff; font-size: 13px; font-weight: 700;
+  }
+  .version-intro p { color: var(--muted); font-size: 13px; margin-top: 8px; max-width: 660px; }
+  .points { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; }
+  .points li { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: #b9b9b9; }
+  .scorecard {
+    display: flex; gap: 16px; align-items: center;
+    border: 1px solid #333; background: #1b1b1d; border-radius: 9px;
+    padding: 10px 14px; font-size: 12px; color: var(--muted); white-space: nowrap;
+  }
+  .scorecard b { color: #dedede; font-weight: 600; }
+  .stage {
+    display: flex; flex-wrap: wrap; gap: 26px; align-items: flex-start;
+    padding: 22px; border: 1px solid #2c2c2e; border-radius: 16px;
+    background: linear-gradient(180deg, #18181a, #141416);
+    overflow-x: auto;
+  }
+  .frame-block { display: flex; flex-direction: column; gap: 9px; }
+  .frame-label {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em;
+    color: #777; text-transform: uppercase;
+  }
+  .pin {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 17px; height: 17px; border-radius: 50%;
+    background: var(--accent); color: #0d1117;
+    font-size: 10px; font-weight: 700; flex-shrink: 0;
+    box-shadow: 0 0 0 3px rgba(103,150,230,.18);
+  }
+
+  /* ── desktop app frame ── */
+  .app-frame {
+    position: relative; width: 1180px; height: 720px;
+    background: #161617; border: 1px solid #353538; border-radius: 12px;
+    overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.55);
+  }
+  .app-frame.narrow { width: 1040px; }
+  .app-topbar {
+    height: 36px; display: flex; align-items: center; gap: 7px;
+    padding: 0 13px; background: #181818; border-bottom: 1px solid #2a2a2c;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot.r { background: #f44747; } .dot.y { background: #d7a34a; } .dot.g { background: #49cc90; }
+  .app-title { margin-left: 8px; font-size: 11.5px; color: #777; font-family: var(--mono); }
+  .terminal-bg {
+    position: absolute; inset: 36px 0 0 0; padding: 22px 26px;
+    font-family: var(--mono); font-size: 12px; line-height: 1.85;
+    color: #6d6d6d; white-space: pre; overflow: hidden;
+  }
+  .terminal-bg .p { color: #8a8a8a; }
+  .terminal-bg .b { color: #6796e6; }
+  .terminal-bg .g { color: #6a9955; }
+  .terminal-bg .y { color: #d7ba7d; }
+  .terminal-bg .c { color: #4ec9b0; }
+  .terminal-bg::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent 40%, rgba(18,18,19,.72) 78%, rgba(18,18,19,.9));
+  }
+
+  /* ── drawer ── */
+  .drawer {
+    position: absolute; top: 0; right: 0; bottom: 0; width: 620px;
+    background: var(--bg); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    box-shadow: -24px 0 70px rgba(0,0,0,.55);
+  }
+  .drawer.wide { width: 850px; }
+  .drawer.medium { width: 600px; }
+  .drawer-head {
+    height: 54px; flex-shrink: 0; display: flex; align-items: center; gap: 10px;
+    padding: 0 18px; border-bottom: 1px solid var(--divider);
+  }
+  .drawer-head h3 { font-size: 14px; font-weight: 600; color: #e6e6e6; flex: 1; }
+  .x {
+    width: 26px; height: 26px; border-radius: 6px; border: none; cursor: pointer;
+    background: transparent; color: #9a9a9a; font-size: 17px; line-height: 1;
+  }
+  .x:hover { background: #2b2b2d; color: #ddd; }
+
+  .tabs {
+    display: flex; gap: 1px; padding: 0 10px; flex-shrink: 0;
+    border-bottom: 1px solid var(--divider); overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    display: flex; align-items: center; gap: 6px;
+    padding: 12px 9px 10px; font-size: 12.5px; color: var(--muted);
+    background: none; border: none; border-bottom: 2px solid transparent;
+    cursor: pointer; white-space: nowrap; font-family: inherit; transition: .15s;
+  }
+  .tab:hover { color: #c8c8c8; }
+  .tab.active { color: #eaeaea; border-bottom-color: var(--accent); }
+  .tab .ico { width: 15px; height: 15px; opacity: .62; }
+  .tab.active .ico { opacity: 1; }
+  .tabs .pin { margin-right: 4px; }
+
+  .drawer-body { flex: 1; overflow-y: auto; padding: 16px 18px 24px; }
+  .drawer-body::-webkit-scrollbar { width: 8px; }
+  .drawer-body::-webkit-scrollbar-thumb { background: #3d3d3f; border-radius: 4px; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .group { margin-bottom: 20px; }
+  .group-title {
+    font-size: 10.5px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase;
+    color: #7e7e7e; padding-bottom: 7px; margin-bottom: 8px;
+    border-bottom: 1px solid #2f2f31; display: flex; align-items: center; gap: 8px;
+  }
+  .card {
+    background: var(--card); border: 1px solid #313133;
+    border-radius: 10px; padding: 2px 14px;
+  }
+  .row {
+    display: flex; align-items: center; gap: 12px;
+    min-height: 40px; padding: 7px 0; border-bottom: 1px solid #2b2b2d;
+  }
+  .row:last-child { border-bottom: none; }
+  .row > label { flex: 1; font-size: 13px; color: var(--fg); min-width: 0; }
+  .row .sub { font-size: 11px; color: #777; margin-top: 2px; }
+  .row .hint { font-size: 11px; color: #777; }
+  .row .right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+
+  .switch {
+    width: 34px; height: 20px; border-radius: 999px; background: #3b3b3d;
+    position: relative; flex-shrink: 0; transition: .2s;
+  }
+  .switch::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 16px; height: 16px; border-radius: 50%; background: #b9b9b9; transition: .2s;
+  }
+  .switch.on { background: var(--accent); }
+  .switch.on::after { left: 16px; background: #fff; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--input); border: 1px solid #3a3a3c; border-radius: 6px;
+    padding: 4px 9px; font-size: 12px; color: #d0d0d0;
+  }
+  .pill.mono { font-family: var(--mono); font-size: 11px; }
+  .btn {
+    font: inherit; font-size: 11.5px; color: #cfcfcf; background: #2c2c2e;
+    border: 1px solid #3d3d40; border-radius: 6px; padding: 4px 9px; cursor: pointer;
+  }
+  .btn:hover { background: #343437; }
+  .btn.primary { background: rgba(103,150,230,.16); border-color: rgba(103,150,230,.45); color: #a8c3f5; }
+  .btn.danger { color: #f19a9a; border-color: rgba(244,71,71,.35); background: rgba(244,71,71,.08); }
+
+  .seg {
+    display: inline-flex; gap: 2px; background: #1c1c1e;
+    border: 1px solid #353537; border-radius: 7px; padding: 2px;
+  }
+  .seg button {
+    font: inherit; font-size: 11.5px; color: #999; background: none; border: none;
+    border-radius: 5px; padding: 4px 9px; cursor: pointer; white-space: nowrap;
+  }
+  .seg button.on { background: #39393d; color: #ededed; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+
+  .badge {
+    display: inline-flex; align-items: center; height: 18px; padding: 0 7px;
+    border-radius: 999px; font-size: 10px; letter-spacing: .02em;
+    background: rgba(103,150,230,.13); color: #9dbcff;
+    border: 1px solid rgba(103,150,230,.28); white-space: nowrap;
+  }
+  .badge.device { background: rgba(73,204,144,.1); color: #7ddcac; border-color: rgba(73,204,144,.25); }
+  .badge.admin { background: rgba(215,163,74,.1); color: #e2bb79; border-color: rgba(215,163,74,.25); }
+
+  .range { display: flex; align-items: center; gap: 10px; width: 190px; }
+  .range .track { flex: 1; height: 4px; border-radius: 2px; background: #3a3a3d; position: relative; }
+  .range .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--accent); opacity: .8; }
+  .range .knob {
+    position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%;
+    background: #eaeaea; transform: translate(-50%, -50%); box-shadow: 0 1px 3px rgba(0,0,0,.4);
+  }
+  .range .val { font-family: var(--mono); font-size: 11px; color: #bdbdbd; width: 34px; text-align: right; }
+
+  .adv-link {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px dashed #3b3b3e; border-radius: 9px; padding: 11px;
+    color: #9dbcff; font-size: 12px; cursor: pointer; background: rgba(103,150,230,.04);
+  }
+  .adv-link:hover { background: rgba(103,150,230,.08); }
+
+  .theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 0; }
+  .theme-card {
+    border: 1.5px solid #38383b; border-radius: 7px; overflow: hidden; background: #1b1b1d;
+  }
+  .theme-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .theme-preview { padding: 7px 8px; font-family: var(--mono); font-size: 8px; line-height: 1.6; }
+  .theme-dots { display: flex; gap: 3px; margin-bottom: 5px; }
+  .theme-dots i { width: 6px; height: 6px; border-radius: 50%; display: block; }
+  .theme-name { display: block; text-align: center; font-size: 9.5px; color: #8a8a8a; padding: 3px 0 5px; }
+  .theme-line { height: 4px; border-radius: 2px; margin-top: 4px; }
+
+  /* ── B rail ── */
+  .rail-layout { display: flex; flex: 1; min-height: 0; }
+  .rail {
+    width: 186px; flex-shrink: 0; border-right: 1px solid var(--divider);
+    background: #1b1b1d; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px;
+  }
+  .search {
+    display: flex; align-items: center; gap: 7px; margin-bottom: 12px;
+    background: #242426; border: 1px solid #343437; border-radius: 7px;
+    padding: 6px 9px; color: #777; font-size: 11.5px;
+  }
+  .search svg { width: 13px; height: 13px; }
+  .rail-item {
+    display: flex; align-items: center; gap: 9px; width: 100%;
+    padding: 8px 9px; border-radius: 7px; font: inherit; font-size: 12.5px;
+    color: #a2a2a2; background: none; border: none; cursor: pointer;
+    text-align: left; white-space: nowrap;
+  }
+  .rail-item .ico { width: 15px; height: 15px; opacity: .65; }
+  .rail-item:hover { background: #252527; color: #d2d2d2; }
+  .rail-item.active { background: var(--accent-soft); color: #e8f0ff; }
+  .rail-item.active .ico { opacity: 1; color: var(--accent); }
+  .rail-sep { height: 1px; background: #303032; margin: 9px 4px; }
+  .rail-foot { margin-top: auto; }
+  .content { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 20px 24px; }
+  .content::-webkit-scrollbar { width: 8px; }
+  .content::-webkit-scrollbar-thumb { background: #3d3d3f; border-radius: 4px; }
+  .content-head { display: flex; align-items: center; gap: 9px; margin-bottom: 16px; }
+  .content-head h3 { font-size: 14px; font-weight: 600; color: #e6e6e6; }
+  .content-head .scope { margin-left: auto; }
+
+  /* ── C modal ── */
+  .server-modal {
+    position: absolute; left: 38px; top: 64px; width: 560px;
+    background: #202022; border: 1px solid #3a3a3d; border-radius: 12px;
+    box-shadow: 0 30px 90px rgba(0,0,0,.65); overflow: hidden;
+  }
+  .server-modal .modal-head {
+    display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+    border-bottom: 1px solid #2f2f31; background: #242427;
+  }
+  .server-modal .modal-head h3 { font-size: 13.5px; flex: 1; font-weight: 600; color: #ececec; }
+  .server-modal .modal-body { padding: 6px 16px 16px; max-height: 510px; overflow: auto; }
+  .server-modal .group { margin-top: 14px; margin-bottom: 0; }
+  .modal-sub { font-size: 11px; color: #777; margin: 2px 0 8px; }
+
+  .mini-status {
+    position: absolute; left: 18px; bottom: 14px; display: flex; align-items: center; gap: 8px;
+    font-size: 10.5px; color: #777; font-family: var(--mono);
+  }
+  .mini-status .live { width: 6px; height: 6px; border-radius: 50%; background: #49cc90; }
+
+  /* ── phone ── */
+  .phone {
+    width: 390px; height: 740px; border-radius: 40px; background: #0c0c0d;
+    padding: 9px; box-shadow: 0 30px 70px rgba(0,0,0,.6);
+    border: 1px solid #2c2c2e; flex-shrink: 0;
+  }
+  .phone-screen {
+    width: 100%; height: 100%; border-radius: 32px; overflow: hidden;
+    background: var(--bg); position: relative; display: flex; flex-direction: column;
+  }
+  .phone-status {
+    height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; font-size: 10.5px; color: #b5b5b5; font-family: var(--mono);
+  }
+  .phone-head {
+    display: flex; align-items: center; gap: 10px; padding: 6px 16px 12px;
+    flex-shrink: 0;
+  }
+  .phone-head h3 { font-size: 15px; font-weight: 600; color: #ececec; flex: 1; }
+  .phone-head .back, .phone-head .x {
+    width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+    border-radius: 7px; color: #9a9a9a; background: none; border: none; font-size: 17px;
+  }
+  .phone-body { flex: 1; overflow-y: auto; padding: 0 14px 18px; }
+  .phone-body::-webkit-scrollbar { width: 0; }
+  .phone .tabs { padding: 0 8px; }
+  .phone .tab { padding: 11px 7px 9px; font-size: 11.5px; gap: 4px; }
+  .phone .tab .ico { width: 13px; height: 13px; }
+  .phone .card { padding: 1px 11px; }
+  .phone .row { min-height: 38px; gap: 8px; }
+  .phone .row > label { font-size: 12.5px; }
+  .phone .seg button { font-size: 10.5px; padding: 4px 6px; }
+  .phone .badge { height: 16px; font-size: 9px; }
+
+  .settings-list { padding: 4px 12px 18px; }
+  .list-group {
+    background: #232324; border: 1px solid #313133; border-radius: 10px;
+    padding: 0 12px; margin-bottom: 16px; overflow: hidden;
+  }
+  .list-row {
+    display: flex; align-items: center; gap: 11px; min-height: 49px;
+    border-bottom: 1px solid #2b2b2d; font-size: 13px; color: #d2d2d2;
+  }
+  .list-row:last-child { border-bottom: none; }
+  .list-row .ico-wrap {
+    width: 26px; height: 26px; border-radius: 7px; background: #2c2c2f;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .list-row svg { width: 15px; height: 15px; color: #a0a0a0; }
+  .list-row span.lbl { flex: 1; }
+  .list-row .chev { width: 14px; height: 14px; color: #666; }
+  .list-section-title {
+    font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase;
+    color: #777; margin: 0 4px 7px;
+  }
+  .list-note { font-size: 10.5px; color: #6f6f6f; padding: 0 4px; line-height: 1.55; }
+
+  /* ── comparison table ── */
+  .compare {
+    max-width: 980px; margin-top: 34px; border: 1px solid #2f2f31;
+    border-radius: 12px; overflow: hidden;
+  }
+  .compare table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .compare th, .compare td { text-align: left; padding: 11px 14px; border-bottom: 1px solid #2b2b2d; }
+  .compare th { background: #1c1c1e; color: #9a9a9a; font-weight: 500; font-size: 11.5px; }
+  .compare tr:last-child td { border-bottom: none; }
+  .compare td:first-child { color: #bdbdbd; }
+  .compare td { color: #a7a7a7; }
+  .compare b { color: #e0e0e0; font-weight: 600; }
+  .foot-note { margin-top: 26px; color: #707070; font-size: 12px; max-width: 860px; }
+  .foot-note code { font-family: var(--mono); font-size: 11px; color: #9a9a9a; }
+
+  @media (max-width: 900px) {
+    body { padding: 22px 14px 60px; }
+    .drawer.wide { width: 640px; }
+    .app-frame { transform-origin: top left; }
+  }
+</style>
+</head>
+<body>
+<div class="gallery">
+  <div class="eyebrow">Dinotty · Settings Redesign</div>
+  <h1>设置页重设计 · 三个方向</h1>
+  <p class="lede">
+    三个版本都基于同一个判断：「通用」页混入了大量一次性配置、服务器管理和排障工具。
+    差别在于处理得有多彻底 —— A 只重排，B 换导航，C 把「设置」和「服务器管理」拆成两个面。
+    点击原型里的导航可以切换页面。
+  </p>
+
+  <div class="version-switch">
+    <button data-version="a" class="active">A · 顶部标签重排（改动最小）</button>
+    <button data-version="b">B · 左侧导航（可扩展）</button>
+    <button data-version="c">C · 设置与服务器分离（最彻底）</button>
+  </div>
+
+  <!-- ═══════════════════════ VERSION A ═══════════════════════ -->
+  <section class="version active" id="v-a">
+    <div class="version-intro">
+      <div>
+        <h2><span class="version-letter">A</span> 顶部标签重排</h2>
+        <p>保留现有右侧抽屉和顶部 tab，只做信息架构和可读性修正：tab 加文字、通用只留日常项、低频内容集中到一个「高级」页。</p>
+        <ul class="points">
+          <li><span class="pin">1</span> 图标 + 文字，标签可读</li>
+          <li><span class="pin">2</span> 通用页只留日常与一次配置</li>
+          <li><span class="pin">3</span> 令牌 / API / 日志集中到「高级」</li>
+          <li><span class="pin">4</span> 长段说明折叠成「接入说明」</li>
+        </ul>
+      </div>
+      <div class="scorecard">改动量 <b>小</b> · 风险 <b>低</b> · 1–2 天</div>
+    </div>
+
+    <div class="stage">
+      <div class="frame-block">
+        <div class="frame-label">桌面端 · 设置抽屉</div>
+        <div class="app-frame narrow">
+          <div class="app-topbar">
+            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+            <span class="app-title">dinotty — ~/project/rust/dinotty</span>
+          </div>
+          <div class="terminal-bg"><span class="p">~/project/rust/dinotty</span> <span class="b">❯</span> pnpm dev
+<span class="g">✓</span> frontend ready in 412ms
+<span class="g">✓</span> rust server listening on 127.0.0.1:8999
+<span class="p">~/project/rust/dinotty</span> <span class="b">❯</span> claude
+<span class="c">✻</span> Working on <span class="y">feat: settings panel</span>…
+</div>
+
+          <div class="drawer" data-group="a-desktop">
+            <div class="drawer-head">
+              <h3>通用设置</h3>
+              <button class="x">×</button>
+            </div>
+            <div class="tabs">
+              <span class="pin">1</span>
+              <button class="tab active" data-tab="general">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+                通用
+              </button>
+              <button class="tab" data-tab="appearance">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+                外观
+              </button>
+              <button class="tab" data-tab="keyboard">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>
+                键盘
+              </button>
+              <button class="tab" data-tab="notification">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                通知
+              </button>
+              <button class="tab" data-tab="monitor">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                监控
+              </button>
+              <button class="tab" data-tab="plugins">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                插件
+              </button>
+              <button class="tab" data-tab="advanced">
+                <span class="pin" style="margin-right:2px">3</span>
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                高级
+              </button>
+              <button class="tab" data-tab="about">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                关于
+              </button>
+            </div>
+
+            <div class="drawer-body">
+              <!-- GENERAL -->
+              <div class="panel active" data-panel="general">
+                <div class="group">
+                  <div class="group-title"><span class="pin">2</span> 常用</div>
+                  <div class="card">
+                    <div class="row">
+                      <label>语言</label>
+                      <span class="pill">中文 <span style="color:#777">▾</span></span>
+                    </div>
+                    <div class="row">
+                      <label>新建标签页继承当前目录</label>
+                      <span class="switch on"></span>
+                    </div>
+                    <div class="row">
+                      <label>关闭标签前确认</label>
+                      <span class="switch on"></span>
+                    </div>
+                    <div class="row">
+                      <label>启动时恢复上次会话</label>
+                      <span class="switch on"></span>
+                    </div>
+                    <div class="row">
+                      <label>空格键确认对话框<span class="sub">空格键也能触发默认按钮</span></label>
+                      <span class="switch"></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="group">
+                  <div class="group-title">终端</div>
+                  <div class="card">
+                    <div class="row">
+                      <label>Shell</label>
+                      <span class="pill">zsh <span style="color:#777">▾</span></span>
+                    </div>
+                    <div class="row">
+                      <label>终端默认目录</label>
+                      <span class="pill mono">~/projects</span>
+                      <button class="btn">选择</button>
+                    </div>
+                    <div class="row">
+                      <label>新建工作区默认目录</label>
+                      <span class="pill mono">~/projects</span>
+                      <button class="btn">选择</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="group">
+                  <div class="group-title">界面</div>
+                  <div class="card">
+                    <div class="row">
+                      <label>工作区标识</label>
+                      <div class="seg">
+                        <button>无</button><button class="on">Tab 标识</button><button>缩写图标</button>
+                      </div>
+                    </div>
+                    <div class="row">
+                      <label>虚拟键盘悬浮按钮 <span class="badge">仅手机</span></label>
+                      <span class="switch on"></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="group">
+                  <div class="group-title">预览 <span class="badge device">仅桌面</span></div>
+                  <div class="card">
+                    <div class="row">
+                      <label>打开文件时</label>
+                      <div class="seg"><button class="on">分屏</button><button>浮层</button><button>新窗口</button></div>
+                    </div>
+                    <div class="row">
+                      <label>打开网页时</label>
+                      <div class="seg"><button class="on">分屏</button><button>浮层</button><button>新窗口</button></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="adv-link" data-jump="advanced">访问地址、令牌、API、上传与日志已移至「高级 →」</div>
+              </div>
+
+              <!-- APPEARANCE -->
+              <div class="panel" data-panel="appearance">
+                <div class="group">
+                  <div class="group-title">主题 <span class="badge device">仅本设备</span></div>
+                  <div class="theme-grid">
+                    <div class="theme-card on">
+                      <div class="theme-preview"><div class="theme-dots"><i style="background:#f44747"></i><i style="background:#d7a34a"></i><i style="background:#6a9955"></i></div><div class="theme-line" style="background:#6796e6;width:64%"></div><div class="theme-line" style="background:#4ec9b0;width:42%"></div></div>
+                      <span class="theme-name">Tokyo Night</span>
+                    </div>
+                    <div class="theme-card">
+                      <div class="theme-preview"><div class="theme-dots"><i style="background:#e06c75"></i><i style="background:#e5c07b"></i><i style="background:#98c379"></i></div><div class="theme-line" style="background:#61afef;width:58%"></div><div class="theme-line" style="background:#56b6c2;width:46%"></div></div>
+                      <span class="theme-name">One Dark</span>
+                    </div>
+                    <div class="theme-card">
+                      <div class="theme-preview"><div class="theme-dots"><i style="background:#fab387"></i><i style="background:#a6e3a1"></i><i style="background:#89b4fa"></i></div><div class="theme-line" style="background:#cba6f7;width:60%"></div><div class="theme-line" style="background:#94e2d5;width:38%"></div></div>
+                      <span class="theme-name">Catppuccin</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="group">
+                  <div class="group-title">文字与排版 <span class="badge device">仅本设备</span></div>
+                  <div class="card">
+                    <div class="row">
+                      <label>页签位置</label>
+                      <span class="pill">顶部水平 <span style="color:#777">▾</span></span>
+                    </div>
+                    <div class="row">
+                      <label>字号</label>
+                      <div class="range"><div class="track"><div class="fill" style="width:52%"></div><div class="knob" style="left:52%"></div></div><span class="val">14px</span></div>
+                    </div>
+                    <div class="row">
+                      <label>字体</label>
+                      <span class="pill mono">JetBrains Mono <span style="color:#777">▾</span></span>
+                    </div>
+                    <div class="row">
+                      <label>行高</label>
+                      <div class="range"><div class="track"><div class="fill" style="width:40%"></div><div class="knob" style="left:40%"></div></div><span class="val">1.2</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="group">
+                  <div class="group-title">预览工具栏</div>
+                  <div class="card">
+                    <div class="row"><label>广播输入</label><span class="switch on"></span></div>
+                    <div class="row"><label>新建标签页</label><span class="switch on"></span></div>
+                    <div class="row"><label>插件</label><span class="switch"></span></div>
+                  </div>
+                </div>
+
+                <div class="card" style="padding:0 14px">
+                  <div class="row" style="color:#a9a9a9;cursor:pointer">
+                    <label style="color:#a9a9a9">高级：光标样式 / 回滚行数 / 滚动手感</label>
+                    <span style="color:#777">›</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- KEYBOARD -->
+              <div class="panel" data-panel="keyboard">
+                <div class="group">
+                  <div class="group-title">输入</div>
+                  <div class="card">
+                    <div class="row"><label>移动端输入方式 <span class="badge">仅手机</span></label><div class="seg"><button class="on">Dinotty 键盘</button><button>系统输入法</button></div></div>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="group-title">快捷键</div>
+                  <div class="card">
+                    <div class="row"><label>新建标签页</label><span class="pill mono">⌘ T</span></div>
+                    <div class="row"><label>关闭标签页</label><span class="pill mono">⌘ W</span></div>
+                    <div class="row"><label>水平分屏</label><span class="pill mono">⌘ D</span></div>
+                    <div class="row"><label>切换标签页</label><span class="pill mono">⌘ 1…9</span></div>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="group-title">快捷键盘 <span class="badge device">仅手机</span></div>
+                  <div class="card">
+                    <div class="row"><label>快捷键盘布局</label><button class="btn">编辑布局</button></div>
+                    <div class="row"><label>系统输入法快捷栏</label><button class="btn">编辑</button></div>
+                  </div>
+                </div>
+                <div class="card" style="padding:0 14px">
+                  <div class="row"><label style="color:#a9a9a9">高级：发送阈值 / 按键音 / 键盘防护</label><span style="color:#777">›</span></div>
+                </div>
+              </div>
+
+              <!-- NOTIFICATION -->
+              <div class="panel" data-panel="notification">
+                <div class="group">
+                  <div class="group-title">常规</div>
+                  <div class="card"><div class="row"><label>启用通知</label><span class="switch on"></span></div></div>
+                </div>
+                <div class="group">
+                  <div class="group-title">触发源</div>
+                  <div class="card">
+                    <div class="row"><label>终端响铃</label><span class="switch on"></span></div>
+                    <div class="row"><label>OSC 通知</label><span class="switch on"></span></div>
+                    <div class="row"><label>空闲提醒</label><span class="switch"></span></div>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="group-title">通知方式</div>
+                  <div class="card">
+                    <div class="row"><label>声音</label><span class="switch on"></span></div>
+                    <div class="row"><label>振动</label><span class="switch on"></span></div>
+                    <div class="row"><label>弹窗</label><span class="switch on"></span></div>
+                    <div class="row"><label>Tab 指示点</label><span class="switch on"></span></div>
+                  </div>
+                </div>
+                <div class="card" style="padding:0 14px">
+                  <div class="row"><label style="color:#a9a9a9">命令钩子 / 测试通知</label><span style="color:#777">›</span></div>
+                </div>
+              </div>
+
+              <!-- MONITOR -->
+              <div class="panel" data-panel="monitor">
+                <div class="group">
+                  <div class="group-title">显示</div>
+                  <div class="card">
+                    <div class="row"><label>在状态栏显示监控项</label><span class="switch on"></span></div>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="group-title">指标</div>
+                  <div class="card">
+                    <div class="row"><label>CPU</label><span class="switch on"></span></div>
+                    <div class="row"><label>内存</label><span class="switch on"></span></div>
+                    <div class="row"><label>磁盘</label><span class="switch on"></span></div>
+                    <div class="row"><label>网络</label><span class="switch"></span></div>
+                    <div class="row"><label>GPU</label><span class="switch"></span></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PLUGINS -->
+              <div class="panel" data-panel="plugins">
+                <div class="group">
+                  <div class="group-title">已安装</div>
+                  <div class="card">
+                    <div class="row"><label>feishu-notify</label><span class="pill">v1.2.0</span></div>
+                    <div class="row"><label>builtin-keyboard</label><span class="pill">内置</span></div>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="group-title">市场</div>
+                  <div class="card">
+                    <div class="row"><label>docker-tools</label><button class="btn primary">安装</button></div>
+                    <div class="row"><label>git-status</label><button class="btn primary">安装</button></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ADVANCED -->
+              <div class="panel" data-panel="advanced">
+                <div class="group">
+                  <div class="group-title">连接</div>
+                  <div class="card">
+                    <div class="row">
+                      <label>访问地址</label>
+                      <span class="pill mono">192.168.1.8:8999</span>
+                      <button class="btn">复制</button>
+                    </div>
+                    <div class="row">
+                      <label>访问令牌</label>
+                      <span class="pill mono">••••••••••</span>
+                      <button class="btn">显示</button>
+                      <button class="btn">编辑</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="group-title">安全 <span class="badge admin">服务器</span></div>
+                  <div class="card">
+                    <div class="row"><label>登录方式</label><div class="seg"><button class="on">令牌</button><button>验证码</button></div></div>
+                    <div class="row"><label>IP 白名单</label><span class="pill">192.168.0.*</span><button class="btn">添加</button></div>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="group-title"><span class="pin">4</span> 集成 <span class="badge admin">服务器</span></div>
+                  <div class="card">
+                    <div class="row">
+                      <label>开放接口<span class="sub">HTTP 输入与 Agent API 的总开关</span></label>
+                      <span class="switch"></span>
+                    </div>
+                    <div class="row">
+                      <label>Agent API<span class="sub">读写 / 执行终端 · 需要 Agent Token</span></label>
+                      <button class="btn">创建 Token</button>
+                    </div>
+                    <div class="row">
+                      <label>MCP · HTTP<span class="sub">Streamable HTTP 客户端</span></label>
+                      <span class="switch on"></span>
+                    </div>
+                    <div class="row">
+                      <label>MCP · stdio<span class="sub">本地 dinotty-server --mcp-stdio</span></label>
+                      <span class="switch"></span>
+                    </div>
+                  </div>
+                  <div class="card" style="margin-top:8px;padding:0 14px">
+                    <div class="row" style="cursor:pointer">
+                      <label style="color:#a9a9a9">接入说明：Token 创建、curl 示例、MCP 客户端配置</label>
+                      <span style="color:#777">›</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="group-title">存储与维护 <span class="badge admin">服务器</span></div>
+                  <div class="card">
+                    <div class="row"><label>上传托管目录</label><span class="pill mono">~/.dinotty/uploads</span></div>
+                    <div class="row"><label>大小上限 / 单文件 / 文件数</label><span class="pill">512 MB · 64 MB · 200</span></div>
+                    <div class="row"><label>保存服务器日志</label><span class="switch on"></span></div>
+                    <div class="row"><label>调试面板</label><span class="switch"></span></div>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="group-title">危险操作</div>
+                  <div class="card">
+                    <div class="row"><label>清空上传文件</label><button class="btn danger">清空</button></div>
+                    <div class="row"><label>重新生成访问令牌</label><button class="btn danger">重新生成</button></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ABOUT -->
+              <div class="panel" data-panel="about">
+                <div class="group">
+                  <div class="group-title">关于</div>
+                  <div class="card">
+                    <div class="row"><label>版本</label><span class="pill mono">0.32.8</span></div>
+                    <div class="row"><label>自动检查更新</label><span class="switch on"></span></div>
+                    <div class="row"><label>仓库</label><span class="pill mono">github.com/xichan96/dinotty</span></div>
+                    <div class="row"><label>文档</label><span class="pill mono">xichan96.github.io/dinotty</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame-block">
+        <div class="frame-label">手机端 · 同一套标签</div>
+        <div class="phone">
+          <div class="phone-screen" data-group="a-phone">
+            <div class="phone-status"><span>9:41</span><span>◔ ▮▮▮</span></div>
+            <div class="phone-head">
+              <h3>通用设置</h3>
+              <button class="x">×</button>
+            </div>
+            <div class="tabs">
+              <button class="tab active" data-tab="general"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>通用</button>
+              <button class="tab" data-tab="appearance"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/><circle cx="14.5" cy="15" r="1" fill="currentColor"/></svg>外观</button>
+              <button class="tab" data-tab="keyboard"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>键盘</button>
+              <button class="tab" data-tab="notification"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/></svg>通知</button>
+              <button class="tab" data-tab="advanced"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>高级</button>
+            </div>
+            <div class="phone-body">
+              <div class="panel active" data-panel="general">
+                <div class="group">
+                  <div class="group-title">常用</div>
+                  <div class="card">
+                    <div class="row"><label>语言</label><span class="pill">中文 ▾</span></div>
+                    <div class="row"><label>新建标签页继承当前目录</label><span class="switch on"></span></div>
+                    <div class="row"><label>关闭标签前确认</label><span class="switch on"></span></div>
+                    <div class="row"><label>恢复上次会话</label><span class="switch on"></span></div>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="group-title">界面</div>
+                  <div class="card">
+                    <div class="row"><label>工作区标识</label><div class="seg"><button class="on">Tab</button><button>图标</button></div></div>
+                    <div class="row"><label>虚拟键盘按钮</label><span class="switch on"></span></div>
+                  </div>
+                </div>
+                <div class="adv-link" data-jump="advanced">服务器与高级设置 →</div>
+              </div>
+              <div class="panel" data-panel="appearance">
+                <div class="group"><div class="group-title">主题</div><div class="theme-grid" style="padding:8px 0"><div class="theme-card on"><div class="theme-preview"><div class="theme-dots"><i style="background:#f44747"></i><i style="background:#d7a34a"></i><i style="background:#6a9955"></i></div><div class="theme-line" style="background:#6796e6;width:64%"></div></div><span class="theme-name">Tokyo Night</span></div><div class="theme-card"><div class="theme-preview"><div class="theme-dots"><i style="background:#e06c75"></i><i style="background:#e5c07b"></i><i style="background:#98c379"></i></div><div class="theme-line" style="background:#61afef;width:58%"></div></div><span class="theme-name">One Dark</span></div></div></div>
+                <div class="group"><div class="group-title">文字</div><div class="card"><div class="row"><label>字号</label><div class="range" style="width:150px"><div class="track"><div class="fill" style="width:52%"></div><div class="knob" style="left:52%"></div></div><span class="val">14px</span></div></div></div></div>
+              </div>
+              <div class="panel" data-panel="keyboard">
+                <div class="group"><div class="group-title">输入</div><div class="card"><div class="row"><label>移动端输入方式</label><div class="seg"><button class="on">Dinotty</button><button>系统</button></div></div></div></div>
+                <div class="group"><div class="group-title">快捷键盘</div><div class="card"><div class="row"><label>快捷键盘布局</label><button class="btn">编辑</button></div></div></div>
+              </div>
+              <div class="panel" data-panel="notification">
+                <div class="group"><div class="group-title">通知方式</div><div class="card"><div class="row"><label>声音</label><span class="switch on"></span></div><div class="row"><label>振动</label><span class="switch on"></span></div><div class="row"><label>弹窗</label><span class="switch on"></span></div></div></div>
+              </div>
+              <div class="panel" data-panel="advanced">
+                <div class="group"><div class="group-title">连接</div><div class="card"><div class="row"><label>访问地址</label><span class="pill mono">192.168.1.8</span></div><div class="row"><label>访问令牌</label><span class="pill mono">••••</span></div></div></div>
+                <div class="group"><div class="group-title">集成</div><div class="card"><div class="row"><label>开放接口<span class="sub">HTTP 输入总开关</span></label><span class="switch"></span></div><div class="row"><label>Agent API<span class="sub">需要 Agent Token</span></label><button class="btn">创建</button></div><div class="row"><label>MCP · HTTP</label><span class="switch on"></span></div></div><div class="card" style="margin-top:8px;padding:0 11px"><div class="row"><label style="color:#a9a9a9;font-size:12px">接入说明</label><span style="color:#777">›</span></div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════ VERSION B ═══════════════════════ -->
+  <section class="version" id="v-b">
+    <div class="version-intro">
+      <div>
+        <h2><span class="version-letter">B</span> 左侧导航</h2>
+        <p>抽屉加宽，导航从顶部横排改为左侧竖排并加搜索。桌面端一眼看到所有入口；手机端采用标准「列表 → 详情」结构，不再是一排猜不透的图标。</p>
+        <ul class="points">
+          <li><span class="pin">1</span> 竖排文字导航 + 搜索</li>
+          <li><span class="pin">2</span> 「高级」与日常设置分隔</li>
+          <li><span class="pin">3</span> 设备 / 服务器作用域徽标</li>
+        </ul>
+      </div>
+      <div class="scorecard">改动量 <b>中</b> · 风险 <b>中</b> · 3–5 天</div>
+    </div>
+
+    <div class="stage">
+      <div class="frame-block">
+        <div class="frame-label">桌面端 · 左侧导航抽屉</div>
+        <div class="app-frame">
+          <div class="app-topbar">
+            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+            <span class="app-title">dinotty — ~/project/rust/dinotty</span>
+          </div>
+          <div class="terminal-bg"><span class="p">~/project/rust/dinotty</span> <span class="b">❯</span> pnpm dev
+<span class="g">✓</span> frontend ready in 412ms
+<span class="g">✓</span> rust server listening on 127.0.0.1:8999</div>
+
+          <div class="drawer wide">
+            <div class="drawer-head">
+              <h3>设置</h3>
+              <button class="x">×</button>
+            </div>
+            <div class="rail-layout" data-group="b-desktop">
+              <div class="rail">
+                <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>搜索设置…</div>
+                <button class="rail-item active" data-tab="general">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+                  通用
+                </button>
+                <button class="rail-item" data-tab="appearance">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+                  外观
+                </button>
+                <button class="rail-item" data-tab="keyboard">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>
+                  键盘
+                </button>
+                <button class="rail-item" data-tab="notification">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                  通知
+                </button>
+                <button class="rail-item" data-tab="monitor">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                  监控
+                </button>
+                <button class="rail-item" data-tab="plugins">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                  插件市场
+                </button>
+                <div class="rail-sep"></div>
+                <button class="rail-item" data-tab="advanced">
+                  <span class="pin">2</span>
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  服务器与访问
+                </button>
+                <div class="rail-foot">
+                  <button class="rail-item" data-tab="about">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                    关于
+                  </button>
+                </div>
+              </div>
+
+              <div class="content">
+                <div class="content-head">
+                  <span class="pin">1</span>
+                  <h3 data-title>通用设置</h3>
+                  <span class="badge device scope" data-scope>所有设备</span>
+                </div>
+
+                <div class="panel active" data-panel="general">
+                  <div class="group">
+                    <div class="group-title">常用</div>
+                    <div class="card">
+                      <div class="row"><label>语言</label><span class="pill">中文 ▾</span></div>
+                      <div class="row"><label>新建标签页继承当前目录</label><span class="switch on"></span></div>
+                      <div class="row"><label>关闭标签前确认</label><span class="switch on"></span></div>
+                      <div class="row"><label>启动时恢复上次会话</label><span class="switch on"></span></div>
+                    </div>
+                  </div>
+                  <div class="group">
+                    <div class="group-title">终端</div>
+                    <div class="card">
+                      <div class="row"><label>Shell</label><span class="pill">zsh ▾</span></div>
+                      <div class="row"><label>终端默认目录</label><span class="pill mono">~/projects</span><button class="btn">选择</button></div>
+                    </div>
+                  </div>
+                  <div class="group">
+                    <div class="group-title">界面</div>
+                    <div class="card">
+                      <div class="row"><label>工作区标识</label><div class="seg"><button>无</button><button class="on">Tab 标识</button><button>缩写图标</button></div></div>
+                      <div class="row"><label>虚拟键盘悬浮按钮 <span class="badge">仅手机</span></label><span class="switch on"></span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="panel" data-panel="appearance">
+                  <div class="group">
+                    <div class="group-title">主题 <span class="badge device">仅本设备</span></div>
+                    <div class="theme-grid">
+                      <div class="theme-card on"><div class="theme-preview"><div class="theme-dots"><i style="background:#f44747"></i><i style="background:#d7a34a"></i><i style="background:#6a9955"></i></div><div class="theme-line" style="background:#6796e6;width:64%"></div></div><span class="theme-name">Tokyo Night</span></div>
+                      <div class="theme-card"><div class="theme-preview"><div class="theme-dots"><i style="background:#e06c75"></i><i style="background:#e5c07b"></i><i style="background:#98c379"></i></div><div class="theme-line" style="background:#61afef;width:58%"></div></div><span class="theme-name">One Dark</span></div>
+                      <div class="theme-card"><div class="theme-preview"><div class="theme-dots"><i style="background:#fab387"></i><i style="background:#a6e3a1"></i><i style="background:#89b4fa"></i></div><div class="theme-line" style="background:#cba6f7;width:60%"></div></div><span class="theme-name">Catppuccin</span></div>
+                    </div>
+                  </div>
+                  <div class="group">
+                    <div class="group-title">文字与排版 <span class="badge device">仅本设备</span></div>
+                    <div class="card">
+                      <div class="row"><label>字号</label><div class="range"><div class="track"><div class="fill" style="width:52%"></div><div class="knob" style="left:52%"></div></div><span class="val">14px</span></div></div>
+                      <div class="row"><label>字体</label><span class="pill mono">JetBrains Mono ▾</span></div>
+                      <div class="row"><label>页签位置</label><span class="pill">顶部水平 ▾</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="panel" data-panel="keyboard">
+                  <div class="group"><div class="group-title">输入</div><div class="card"><div class="row"><label>移动端输入方式 <span class="badge">仅手机</span></label><div class="seg"><button class="on">Dinotty 键盘</button><button>系统输入法</button></div></div></div></div>
+                  <div class="group"><div class="group-title">快捷键</div><div class="card"><div class="row"><label>新建标签页</label><span class="pill mono">⌘ T</span></div><div class="row"><label>关闭标签页</label><span class="pill mono">⌘ W</span></div><div class="row"><label>水平分屏</label><span class="pill mono">⌘ D</span></div></div></div>
+                </div>
+
+                <div class="panel" data-panel="notification">
+                  <div class="group"><div class="group-title">通知方式</div><div class="card"><div class="row"><label>声音</label><span class="switch on"></span></div><div class="row"><label>振动</label><span class="switch on"></span></div><div class="row"><label>弹窗</label><span class="switch on"></span></div><div class="row"><label>Tab 指示点</label><span class="switch on"></span></div></div></div>
+                </div>
+
+                <div class="panel" data-panel="monitor">
+                  <div class="group"><div class="group-title">显示</div><div class="card"><div class="row"><label>在状态栏显示监控项</label><span class="switch on"></span></div></div></div>
+                  <div class="group"><div class="group-title">指标</div><div class="card"><div class="row"><label>CPU</label><span class="switch on"></span></div><div class="row"><label>内存</label><span class="switch on"></span></div><div class="row"><label>磁盘</label><span class="switch on"></span></div></div></div>
+                </div>
+
+                <div class="panel" data-panel="plugins">
+                  <div class="group"><div class="group-title">已安装</div><div class="card"><div class="row"><label>feishu-notify</label><span class="pill">v1.2.0</span></div><div class="row"><label>builtin-keyboard</label><span class="pill">内置</span></div></div></div>
+                </div>
+
+                <div class="panel" data-panel="advanced">
+                  <div class="group"><div class="group-title">连接 <span class="badge admin">服务器</span></div><div class="card"><div class="row"><label>访问地址</label><span class="pill mono">192.168.1.8:8999</span><button class="btn">复制</button></div><div class="row"><label>访问令牌</label><span class="pill mono">••••••••</span><button class="btn">编辑</button></div></div></div>
+                  <div class="group"><div class="group-title">安全 <span class="badge admin">服务器</span></div><div class="card"><div class="row"><label>登录方式</label><div class="seg"><button class="on">令牌</button><button>验证码</button></div></div><div class="row"><label>IP 白名单</label><span class="pill">192.168.0.*</span><button class="btn">添加</button></div></div></div>
+                  <div class="group"><div class="group-title">集成 <span class="badge admin">服务器</span></div><div class="card"><div class="row"><label>开放接口<span class="sub">HTTP 输入与 Agent API 的总开关</span></label><span class="switch"></span></div><div class="row"><label>Agent API<span class="sub">读写 / 执行终端 · 需要 Agent Token</span></label><button class="btn">创建 Token</button></div><div class="row"><label>MCP · HTTP<span class="sub">Streamable HTTP 客户端</span></label><span class="switch on"></span></div><div class="row"><label>MCP · stdio<span class="sub">本地 dinotty-server --mcp-stdio</span></label><span class="switch"></span></div></div><div class="card" style="margin-top:8px;padding:0 14px"><div class="row" style="cursor:pointer"><label style="color:#a9a9a9">接入说明：Token 创建、curl 示例、MCP 客户端配置</label><span style="color:#777">›</span></div></div></div>
+                  <div class="group"><div class="group-title">存储与维护 <span class="badge admin">服务器</span></div><div class="card"><div class="row"><label>上传托管目录</label><span class="pill mono">~/.dinotty/uploads</span></div><div class="row"><label>保存服务器日志</label><span class="switch on"></span></div><div class="row"><label>调试面板</label><span class="switch"></span></div></div></div>
+                  <div class="group"><div class="group-title">危险操作</div><div class="card"><div class="row"><label>清空上传文件</label><button class="btn danger">清空</button></div><div class="row"><label>重新生成令牌</label><button class="btn danger">重新生成</button></div></div></div>
+                </div>
+
+                <div class="panel" data-panel="about">
+                  <div class="group"><div class="group-title">关于</div><div class="card"><div class="row"><label>版本</label><span class="pill mono">0.32.8</span></div><div class="row"><label>自动检查更新</label><span class="switch on"></span></div><div class="row"><label>仓库</label><span class="pill mono">github.com/xichan96/dinotty</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame-block">
+        <div class="frame-label">手机端 · 列表页</div>
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-status"><span>9:41</span><span>◔ ▮▮▮</span></div>
+            <div class="phone-head"><h3>设置</h3></div>
+            <div class="settings-list">
+              <div class="list-group">
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span><span class="lbl">通用</span><span style="color:#666;font-size:11px">语言 · 终端 · 界面</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/></svg></span><span class="lbl">外观</span><span style="color:#666;font-size:11px">主题 · 文字</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></span><span class="lbl">键盘</span><span style="color:#666;font-size:11px">输入 · 快捷键</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/></svg></span><span class="lbl">通知</span><span style="color:#666;font-size:11px">触发 · 方式</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+              </div>
+              <div class="list-group">
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span class="lbl">监控</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span class="lbl">插件市场</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+              </div>
+              <div class="list-section-title">服务器</div>
+              <div class="list-group">
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="lbl">服务器与访问</span><span style="color:#666;font-size:11px">令牌 · API · 日志</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span><span class="lbl">关于</span><span class="badge device">v0.32.8</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+              </div>
+              <div class="list-note">每个入口都能看到一句说明，不再需要长按猜图标。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame-block">
+        <div class="frame-label">手机端 · 详情页</div>
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-status"><span>9:41</span><span>◔ ▮▮▮</span></div>
+            <div class="phone-head">
+              <button class="back">‹</button>
+              <h3>通用</h3>
+              <span class="badge device">所有设备</span>
+            </div>
+            <div class="phone-body">
+              <div class="group">
+                <div class="group-title">常用</div>
+                <div class="card">
+                  <div class="row"><label>语言</label><span class="pill">中文 ▾</span></div>
+                  <div class="row"><label>新建标签页继承当前目录</label><span class="switch on"></span></div>
+                  <div class="row"><label>关闭标签前确认</label><span class="switch on"></span></div>
+                  <div class="row"><label>恢复上次会话</label><span class="switch on"></span></div>
+                </div>
+              </div>
+              <div class="group">
+                <div class="group-title">终端</div>
+                <div class="card">
+                  <div class="row"><label>Shell</label><span class="pill">zsh ▾</span></div>
+                  <div class="row"><label>默认目录</label><span class="pill mono">~/projects</span></div>
+                </div>
+              </div>
+              <div class="group">
+                <div class="group-title">界面</div>
+                <div class="card">
+                  <div class="row"><label>工作区标识</label><div class="seg"><button class="on">Tab</button><button>图标</button></div></div>
+                  <div class="row"><label>虚拟键盘按钮</label><span class="switch on"></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════ VERSION C ═══════════════════════ -->
+  <section class="version" id="v-c">
+    <div class="version-intro">
+      <div>
+        <h2><span class="version-letter">C</span> 设置与服务器分离</h2>
+        <p>不再把服务器管理塞进设置页。设置只保留「会影响我怎么用」的偏好；访问地址、令牌、API、日志、上传目录变成独立的「服务器与安全」面板；插件市场也独立入口。</p>
+        <ul class="points">
+          <li><span class="pin">1</span> 设置页只剩 6 个日常 tab</li>
+          <li><span class="pin">2</span> 服务器管理独立面板</li>
+          <li><span class="pin">3</span> 插件市场不再属于设置</li>
+        </ul>
+      </div>
+      <div class="scorecard">改动量 <b>中大</b> · 风险 <b>中</b> · 1 周左右</div>
+    </div>
+
+    <div class="stage">
+      <div class="frame-block">
+        <div class="frame-label">桌面端 · 设置抽屉 + 独立的服务器面板</div>
+        <div class="app-frame">
+          <div class="app-topbar">
+            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+            <span class="app-title">dinotty — ~/project/rust/dinotty</span>
+            <span style="margin-left:auto;font-size:10.5px;color:#8a8a8a;border:1px solid #333;border-radius:6px;padding:2px 8px">插件市场</span>
+          </div>
+          <div class="terminal-bg"><span class="p">~/project/rust/dinotty</span> <span class="b">❯</span> dinotty serve
+<span class="g">✓</span> hub ready · 127.0.0.1:8999
+<span class="p">~/project/rust/dinotty</span> <span class="b">❯</span> <span class="c">●</span> 3 sessions running</div>
+
+          <!-- server modal -->
+          <div class="server-modal">
+            <div class="modal-head">
+              <span class="pin">2</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9dbcff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <h3>服务器与安全</h3>
+              <button class="x">×</button>
+            </div>
+            <div class="modal-body">
+              <div class="group">
+                <div class="group-title">连接</div>
+                <div class="modal-sub">从这里把其他设备接入当前服务器。</div>
+                <div class="card">
+                  <div class="row"><label>访问地址</label><span class="pill mono">192.168.1.8:8999</span><button class="btn">复制</button></div>
+                  <div class="row"><label>访问令牌</label><span class="pill mono">••••••••</span><button class="btn">显示</button><button class="btn">编辑</button></div>
+                  <div class="row"><label>二维码</label><span class="qr" style="width:38px;height:38px;border-radius:4px;background:repeating-conic-gradient(#cfcfcf 0 25%, #222 0 50%) 0 0/8px 8px;border:1px solid #444"></span></div>
+                </div>
+              </div>
+              <div class="group">
+                <div class="group-title">安全</div>
+                <div class="card">
+                  <div class="row"><label>登录方式</label><div class="seg"><button class="on">令牌</button><button>验证码</button></div></div>
+                  <div class="row"><label>IP 白名单</label><span class="pill">192.168.0.*</span><button class="btn">添加</button></div>
+                </div>
+              </div>
+              <div class="group">
+                <div class="group-title">集成</div>
+                <div class="card">
+                  <div class="row"><label>开放接口<span class="sub">HTTP 输入与 Agent API 的总开关</span></label><span class="switch"></span></div>
+                  <div class="row"><label>Agent API<span class="sub">读写 / 执行终端 · 需要 Agent Token</span></label><button class="btn">创建 Token</button></div>
+                  <div class="row"><label>MCP · HTTP<span class="sub">Streamable HTTP 客户端</span></label><span class="switch on"></span></div>
+                  <div class="row"><label>MCP · stdio<span class="sub">本地 dinotty-server --mcp-stdio</span></label><span class="switch"></span></div>
+                </div>
+                <div class="card" style="margin-top:8px;padding:0 14px">
+                  <div class="row" style="cursor:pointer">
+                    <label style="color:#a9a9a9">接入说明：Token 创建、curl 示例、MCP 客户端配置</label>
+                    <span style="color:#777">›</span>
+                  </div>
+                </div>
+              </div>
+              <div class="group">
+                <div class="group-title">存储与维护</div>
+                <div class="card">
+                  <div class="row"><label>上传托管目录</label><span class="pill mono">~/.dinotty/uploads</span></div>
+                  <div class="row"><label>服务器日志</label><span class="switch on"></span><button class="btn">查看</button></div>
+                  <div class="row"><label>调试面板</label><span class="switch"></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- settings drawer -->
+          <div class="drawer medium" data-group="c-desktop">
+            <div class="drawer-head">
+              <h3>设置</h3>
+              <button class="x">×</button>
+            </div>
+            <div class="tabs">
+              <span class="pin">1</span>
+              <button class="tab active" data-tab="general"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>通用</button>
+              <button class="tab" data-tab="appearance"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/></svg>外观</button>
+              <button class="tab" data-tab="keyboard"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>键盘</button>
+              <button class="tab" data-tab="notification"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/></svg>通知</button>
+              <button class="tab" data-tab="monitor"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>监控</button>
+              <button class="tab" data-tab="about"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>关于</button>
+            </div>
+            <div class="drawer-body">
+              <div class="panel active" data-panel="general">
+                <div class="group">
+                  <div class="group-title">常用</div>
+                  <div class="card">
+                    <div class="row"><label>语言</label><span class="pill">中文 ▾</span></div>
+                    <div class="row"><label>新建标签页继承当前目录</label><span class="switch on"></span></div>
+                    <div class="row"><label>关闭标签前确认</label><span class="switch on"></span></div>
+                    <div class="row"><label>启动时恢复上次会话</label><span class="switch on"></span></div>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="group-title">终端</div>
+                  <div class="card">
+                    <div class="row"><label>Shell</label><span class="pill">zsh ▾</span></div>
+                    <div class="row"><label>默认目录</label><span class="pill mono">~/projects</span></div>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="group-title">界面</div>
+                  <div class="card">
+                    <div class="row"><label>工作区标识</label><div class="seg"><button>无</button><button class="on">Tab</button><button>图标</button></div></div>
+                    <div class="row"><label>虚拟键盘按钮 <span class="badge">仅手机</span></label><span class="switch on"></span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="panel" data-panel="appearance">
+                <div class="group"><div class="group-title">主题 <span class="badge device">仅本设备</span></div><div class="theme-grid"><div class="theme-card on"><div class="theme-preview"><div class="theme-dots"><i style="background:#f44747"></i><i style="background:#d7a34a"></i><i style="background:#6a9955"></i></div><div class="theme-line" style="background:#6796e6;width:64%"></div></div><span class="theme-name">Tokyo Night</span></div><div class="theme-card"><div class="theme-preview"><div class="theme-dots"><i style="background:#e06c75"></i><i style="background:#e5c07b"></i><i style="background:#98c379"></i></div><div class="theme-line" style="background:#61afef;width:58%"></div></div><span class="theme-name">One Dark</span></div></div></div>
+                <div class="group"><div class="group-title">文字</div><div class="card"><div class="row"><label>字号</label><div class="range"><div class="track"><div class="fill" style="width:52%"></div><div class="knob" style="left:52%"></div></div><span class="val">14px</span></div></div><div class="row"><label>字体</label><span class="pill mono">JetBrains Mono ▾</span></div></div></div>
+              </div>
+              <div class="panel" data-panel="keyboard">
+                <div class="group"><div class="group-title">快捷键</div><div class="card"><div class="row"><label>新建标签页</label><span class="pill mono">⌘ T</span></div><div class="row"><label>关闭标签页</label><span class="pill mono">⌘ W</span></div></div></div>
+                <div class="group"><div class="group-title">快捷键盘 <span class="badge">仅手机</span></div><div class="card"><div class="row"><label>快捷键盘布局</label><button class="btn">编辑</button></div></div></div>
+              </div>
+              <div class="panel" data-panel="notification">
+                <div class="group"><div class="group-title">通知方式</div><div class="card"><div class="row"><label>声音</label><span class="switch on"></span></div><div class="row"><label>振动</label><span class="switch on"></span></div><div class="row"><label>弹窗</label><span class="switch on"></span></div></div></div>
+              </div>
+              <div class="panel" data-panel="monitor">
+                <div class="group"><div class="group-title">显示</div><div class="card"><div class="row"><label>在状态栏显示监控项</label><span class="switch on"></span></div></div></div>
+                <div class="group"><div class="group-title">指标</div><div class="card"><div class="row"><label>CPU</label><span class="switch on"></span></div><div class="row"><label>内存</label><span class="switch on"></span></div></div></div>
+              </div>
+              <div class="panel" data-panel="about">
+                <div class="group"><div class="group-title">关于</div><div class="card"><div class="row"><label>版本</label><span class="pill mono">0.32.8</span></div><div class="row"><label>自动检查更新</label><span class="switch on"></span></div></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mini-status"><span class="live"></span>服务器已连接 · 插件市场已独立入口</div>
+        </div>
+      </div>
+
+      <div class="frame-block">
+        <div class="frame-label">手机端 · 设置入口</div>
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-status"><span>9:41</span><span>◔ ▮▮▮</span></div>
+            <div class="phone-head"><h3>设置</h3></div>
+            <div class="settings-list">
+              <div class="list-group">
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span><span class="lbl">通用</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/></svg></span><span class="lbl">外观</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></span><span class="lbl">键盘</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/></svg></span><span class="lbl">通知</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span class="lbl">监控</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+              </div>
+              <div class="list-section-title">服务器</div>
+              <div class="list-group">
+                <div class="list-row" style="border-color:rgba(103,150,230,.25)"><span class="ico-wrap" style="background:rgba(103,150,230,.14)"><svg viewBox="0 0 24 24" fill="none" stroke="#9dbcff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="lbl">服务器与安全</span><span style="color:#8fb0ec;font-size:11px">独立面板</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span class="lbl">插件市场</span><span style="color:#666;font-size:11px">独立入口</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+                <div class="list-row"><span class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span><span class="lbl">关于</span><span class="badge device">v0.32.8</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></div>
+              </div>
+              <div class="list-note">「服务器与安全」不再混在设置列表里，需要时再进入；日常设置只有一屏。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- comparison -->
+  <div class="compare">
+    <table>
+      <thead>
+        <tr><th>维度</th><th>A · 顶部标签重排</th><th>B · 左侧导航</th><th>C · 设置与服务器分离</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>核心变化</td>
+          <td>tab 加文字；通用瘦身；新增「高级」页</td>
+          <td>左侧竖排导航 + 搜索；手机列表-详情</td>
+          <td>设置只留日常偏好；服务器管理独立面板</td>
+        </tr>
+        <tr>
+          <td>解决程度</td>
+          <td>解决「杂物间」和图标不可读，导航仍拥挤</td>
+          <td>导航可读、可扩展，最佳长期结构</td>
+          <td>概念最干净，低频内容彻底移出视线</td>
+        </tr>
+        <tr>
+          <td>改动量</td>
+          <td>小：主要在 GeneralTab 拆分与 tab 样式</td>
+          <td>中：新增 rail / 移动端列表页，CSS 重写</td>
+          <td>中大：新增独立入口与面板，通知/设置入口调整</td>
+        </tr>
+        <tr>
+          <td>风险</td>
+          <td>低：不改保存逻辑，测试迁移为主</td>
+          <td>中：面板宽度、移动端交互、无障碍焦点</td>
+          <td>中：用户要重新学习「服务器管理在哪」</td>
+        </tr>
+        <tr>
+          <td>建议</td>
+          <td><b>先做这一版止血</b></td>
+          <td><b>2.0 的导航底座</b></td>
+          <td><b>可以叠加在 B 上</b></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="foot-note">
+    原型说明：颜色取自 Dinotty 默认 Dark 主题，高亮色用 <code>--accent</code> 近似值；实际实现会沿用当前主题变量。
+    所有面板内容为示意，真实实现会复用现有组件（<code>CollapsibleSection</code>、<code>SegmentedControl</code>、toggle 行）。
+    建议路径：先落 A 完成信息架构拆分，再把导航升级为 B；C 的「服务器与安全」独立面板可以作为 B 的下一步。
+  </p>
+</div>
+
+<script>
+  // Version switch
+  document.querySelectorAll('.version-switch button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.version-switch button').forEach((b) => b.classList.remove('active'))
+      btn.classList.add('active')
+      document.querySelectorAll('.version').forEach((v) => v.classList.remove('active'))
+      document.getElementById('v-' + btn.dataset.version).classList.add('active')
+    })
+  })
+
+  // Tab switching within each prototype group
+  function activate(group, tab) {
+    group.querySelectorAll('[data-tab]').forEach((b) => {
+      b.classList.toggle('active', b === tab)
+    })
+    const name = tab.dataset.tab
+    const panelRoot = group.querySelector('.drawer-body, .content, .phone-body') || group
+    panelRoot.querySelectorAll('[data-panel]').forEach((p) => {
+      p.classList.toggle('active', p.dataset.panel === name)
+    })
+    // update B content title / scope
+    const title = group.querySelector('[data-title]')
+    if (title) {
+      const labels = {
+        general: ['通用设置', '所有设备'],
+        appearance: ['外观设置', '仅本设备'],
+        keyboard: ['键盘设置', '所有设备'],
+        notification: ['通知设置', '所有设备'],
+        monitor: ['监控设置', '服务器'],
+        plugins: ['插件市场', '—'],
+        advanced: ['服务器与访问', '服务器'],
+        about: ['关于', '—'],
+      }
+      const entry = labels[name]
+      if (entry) {
+        title.textContent = entry[0]
+        const scope = group.querySelector('[data-scope]')
+        if (scope) scope.textContent = entry[1]
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-tab]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const group = tab.closest('[data-group]')
+      if (group) activate(group, tab)
+    })
+  })
+
+  // "移至高级" shortcut
+  document.querySelectorAll('[data-jump]').forEach((link) => {
+    link.addEventListener('click', () => {
+      const group = link.closest('[data-group]')
+      if (!group) return
+      const target = group.querySelector('[data-tab="' + link.dataset.jump + '"]')
+      if (target) activate(group, target)
+    })
+  })
+</script>
+</body>
+</html>

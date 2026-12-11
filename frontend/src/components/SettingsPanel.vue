@@ -23,8 +23,7 @@
             @click="activeTab = tab.id"
             @keydown="onTabKeydown"
           >
-            <span class="settings-tab-icon"><component :is="tab.icon" :size="15" /></span>
-            <span class="settings-tab-label">{{ tab.label }}</span>
+            <span class="settings-tab-icon"><component :is="tab.icon" :size="24" /></span>
           </button>
         </div>
       </div>

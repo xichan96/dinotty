@@ -49,16 +49,15 @@ pub(super) fn install(cli: &Path) -> Result<(), InstallError> {
 
 fn search_dirs() -> Vec<PathBuf> {
     let mut dirs = env_search_dirs();
-    for raw in [read_user_path().ok().map(|(value, _)| value), machine_path()] {
-        if let Some(raw) = raw {
-            dirs.extend(
-                raw.split(';')
-                    .map(str::trim)
-                    .map(|item| item.trim_matches('"'))
-                    .filter(|item| !item.is_empty())
-                    .map(PathBuf::from),
-            );
-        }
+    for raw in [read_user_path().ok().map(|(value, _)| value), machine_path()].into_iter().flatten()
+    {
+        dirs.extend(
+            raw.split(';')
+                .map(str::trim)
+                .map(|item| item.trim_matches('"'))
+                .filter(|item| !item.is_empty())
+                .map(PathBuf::from),
+        );
     }
     dedup_dirs(dirs)
 }
@@ -138,7 +137,7 @@ fn broadcast_environment_change() {
             parameter.as_ptr() as isize,
             SMTO_ABORTIFHUNG,
             5000,
-            &mut result,
+            &raw mut result,
         );
     }
 }

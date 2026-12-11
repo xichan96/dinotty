@@ -1,5 +1,6 @@
 /target
 /dinotty/
+/src-tauri/binaries/
 dist/
 node_modules/
 .claude/

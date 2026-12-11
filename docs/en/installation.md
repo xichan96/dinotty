@@ -44,12 +44,38 @@ On older systems such as Ubuntu 20.04 / Debian 11, `dpkg -i` reports dependency 
 
 ### Windows
 
-Download the NSIS installer (`Dinotty_<version>_x64-setup.exe`) and run it, or use the portable build (`Dinotty_<version>_x64-portable.exe`) with no installation.
+Download the NSIS installer (`Dinotty_<version>_x64-setup.exe`) and run it, or use the portable build (`Dinotty_<version>_x64-portable.exe`) with no installation. The portable build is a single executable and does not include the `dinotty` CLI; use the NSIS installer if you need it.
 
 ```powershell
 # Portable launch example
 .\Dinotty_<version>_x64-portable.exe
 ```
+
+## Command-line client
+
+The desktop packages bundle the `dinotty` CLI, which only talks to the running
+instance's HTTP API:
+
+| Package | CLI location |
+| --- | --- |
+| macOS `.dmg` | `/Applications/Dinotty.app/Contents/MacOS/dinotty` |
+| Windows NSIS | `%LOCALAPPDATA%\Dinotty\dinotty.exe` (next to the app) |
+| Linux `.deb` | `/usr/bin/dinotty` (on PATH) |
+| Linux `.AppImage` | inside the AppImage; use the `.deb` or a source build for a PATH command |
+
+macOS and Windows do not add it to PATH automatically. Use the full path, or
+link/copy it into a directory on PATH:
+
+```bash
+# macOS, optional
+sudo ln -sf /Applications/Dinotty.app/Contents/MacOS/dinotty /usr/local/bin/dinotty
+```
+
+On Windows, add `%LOCALAPPDATA%\Dinotty` to your user PATH.
+
+The CLI uses the same token as the UI. `sessions`, `screen`, `input send`, and
+`wait` also require **Settings → Open API**. See the
+[CLI reference](../dinotty-cli.md).
 
 ## Server deb (Linux)
 

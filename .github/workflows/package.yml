@@ -262,6 +262,66 @@ jobs:
           APPLE_SIGNING_IDENTITY: "${{ matrix.platform == 'macos' && 'Developer ID Application: ConstChar LLC (N95822WA7A)' || '' }}"
         run: pnpm dlx "@tauri-apps/cli@${{ env.TAURI_CLI_VERSION }}" build --bundles ${{ matrix.bundles }} --ci
 
+      - name: Verify the bundled CLI (macOS)
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dmg="$(find target src-tauri/target -type f -path '*/release/bundle/dmg/*.dmg' -print -quit 2>/dev/null || true)"
+          if [[ -z "${dmg}" ]]; then
+            echo "::error::Expected a macOS DMG output."
+            exit 1
+          fi
+          mount_point="$(mktemp -d)"
+          trap 'hdiutil detach "${mount_point}" >/dev/null 2>&1 || true' EXIT
+          hdiutil attach -nobrowse -readonly -mountpoint "${mount_point}" "${dmg}" >/dev/null
+          app="$(find "${mount_point}" -maxdepth 1 -name '*.app' -print -quit)"
+          cli="${app}/Contents/MacOS/dinotty"
+          test -x "${cli}"
+          "${cli}" --version
+
+      - name: Verify the bundled CLI (Linux)
+        if: startsWith(matrix.platform, 'linux')
+        shell: bash
+        run: |
+          set -euo pipefail
+          deb="$(find target src-tauri/target -type f -path '*/release/bundle/deb/*.deb' -print -quit 2>/dev/null || true)"
+          if [[ -z "${deb}" ]]; then
+            echo "::error::Expected a Linux deb output."
+            exit 1
+          fi
+          dpkg-deb -c "${deb}" | grep -E ' /usr/bin/dinotty$' >/dev/null
+          appimage="$(find target src-tauri/target -type f -path '*/release/bundle/appimage/*.AppImage' -print -quit 2>/dev/null || true)"
+          if [[ -n "${appimage}" ]]; then
+            appimage="$(realpath "${appimage}")"
+            workdir="$(mktemp -d)"
+            (cd "${workdir}" && "${appimage}" --appimage-extract usr/bin/dinotty >/dev/null && test -x squashfs-root/usr/bin/dinotty)
+          fi
+
+      - name: Verify the bundled CLI (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Get-ChildItem -Path target, src-tauri/target -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\bundle\\nsis\\' } |
+            Select-Object -First 1
+          if (-not $installer) {
+            throw 'NSIS installer not found'
+          }
+          $sevenZip = Join-Path ${env:ProgramFiles} '7-Zip\7z.exe'
+          if (-not (Test-Path -LiteralPath $sevenZip)) {
+            Write-Warning '7-Zip not found; skipping the installer contents check'
+            exit 0
+          }
+          $listing = & $sevenZip l $installer.FullName
+          if ($LASTEXITCODE -ne 0) {
+            throw '7z failed to list the installer'
+          }
+          if (-not ($listing -match 'dinotty\.exe')) {
+            throw 'dinotty.exe is missing from the NSIS installer'
+          }
+
       - name: Notarize and verify macOS artifacts
         if: matrix.platform == 'macos'
         shell: bash

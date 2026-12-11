@@ -9,6 +9,10 @@
 //
 // Invoked from `beforeBuildCommand`; build scripts that disable that hook must
 // call it explicitly before `tauri build`.
+//
+// Pass `--debug` to stage a debug build instead of the release one. CI uses it
+// before clippy/tests: `tauri-build` refuses to compile while the sidecar is
+// missing, but those jobs never bundle the app.
 
 import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync } from "node:fs";
@@ -28,7 +32,13 @@ if (!hostTriple) {
 const triple = process.env.TAURI_ENV_TARGET_TRIPLE || hostTriple;
 const exeSuffix = triple.includes("windows") ? ".exe" : "";
 
-const cargoArgs = ["build", "--release", "--locked", "-p", "dinotty-cli"];
+const debug = process.argv.includes("--debug");
+const profile = debug ? "debug" : "release";
+
+const cargoArgs = ["build", "--locked", "-p", "dinotty-cli"];
+if (!debug) {
+  cargoArgs.push("--release");
+}
 if (triple !== hostTriple) {
   cargoArgs.push("--target", triple);
 }
@@ -36,8 +46,8 @@ execFileSync("cargo", cargoArgs, { cwd: repoRoot, stdio: "inherit" });
 
 const source =
   triple === hostTriple
-    ? join(repoRoot, "target", "release", `dinotty${exeSuffix}`)
-    : join(repoRoot, "target", triple, "release", `dinotty${exeSuffix}`);
+    ? join(repoRoot, "target", profile, `dinotty${exeSuffix}`)
+    : join(repoRoot, "target", triple, profile, `dinotty${exeSuffix}`);
 const destinationDir = join(repoRoot, "src-tauri", "binaries");
 const destination = join(destinationDir, `dinotty-${triple}${exeSuffix}`);
 

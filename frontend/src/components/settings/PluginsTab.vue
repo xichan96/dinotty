@@ -19,113 +19,26 @@
 
     <div class="plugin-split" :class="{ 'has-selection': !!selectedPlugin }">
       <!-- ── Left: plugin list ───────────────────────────────────────── -->
-      <aside class="plugin-list-pane" data-tour="plugin-market-list">
-        <div class="plugin-list-head">
-          <input
-            v-model="listQuery"
-            type="text"
-            class="plugin-search-input"
-            :placeholder="t('plugin.searchPlaceholder')"
-          />
-          <div class="plugin-list-filters">
-            <select v-model="listCategory" class="plugin-list-select">
-              <option v-for="cat in categoryOptions" :key="cat.value || 'all'" :value="cat.value">
-                {{ cat.label }}
-              </option>
-            </select>
-            <label v-if="tab === 'market'" class="plugin-toggle-inline">
-              <input v-model="showIncompatibleModel" type="checkbox" />
-              <span>{{ t('plugin.showIncompatible') }}</span>
-            </label>
-            <button
-              v-else
-              class="plugin-action-btn plugin-list-refresh"
-              :disabled="isBusy('refresh')"
-              @click="onRefresh"
-            >
-              <span v-if="isBusy('refresh')" class="plugin-spinner"></span>
-              {{ t('settings.plugins.refresh') }}
-            </button>
-          </div>
-          <div v-if="tab === 'installed'" class="plugin-toolbar">
-            <button
-              class="plugin-action-btn"
-              :disabled="isBusy('dir-install')"
-              @click="showDirInstall = !showDirInstall"
-            >
-              <span v-if="isBusy('dir-install')" class="plugin-spinner"></span>
-              {{ t('settings.plugins.installFolder') }}
-            </button>
-          </div>
-          <div v-if="tab === 'installed' && showDirInstall" class="plugin-dir-install">
-            <button class="plugin-browse-btn" @click="browseInstallDirectory">
-              {{ installDirPath || t('settings.plugins.browseFolder') }}
-            </button>
-            <label class="plugin-dev-toggle" :title="t('settings.plugins.devLinkHint')">
-              <input v-model="devLinkMode" type="checkbox" />
-              <span>{{ t('settings.plugins.devLinkCheckbox') }}</span>
-            </label>
-            <button
-              class="plugin-action-btn"
-              :disabled="!installDirPath.trim() || isBusy('dir-install')"
-              @click="onInstallFromDir"
-            >
-              <span v-if="isBusy('dir-install')" class="plugin-spinner"></span>
-              {{ t('settings.plugins.install') }}
-            </button>
-          </div>
-        </div>
-
-        <div class="plugin-list-scroll">
-          <div v-if="tab === 'market' && marketLoading" class="plugin-empty">
-            {{ t('settings.plugins.loading') }}
-          </div>
-          <div v-else-if="tab === 'market' && marketError" class="plugin-error-msg">
-            {{ t('settings.plugins.fetchError') }}: {{ marketError }}
-            <button class="plugin-retry-btn" @click="fetchMarket()">
-              {{ t('settings.plugins.retry') }}
-            </button>
-          </div>
-          <div v-else-if="activeListItems.length === 0" class="plugin-empty">
-            {{ tab === 'market' ? t('settings.plugins.noPlugins') : t('settings.plugins.none') }}
-          </div>
-          <button
-            v-for="item in activeListItems"
-            :key="item.id"
-            class="plugin-list-item"
-            :class="{ active: selectedId === item.id, incompatible: !item.compatible }"
-            :data-plugin-id="item.id"
-            @click="selectPlugin(item.id)"
-          >
-            <PluginIcon class="plugin-list-icon" :icon="item.icon" :name="item.name" :size="30" />
-            <span class="plugin-list-main">
-              <span class="plugin-list-name">{{ item.name }}</span>
-              <span class="plugin-list-meta">
-                <template v-if="item.author">{{ item.author }} · </template>v{{ item.version }}
-                <template v-if="item.installedVersion && item.installedVersion !== item.version">
-                  · {{ t('plugin.installedVersion', { version: item.installedVersion }) }}
-                </template>
-              </span>
-              <span v-if="item.description" class="plugin-list-desc">{{ item.description }}</span>
-            </span>
-            <span class="plugin-list-badges">
-              <span v-if="!item.compatible" class="plugin-badge incompatible">
-                {{ t('plugin.incompatible') }}
-              </span>
-              <span v-else-if="item.hasUpdate" class="plugin-badge update">
-                {{ t('settings.plugins.hasUpdate') }}
-              </span>
-              <span v-else-if="item.installed" class="plugin-badge installed">
-                {{ t('settings.plugins.installedBadge') }}
-              </span>
-              <span v-if="item.isDevLink" class="plugin-badge dev">
-                {{ t('settings.plugins.devBadge') }}
-              </span>
-              <span v-if="item.error" class="plugin-badge error">error</span>
-            </span>
-          </button>
-        </div>
-      </aside>
+      <PluginListPane
+        v-model:query="listQuery"
+        v-model:category="listCategory"
+        v-model:show-incompatible="showIncompatibleModel"
+        v-model:show-dir-install="showDirInstall"
+        v-model:install-dir-path="installDirPath"
+        v-model:dev-link-mode="devLinkMode"
+        :tab="tab"
+        :category-options="categoryOptions"
+        :is-busy="isBusy"
+        :market-loading="marketLoading"
+        :market-error="marketError"
+        :items="activeListItems"
+        :selected-id="selectedId"
+        @select="selectPlugin"
+        @refresh="onRefresh"
+        @browse="browseInstallDirectory"
+        @install-from-dir="onInstallFromDir"
+        @retry="fetchMarket()"
+      />
 
       <!-- ── Right: detail ──────────────────────────────────────────── -->
       <section class="plugin-detail-pane">
@@ -400,6 +313,7 @@ import { describeRequestError } from '../../utils/httpError'
 import { usePluginLoader } from '../../composables/plugin/usePluginLoader'
 import { usePluginOverlaysStore } from '../../stores/pluginOverlays'
 import { useMarketplace, type MarketPlugin } from '../../composables/plugin/useMarketplace'
+import type { PluginListItem } from '../../composables/plugin/pluginCatalogTypes'
 import { hasHostPluginView } from '../../utils/systemPluginIds'
 import { uiConfirm } from '../../composables/ui/useConfirm'
 import { usePluginInstall } from '../../composables/plugin/usePluginInstall'
@@ -408,6 +322,7 @@ import { settings, saveSettings } from '../../composables/settings/useSettings'
 import { isTauri, tauriInvoke } from '../../composables/app/useTransport'
 import ConfirmModal from '../ui/ConfirmModal.vue'
 import FilePickerModal from '../preview/FilePickerModal.vue'
+import PluginListPane from './PluginListPane.vue'
 
 const emit = defineEmits<{ 'open-plugin': [pluginId: string] }>()
 
@@ -423,23 +338,6 @@ const {
   fetchReadme,
   installFromMarket,
 } = useMarketplace()
-
-interface PluginListItem {
-  id: string
-  name: string
-  icon?: string
-  version: string
-  description?: string
-  author?: string
-  category?: string
-  installed: boolean
-  installedVersion?: string
-  hasUpdate: boolean
-  compatible: boolean
-  isDevLink: boolean
-  state?: string
-  error?: string
-}
 
 interface PluginDetail {
   id: string

@@ -11,7 +11,9 @@ mod args;
 mod commands;
 mod config;
 mod error;
+mod settings;
 mod viewer;
+mod wait;
 
 use std::io::Read;
 use std::process::ExitCode;
@@ -224,31 +226,31 @@ fn execute(options: &args::GlobalOptions, command: Command) -> Result<(), CliErr
         }
         Command::Wait { pane_ids, until, timeout, interval, idle_for } => {
             let http = api::HttpClient::connect(&config)?;
-            match commands::wait_for_event(&http, &pane_ids, &until, timeout, interval, idle_for)? {
-                commands::WaitOutcome::Event(event) => {
+            match wait::wait_for_event(&http, &pane_ids, &until, timeout, interval, idle_for)? {
+                wait::WaitOutcome::Event(event) => {
                     if options.json {
-                        commands::print_json(&commands::wait_event_json(&event))?;
+                        commands::print_json(&wait::wait_event_json(&event))?;
                     } else {
-                        println!("{}", commands::wait_event_summary(&event));
+                        println!("{}", wait::wait_event_summary(&event));
                     }
                 }
-                commands::WaitOutcome::Timeout { waited } => {
+                wait::WaitOutcome::Timeout { waited } => {
                     if options.json {
-                        commands::print_json(&commands::wait_timeout_json(waited))?;
+                        commands::print_json(&wait::wait_timeout_json(waited))?;
                     } else {
-                        println!("{}", commands::wait_timeout_summary(waited));
+                        println!("{}", wait::wait_timeout_summary(waited));
                     }
                 }
             }
         }
         Command::SettingsGet { path, reveal } => {
             let http = api::HttpClient::connect(&config)?;
-            let mut settings = commands::get_settings(&http)?;
+            let mut settings = settings::get_settings(&http)?;
             if !reveal {
-                commands::redact_settings_secrets(&mut settings);
+                settings::redact_settings_secrets(&mut settings);
             }
             let path = path.as_deref().unwrap_or("");
-            let value = commands::settings_value(&settings, path).ok_or_else(|| {
+            let value = settings::settings_value(&settings, path).ok_or_else(|| {
                 CliError::runtime("PATH_NOT_FOUND", format!("settings path not found: {path}"))
                     .with_hint("run `dinotty settings get` to inspect the current settings")
             })?;
@@ -256,11 +258,11 @@ fn execute(options: &args::GlobalOptions, command: Command) -> Result<(), CliErr
         }
         Command::SettingsSet { path, value } => {
             let http = api::HttpClient::connect(&config)?;
-            let mut settings = commands::get_settings(&http)?;
+            let mut settings = settings::get_settings(&http)?;
             let value = serde_json::from_str(&value).unwrap_or(serde_json::Value::String(value));
-            commands::settings_set_value(&mut settings, &path, value)?;
-            commands::prepare_settings_put(&mut settings);
-            let response = commands::put_settings(&http, &settings)?;
+            settings::settings_set_value(&mut settings, &path, value)?;
+            settings::prepare_settings_put(&mut settings);
+            let response = settings::put_settings(&http, &settings)?;
             if options.json {
                 commands::print_json(&response)?;
             } else {
@@ -283,10 +285,10 @@ fn execute(options: &args::GlobalOptions, command: Command) -> Result<(), CliErr
                 return Err(CliError::usage("settings patch expects a JSON object"));
             }
             let http = api::HttpClient::connect(&config)?;
-            let mut settings = commands::get_settings(&http)?;
-            commands::merge_settings_patch(&mut settings, &patch_value);
-            commands::prepare_settings_put(&mut settings);
-            let response = commands::put_settings(&http, &settings)?;
+            let mut settings = settings::get_settings(&http)?;
+            settings::merge_settings_patch(&mut settings, &patch_value);
+            settings::prepare_settings_put(&mut settings);
+            let response = settings::put_settings(&http, &settings)?;
             if options.json {
                 commands::print_json(&response)?;
             } else {
@@ -295,17 +297,17 @@ fn execute(options: &args::GlobalOptions, command: Command) -> Result<(), CliErr
         }
         Command::Notify { body, title, notification_type, pane_id } => {
             let http = api::HttpClient::connect(&config)?;
-            let payload = commands::notify_payload(
+            let payload = settings::notify_payload(
                 &body,
                 title.as_deref(),
                 &notification_type,
                 pane_id.as_deref(),
             );
-            let response = commands::post_notify(&http, &payload)?;
+            let response = settings::post_notify(&http, &payload)?;
             if options.json {
                 commands::print_json(&response)?;
             } else {
-                println!("{}", commands::notify_summary(&response));
+                println!("{}", settings::notify_summary(&response));
             }
         }
     }

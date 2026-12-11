@@ -2,16 +2,11 @@
   <div id="tab-bar" class="tab-bar" :class="placementClass">
     <!-- Mobile compact mode -->
     <template v-if="isMobile">
-      <button class="mc-trigger" data-tour="mission-control" @click="$emit('open-overview')">
-        <WorkspaceBadge
-          v-if="showWsMonogram && activeWorkspaceColor"
-          :abbr="activeWorkspaceAbbr"
-          :color="activeWorkspaceColor"
-          :size="16"
-          card-bg-var="--tab-bg"
-        />
-        <LayoutDashboard v-else :size="16" />
-      </button>
+      <MissionControlButton
+        :show-monogram="showWsMonogram"
+        :workspace="{ abbr: activeWorkspaceAbbr, color: activeWorkspaceColor }"
+        @open-overview="$emit('open-overview')"
+      />
       <span class="current-tab-index">{{ currentTabIndex }}</span>
       <span
         v-if="showWsBadge && currentWorkspace"
@@ -31,20 +26,12 @@
     </template>
     <!-- Desktop mode: full tab list -->
     <template v-else>
-      <button
-        class="mc-trigger desktop-mc"
-        data-tour="mission-control"
-        @click="$emit('open-overview')"
-      >
-        <WorkspaceBadge
-          v-if="showWsMonogram && activeWorkspaceColor"
-          :abbr="activeWorkspaceAbbr"
-          :color="activeWorkspaceColor"
-          :size="16"
-          card-bg-var="--tab-bg"
-        />
-        <LayoutDashboard v-else :size="16" />
-      </button>
+      <MissionControlButton
+        desktop
+        :show-monogram="showWsMonogram"
+        :workspace="{ abbr: activeWorkspaceAbbr, color: activeWorkspaceColor }"
+        @open-overview="$emit('open-overview')"
+      />
       <div
         id="tabs-list"
         ref="tabsListRef"
@@ -286,7 +273,6 @@ import {
   Columns2,
   Rows2,
   Radio,
-  LayoutDashboard,
   Globe,
   Server,
   Pencil,
@@ -308,7 +294,7 @@ import { resolveWorkspaceBadgeMode } from '../../composables/workspace/useWorksp
 import { uiConfirm } from '../../composables/ui/useConfirm'
 import { usePaneDrag } from '../../composables/layout/paneDragContext'
 import { useDetachedWindowFeedback } from '../../composables/layout/detachedWindowFeedback'
-import WorkspaceBadge from '../WorkspaceBadge.vue'
+import MissionControlButton from './MissionControlButton.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import type { ContextMenuItem } from '../ui/ContextMenu.vue'
 import { useTabDrag } from '../../composables/layout/useTabDrag'

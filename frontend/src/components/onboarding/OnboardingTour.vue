@@ -43,10 +43,40 @@ import {
   useOnboardingTour,
   type OnboardingStep,
 } from '../../composables/onboarding/useOnboardingTour'
+import { useSessionStore } from '../../stores/sessionStore'
+import { useUiStore } from '../../stores/uiStore'
 
 const { t } = useI18n()
 const toast = useToast()
-const { visible, stepIndex, steps, currentStep: step, next, skip } = useOnboardingTour()
+const session = useSessionStore()
+const ui = useUiStore()
+const {
+  visible,
+  stepIndex,
+  steps,
+  currentStep: step,
+  next,
+  skip,
+  maybeAutoStart,
+} = useOnboardingTour()
+
+// The first-run tour needs the authenticated shell and at least one tab (its
+// first step points at the terminal). It is a no-op on later launches.
+watch(
+  [
+    () => ui.authenticated,
+    () => ui.authProbe,
+    () => session.tabs.length,
+    () => session.activePaneId,
+  ],
+  ([authenticatedNow, authProbeNow, , activeId]) => {
+    const active = session.tabs.find((tab) => tab.paneId === activeId)
+    if (authenticatedNow && authProbeNow === 'done' && active?.type === 'terminal') {
+      maybeAutoStart()
+    }
+  },
+  { immediate: true }
+)
 
 const tipRef = ref<HTMLElement | null>(null)
 const targetEl = ref<HTMLElement | null>(null)

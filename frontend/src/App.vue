@@ -358,26 +358,12 @@ import { loadThemePacks } from './composables/settings/useThemePacks'
 import { Settings, Bell, Ellipsis, Radar, RefreshCw, FolderTree, Globe } from 'lucide-vue-next'
 import AppTabBar from './components/AppTabBar.vue'
 import OnboardingTour from './components/onboarding/OnboardingTour.vue'
-import { maybeAutoStartOnboardingTour } from './composables/onboarding/useOnboardingTour'
 
 // ── Stores & shared app services ────────────────────────────────
 const session = useSessionStore()
 const { tabs, activePaneId } = storeToRefs(session)
 const ui = useUiStore()
 const settingsStore = useSettingsStore()
-
-// The first-run tour needs the authenticated shell and at least one tab (its
-// first step points at the terminal). It is a no-op on later launches.
-watch(
-  [() => ui.authenticated, () => ui.authProbe, () => tabs.value.length, () => activePaneId.value],
-  ([authenticatedNow, authProbeNow, , activeId]) => {
-    const active = tabs.value.find((tab) => tab.paneId === activeId)
-    if (authenticatedNow && authProbeNow === 'done' && active?.type === 'terminal') {
-      maybeAutoStartOnboardingTour()
-    }
-  },
-  { immediate: true }
-)
 
 const { persist, persistNow, dispose: disposePersist } = useTabPersistence({ tabs, activePaneId })
 
@@ -411,14 +397,7 @@ let disposePreviewDockListener: (() => void) | undefined
 let disposeDockTargetReporter: (() => void) | undefined
 
 // ── Tab bar placement (device-scoped; never written to the server settings) ──
-const tabPlacement = useTabPlacement()
-const workbenchClass = computed(() => [
-  `placement-${tabPlacement.mode.value}`,
-  { 'is-vertical': tabPlacement.isVertical.value },
-])
-const workbenchStyle = computed(() => ({
-  '--tab-sidebar-width': `${tabPlacement.sidebarWidth.value}px`,
-}))
+const { workbenchClass, workbenchStyle } = useTabPlacement()
 
 const appRootRef = ref<HTMLElement | null>(null)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import Toast from 'vue-toastification'
 import OnboardingTour from '../components/onboarding/OnboardingTour.vue'
 import en from '../composables/i18n/en'
@@ -210,7 +211,7 @@ describe('onboarding tour state', () => {
 
     const wrapper = mount(OnboardingTour, {
       attachTo: document.body,
-      global: { plugins: [Toast] },
+      global: { plugins: [createPinia(), Toast] },
     })
     await nextTick()
     await Promise.resolve()

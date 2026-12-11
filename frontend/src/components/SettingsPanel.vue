@@ -34,7 +34,8 @@
           id="settings-tabpanel-general"
           role="tabpanel"
           :aria-labelledby="`settings-tab-general`"
-          @open-advanced="activeTab = 'advanced'"
+          :visible="open && activeTab === 'general'"
+          @token-changed="emit('token-changed')"
         />
         <AppearanceTab
           v-show="activeTab === 'appearance'"
@@ -65,8 +66,6 @@
           id="settings-tabpanel-advanced"
           role="tabpanel"
           :aria-labelledby="`settings-tab-advanced`"
-          :visible="open && activeTab === 'advanced'"
-          @token-changed="emit('token-changed')"
         />
         <AboutTab
           v-show="activeTab === 'about'"

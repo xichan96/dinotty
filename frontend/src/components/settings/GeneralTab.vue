@@ -1,6 +1,76 @@
 <template>
   <div>
     <div class="settings-group">
+      <h3 class="settings-group-title">{{ t('settings.group.connection') }}</h3>
+
+      <section class="settings-section">
+        <h3>{{ t('settings.accessUrl') }}</h3>
+        <div class="access-url-row">
+          <div class="access-url-display">
+            <span class="access-url-text">{{ accessUrl }}</span>
+            <button class="access-url-copy" :title="t('settings.copyUrl')" @click="copyAccessUrl()">
+              <Check v-if="copied" :size="14" /><Copy v-else :size="14" />
+            </button>
+          </div>
+          <div v-if="accessUrl" class="qr-code-wrap">
+            <canvas ref="qrCanvasRef"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>{{ t('settings.token') }}</h3>
+        <div class="token-row">
+          <input
+            ref="tokenInputRef"
+            :type="tokenVisible ? 'text' : 'password'"
+            :value="tokenEditing ? customToken : currentToken"
+            :readonly="!tokenEditing"
+            class="token-input"
+            :placeholder="tokenEditing ? t('settings.token.custom') : ''"
+            @input="customToken = ($event.target as HTMLInputElement).value"
+          />
+          <button
+            class="icon-btn"
+            :title="tokenVisible ? t('settings.token.hide') : t('settings.token.show')"
+            @click="tokenVisible = !tokenVisible"
+          >
+            <EyeOff v-if="tokenVisible" :size="14" /><Eye v-else :size="14" />
+          </button>
+          <template v-if="!tokenEditing">
+            <button class="icon-btn" :title="t('settings.token.copy')" @click="copyToken()">
+              <Check v-if="tokenCopied" :size="14" /><Copy v-else :size="14" />
+            </button>
+            <button class="icon-btn" :title="t('settings.token.edit')" @click="startEditToken()">
+              <Pencil :size="14" />
+            </button>
+            <button
+              class="icon-btn danger"
+              :title="t('settings.token.regenerate')"
+              @click="regenerateToken()"
+            >
+              <RefreshCw :size="14" />
+            </button>
+          </template>
+          <template v-else>
+            <button
+              class="icon-btn"
+              :disabled="customToken.trim().length < 8 || tokenSaving"
+              :title="t('settings.token.save')"
+              @click="saveToken()"
+            >
+              <Save :size="14" />
+            </button>
+            <button class="icon-btn" :title="t('settings.token.cancel')" @click="cancelEditToken()">
+              <X :size="14" />
+            </button>
+          </template>
+        </div>
+        <p v-if="tokenError" class="token-error">{{ tokenError }}</p>
+      </section>
+    </div>
+
+    <div class="settings-group">
       <h3 class="settings-group-title">{{ t('settings.group.interface') }}</h3>
 
       <section class="settings-section">
@@ -426,17 +496,12 @@
         </p>
       </section>
     </div>
-
-    <button type="button" class="settings-advanced-link" @click="emit('open-advanced')">
-      <span>{{ t('settings.general.movedToAdvanced') }}</span>
-      <ChevronRight :size="14" />
-    </button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
-import { FolderOpen, ChevronRight } from 'lucide-vue-next'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { FolderOpen, Eye, EyeOff, Copy, Check, Pencil, RefreshCw, Save, X } from 'lucide-vue-next'
 import { invoke } from '@tauri-apps/api/core'
 import { useSettings } from '../../composables/settings/useSettings'
 import { useI18n } from '../../composables/settings/useI18n'
@@ -451,8 +516,11 @@ import { useLocalePackSettings } from '../../composables/settings/useLocalePackS
 import { uiConfirm } from '../../composables/ui/useConfirm'
 import { onAppForegroundGain } from '../../composables/app/useAppForeground'
 import { useGeneralShellAppearance } from '../../composables/ui/useGeneralShellAppearance'
+import { useTokenManagement } from '../../composables/settings/useTokenManagement'
+import { useAccessUrl } from '../../composables/ui/useAccessUrl'
 
-const emit = defineEmits<{ 'open-advanced': [] }>()
+const emit = defineEmits<{ 'token-changed': [] }>()
+const props = withDefaults(defineProps<{ visible?: boolean }>(), { visible: true })
 const { settings, saveSettings } = useSettings()
 const { t } = useI18n()
 const { isMobile } = useIsMobile()
@@ -522,6 +590,36 @@ async function pickDefaultWorkspaceRoot() {
   settings.default_workspace_root = dir
   await saveSettings()
 }
+
+const token = useTokenManagement({ t, onTokenChanged: () => emit('token-changed') })
+const {
+  currentToken,
+  tokenVisible,
+  tokenCopied,
+  customToken,
+  tokenSaving,
+  tokenError,
+  tokenEditing,
+  tokenInputRef,
+  copyToken,
+  startEditToken,
+  cancelEditToken,
+  saveToken,
+  regenerateToken,
+} = token
+
+const accessUrlApi = useAccessUrl({ t })
+const { accessUrl, copied, qrCanvasRef, copyAccessUrl, refreshAccessUrl } = accessUrlApi
+
+// SettingsPanel stays mounted, so show-driven refresh is keyed on this tab
+// becoming visible rather than on the panel's own open state.
+watch(
+  () => props.visible,
+  (visible) => {
+    if (visible) void refreshAccessUrl()
+  },
+  { immediate: true }
+)
 
 onMounted(async () => {
   await autostart.refresh()

@@ -57,10 +57,10 @@ import { __resetSettingsLoadStateForTest, loadSettings } from '../composables/se
 
 // Spec: issue #295 — "电脑重新连接网络后局域网 IP 变更，访问地址未对应更新".
 // App.vue lazily mounts SettingsPanel on first open and then keeps it mounted
-// (close is CSS-driven), so AdvancedTab's own onMounted runs only once. The
+// (close is CSS-driven), so GeneralTab's own onMounted runs only once. The
 // displayed LAN access URL must therefore be re-read from /api/info whenever
-// the Advanced tab becomes visible again — otherwise a changed DHCP lease
-// keeps showing a dead address.
+// the General tab becomes visible again — otherwise a changed DHCP lease keeps
+// showing a dead address.
 function infoRequestCount() {
   return mocks.authFetch.mock.calls.filter(([url]) => url === '/api/info').length
 }
@@ -82,12 +82,10 @@ describe('SettingsPanel - LAN access URL refresh', () => {
     await loadSettings()
   })
 
-  it('re-reads the access URL when the panel is reopened on the Advanced tab', async () => {
+  it('re-reads the access URL when the panel is reopened on the General tab', async () => {
     // Opening for the first time mounts the panel with open=true (App.vue's
-    // settingsMounted latch), so switching to Advanced reads the address once.
+    // settingsMounted latch), so the initial read still happens.
     const wrapper = mount(SettingsPanel, { props: { open: true } })
-    await flushPromises()
-    await wrapper.find('#settings-tab-advanced').trigger('click')
     await flushPromises()
 
     // Baseline also includes AboutTab, which reads /api/info in its onMounted.
@@ -102,14 +100,12 @@ describe('SettingsPanel - LAN access URL refresh', () => {
     expect(infoRequestCount()).toBe(afterMount + 1)
   })
 
-  it('holds the refresh until the Advanced tab is shown again', async () => {
+  it('holds the refresh until the General tab is shown again', async () => {
     const wrapper = mount(SettingsPanel, { props: { open: true } })
-    await flushPromises()
-    await wrapper.find('#settings-tab-advanced').trigger('click')
     await flushPromises()
     const afterMount = infoRequestCount()
 
-    // Leave the Advanced tab, then close and reopen the panel.
+    // Leave the General tab, then close and reopen the panel.
     await wrapper.find('#settings-tab-about').trigger('click')
     await flushPromises()
     await wrapper.setProps({ open: false })
@@ -119,7 +115,7 @@ describe('SettingsPanel - LAN access URL refresh', () => {
     // Nothing on screen shows the access URL, so no read is owed yet.
     expect(infoRequestCount()).toBe(afterMount)
 
-    await wrapper.find('#settings-tab-advanced').trigger('click')
+    await wrapper.find('#settings-tab-general').trigger('click')
     await flushPromises()
 
     expect(infoRequestCount()).toBe(afterMount + 1)

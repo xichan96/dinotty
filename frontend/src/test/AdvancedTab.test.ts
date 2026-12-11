@@ -36,7 +36,7 @@ vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: (message: string) => window.confirm(message),
 }))
 
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import AdvancedTab from '../components/settings/AdvancedTab.vue'
@@ -53,10 +53,6 @@ function response(data: unknown, status = 200) {
     json: async () => data,
     text: async () => JSON.stringify(data),
   } as Response
-}
-
-function infoRequestCount() {
-  return advancedMocks.authFetch.mock.calls.filter(([url]) => url === '/api/info').length
 }
 
 async function flush() {
@@ -89,21 +85,6 @@ describe('AdvancedTab', () => {
     })
     __resetSettingsLoadStateForTest()
     await loadSettings()
-  })
-
-  it('refreshes the access URL whenever the Advanced tab becomes visible', async () => {
-    const wrapper = mount(AdvancedTab, { props: { visible: false } })
-
-    expect(infoRequestCount()).toBe(0)
-
-    await wrapper.setProps({ visible: true })
-    await flushPromises()
-    expect(infoRequestCount()).toBe(1)
-
-    await wrapper.setProps({ visible: false })
-    await wrapper.setProps({ visible: true })
-    await flushPromises()
-    expect(infoRequestCount()).toBe(2)
   })
 
   it('shows an inline upload_dir error when status validation returns 400', async () => {

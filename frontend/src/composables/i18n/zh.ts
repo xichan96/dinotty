@@ -866,7 +866,6 @@ export default {
   'settings.group.uploads': '上传',
   'settings.group.connection': '连接',
   'settings.group.storageMaintenance': '存储与维护',
-  'settings.general.movedToAdvanced': '访问地址、令牌、API、上传与日志已移至「高级」',
   'settings.advancedText': '高级',
   'settings.advanced.integrationGuide': '接入说明',
   'settings.log': '日志',

@@ -1179,7 +1179,6 @@ export default {
   'settings.group.uploads': 'Uploads',
   'settings.group.connection': 'Connection',
   'settings.group.storageMaintenance': 'Storage & Maintenance',
-  'settings.general.movedToAdvanced': 'Access URL, token, APIs, uploads and logs moved to Advanced',
   'settings.advancedText': 'Advanced',
   'settings.advanced.integrationGuide': 'Integration guide',
   'settings.log': 'Logging',

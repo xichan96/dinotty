@@ -248,4 +248,43 @@ describe('PluginsTab folder picker', () => {
     expect(panel.find('input[type="checkbox"]').exists()).toBe(true)
     wrapper.unmount()
   })
+
+  it('renders a known manifest icon and falls back to the plugin initial', async () => {
+    pluginMocks.loadedPlugins.set('json-formatter', {
+      id: 'json-formatter',
+      manifest: {
+        name: 'JSON Formatter',
+        version: '1.0.0',
+        description: 'd',
+        icon: 'braces',
+        permissions: [],
+      },
+      state: 'active',
+      exports: { component: defineComponent({ render: () => null }) },
+      isDevLink: false,
+    })
+    pluginMocks.loadedPlugins.set('overlay-demo', {
+      id: 'overlay-demo',
+      manifest: {
+        name: 'Overlay Demo',
+        version: '0.1.0',
+        description: 'd',
+        icon: 'not-a-real-icon',
+        permissions: [],
+      },
+      state: 'active',
+      exports: {},
+      isDevLink: false,
+    })
+
+    const wrapper = await mountInstalled('json-formatter')
+    expect(wrapper.find('.plugin-list-icon svg').exists()).toBe(true)
+    expect(wrapper.find('.plugin-detail-icon svg').exists()).toBe(true)
+
+    await wrapper.get('[data-plugin-id="overlay-demo"]').trigger('click')
+    expect(wrapper.get('[data-plugin-id="overlay-demo"] .plugin-list-icon').text()).toBe('O')
+    expect(wrapper.get('.plugin-detail-icon').text()).toBe('O')
+    expect(wrapper.find('.plugin-detail-icon svg').exists()).toBe(false)
+    wrapper.unmount()
+  })
 })

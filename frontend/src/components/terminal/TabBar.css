@@ -240,6 +240,12 @@
 .plugin-dropdown-name {
   white-space: nowrap;
 }
+.plugin-dropdown-inline-icon {
+  flex-shrink: 0;
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: var(--text-muted, #888);
+}
 .plugin-dropdown-desc {
   font-size: 11px;
   color: var(--text-muted, #888);

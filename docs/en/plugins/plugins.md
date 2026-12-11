@@ -51,7 +51,7 @@ Each plugin directory must have a `plugin.json` describing its metadata. Users c
 | `version` | ✅ | Semantic version string |
 | `entry` | ❌ | JS entry file, defaults to `./main.js` |
 | `styles` | ❌ | CSS file path |
-| `icon` | ❌ | Icon identifier (e.g., `braces`, `repeat`) |
+| `icon` | ❌ | Icon identifier (`terminal`, `braces`, `repeat`, ...). Unknown values fall back to the plugin initial |
 | `bin` | ❌ | Native CLI config with a legacy `entry` or host-targeted `entries` |
 | `commands` | ❌ | Commands to register in the command palette `[{ "id": "...", "title": "..." }]` |
 | `permissions` | ❌ | Permissions the plugin requires (e.g., `["terminal.output"]`) |

@@ -229,7 +229,15 @@
                   @click="openPlugin(p.id)"
                   @touchend.prevent="openPlugin(p.id)"
                 >
-                  <span class="plugin-dropdown-name">{{ p.name }}</span>
+                  <span class="plugin-dropdown-name">
+                    <component
+                      :is="resolvePluginIcon(p.icon)"
+                      v-if="resolvePluginIcon(p.icon)"
+                      :size="13"
+                      class="plugin-dropdown-inline-icon"
+                    />
+                    {{ p.name }}
+                  </span>
                   <span v-if="p.description" class="plugin-dropdown-desc">{{ p.description }}</span>
                 </div>
               </div>
@@ -307,6 +315,7 @@ import {
 } from '../../composables/layout/useTabBarMenuState'
 import { buildTabContextItems } from '../../utils/tabContextItems'
 import { HIDDEN_TOOLBAR_PLUGIN_IDS, PLUGIN_MARKET_ID } from '../../utils/systemPluginIds'
+import { resolvePluginIcon } from '../../utils/pluginIcons'
 import { copyToClipboard } from '../../utils/clipboard'
 import { isTauri } from '../../composables/app/useTransport'
 import { useToast } from 'vue-toastification'

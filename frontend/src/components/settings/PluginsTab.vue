@@ -97,7 +97,7 @@
             :data-plugin-id="item.id"
             @click="selectPlugin(item.id)"
           >
-            <span class="plugin-list-icon">{{ pluginInitial(item.name) }}</span>
+            <PluginIcon class="plugin-list-icon" :icon="item.icon" :name="item.name" :size="30" />
             <span class="plugin-list-main">
               <span class="plugin-list-name">{{ item.name }}</span>
               <span class="plugin-list-meta">
@@ -154,7 +154,12 @@
           </button>
 
           <div class="plugin-detail-head">
-            <div class="plugin-detail-icon">{{ pluginInitial(selectedPlugin.name) }}</div>
+            <PluginIcon
+              class="plugin-detail-icon"
+              :icon="selectedPlugin.icon"
+              :name="selectedPlugin.name"
+              :size="48"
+            />
             <div class="plugin-detail-title">
               <div class="plugin-detail-name">
                 {{ selectedPlugin.name }}
@@ -389,6 +394,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import PluginIcon from '../plugin/PluginIcon.vue'
 import { localeIs, useI18n } from '../../composables/settings/useI18n'
 import { describeRequestError } from '../../utils/httpError'
 import { usePluginLoader } from '../../composables/plugin/usePluginLoader'
@@ -421,6 +427,7 @@ const {
 interface PluginListItem {
   id: string
   name: string
+  icon?: string
   version: string
   description?: string
   author?: string
@@ -437,6 +444,7 @@ interface PluginListItem {
 interface PluginDetail {
   id: string
   name: string
+  icon?: string
   version: string
   description?: string
   descriptionZh?: string
@@ -480,6 +488,7 @@ const settingsPlugins = computed(() =>
       return {
         id: p.id,
         name: p.manifest.name,
+        icon: p.manifest.icon,
         version: p.manifest.version,
         description: p.manifest.description,
         state: p.state,
@@ -567,6 +576,7 @@ const activeListItems = computed<PluginListItem[]>(() => {
       return {
         id: mp.id,
         name: mp.name,
+        icon: installed?.icon ?? mp.icon,
         version: mp.version,
         description:
           localeIs(locale.value, 'zh') && mp.description_zh ? mp.description_zh : mp.description,
@@ -585,6 +595,7 @@ const activeListItems = computed<PluginListItem[]>(() => {
   return filteredSettingsPlugins.value.map((p) => ({
     id: p.id,
     name: p.name,
+    icon: p.icon,
     version: p.version,
     description: p.description,
     category: p.category,
@@ -608,6 +619,7 @@ const selectedPlugin = computed<PluginDetail | null>(() => {
   return {
     id,
     name: market?.name ?? installed!.name,
+    icon: installed?.icon ?? market?.icon,
     version: market?.version ?? installed!.version,
     description: market?.description ?? installed?.description,
     descriptionZh: market?.description_zh,
@@ -668,10 +680,6 @@ function selectTab(value: 'market' | 'installed') {
 
 function selectPlugin(id: string) {
   selectedId.value = id
-}
-
-function pluginInitial(name: string): string {
-  return (name.trim()[0] ?? '?').toUpperCase()
 }
 
 function isBusy(key: string) {

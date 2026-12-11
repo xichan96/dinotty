@@ -95,7 +95,6 @@
       :open="settingsOpen"
       @close="settingsOpen = false"
       @token-changed="onTokenChanged"
-      @open-plugin="openPlugin"
       @open-about="settingsOpen = true"
     />
     <ConfirmCloseDialog @confirm="onConfirmClose" />
@@ -522,7 +521,6 @@ const {
   getSendFn,
   getPluginContext,
   getPreviewFloatContent,
-  openPlugin,
   syncWs,
   sshAuthVisible,
   sshAuthHost,

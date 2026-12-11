@@ -191,15 +191,11 @@
             </div>
           </div>
         </div>
-        <div
-          v-else-if="itemId === 'plugins' && plugins.length > 0 && toolbarPlugins.length > 0"
-          :ref="setPluginWrap"
-          class="tab-bar-plugin-wrap"
-        >
+        <div v-else-if="itemId === 'plugins'" :ref="setPluginWrap" class="tab-bar-plugin-wrap">
           <button
             type="button"
             class="tab-bar-icon-btn"
-            title="Plugins"
+            :title="t('settings.previewToolbar.plugins')"
             @click="pluginMenuOpen = !pluginMenuOpen"
             @touchend.prevent="pluginMenuOpen = !pluginMenuOpen"
           >
@@ -210,8 +206,18 @@
             class="plugin-dropdown"
             :class="{ 'overflow-flip': pluginMenuOverflowFlip }"
           >
+            <!-- The market is a host page, not an installed plugin, so it is a
+                 fixed first item and keeps the button useful with zero plugins. -->
+            <div
+              class="plugin-dropdown-item plugin-dropdown-market"
+              @click="openMarket"
+              @touchend.prevent="openMarket"
+            >
+              <Store :size="13" class="plugin-dropdown-market-icon" />
+              <span class="plugin-dropdown-name">{{ t('settings.plugins.market') }}</span>
+            </div>
             <div v-if="toolbarPlugins.length === 0" class="plugin-dropdown-empty">
-              {{ t('plugin.toolbarEmpty') }}
+              {{ t('settings.plugins.none') }}
             </div>
             <template v-for="group in toolbarPluginGroups" :key="group.category">
               <div v-if="group.items.length > 0" class="plugin-dropdown-group">
@@ -277,6 +283,7 @@ import {
   ClipboardCopy,
   Copy,
   ExternalLink,
+  Store,
 } from 'lucide-vue-next'
 import { useI18n } from '../../composables/settings/useI18n'
 import { useKeybindings } from '../../composables/settings/useKeybindings'
@@ -299,6 +306,7 @@ import {
   PLUGIN_MENU_WIDTH,
 } from '../../composables/layout/useTabBarMenuState'
 import { buildTabContextItems } from '../../utils/tabContextItems'
+import { HIDDEN_TOOLBAR_PLUGIN_IDS, PLUGIN_MARKET_ID } from '../../utils/systemPluginIds'
 import { copyToClipboard } from '../../utils/clipboard'
 import { isTauri } from '../../composables/app/useTransport'
 import { useToast } from 'vue-toastification'
@@ -398,6 +406,7 @@ const toolbarPlugins = computed(() => {
   return props.plugins
     .filter((p) => p.showInToolbar !== false)
     .filter((p) => !hidden.includes(p.id))
+    .filter((p) => !HIDDEN_TOOLBAR_PLUGIN_IDS.includes(p.id))
     .sort((a, b) => a.name.localeCompare(b.name))
 })
 const toolbarPluginGroups = computed(() => {
@@ -430,7 +439,7 @@ const emit = defineEmits<{
     targetPaneId: string,
     direction: 'left' | 'right' | 'top' | 'bottom',
   ]
-  'open-plugin': [pluginId: string]
+  'open-plugin': [pluginId: string, title?: string]
   rename: [paneId: string, title: string]
   'detach-to-window': [paneId: string]
   'open-overview': []
@@ -676,9 +685,13 @@ function onDocTouchStart(e: TouchEvent) {
   }
 }
 
-function openPlugin(pluginId: string) {
-  emit('open-plugin', pluginId)
+function openPlugin(pluginId: string, title?: string) {
+  emit('open-plugin', pluginId, title)
   pluginMenuOpen.value = false
+}
+
+function openMarket() {
+  openPlugin(PLUGIN_MARKET_ID, t('settings.plugins.market'))
 }
 
 function onDocMenuMouseDown(e: MouseEvent) {

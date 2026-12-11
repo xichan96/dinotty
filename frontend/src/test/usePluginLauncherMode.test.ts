@@ -36,18 +36,23 @@ function plugin(id = 'json-formatter', state: LoadedPlugin['state'] = 'active'):
   } as LoadedPlugin
 }
 
-function setup(pluginState: LoadedPlugin['state'] = 'active', pluginId = 'json-formatter') {
+function setup(
+  pluginState: LoadedPlugin['state'] = 'active',
+  pluginId = 'json-formatter',
+  loaded = new Map([[pluginId, plugin(pluginId, pluginState)]])
+) {
   setActivePinia(createPinia())
   const tabs = ref<Tab[]>([])
   const floatStore = usePluginFloatWindowsStore()
   const openFloat = vi.fn()
   const openPref = vi.fn<(id: string) => 'tab' | 'floating' | 'pane'>(() => 'tab')
   const openPane = vi.fn<() => Promise<boolean>>(async () => true)
+  const sendSync = vi.fn()
   const openPlugin = usePluginLauncher({
     tabs,
     activeWorkspaceId: ref<string | null>('workspace-a'),
-    loadedPlugins: new Map([[pluginId, plugin(pluginId, pluginState)]]),
-    syncWs: { sendSync: vi.fn() },
+    loadedPlugins: loaded,
+    syncWs: { sendSync },
     ensureSplitRoot: (layout) => layout,
     activateTab: vi.fn(),
     commitLocalActivePane: vi.fn(),
@@ -58,7 +63,7 @@ function setup(pluginState: LoadedPlugin['state'] = 'active', pluginId = 'json-f
     openPane,
   }).openPlugin
   window.__dinotty_ui_notify = mocks.notify as never
-  return { openPlugin, openFloat, openPref, openPane, floatStore, tabs }
+  return { openPlugin, openFloat, openPref, openPane, floatStore, tabs, sendSync }
 }
 
 describe('resolvePluginOpenMode', () => {
@@ -179,5 +184,15 @@ describe('usePluginLauncher open-mode dispatch', () => {
     expect(openFloat).not.toHaveBeenCalled()
     expect(mocks.notify).toHaveBeenCalled()
     expect(mocks.apiCreatePluginTab).not.toHaveBeenCalled()
+  })
+
+  it('opens a host-owned page as a tab without a loaded plugin or peer activation', async () => {
+    const { openPlugin, sendSync } = setup('active', 'json-formatter', new Map())
+    await openPlugin('plugin-market', undefined, 'Plugin Market')
+    expect(mocks.apiCreatePluginTab).toHaveBeenCalledWith('plugin-market', {
+      title: 'Plugin Market',
+      tabId: 'plugin:plugin-market:workspace-a',
+    })
+    expect(sendSync).not.toHaveBeenCalled()
   })
 })

@@ -19,7 +19,7 @@
     @action="onNewMenuAction"
     @reorder="reorderTab"
     @merge-tab-into-pane="onMergeTabIntoPane"
-    @open-plugin="openPlugin"
+    @open-plugin="onOpenPlugin"
     @rename="onRenameTab"
     @detach-to-window="detachTab"
     @open-overview="openOverview"
@@ -190,6 +190,10 @@ const {
 } = props.core
 
 const tabBarRef = ref<InstanceType<typeof TabBar> | null>(null)
+
+function onOpenPlugin(pluginId: string, title?: string) {
+  void openPlugin(pluginId, undefined, title)
+}
 const previewToolbarItems = computed(() =>
   normalizePreviewToolbarItems(appSettings.preview.toolbar_items)
 )

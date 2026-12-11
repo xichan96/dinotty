@@ -78,6 +78,47 @@ describe('TabBar dropdown menus dismiss on outside click', () => {
     expect(wrapper.find('.new-menu-dropdown').exists()).toBe(true)
   })
 
+  it('keeps the plugin menu available with no installed plugins and opens the market', async () => {
+    wrapper = mount(TabBar, {
+      attachTo: document.body,
+      props: {
+        tabs: [{ paneId: 'p-1', title: 'Terminal', index: 0, type: 'terminal' }],
+        activePaneId: 'p-1',
+        plugins: [],
+        toolbarOrder: ['plugins'],
+      },
+    })
+
+    await wrapper.find('.tab-bar-plugin-wrap button').trigger('click')
+    expect(wrapper.find('.plugin-dropdown-market').exists()).toBe(true)
+
+    await wrapper.find('.plugin-dropdown-market').trigger('click')
+    expect(wrapper.emitted('open-plugin')?.[0]?.[0]).toBe('plugin-market')
+  })
+
+  it('hides the builtin keyboard from the plugin quick-launch menu', async () => {
+    wrapper = mount(TabBar, {
+      attachTo: document.body,
+      props: {
+        tabs: [{ paneId: 'p-1', title: 'Terminal', index: 0, type: 'terminal' }],
+        activePaneId: 'p-1',
+        plugins: [
+          {
+            id: 'builtin-keyboard',
+            name: 'Builtin Keyboard',
+            state: 'active',
+            showInToolbar: true,
+          },
+        ],
+        toolbarOrder: ['plugins'],
+      },
+    })
+
+    await wrapper.find('.tab-bar-plugin-wrap button').trigger('click')
+    expect(wrapper.text()).not.toContain('Builtin Keyboard')
+    expect(wrapper.find('.plugin-dropdown-group').exists()).toBe(false)
+  })
+
   it('measures the new-tab wrap to flip the menu at the viewport edge', async () => {
     wrapper = mountBar()
     const wrap = wrapper.find('.new-tab-split')

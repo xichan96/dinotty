@@ -3,6 +3,7 @@ import type { Tab, TerminalTab } from '../../types/pane'
 import type { LoadedPlugin } from './usePluginLoader'
 import { apiCreatePluginTab } from '../layout/useTabApi'
 import { isTouchDevice } from '../ui/useIsMobile'
+import { hasHostPluginView } from '../../utils/systemPluginIds'
 
 export type PluginOpenMode = 'tab' | 'floating' | 'pane'
 
@@ -26,7 +27,7 @@ export interface PluginLauncherOptions {
 }
 
 export interface PluginLauncherState {
-  openPlugin: (pluginId: string, mode?: PluginOpenMode) => Promise<void>
+  openPlugin: (pluginId: string, mode?: PluginOpenMode, titleOverride?: string) => Promise<void>
 }
 
 /** Explicit mode wins over the pref; touch devices force the tab path
@@ -54,10 +55,13 @@ export function usePluginLauncher(opts: PluginLauncherOptions): PluginLauncherSt
     focusActive,
   } = opts
 
-  async function openPlugin(pluginId: string, mode?: PluginOpenMode) {
+  async function openPlugin(pluginId: string, mode?: PluginOpenMode, titleOverride?: string) {
     try {
+      // Host-owned pages (e.g. the plugin market) have no installed plugin.
+      // They always open as a tab; floating/pane modes are for plugin UIs.
+      const hostView = hasHostPluginView(pluginId)
       const pref = opts.openModePref ? opts.openModePref(pluginId) : 'tab'
-      const resolved = resolvePluginOpenMode(mode, pref, isTouchDevice())
+      const resolved = hostView ? 'tab' : resolvePluginOpenMode(mode, pref, isTouchDevice())
       if (resolved === 'floating') {
         const plugin = loadedPlugins.get(pluginId)
         if (!plugin || plugin.state !== 'active') {
@@ -96,7 +100,7 @@ export function usePluginLauncher(opts: PluginLauncherOptions): PluginLauncherSt
       }
 
       const plugin = loadedPlugins.get(pluginId)
-      if (!plugin || plugin.state !== 'active') {
+      if (!hostView && (!plugin || plugin.state !== 'active')) {
         const msg =
           plugin?.state === 'error'
             ? `Plugin "${pluginId}" failed to load: ${plugin.error ?? 'unknown error'}`
@@ -107,7 +111,7 @@ export function usePluginLauncher(opts: PluginLauncherOptions): PluginLauncherSt
       }
 
       const result = await apiCreatePluginTab(pluginId, {
-        title: plugin.manifest.name,
+        title: titleOverride ?? plugin?.manifest.name ?? pluginId,
         tabId: paneId,
       })
 
@@ -130,7 +134,9 @@ export function usePluginLauncher(opts: PluginLauncherOptions): PluginLauncherSt
         })
       }
       commitLocalActivePane(result.tab_id)
-      syncWs.sendSync({ type: 'activate_tab', pane_id: result.pane_id })
+      // A host-owned page is a per-device utility; don't yank other clients'
+      // active tab when one device opens it.
+      if (!hostView) syncWs.sendSync({ type: 'activate_tab', pane_id: result.pane_id })
       persist()
       nextTick(() => focusActive())
     } catch (err) {

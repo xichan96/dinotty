@@ -41,6 +41,7 @@
         ref="scrollbarThumbRef"
         class="terminal-scrollbar-thumb"
         :style="{ height: `${thumbHeightPct}%`, top: `${thumbTopPct}%` }"
+        @mousedown.stop.prevent="onScrollbarMouseDown"
         @touchstart.stop.prevent="onScrollbarTouchStart"
         @touchmove.stop.prevent="onScrollbarTouchMove"
         @touchend.stop="onScrollbarTouchEnd"
@@ -113,8 +114,10 @@ import { resolveResponsiveToastPosition } from '../../utils/toastPosition'
 import { useToast } from 'vue-toastification'
 import { useI18n } from '../../composables/settings/useI18n'
 import { useUpload } from '../../composables/workspace/useUpload'
-import { useScrollPosition, type ScrollPositionHandle } from '../../composables/ui/useScrollPosition'
-import { useIsMobile } from '../../composables/ui/useIsMobile'
+import {
+  useScrollPosition,
+  type ScrollPositionHandle,
+} from '../../composables/ui/useScrollPosition'
 import { useSettings } from '../../composables/settings/useSettings'
 import { useUploadProgress } from '../../composables/workspace/useUploadProgress'
 import { useScrollbarState } from '../../composables/ui/useScrollbarState'
@@ -150,10 +153,9 @@ const containerRef = ref<HTMLElement>()
 const scrollbarTrackRef = ref<HTMLElement>()
 const scrollbarThumbRef = ref<HTMLElement>()
 const scrollPos = shallowRef<ScrollPositionHandle | null>(null)
-const { isMobile } = useIsMobile()
 const { settings } = useSettings()
 
-// F2 - mobile-web custom scrollbar (scrollback only). Reuses the step-0 observer.
+// Custom thin scrollbar (scrollback only, every platform). Reuses the step-0 observer.
 const {
   scrollbarVisible,
   scrollbarWidthPx,
@@ -163,6 +165,7 @@ const {
   bumpScrollbarActivity,
   scrollbarLineFromClientY,
   onScrollbarDragTo,
+  onScrollbarMouseDown,
   onScrollbarTouchStart,
   onScrollbarTouchMove,
   onScrollbarTouchEnd,
@@ -171,7 +174,6 @@ const {
   scrollPos,
   scrollbarTrackRef,
   scrollbarThumbRef,
-  isMobile,
   settings,
   onScrollToLine: (line: number) => {
     terminal?.xterm?.scrollToLine(line)

@@ -6,7 +6,6 @@ export interface ScrollbarStateOptions {
   scrollPos: ShallowRef<ScrollPositionHandle | null>
   scrollbarTrackRef: Ref<HTMLElement | null | undefined>
   scrollbarThumbRef: Ref<HTMLElement | null | undefined>
-  isMobile: Ref<boolean>
   settings: SettingsData
   onScrollToLine: (line: number) => void
 }
@@ -20,6 +19,7 @@ export interface ScrollbarState {
   bumpScrollbarActivity: () => void
   scrollbarLineFromClientY: (clientY: number) => number | null
   onScrollbarDragTo: (clientY: number) => void
+  onScrollbarMouseDown: (e: MouseEvent) => void
   onScrollbarTouchStart: (e: TouchEvent) => void
   onScrollbarTouchMove: (e: TouchEvent) => void
   onScrollbarTouchEnd: () => void
@@ -27,8 +27,7 @@ export interface ScrollbarState {
 }
 
 export function useScrollbarState(opts: ScrollbarStateOptions): ScrollbarState {
-  const { scrollPos, scrollbarTrackRef, scrollbarThumbRef, isMobile, settings, onScrollToLine } =
-    opts
+  const { scrollPos, scrollbarTrackRef, scrollbarThumbRef, settings, onScrollToLine } = opts
 
   const scrollbarVisible = ref(false)
   let scrollbarIdleTimer: ReturnType<typeof setTimeout> | null = null
@@ -40,7 +39,7 @@ export function useScrollbarState(opts: ScrollbarStateOptions): ScrollbarState {
     const h = scrollPos.value
     if (!h) return false
     const s = h.state
-    return isMobile.value && !s.isAltScreen && s.length > s.rows
+    return !s.isAltScreen && s.length > s.rows
   })
 
   const thumbHeightPct = computed(() => {
@@ -108,11 +107,35 @@ export function useScrollbarState(opts: ScrollbarStateOptions): ScrollbarState {
     bumpScrollbarActivity()
   }
 
+  // Desktop: drag with the mouse. Touch drags are handled above; touch handlers
+  // call preventDefault, so the compatibility mouse events do not double-fire.
+  function onWindowMouseMove(e: MouseEvent) {
+    if (scrollbarDragging) onScrollbarDragTo(e.clientY)
+  }
+
+  function stopMouseDrag() {
+    if (!scrollbarDragging) return
+    scrollbarDragging = false
+    window.removeEventListener('mousemove', onWindowMouseMove)
+    window.removeEventListener('mouseup', stopMouseDrag)
+    bumpScrollbarActivity()
+  }
+
+  function onScrollbarMouseDown(e: MouseEvent) {
+    scrollbarDragging = true
+    onScrollbarDragTo(e.clientY)
+    window.addEventListener('mousemove', onWindowMouseMove)
+    window.addEventListener('mouseup', stopMouseDrag)
+  }
+
   function dispose() {
     if (scrollbarIdleTimer) {
       clearTimeout(scrollbarIdleTimer)
       scrollbarIdleTimer = null
     }
+    window.removeEventListener('mousemove', onWindowMouseMove)
+    window.removeEventListener('mouseup', stopMouseDrag)
+    scrollbarDragging = false
   }
 
   return {
@@ -124,6 +147,7 @@ export function useScrollbarState(opts: ScrollbarStateOptions): ScrollbarState {
     bumpScrollbarActivity,
     scrollbarLineFromClientY,
     onScrollbarDragTo,
+    onScrollbarMouseDown,
     onScrollbarTouchStart,
     onScrollbarTouchMove,
     onScrollbarTouchEnd,

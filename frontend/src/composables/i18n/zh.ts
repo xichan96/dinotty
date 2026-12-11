@@ -868,6 +868,7 @@ export default {
   'settings.group.storageMaintenance': '存储与维护',
   'settings.general.movedToAdvanced': '访问地址、令牌、API、上传与日志已移至「高级」',
   'settings.advancedText': '高级',
+  'settings.advanced.integrationGuide': '接入说明',
   'settings.log': '日志',
   'settings.log.enabled': '启用日志保存',
   'settings.log.hint': '将服务器日志保存到文件，方便排查问题（默认开启）',

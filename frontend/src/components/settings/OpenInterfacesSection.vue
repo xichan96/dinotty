@@ -2,7 +2,6 @@
   <CollapsibleSection :title="t('settings.group.openApi')" level="group" default-open>
     <section class="settings-section">
       <h3>{{ t('settings.keyboard.openApi') }}</h3>
-      <p class="settings-hint">{{ t('settings.keyboard.openApiHint') }}</p>
       <div class="settings-row">
         <label>{{ t('settings.keyboard.openApiEnabled') }}</label>
         <label class="toggle">
@@ -74,14 +73,7 @@
     </section>
 
     <section class="settings-section">
-      <h3>{{ t('settings.openApi.agentApi') }}</h3>
-      <p class="settings-hint">{{ t('settings.openApi.agentApiHint') }}</p>
-      <p class="settings-hint">{{ t('settings.openApi.agentApiTokenHint') }}</p>
-    </section>
-
-    <section class="settings-section">
       <h3>{{ t('settings.keyboard.mcp') }}</h3>
-      <p class="settings-hint">{{ t('settings.keyboard.mcpHint') }}</p>
       <div class="settings-row">
         <label>{{ t('settings.keyboard.mcpHttp') }}</label>
         <label class="toggle">
@@ -89,7 +81,6 @@
           <span class="toggle-track"><span class="toggle-thumb"></span></span>
         </label>
       </div>
-      <p class="settings-hint">{{ t('settings.keyboard.mcpHttpHint') }}</p>
       <div class="settings-row">
         <label>{{ t('settings.keyboard.mcpStdio') }}</label>
         <label class="toggle">
@@ -97,7 +88,6 @@
           <span class="toggle-track"><span class="toggle-thumb"></span></span>
         </label>
       </div>
-      <p class="settings-hint">{{ t('settings.keyboard.mcpStdioHint') }}</p>
 
       <details class="open-api-curl">
         <summary>{{ t('settings.keyboard.mcpExample') }}</summary>
@@ -106,6 +96,19 @@
         >
       </details>
     </section>
+
+    <!-- Long integration explanations stay collapsed until asked for. -->
+    <details class="open-api-guide">
+      <summary>{{ t('settings.advanced.integrationGuide') }}</summary>
+      <div class="open-api-guide-body">
+        <p>{{ t('settings.keyboard.openApiHint') }}</p>
+        <p>{{ t('settings.openApi.agentApiHint') }}</p>
+        <p>{{ t('settings.openApi.agentApiTokenHint') }}</p>
+        <p>{{ t('settings.keyboard.mcpHint') }}</p>
+        <p>{{ t('settings.keyboard.mcpHttpHint') }}</p>
+        <p>{{ t('settings.keyboard.mcpStdioHint') }}</p>
+      </div>
+    </details>
   </CollapsibleSection>
 </template>
 
@@ -280,5 +283,20 @@ const {
   font-size: 11px;
   white-space: pre-wrap;
   word-break: break-all;
+}
+.open-api-guide {
+  margin-top: 12px;
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+.open-api-guide summary {
+  cursor: pointer;
+}
+.open-api-guide-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  line-height: 1.5;
 }
 </style>

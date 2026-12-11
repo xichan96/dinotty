@@ -15,7 +15,6 @@
           <div v-if="accessUrl" class="qr-code-wrap">
             <canvas ref="qrCanvasRef"></canvas>
           </div>
-          <p class="settings-hint">{{ t('settings.accessUrlHint') }}</p>
         </div>
       </section>
 
@@ -67,7 +66,6 @@
             </button>
           </template>
         </div>
-        <p class="settings-hint">{{ t('settings.token.hint') }}</p>
         <p v-if="tokenError" class="token-error">{{ tokenError }}</p>
       </section>
     </div>
@@ -133,7 +131,6 @@
             @change="onUploadSettingsChange()"
           />
         </div>
-        <p class="settings-hint">{{ t('settings.uploads.fileCapUnlimited') }}</p>
         <div class="settings-row">
           <label>{{ t('settings.uploads.capCount') }}</label>
           <input
@@ -170,7 +167,6 @@
             }}
           </button>
         </div>
-        <p class="settings-hint">{{ t('settings.uploads.hint') }}</p>
         <p v-if="!uploadDirError" class="settings-hint">{{ uploadStatusLabel }}</p>
       </section>
     </div>

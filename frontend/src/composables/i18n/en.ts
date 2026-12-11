@@ -1181,6 +1181,7 @@ export default {
   'settings.group.storageMaintenance': 'Storage & Maintenance',
   'settings.general.movedToAdvanced': 'Access URL, token, APIs, uploads and logs moved to Advanced',
   'settings.advancedText': 'Advanced',
+  'settings.advanced.integrationGuide': 'Integration guide',
   'settings.log': 'Logging',
   'settings.log.enabled': 'Enable log saving',
   'settings.log.hint': 'Save server logs to file for debugging (enabled by default)',

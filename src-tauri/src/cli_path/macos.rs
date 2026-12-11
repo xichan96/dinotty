@@ -3,6 +3,7 @@
     reason = "platform module reuses the parent module's shared CLI types"
 )]
 use super::*;
+use dinotty_server::platform::process::CommandNoWindowExt;
 
 const INSTALL_DIR: &str = "/usr/local/bin";
 
@@ -139,6 +140,7 @@ fn elevated_symlink(
             do shell script (\"mkdir -p \" & quoted form of item 1 of argv & \" && ln -sfn \" & quoted form of item 2 of argv & \" \" & quoted form of item 3 of argv) with administrator privileges with prompt (item 4 of argv)\n\
             end run";
     let output = std::process::Command::new("/usr/bin/osascript")
+        .no_window_with_stdio()
         .arg("-e")
         .arg(script)
         .arg(dir)

@@ -5,6 +5,7 @@
 //! report and renders it, so the same rules apply to terminal users and to the
 //! Settings UI.
 
+use dinotty_server::platform::process::CommandNoWindowExt;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::process::{Command, Output};
@@ -106,13 +107,9 @@ fn bundled_cli() -> Result<std::path::PathBuf, String> {
 fn run(cli: &Path, args: &[String]) -> Result<Output, String> {
     let mut command = Command::new(cli);
     command.args(args);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // CREATE_NO_WINDOW: the sidecar is a console binary, but this call is
-        // part of a GUI settings action.
-        command.creation_flags(0x0800_0000);
-    }
+    // The sidecar is a console binary, but this call is part of a GUI settings
+    // action; keep stdio piped while suppressing the console window.
+    command.no_window_with_stdio();
     command.output().map_err(|error| format!("could not run {}: {error}", cli.display()))
 }
 

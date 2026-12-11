@@ -12,6 +12,7 @@ mod commands;
 mod config;
 mod error;
 mod settings;
+mod skill;
 mod viewer;
 mod wait;
 
@@ -50,13 +51,26 @@ fn main() -> ExitCode {
     }
 }
 
+fn execute(options: &args::GlobalOptions, command: Command) -> Result<(), CliError> {
+    match command {
+        Command::SkillStatus => skill::status(options.json),
+        Command::SkillInstall { agents, dir, force } => {
+            skill::install(&agents, dir.as_deref(), force, options.json)
+        }
+        command => execute_server_command(options, command),
+    }
+}
+
 #[allow(
     clippy::too_many_lines,
     reason = "one arm per CLI subcommand keeps the dispatch table in a single readable place"
 )]
-fn execute(options: &args::GlobalOptions, command: Command) -> Result<(), CliError> {
+fn execute_server_command(options: &args::GlobalOptions, command: Command) -> Result<(), CliError> {
     let config = Config::from_options(options)?;
     match command {
+        Command::SkillStatus | Command::SkillInstall { .. } => {
+            unreachable!("skill commands are handled before server configuration")
+        }
         Command::ViewerOpen { file } => {
             let pane_id = config.require_pane()?.to_string();
             let http = api::HttpClient::connect(&config)?;
@@ -337,5 +351,6 @@ const fn help_text(topic: HelpTopic) -> &'static str {
         HelpTopic::Wait => args::wait_help(),
         HelpTopic::Settings => args::settings_help(),
         HelpTopic::Notify => args::notify_help(),
+        HelpTopic::Skill => args::skill_help(),
     }
 }

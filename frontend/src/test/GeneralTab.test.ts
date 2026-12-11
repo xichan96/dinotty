@@ -329,8 +329,8 @@ describe('GeneralTab - confirm-before-close-tab toggle', () => {
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/fixed|固定/i))
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/startup entry|启动项/i))
     expect(input.element.checked).toBe(false)
-    expect(generalMocks.tauriInvoke).toHaveBeenCalledTimes(1)
     expect(generalMocks.tauriInvoke).toHaveBeenCalledWith('autostart_status')
+    expect(generalMocks.tauriInvoke).not.toHaveBeenCalledWith('set_autostart', expect.anything())
   })
 
   it('explains AppImage portable risks before enabling autostart', async () => {
@@ -356,7 +356,7 @@ describe('GeneralTab - confirm-before-close-tab toggle', () => {
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/portable|便携版/i))
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/fixed|固定/i))
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/startup entry|启动项/i))
-    expect(generalMocks.tauriInvoke).toHaveBeenCalledTimes(1)
+    expect(generalMocks.tauriInvoke).not.toHaveBeenCalledWith('set_autostart', expect.anything())
   })
 
   it('hides backend-only autostart environment warnings', async () => {

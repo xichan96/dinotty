@@ -144,6 +144,31 @@ pub(super) fn command_from_positionals(
                 _ => Err(CliError::usage("screen accepts exactly one pane id")),
             }
         }
+        [group, action, rest @ ..] if group == "skill" && action == "status" => {
+            command_options.reject_unless("skill status", &[])?;
+            if !rest.is_empty() {
+                return Err(CliError::usage("skill status takes no arguments"));
+            }
+            Ok(Command::SkillStatus)
+        }
+        [group, action, rest @ ..] if group == "skill" && action == "install" => {
+            command_options.reject_unless("skill install", &["--agent", "--dir", "--force"])?;
+            if !rest.is_empty() {
+                return Err(CliError::usage("skill install takes no positional arguments"));
+            }
+            if command_options.dir.is_some() && !command_options.agents.is_empty() {
+                return Err(CliError::usage("--dir cannot be combined with --agent"));
+            }
+            Ok(Command::SkillInstall {
+                agents: command_options.agents.clone(),
+                dir: command_options.dir.clone().map(PathBuf::from),
+                force: command_options.force,
+            })
+        }
+        [group, rest @ ..] if group == "skill" => Err(CliError::usage(format!(
+            "unknown skill command: {}\nRun `dinotty skill --help` for usage.",
+            positionals[1..].join(" ")
+        ))),
         [group, rest @ ..] if group == "wait" => {
             if command_options.cwd.is_some()
                 || command_options.title.is_some()
@@ -301,6 +326,7 @@ pub(super) fn command_from_positionals(
                     | "wait"
                     | "settings"
                     | "notify"
+                    | "skill"
             ) =>
         {
             Err(CliError::usage(format!(

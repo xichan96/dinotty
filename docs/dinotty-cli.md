@@ -11,16 +11,17 @@ The CLI lives in its own workspace member, [`cli/`](https://github.com/xichan96/
 
 The desktop installer bundles the CLI with the app:
 
-| Platform | Location |
-| --- | --- |
-| macOS (DMG) | `/Applications/Dinotty.app/Contents/MacOS/dinotty` |
-| Windows (NSIS) | `%LOCALAPPDATA%\Dinotty\dinotty.exe` (next to `Dinotty.exe`) |
-| Linux (deb) | `/usr/bin/dinotty` (on PATH) |
-| Linux (AppImage) | inside the AppImage; use the deb or a source build for a PATH command |
+| Platform | Location | On PATH |
+| --- | --- | --- |
+| macOS (DMG) | `/Applications/Dinotty.app/Contents/MacOS/dinotty` | First launch offers a `/usr/local/bin/dinotty` symlink (administrator prompt); retry from Settings → Advanced |
+| Windows (NSIS) | `%LOCALAPPDATA%\Dinotty\dinotty.exe` (next to `Dinotty.exe`) | The installer adds the install directory to the user PATH |
+| Linux (deb) | `/usr/bin/dinotty` | Yes |
+| Linux (AppImage) | copied to `~/.local/bin/dinotty` (or another writable PATH directory) | Settings → Advanced → Command line tool |
 
-macOS and Windows do not put the bundled binary on PATH automatically. Use the
-full path, or install a copy/symlink if you want `dinotty` on PATH. From the
-repository root you can also install it into `~/.cargo/bin`:
+On macOS and Windows the command is part of the app installation; no separate
+CLI download is needed. If PATH was edited by hand, Settings → Advanced → Command
+line tool re-adds or repairs it. From the repository root you can also install
+the CLI into `~/.cargo/bin`:
 
 ```bash
 cargo install --path cli
@@ -288,6 +289,63 @@ Open API.
 dinotty notify "Build finished" --title "CI" --type success
 ```
 
+### `dinotty skill status`
+
+Lists every known agent skill directory and its state. The package is embedded
+in this binary, so no server or Dinotty instance is needed.
+
+```text
+agents     missing   ~/.agents/skills/dinotty
+claude     current   ~/.claude/skills/dinotty
+gemini     missing   ~/.gemini/skills/dinotty
+```
+
+States:
+
+| State | Meaning |
+| --- | --- |
+| `missing` | the skill directory does not exist |
+| `current` | every embedded file matches |
+| `update` | the installed copy is older and unmodified (safe to update) |
+| `modified` | files differ from the managed copy, or have no manifest; `--force` is required |
+
+`--json` prints `{packageVersion, agents:[{id,label,path,detected,state,files}]}`.
+
+### `dinotty skill install [--agent <id>]... [--dir <path>] [--force]`
+
+Copies the embedded Agent Skills package into the selected directories. With no
+`--agent`, it installs to the interoperable `~/.agents/skills/dinotty` target.
+A per-directory manifest records the installed hashes, so a later app upgrade
+can distinguish “old copy” from “locally edited copy”.
+
+| Agent id | User-level directory |
+| --- | --- |
+| `agents` | `~/.agents/skills/dinotty` (shared alias: Codex, Gemini CLI, Zed, …) |
+| `claude` | `~/.claude/skills/dinotty` |
+| `codex` | `~/.codex/skills/dinotty` (older Codex builds) |
+| `gemini` | `~/.gemini/skills/dinotty` |
+| `copilot` | `~/.copilot/skills/dinotty` |
+| `cursor` | `~/.cursor/skills/dinotty` |
+| `opencode` | `~/.config/opencode/skills/dinotty` |
+| `windsurf` | `~/.codeium/windsurf/skills/dinotty` |
+| `cline` | `~/.cline/skills/dinotty` |
+| `kiro` | `~/.kiro/skills/dinotty` |
+
+`--dir` installs into an explicit absolute directory (for project-scoped or
+non-standard layouts) and cannot be combined with `--agent`. Locally modified
+files are never overwritten unless `--force` is passed; stale files recorded in
+the old manifest are removed, while unrelated user files are left alone.
+
+```bash
+dinotty skill status
+dinotty skill install --agent agents --agent claude
+dinotty skill install --dir "$PWD/.agents/skills/dinotty"
+```
+
+The desktop app exposes the same operation under **Settings → Advanced → Agent
+skill**; it calls this command and only lists agents whose config directory was
+detected.
+
 ### Settings scope
 
 `GET/PUT /api/settings` contains the server-side settings for every Settings
@@ -394,9 +452,13 @@ Skills should shell out to `dinotty` rather than growing their own scripts. The
 expected contract is: stable command names, machine-readable `--json` output,
 and the error codes above.
 
-The repository's `skills/` directory is the source of truth for a single
-`dinotty` skill, copied to `~/.claude/skills/dinotty/`; see
-`skills/README.md`. It uses progressive disclosure:
+The repository's `skills/` directory is the source of truth for one portable
+**Agent Skills** package (`SKILL.md` + references). It is not tied to a single
+agent: `dinotty skill install` writes it to the interoperable
+`~/.agents/skills/dinotty/` alias (or to agent-specific directories with
+`--agent`), or you can copy/link it by hand (Claude Code `~/.claude/skills/`,
+Gemini CLI `~/.gemini/skills/`, and so on); see `skills/README.md`. It uses
+progressive disclosure:
 
 - `SKILL.md` — router, core command table, runtime/token quick reference, and
   safety boundaries.

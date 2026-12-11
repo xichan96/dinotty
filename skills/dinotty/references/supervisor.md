@@ -120,7 +120,7 @@ checks are outside Dinotty. `<skill-dir>` below is the directory containing
 
 ```bash
 # run_in_background: true
-<skill-dir>/scripts/watch_prs.sh <owner>/<repo> <pane_id> [max_minutes]
+bash <skill-dir>/scripts/watch_prs.sh <owner>/<repo> <pane_id> [max_minutes]
 ```
 
 Exit conditions:
@@ -138,12 +138,15 @@ are non-terminal.
 
 **Do not decide "idle" from the absence of `esc to interrupt`**: long commands
 such as `cargo check/test` hide it. Require "all checks terminal" or rely on
-the cron fallback.
+the scheduled fallback.
 
-## 4. Hourly fallback (durable cron, cross-session)
+## 4. Hourly fallback (durable schedule, cross-session)
 
-Background waiters die with the session; a durable cron job is the only
+Background waiters die with the session; a durable scheduled job is the only
 cross-restart fallback.
+
+If your host exposes durable scheduled tasks, create one hourly job (avoid the
+top of the hour). In Claude Code that looks like:
 
 ```text
 CronCreate:
@@ -157,18 +160,26 @@ CronCreate:
     4) if idle with nothing pending, push the next queued item;
     5) if failed/conflicting/off-plan, diagnose and instruct;
     6) report only real progress or anomalies.
-    [Exit condition] When everything is done: CronList -> CronDelete this job,
+    [Exit condition] When everything is done: delete this scheduled job,
     stop the background waiters, and report the wrap-up.
 ```
 
+Hosts without a scheduled-task tool can use either fallback:
+
+- run `bash scripts/watch_prs.sh` in a dedicated Dinotty tab (it survives as long as
+  the tab and Dinotty do), or
+- use the OS scheduler (`launchd` on macOS, systemd timers/cron on Linux, Task
+  Scheduler on Windows) to invoke a small script that runs `dinotty screen` and
+  `gh pr checks <n> --json state` and reports anomalies.
+
 - Hard-code **tab_id / pane_id and absolute paths to dinotty and gh** in the
-  prompt; PATH outside the tab may differ.
-- Cron jobs expire after 7 days by default. If work remains, recreate it before
-  expiry and tell the user.
-- **Change tabs ⇒ change the cron prompt**: delete the old job and recreate it
+  prompt or script; PATH outside the tab may differ.
+- Durable jobs often expire (Claude Code cron: 7 days by default). If work
+  remains, recreate the job before expiry and tell the user.
+- **Change tabs ⇒ change the schedule**: delete the old job and recreate it
   with the new pane/worktree. Delete it when the last tab closes.
-- If the user says "stop the fallback once everything is done", put
-  "CronDelete itself + stop waiters + report" in the prompt's exit condition.
+- If the user says "stop the fallback once everything is done", make deleting
+  the job, stopping the waiters, and reporting the wrap-up the exit condition.
 
 ## 5. CI queue reality (single Windows runner)
 
@@ -294,7 +305,7 @@ branches as soon as branches merge"):
 5. The remote branch is usually deleted by `gh pr merge --delete-branch`;
    verify with `ls-remote`.
 6. Remove that pane from the next `dinotty wait` invocation. When the last tab
-   closes, stop the waiters and `CronDelete` the fallback job. There is no
+   closes, stop the waiters and delete the scheduled fallback job. There is no
    watcher config file to edit.
 7. Update the handoff memory/roadmap with the new dev head and remaining items.
 
@@ -307,7 +318,7 @@ branches as soon as branches merge"):
 
 1. Text sitting at `❯` means the composer queued it; send another `\r`.
 2. Long commands hide `esc to interrupt`; do not infer idle from that.
-3. Waiters die with the session; only durable cron survives a restart.
+3. Waiters die with the session; only a durable scheduled job survives a restart.
 4. A transient `gh pr checks` failure is not "terminal"; treat unknown as
    running.
 5. Old CI results ≠ current head; check run time and `headRefOid`.

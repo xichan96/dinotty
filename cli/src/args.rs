@@ -93,6 +93,12 @@ pub enum Command {
         notification_type: String,
         pane_id: Option<String>,
     },
+    SkillStatus,
+    SkillInstall {
+        agents: Vec<String>,
+        dir: Option<PathBuf>,
+        force: bool,
+    },
 }
 
 /// Pane conditions understood by `dinotty wait`.
@@ -115,6 +121,7 @@ pub enum HelpTopic {
     Wait,
     Settings,
     Notify,
+    Skill,
 }
 
 /// Command-specific options. The global parser recognises them anywhere so
@@ -132,6 +139,9 @@ pub struct CommandOptions {
     pub idle_for: Option<String>,
     pub notify_type: Option<String>,
     pub reveal: bool,
+    pub agents: Vec<String>,
+    pub dir: Option<String>,
+    pub force: bool,
 }
 
 impl CommandOptions {
@@ -152,6 +162,9 @@ impl CommandOptions {
             ("--idle-for", self.idle_for.is_some()),
             ("--type", self.notify_type.is_some()),
             ("--reveal", self.reveal),
+            ("--agent", !self.agents.is_empty()),
+            ("--dir", self.dir.is_some()),
+            ("--force", self.force),
         ] {
             if present && !allowed.contains(&name) {
                 unused.push(name);
@@ -200,8 +213,10 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
             "--json" => options.json = true,
             "--ansi" => options.ansi = true,
             "--reveal" => command_options.reveal = true,
+            "--force" => command_options.force = true,
             "--url" | "--pane" | "--token" | "--cwd" | "--title" | "--env" | "--direction"
-            | "--until" | "--timeout" | "--interval" | "--idle-for" | "--type" => {
+            | "--until" | "--timeout" | "--interval" | "--idle-for" | "--type" | "--agent"
+            | "--dir" => {
                 let value = args
                     .get(index + 1)
                     .ok_or_else(|| CliError::usage(format!("{arg} requires a value")))?;
@@ -248,6 +263,12 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
                 command_options.notify_type =
                     Some(strip_option_value("--type", other)?.to_string());
             }
+            other if other.starts_with("--agent=") => {
+                command_options.agents.push(strip_option_value("--agent", other)?.to_string());
+            }
+            other if other.starts_with("--dir=") => {
+                command_options.dir = Some(strip_option_value("--dir", other)?.to_string());
+            }
             other if other.starts_with('-') && other != "-" => {
                 return Err(CliError::usage(format!(
                     "unknown option: {other}\nRun `dinotty --help` for usage."
@@ -291,6 +312,8 @@ fn set_option(
         "--interval" => command_options.interval = Some(value),
         "--idle-for" => command_options.idle_for = Some(value),
         "--type" => command_options.notify_type = Some(value),
+        "--agent" => command_options.agents.push(value),
+        "--dir" => command_options.dir = Some(value),
         _ => return Err(CliError::usage(format!("unknown option: {name}"))),
     }
     Ok(())
@@ -316,6 +339,7 @@ fn help_topic(positionals: &[String]) -> HelpTopic {
         Some("wait") => HelpTopic::Wait,
         Some("settings") => HelpTopic::Settings,
         Some("notify") => HelpTopic::Notify,
+        Some("skill") => HelpTopic::Skill,
         _ => HelpTopic::General,
     }
 }
@@ -339,6 +363,7 @@ Commands:
   wait [<pane_id>...]           Wait for approval, change, or idle on panes
   settings get|set|patch        Read or change Dinotty server settings
   notify <body>                 Send an in-app notification
+  skill status|install          Install the Agent Skills package for local agents
 
 Wait options:
   --until approval|change|idle  Condition to wait for (repeatable, OR semantics)
@@ -352,6 +377,11 @@ Settings options:
 Notify options:
   --title <title>               Notification title
   --type <type>                 info|success|warning|error|urgent (default: info)
+
+Skill options:
+  --agent <id>                  Target agent (repeatable; default: agents)
+  --dir <path>                  Install into an explicit skill directory
+  --force                       Overwrite locally modified skill files
 
 Global options:
   --url <URL>       Dinotty base URL (env: DINOTTY_URL; default: http://127.0.0.1:8999)
@@ -533,6 +563,37 @@ API needed.
 
 Example:
   dinotty notify \"Build finished\" --title \"CI\" --type success
+"
+}
+
+#[must_use]
+pub const fn skill_help() -> &'static str {
+    "dinotty skill - install the bundled Agent Skills package
+
+Usage:
+  dinotty skill status
+  dinotty skill install [--agent <id>]... [--dir <path>] [--force]
+
+The package is embedded in this binary; these commands never contact the
+Dinotty server. With no --agent, it installs to the interoperable
+~/.agents/skills/dinotty target.
+
+Agents:
+  agents     ~/.agents/skills/dinotty   (shared alias: Codex, Gemini, Zed, ...)
+  claude     ~/.claude/skills/dinotty
+  codex      ~/.codex/skills/dinotty    (older Codex builds)
+  gemini     ~/.gemini/skills/dinotty
+  copilot    ~/.copilot/skills/dinotty
+  cursor     ~/.cursor/skills/dinotty
+  opencode   ~/.config/opencode/skills/dinotty
+  windsurf   ~/.codeium/windsurf/skills/dinotty
+  cline      ~/.cline/skills/dinotty
+  kiro       ~/.kiro/skills/dinotty
+
+`--dir` installs the package directory verbatim (for project-scoped or
+non-standard locations) and cannot be combined with --agent. Locally modified
+files are left untouched unless --force is passed. `status` lists every known
+target; --json prints the machine-readable report.
 "
 }
 

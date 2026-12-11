@@ -1,7 +1,10 @@
 import { watch, nextTick } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useSettings, notifyTextChange } from './useSettings'
 import { effectiveTheme } from '../ui/useDeviceThemeSelection'
 import { useUiStore } from '../../stores/uiStore'
+import { useI18n } from './useI18n'
+import { startCliPathAutoPrompt } from '../ui/useCliPath'
 
 // Global settings side effects (theme apply, text notify, autosave, refetch on
 // panel open). Owned by App.vue so they keep working when SettingsPanel is not
@@ -9,6 +12,22 @@ import { useUiStore } from '../../stores/uiStore'
 export function useSettingsSync() {
   const { settings, saveSettings, loadSettings, applyCurrentTheme } = useSettings()
   const ui = useUiStore()
+  const { authenticated } = storeToRefs(ui)
+  const { t } = useI18n()
+
+  // macOS first launch: offer to put the bundled `dinotty` on PATH once the
+  // user is inside the app (not on the login/setup screen). The Rust side owns
+  // the marker, so a cancel is not re-prompted on the next launch.
+  let cliPathPrompted = false
+  watch(
+    authenticated,
+    (value) => {
+      if (!value || cliPathPrompted) return
+      cliPathPrompted = true
+      startCliPathAutoPrompt(t('cliPath.adminPrompt'))
+    },
+    { immediate: true }
+  )
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null
   let suppressSave = false

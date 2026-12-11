@@ -20,14 +20,15 @@ Prefer the dedicated reference for concrete tasks: `viewer.md` to open files,
 
 The Dinotty desktop installer bundles the CLI with the app:
 
-| Platform | Bundled location |
-|---|---|
-| macOS (DMG) | `/Applications/Dinotty.app/Contents/MacOS/dinotty` |
-| Windows (NSIS) | `%LOCALAPPDATA%\Dinotty\dinotty.exe` (next to `Dinotty.exe`) |
-| Linux (deb) | `/usr/bin/dinotty` (already on PATH) |
-| Linux (AppImage) | inside the AppImage; use the deb or a source build if you need a PATH command |
+| Platform | Bundled location | PATH |
+|---|---|---|
+| macOS (DMG) | `/Applications/Dinotty.app/Contents/MacOS/dinotty` | First launch offers a `/usr/local/bin/dinotty` symlink; retry from Settings → Advanced |
+| Windows (NSIS) | `%LOCALAPPDATA%\Dinotty\dinotty.exe` (next to `Dinotty.exe`) | The installer adds the install directory to the user PATH |
+| Linux (deb) | `/usr/bin/dinotty` | Already on PATH |
+| Linux (AppImage) | copied to `~/.local/bin/dinotty` (or another writable PATH directory) | Settings → Advanced → Command line tool |
 
-It is not always on PATH. Resolve it before running commands:
+Older installations may not have been wired into PATH yet. Resolve the command
+before running it, falling back to the bundled path:
 
 ```bash
 DINOTTY_BIN="$(command -v dinotty || true)"
@@ -54,6 +55,14 @@ Verify the client:
 ```bash
 "$DINOTTY_BIN" --version
 "$DINOTTY_BIN" --help
+```
+
+The same binary can install or update this skill package for local agents
+(the files are embedded in it):
+
+```bash
+"$DINOTTY_BIN" skill status
+"$DINOTTY_BIN" skill install --agent agents --agent claude
 ```
 
 If the CLI is unavailable, finish the user's task first when possible (the
@@ -120,6 +129,7 @@ the server has no token or allows loopback access.
 | `settings set <path> <value>` | Change one setting | No |
 | `settings patch <json\|->` | Merge-patch several settings | No |
 | `notify <body>` | Send an in-app notification | No |
+| `skill status` / `skill install` | Install the embedded Agent Skills package into local agent directories; no server needed | No |
 
 Run `dinotty <group> --help` for the full argument list of any command.
 

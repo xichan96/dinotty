@@ -13,6 +13,12 @@
     <OpenInterfacesSection />
 
     <div class="settings-group">
+      <h3 class="settings-group-title">{{ t('settings.group.commandLineAgents') }}</h3>
+      <CliPathSection />
+      <AgentSkillSection />
+    </div>
+
+    <div class="settings-group">
       <h3 class="settings-group-title">{{ t('settings.group.storageMaintenance') }}</h3>
       <section class="settings-section">
         <div class="settings-row">
@@ -143,6 +149,8 @@ import { showDebugPanel } from '../../composables/debug/useDebugRecorder'
 import OpenInterfacesSection from './OpenInterfacesSection.vue'
 import AdvancedSecuritySection from './AdvancedSecuritySection.vue'
 import GeneralDiagnosticsSection from './GeneralDiagnosticsSection.vue'
+import CliPathSection from './CliPathSection.vue'
+import AgentSkillSection from './AgentSkillSection.vue'
 
 const { settings, saveSettings } = useSettings()
 const { t } = useI18n()

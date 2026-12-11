@@ -1,7 +1,10 @@
 ---
 name: dinotty
 description: Operate a running Dinotty instance through the `dinotty` CLI. Use for opening or previewing files in the Dinotty UI, inspecting tabs and terminal sessions, reading a pane's screen, sending input or approving an agent, opening/closing/renaming/splitting tabs, reading or writing a pane's workspace, dispatching parallel agents into tabs, or supervising a long-running agent's CI and PRs.
-allowed-tools: Bash, Read, Write, Edit, TaskCreate, TaskUpdate, TaskList, CronCreate, CronDelete, CronList, AskUserQuestion, Agent
+# `allowed-tools` is optional and host-specific (Claude Code uses it for
+# pre-approval); other agents ignore it. Keep it to the portable tools plus the
+# optional scheduler used by the supervisor fallback.
+allowed-tools: Bash, Read, Write, Edit, CronCreate, CronDelete, CronList
 ---
 
 # Dinotty
@@ -11,6 +14,13 @@ self-contained: it assumes only a running Dinotty instance and the `dinotty`
 binary, not a source checkout. It is a router: read only the reference that
 matches the task.
 
+This package follows the portable Agent Skills format and is **not tied to one
+agent**. It needs shell and file read/write access. Where a reference mentions a
+host-specific feature (scheduled tasks, todo lists, subagents), treat it as
+optional: use your host's equivalent when it exists, otherwise follow the shell
+fallback given there. The core commands and safety rules are identical in every
+agent.
+
 **Read the matching reference before the first mutating action** in a task:
 writing a file, sending input, approving a prompt, or creating/closing a tab.
 The core table below is a map, not the full contract.
@@ -18,12 +28,12 @@ The core table below is a map, not the full contract.
 ## Prerequisites
 
 - Dinotty is running (default `http://127.0.0.1:8999`).
-- The `dinotty` binary is available. The desktop installer bundles it, but it
-  is not always on PATH: on macOS use
-  `/Applications/Dinotty.app/Contents/MacOS/dinotty` (or under
-  `~/Applications`); on Windows use
-  `%LOCALAPPDATA%\Dinotty\dinotty.exe`; the Linux deb installs
-  `/usr/bin/dinotty`. Resolve the path as shown in `references/cli.md`.
+- The `dinotty` binary is available. The desktop installer puts it on PATH
+  (macOS `/usr/local/bin/dinotty`, Windows the install directory, Linux deb
+  `/usr/bin/dinotty`). Older installs may not have it on PATH yet: the bundled
+  binaries live at `/Applications/Dinotty.app/Contents/MacOS/dinotty` (or under
+  `~/Applications`) and `%LOCALAPPDATA%\Dinotty\dinotty.exe`.
+  `references/cli.md` shows how to resolve either form.
 - `sessions`, `screen`, `input send`, and `wait` need **Settings → Open API**
   enabled. `viewer`, `tabs`, `workspace`, `settings`, and `notify` do not.
 - Notification DND, quiet hours, popup, sounds, and device text overrides are

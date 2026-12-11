@@ -473,3 +473,49 @@ fn wait_validates_conditions_durations_and_panes() {
         parse_err(&["wait", "--until", "approval", "p1", "--cwd", "/tmp"]).contains("wait accepts")
     );
 }
+
+#[test]
+fn parses_skill_status_and_install() {
+    let Invocation::Run { command, .. } = parse_ok(&["skill", "status"]) else {
+        panic!("expected a command");
+    };
+    assert_eq!(command, Command::SkillStatus);
+
+    let Invocation::Run { command, .. } =
+        parse_ok(&["skill", "install", "--agent", "claude", "--agent=agents", "--force"])
+    else {
+        panic!("expected a command");
+    };
+    assert_eq!(
+        command,
+        Command::SkillInstall {
+            agents: vec!["claude".into(), "agents".into()],
+            dir: None,
+            force: true,
+        }
+    );
+
+    let Invocation::Run { command, .. } =
+        parse_ok(&["skill", "install", "--dir", "/tmp/dinotty-skill"])
+    else {
+        panic!("expected a command");
+    };
+    assert_eq!(
+        command,
+        Command::SkillInstall {
+            agents: Vec::new(),
+            dir: Some(PathBuf::from("/tmp/dinotty-skill")),
+            force: false,
+        }
+    );
+}
+
+#[test]
+fn skill_validates_its_options() {
+    assert!(parse_err(&["skill", "install", "--dir", "/tmp/a", "--agent", "claude"])
+        .contains("cannot be combined"));
+    assert!(parse_err(&["skill", "status", "--force"]).contains("does not accept"));
+    assert!(parse_err(&["skill", "install", "extra"]).contains("no positional"));
+    assert!(parse_err(&["skill", "nope"]).contains("unknown skill command"));
+    assert_eq!(parse_ok(&["skill", "install", "--help"]), Invocation::Help(HelpTopic::Skill));
+}

@@ -1179,6 +1179,7 @@ export default {
   'settings.group.uploads': 'Uploads',
   'settings.group.connection': 'Connection',
   'settings.group.storageMaintenance': 'Storage & Maintenance',
+  'settings.group.commandLineAgents': 'Command Line & Agents',
   'settings.advancedText': 'Advanced',
   'settings.advanced.integrationGuide': 'Integration guide',
   'settings.log': 'Logging',
@@ -1238,6 +1239,41 @@ export default {
   'autostart.operation.deleteFailed': 'The startup entry could not be removed.',
   'autostart.operation.verificationFailed':
     'The startup entry could not be verified after the change.',
+  'cliPath.title': 'Command line tool',
+  'cliPath.command': 'Command',
+  'cliPath.onPath': 'dinotty is available on your PATH.',
+  'cliPath.notOnPath': 'Install the dinotty command so terminals and scripts can call it.',
+  'cliPath.install': 'Add to PATH',
+  'cliPath.reinstall': 'Reinstall',
+  'cliPath.installing': 'Installing…',
+  'cliPath.requiresAdmin': 'macOS will ask for administrator permission.',
+  'cliPath.adminPrompt': 'Dinotty wants to add the dinotty command line tool to /usr/local/bin.',
+  'cliPath.support.cliMissing': 'The bundled dinotty command was not found.',
+  'cliPath.support.unsupportedPlatform': 'This Dinotty package does not support PATH installation.',
+  'cliPath.support.unstableInstallLocation':
+    'Move Dinotty to /Applications or ~/Applications before installing the command.',
+  'cliPath.support.commandConflict':
+    'Another dinotty command is already on PATH. Remove it or adjust PATH first.',
+  'cliPath.support.pathDirectoryNotOnPath':
+    '{path} is not on your PATH. Add it and reopen the terminal.',
+  'cliPath.support.homeDirectoryUnavailable': 'The home directory is unavailable.',
+  'cliPath.error.notAllowed': 'The dinotty command cannot be installed right now.',
+  'cliPath.error.installFailed': 'The dinotty command could not be installed.',
+  'cliPath.error.canceled': 'Installation was canceled.',
+  'cliPath.error.verificationFailed':
+    'The dinotty command was installed but could not be verified on PATH.',
+  'agentSkill.title': 'Agent skill',
+  'agentSkill.hint':
+    'Install the Dinotty Agent Skills package so coding agents know the CLI contracts and safety rules. Detected agents and existing installs are listed; start a new agent session after installing.',
+  'agentSkill.install': 'Install / update',
+  'agentSkill.installing': 'Installing…',
+  'agentSkill.state.missing': 'Not installed',
+  'agentSkill.state.current': 'Installed',
+  'agentSkill.state.update': 'Update available',
+  'agentSkill.state.modified': 'Locally modified',
+  'agentSkill.confirmOverwrite':
+    'These skill files were modified locally: {agents}. Overwrite them?',
+  'agentSkill.error': 'The agent skill could not be installed.',
   'confirm.closeTabTitle': 'Close session?',
   'confirm.closeTabMessage': 'Closing this session will terminate all running processes. Close',
   // The titled variant carries the tab name in the sentence, so each language

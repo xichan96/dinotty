@@ -9,10 +9,10 @@
   height: 100%;
   overflow: hidden;
 }
-/* Hide xterm's native scrollbar - the custom .terminal-scrollbar handles
- * scrollback navigation. xterm 6 moved it out of .xterm-viewport into the
- * internal VS Code scrollable element; leaving it visible renders a second
- * scrollbar next to the custom one and gives touches two competing targets. */
+/* Hide xterm's native scrollbar: the custom .terminal-scrollbar (thin, shown on
+ * every platform) is the scrollbar we keep. xterm 6 moved its own scrollbar out
+ * of .xterm-viewport into the internal VS Code scrollable element; leaving it
+ * visible renders a second, thicker bar next to the custom one. */
 .terminal-pane :deep(.xterm-viewport) {
   overflow-y: hidden;
 }

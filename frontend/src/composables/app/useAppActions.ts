@@ -15,6 +15,7 @@ import { adjacentTabPaneId } from '../../utils/tabNavigation'
 import { getEffectiveSuperviseReload } from './useDeviceSuperviseReload'
 import type { AppActionOptions } from '../../components/keyboard/mkbTypes'
 import type { useToast } from 'vue-toastification'
+import { startOnboardingTour } from '../onboarding/useOnboardingTour'
 
 /** Secondary chords (e.g. Alt+F when Alt-as-Cmd is on) that are not shown in the recorder. */
 const altBindings = new Map(
@@ -60,6 +61,7 @@ export function useAppActions(options: AppActionsOptions) {
     pluginList,
     openPlugin,
     activeWorkspacePath,
+    settingsOpen,
     t,
   } = core
   const { getBinding, formatBinding } = useKeybindings()
@@ -95,6 +97,15 @@ export function useAppActions(options: AppActionsOptions) {
 
   const paletteCommands = computed<Command[]>(() => {
     const base: Command[] = [
+      {
+        icon: '✦',
+        title: t('palette.quickStart'),
+        subtitle: t('palette.quickStartDesc'),
+        action: () => {
+          settingsOpen.value = false
+          startOnboardingTour()
+        },
+      },
       {
         icon: '＋',
         title: t('palette.newTab'),

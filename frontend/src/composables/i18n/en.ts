@@ -1495,4 +1495,84 @@ export default {
   'tab.dockReceiveHint': 'Release to bring the tab back here',
   'tab.recallWorkspaceFailed': 'The tab came back, but moving it to this workspace failed.',
   'tab.closeTerminal': 'Close terminal',
+
+  // First-run guided tour (per-device). Copy stays short because it sits next
+  // to the control it points at.
+  'onboarding.progress': '{current} / {total}',
+  'onboarding.next': 'Next',
+  'onboarding.done': 'Done',
+  'onboarding.skip': 'Skip tour',
+  'onboarding.hint.click': 'Click the highlighted control to continue',
+  'onboarding.hint.contextmenu': 'Right-click the highlighted area',
+  'onboarding.hint.manual': 'Take a look, then continue',
+  'onboarding.hint.waiting': 'Waiting for the control to appear…',
+  'onboarding.hint.missing': 'The control closed; continue to the next step',
+  'onboarding.completedToast':
+    'Tour complete · Reopen it from the command palette or Settings → About',
+  'onboarding.step.terminal.title': 'Right-click the terminal',
+  'onboarding.step.terminal.body': 'Split, broadcast, and bookmark commands live in this menu.',
+  'onboarding.step.split.title': 'Split the terminal',
+  'onboarding.step.split.body':
+    'Click "Split Right" to get two panes. Drag the divider to resize them.',
+  'onboarding.step.terminalBroadcast.title': 'Right-click again',
+  'onboarding.step.terminalBroadcast.body': 'Broadcast input is in the same terminal menu.',
+  'onboarding.step.broadcast.title': 'Turn on broadcast input',
+  'onboarding.step.broadcast.body': 'Type once and the command goes to every pane in this tab.',
+  'onboarding.step.bookmarks.title': 'Save commands you run often',
+  'onboarding.step.bookmarks.body':
+    'Select text in the terminal, right-click, and choose "Bookmark command". Reopen the panel any time from the command palette or its shortcut.',
+  'onboarding.step.mission.title': 'Mission Control',
+  'onboarding.step.mission.body':
+    'Usually one code directory is one workspace. Mission Control shows every workspace and tab on one screen.',
+  'onboarding.step.overview.title': 'Return to the terminal',
+  'onboarding.step.overview.body':
+    'Click a tile to jump to that tab, or close Mission Control here.',
+  'onboarding.step.notifications.title': 'Notifications point back to the tab',
+  'onboarding.step.notifications.body':
+    'When an agent needs confirmation, the bell gets a badge. Open it to jump straight to that pane.',
+  'onboarding.step.files.title': 'Files are panes too',
+  'onboarding.step.files.body':
+    'Open the file browser next to the terminal; drag it into another tab if you like.',
+  'onboarding.step.plugins.title': 'Open the plugin menu',
+  'onboarding.step.plugins.body':
+    'Installed plugins and the plugin market live behind the puzzle-piece button.',
+  'onboarding.step.pluginMarket.title': 'Open the plugin market',
+  'onboarding.step.pluginMarket.body':
+    'Click "Plugin Market" to browse and install plugins; it opens as its own tab.',
+  'onboarding.step.pluginMarketPage.title': 'Browse and install plugins',
+  'onboarding.step.pluginMarketPage.body':
+    'Pick a plugin on the left; install, update, or uninstall on the right. Installed plugins appear in the toolbar menu.',
+  'onboarding.step.newTab.title': 'The + menu',
+  'onboarding.step.newTab.body':
+    'New tabs, splits, broadcast, SSH, and layout templates start here.',
+  'onboarding.step.ssh.title': 'Connect to a remote server',
+  'onboarding.step.ssh.body':
+    'Click "SSH Connection" to open your saved hosts; a connection becomes a normal terminal tab.',
+  'onboarding.step.sshAdd.title': 'Add a remote server',
+  'onboarding.step.sshAdd.body':
+    'Click + to add a host: name, address, port, user, and authentication.',
+  'onboarding.step.sshCancel.title': 'The add-host form',
+  'onboarding.step.sshCancel.body':
+    'Fill it in and save to keep the host for later. For now, cancel and continue the tour.',
+  'onboarding.step.sshClose.title': 'Close the host list',
+  'onboarding.step.sshClose.body':
+    'Your saved hosts stay here; the + button brings this form back.',
+  'onboarding.step.monitor.title': 'The status bar is interactive',
+  'onboarding.step.monitor.body':
+    'Click CPU, memory, or network to see live charts. Choose visible metrics in Settings → Monitor.',
+  'onboarding.step.settings.title': 'Settings',
+  'onboarding.step.settings.body':
+    'General, appearance, shortcuts, notifications, monitor, plugins, and about all live here.',
+  'onboarding.step.mobile.title': 'Continue on your phone',
+  'onboarding.step.mobile.body':
+    'Scan this code or open the address on the same network. The same session appears with a keyboard that fits the device.',
+  'onboarding.step.about.title': 'Find the tour again',
+  'onboarding.step.about.body': 'The About page keeps help and feedback links together.',
+  'onboarding.step.quickStart.title': 'Reopen this tour any time',
+  'onboarding.step.quickStart.body':
+    'This is the entry you were looking for. The command palette can also start the tour.',
+  'palette.quickStart': 'Quick start tour',
+  'palette.quickStartDesc': 'Show the guided tour of the main controls',
+  'settings.about.quickStart': 'Quick start',
+  'settings.about.quickStartAction': 'Reopen the guided tour',
 } satisfies MessageTable

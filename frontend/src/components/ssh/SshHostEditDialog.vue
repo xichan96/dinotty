@@ -82,7 +82,9 @@
     </div>
 
     <template #footer>
-      <button class="dialog-btn" @click="$emit('close')">{{ t('ssh.cancel') }}</button>
+      <button class="dialog-btn" data-tour="ssh-cancel" @click="$emit('close')">
+        {{ t('ssh.cancel') }}
+      </button>
       <button class="dialog-btn dialog-btn--primary" :disabled="!isValid" @click="onSave">
         {{ t('ssh.save') }}
       </button>

@@ -19,7 +19,7 @@
 
     <div class="plugin-split" :class="{ 'has-selection': !!selectedPlugin }">
       <!-- ── Left: plugin list ───────────────────────────────────────── -->
-      <aside class="plugin-list-pane">
+      <aside class="plugin-list-pane" data-tour="plugin-market-list">
         <div class="plugin-list-head">
           <input
             v-model="listQuery"

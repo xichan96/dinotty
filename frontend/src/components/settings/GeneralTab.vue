@@ -5,7 +5,7 @@
 
       <section class="settings-section">
         <h3>{{ t('settings.accessUrl') }}</h3>
-        <div class="access-url-row">
+        <div class="access-url-row" data-tour="access-url">
           <div class="access-url-display">
             <span class="access-url-text">{{ accessUrl }}</span>
             <button class="access-url-copy" :title="t('settings.copyUrl')" @click="copyAccessUrl()">

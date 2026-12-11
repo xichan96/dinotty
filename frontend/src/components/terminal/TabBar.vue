@@ -2,7 +2,7 @@
   <div id="tab-bar" class="tab-bar" :class="placementClass">
     <!-- Mobile compact mode -->
     <template v-if="isMobile">
-      <button class="mc-trigger" @click="$emit('open-overview')">
+      <button class="mc-trigger" data-tour="mission-control" @click="$emit('open-overview')">
         <WorkspaceBadge
           v-if="showWsMonogram && activeWorkspaceColor"
           :abbr="activeWorkspaceAbbr"
@@ -31,7 +31,11 @@
     </template>
     <!-- Desktop mode: full tab list -->
     <template v-else>
-      <button class="mc-trigger desktop-mc" @click="$emit('open-overview')">
+      <button
+        class="mc-trigger desktop-mc"
+        data-tour="mission-control"
+        @click="$emit('open-overview')"
+      >
         <WorkspaceBadge
           v-if="showWsMonogram && activeWorkspaceColor"
           :abbr="activeWorkspaceAbbr"
@@ -115,6 +119,7 @@
         <div v-else-if="itemId === 'new_tab'" :ref="setNewMenuWrap" class="new-tab-split">
           <button
             id="tab-new-btn"
+            data-tour="new-tab"
             :title="`${t('keybinding.newTab')} (${kbdNewTab})`"
             @click="newMenuOpen = !newMenuOpen"
             @touchend.prevent="newMenuOpen = !newMenuOpen"
@@ -172,6 +177,7 @@
             <div class="new-menu-sep" />
             <div
               class="new-menu-item"
+              data-tour="newtab-ssh"
               @click="emitAction('ssh-connect')"
               @touchend.prevent="emitAction('ssh-connect')"
             >
@@ -195,6 +201,7 @@
           <button
             type="button"
             class="tab-bar-icon-btn"
+            data-tour="plugins-menu"
             :title="t('settings.previewToolbar.plugins')"
             @click="pluginMenuOpen = !pluginMenuOpen"
             @touchend.prevent="pluginMenuOpen = !pluginMenuOpen"
@@ -210,6 +217,7 @@
                  fixed first item and keeps the button useful with zero plugins. -->
             <div
               class="plugin-dropdown-item plugin-dropdown-market"
+              data-tour="plugin-market"
               @click="openMarket"
               @touchend.prevent="openMarket"
             >

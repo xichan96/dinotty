@@ -2,6 +2,7 @@
 //! surface is intentionally small and documented in `docs/dinotty-cli.md`.
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use crate::error::CliError;
 
@@ -64,6 +65,38 @@ pub enum Command {
     WorkspaceGitDiff {
         path: String,
     },
+    Wait {
+        pane_ids: Vec<String>,
+        until: Vec<WaitUntil>,
+        timeout: Duration,
+        interval: Duration,
+        idle_for: Duration,
+    },
+    SettingsGet {
+        path: Option<String>,
+        reveal: bool,
+    },
+    SettingsSet {
+        path: String,
+        value: String,
+    },
+    SettingsPatch {
+        patch: String,
+    },
+    Notify {
+        body: String,
+        title: Option<String>,
+        notification_type: String,
+        pane_id: Option<String>,
+    },
+}
+
+/// Pane conditions understood by `dinotty wait`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WaitUntil {
+    Approval,
+    Change,
+    Idle,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +108,9 @@ pub enum HelpTopic {
     Input,
     Screen,
     Workspace,
+    Wait,
+    Settings,
+    Notify,
 }
 
 /// Command-specific options. The global parser recognises them anywhere so
@@ -86,22 +122,36 @@ pub struct CommandOptions {
     pub title: Option<String>,
     pub env: Vec<String>,
     pub direction: Option<String>,
+    pub until: Vec<String>,
+    pub timeout: Option<String>,
+    pub interval: Option<String>,
+    pub idle_for: Option<String>,
+    pub notify_type: Option<String>,
+    pub reveal: bool,
 }
 
 impl CommandOptions {
     fn ensure_empty(&self, command: &str) -> Result<(), CliError> {
+        self.reject_unless(command, &[])
+    }
+
+    fn reject_unless(&self, command: &str, allowed: &[&str]) -> Result<(), CliError> {
         let mut unused = Vec::new();
-        if self.cwd.is_some() {
-            unused.push("--cwd");
-        }
-        if self.title.is_some() {
-            unused.push("--title");
-        }
-        if !self.env.is_empty() {
-            unused.push("--env");
-        }
-        if self.direction.is_some() {
-            unused.push("--direction");
+        for (name, present) in [
+            ("--cwd", self.cwd.is_some()),
+            ("--title", self.title.is_some()),
+            ("--env", !self.env.is_empty()),
+            ("--direction", self.direction.is_some()),
+            ("--until", !self.until.is_empty()),
+            ("--timeout", self.timeout.is_some()),
+            ("--interval", self.interval.is_some()),
+            ("--idle-for", self.idle_for.is_some()),
+            ("--type", self.notify_type.is_some()),
+            ("--reveal", self.reveal),
+        ] {
+            if present && !allowed.contains(&name) {
+                unused.push(name);
+            }
         }
         if unused.is_empty() {
             Ok(())
@@ -159,7 +209,9 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
             "-V" | "--version" => version = true,
             "--json" => options.json = true,
             "--ansi" => options.ansi = true,
-            "--url" | "--pane" | "--token" | "--cwd" | "--title" | "--env" | "--direction" => {
+            "--reveal" => command_options.reveal = true,
+            "--url" | "--pane" | "--token" | "--cwd" | "--title" | "--env" | "--direction"
+            | "--until" | "--timeout" | "--interval" | "--idle-for" | "--type" => {
                 let value = args
                     .get(index + 1)
                     .ok_or_else(|| CliError::usage(format!("{arg} requires a value")))?;
@@ -187,6 +239,24 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
             other if other.starts_with("--direction=") => {
                 command_options.direction =
                     Some(strip_option_value("--direction", other)?.to_string());
+            }
+            other if other.starts_with("--until=") => {
+                command_options.until.push(strip_option_value("--until", other)?.to_string());
+            }
+            other if other.starts_with("--timeout=") => {
+                command_options.timeout = Some(strip_option_value("--timeout", other)?.to_string());
+            }
+            other if other.starts_with("--interval=") => {
+                command_options.interval =
+                    Some(strip_option_value("--interval", other)?.to_string());
+            }
+            other if other.starts_with("--idle-for=") => {
+                command_options.idle_for =
+                    Some(strip_option_value("--idle-for", other)?.to_string());
+            }
+            other if other.starts_with("--type=") => {
+                command_options.notify_type =
+                    Some(strip_option_value("--type", other)?.to_string());
             }
             other if other.starts_with('-') && other != "-" => {
                 return Err(CliError::usage(format!(
@@ -226,6 +296,11 @@ fn set_option(
         "--title" => command_options.title = Some(value),
         "--env" => command_options.env.push(value),
         "--direction" => command_options.direction = Some(value),
+        "--until" => command_options.until.push(value),
+        "--timeout" => command_options.timeout = Some(value),
+        "--interval" => command_options.interval = Some(value),
+        "--idle-for" => command_options.idle_for = Some(value),
+        "--type" => command_options.notify_type = Some(value),
         _ => return Err(CliError::usage(format!("unknown option: {name}"))),
     }
     Ok(())
@@ -269,9 +344,7 @@ fn command_from_positionals(
             Ok(Command::TabsList)
         }
         [group, action, rest @ ..] if group == "tabs" && action == "create" => {
-            if command_options.direction.is_some() {
-                return Err(CliError::usage("tabs create does not accept --direction"));
-            }
+            command_options.reject_unless("tabs create", &["--cwd", "--title", "--env"])?;
             let env = env_assignments(&command_options.env)?;
             if !env.is_empty() && rest.is_empty() {
                 return Err(CliError::usage(
@@ -293,14 +366,7 @@ fn command_from_positionals(
             Ok(Command::TabsClose { tab_id: tab_id.clone() })
         }
         [group, action, rest @ ..] if group == "tabs" && action == "rename" => {
-            if command_options.cwd.is_some()
-                || !command_options.env.is_empty()
-                || command_options.direction.is_some()
-            {
-                return Err(CliError::usage(
-                    "tabs rename accepts only the tab id, a title, and --title",
-                ));
-            }
+            command_options.reject_unless("tabs rename", &["--title"])?;
             let tab_id = rest.first().ok_or_else(|| missing("tab id"))?;
             let title = rest
                 .get(1)
@@ -316,11 +382,7 @@ fn command_from_positionals(
             Ok(Command::TabsRename { tab_id: tab_id.clone(), title })
         }
         [group, action, rest @ ..] if group == "tabs" && action == "split" => {
-            if command_options.title.is_some() || !command_options.env.is_empty() {
-                return Err(CliError::usage(
-                    "tabs split accepts --direction and --cwd, not --title/--env",
-                ));
-            }
+            command_options.reject_unless("tabs split", &["--direction", "--cwd"])?;
             let tab_id = rest.first().ok_or_else(|| missing("tab id"))?;
             if rest.len() > 1 {
                 return Err(CliError::usage("tabs split accepts exactly one tab id"));
@@ -377,6 +439,107 @@ fn command_from_positionals(
                 _ => Err(CliError::usage("screen accepts exactly one pane id")),
             }
         }
+        [group, rest @ ..] if group == "wait" => {
+            if command_options.cwd.is_some()
+                || command_options.title.is_some()
+                || !command_options.env.is_empty()
+                || command_options.direction.is_some()
+            {
+                return Err(CliError::usage(
+                    "wait accepts --until/--timeout/--interval/--idle-for and pane ids only",
+                ));
+            }
+            let until = parse_until(&command_options.until)?;
+            let timeout = parse_duration_option(
+                "--timeout",
+                command_options.timeout.as_deref(),
+                Duration::from_secs(3600),
+            )?;
+            let interval = parse_duration_option(
+                "--interval",
+                command_options.interval.as_deref(),
+                Duration::from_secs(3),
+            )?;
+            if interval.is_zero() {
+                return Err(CliError::usage("--interval must be greater than zero"));
+            }
+            let idle_for = parse_duration_option(
+                "--idle-for",
+                command_options.idle_for.as_deref(),
+                Duration::from_mins(15),
+            )?;
+            if idle_for.is_zero() {
+                return Err(CliError::usage("--idle-for must be greater than zero"));
+            }
+            if command_options.idle_for.is_some() && !until.contains(&WaitUntil::Idle) {
+                return Err(CliError::usage("--idle-for requires --until idle"));
+            }
+            let mut pane_ids: Vec<String> = rest.to_vec();
+            if pane_ids.is_empty() {
+                let pane_id = options
+                    .pane
+                    .clone()
+                    .ok_or_else(|| missing("pane id (or set --pane / DINOTTY_PANE_ID)"))?;
+                pane_ids.push(pane_id);
+            }
+            pane_ids.dedup();
+            Ok(Command::Wait { pane_ids, until, timeout, interval, idle_for })
+        }
+        [group, action, rest @ ..] if group == "settings" => match action.as_str() {
+            "get" => {
+                command_options.reject_unless("settings get", &["--reveal"])?;
+                if rest.len() > 1 {
+                    return Err(CliError::usage("settings get accepts at most one path"));
+                }
+                let path = rest.first().filter(|path| !path.trim().is_empty()).cloned();
+                Ok(Command::SettingsGet { path, reveal: command_options.reveal })
+            }
+            "set" => {
+                command_options.ensure_empty("settings set")?;
+                let [path, value] = rest else {
+                    return Err(CliError::usage("settings set expects <path> <value>"));
+                };
+                if path.trim().is_empty() {
+                    return Err(CliError::usage("settings path must not be empty"));
+                }
+                Ok(Command::SettingsSet { path: path.clone(), value: value.clone() })
+            }
+            "patch" => {
+                command_options.ensure_empty("settings patch")?;
+                let [patch] = rest else {
+                    return Err(CliError::usage(
+                        "settings patch expects one JSON object, or `-` to read stdin",
+                    ));
+                };
+                if patch.trim().is_empty() {
+                    return Err(CliError::usage("settings patch must not be empty"));
+                }
+                Ok(Command::SettingsPatch { patch: patch.clone() })
+            }
+            other => Err(CliError::usage(format!(
+                "unknown settings command: {other}\nRun `dinotty settings --help` for usage."
+            ))),
+        },
+        [group, rest @ ..] if group == "notify" => {
+            command_options.reject_unless("notify", &["--title", "--type"])?;
+            let [body] = rest else {
+                return Err(CliError::usage(
+                    "notify expects one body argument; quote text that contains spaces",
+                ));
+            };
+            if body.trim().is_empty() {
+                return Err(CliError::usage("notification body must not be empty"));
+            }
+            let notification_type =
+                normalize_notification_type(command_options.notify_type.as_deref())?;
+            let title = command_options.title.clone().filter(|title| !title.trim().is_empty());
+            Ok(Command::Notify {
+                body: body.clone(),
+                title,
+                notification_type,
+                pane_id: options.pane.clone(),
+            })
+        }
         [group, action, rest @ ..] if group == "workspace" && action == "list" => {
             command_options.ensure_empty("workspace list")?;
             if rest.len() > 1 {
@@ -424,7 +587,15 @@ fn command_from_positionals(
         [first, ..]
             if matches!(
                 first.as_str(),
-                "viewer" | "sessions" | "tabs" | "input" | "screen" | "workspace"
+                "viewer"
+                    | "sessions"
+                    | "tabs"
+                    | "input"
+                    | "screen"
+                    | "workspace"
+                    | "wait"
+                    | "settings"
+                    | "notify"
             ) =>
         {
             Err(CliError::usage(format!(
@@ -436,6 +607,69 @@ fn command_from_positionals(
         _ => Err(CliError::usage(format!(
             "unknown command: {}\nRun `dinotty --help` for usage.",
             positionals.join(" ")
+        ))),
+    }
+}
+
+fn parse_until(raw: &[String]) -> Result<Vec<WaitUntil>, CliError> {
+    if raw.is_empty() {
+        return Err(CliError::usage("missing --until approval|idle|change"));
+    }
+    let mut until = Vec::new();
+    for value in raw {
+        let condition = match value.to_ascii_lowercase().as_str() {
+            "approval" => WaitUntil::Approval,
+            "change" => WaitUntil::Change,
+            "idle" => WaitUntil::Idle,
+            _ => {
+                return Err(CliError::usage(format!(
+                    "invalid --until {value:?}: use approval, change, or idle"
+                )));
+            }
+        };
+        if !until.contains(&condition) {
+            until.push(condition);
+        }
+    }
+    Ok(until)
+}
+
+fn parse_duration_option(
+    name: &str,
+    raw: Option<&str>,
+    default: Duration,
+) -> Result<Duration, CliError> {
+    raw.map_or(Ok(default), |raw| parse_duration(name, raw))
+}
+
+fn parse_duration(name: &str, raw: &str) -> Result<Duration, CliError> {
+    let raw = raw.trim();
+    let (digits, multiplier) = if let Some(value) = raw.strip_suffix('s') {
+        (value, 1)
+    } else if let Some(value) = raw.strip_suffix('m') {
+        (value, 60)
+    } else if let Some(value) = raw.strip_suffix('h') {
+        (value, 3600)
+    } else {
+        (raw, 1)
+    };
+    let value: u64 = digits.parse().map_err(|_| {
+        CliError::usage(format!(
+            "invalid {name} {raw:?}: use a whole number of seconds, e.g. 30s, 5m, or 2h"
+        ))
+    })?;
+    let seconds = value
+        .checked_mul(multiplier)
+        .ok_or_else(|| CliError::usage(format!("invalid {name} {raw:?}: value is too large")))?;
+    Ok(Duration::from_secs(seconds))
+}
+
+fn normalize_notification_type(raw: Option<&str>) -> Result<String, CliError> {
+    let value = raw.unwrap_or("info");
+    match value.to_ascii_lowercase().as_str() {
+        "info" | "success" | "warning" | "error" | "urgent" => Ok(value.to_ascii_lowercase()),
+        _ => Err(CliError::usage(format!(
+            "invalid --type {value:?}: use info, success, warning, error, or urgent"
         ))),
     }
 }
@@ -458,6 +692,9 @@ fn help_topic(positionals: &[String]) -> HelpTopic {
         Some("input") => HelpTopic::Input,
         Some("screen") => HelpTopic::Screen,
         Some("workspace") => HelpTopic::Workspace,
+        Some("wait") => HelpTopic::Wait,
+        Some("settings") => HelpTopic::Settings,
+        Some("notify") => HelpTopic::Notify,
         _ => HelpTopic::General,
     }
 }
@@ -478,6 +715,22 @@ Commands:
   screen <pane_id>              Print a terminal pane's screen
   workspace list|read|write|git
                                 List, read, write, and diff workspace files
+  wait [<pane_id>...]           Wait for approval, change, or idle on panes
+  settings get|set|patch        Read or change Dinotty server settings
+  notify <body>                 Send an in-app notification
+
+Wait options:
+  --until approval|change|idle  Condition to wait for (repeatable, OR semantics)
+  --timeout <dur>               Give up after this long; 0 waits forever (default: 1h)
+  --interval <dur>              Poll interval (default: 3s)
+  --idle-for <dur>              With --until idle: unchanged time (default: 15m)
+
+Settings options:
+  --reveal                      With `settings get`: show secret values
+
+Notify options:
+  --title <title>               Notification title
+  --type <type>                 info|success|warning|error|urgent (default: info)
 
 Global options:
   --url <URL>       Dinotty base URL (env: DINOTTY_URL; default: http://127.0.0.1:8999)
@@ -589,6 +842,76 @@ Pass --ansi to keep escape sequences; the default is plain text. The pane id
 may also come from --pane or DINOTTY_PANE_ID.
 
 Requires the server's Open API to be enabled (Settings -> Open API).
+"
+}
+
+#[must_use]
+pub const fn wait_help() -> &'static str {
+    "dinotty wait - wait for a terminal pane event
+
+Usage:
+  dinotty [GLOBAL OPTIONS] wait --until <condition>... [--timeout <dur>]
+      [--interval <dur>] [--idle-for <dur>] [<pane_id>...]
+
+Polls GET /api/sessions/<pane>/screen and exits when any pane matches one of
+the --until conditions (OR semantics):
+
+  approval  the screen contains an approval prompt, such as `to proceed?`
+  change    the screen differs from the first sample
+  idle      the screen has not changed for --idle-for
+
+Durations accept s, m, and h suffixes (30s, 5m, 2h); a bare number is seconds.
+Defaults: --timeout 1h (0 waits forever), --interval 3s, --idle-for 15m.
+--idle-for requires --until idle.
+
+On a match the command prints `<reason> pane <pane_id>`; --json prints
+{reason, pane_id, content}. A timeout prints `timeout` and still exits 0, so
+background watchers wake up either way. API errors exit 1.
+
+The pane ids may also come from --pane or DINOTTY_PANE_ID. Requires Open API
+(Settings -> Open API).
+"
+}
+
+#[must_use]
+pub const fn settings_help() -> &'static str {
+    "dinotty settings - read and change Dinotty server settings
+
+Usage:
+  dinotty [GLOBAL OPTIONS] settings get [<path>] [--reveal]
+  dinotty [GLOBAL OPTIONS] settings set <path> <value>
+  dinotty [GLOBAL OPTIONS] settings patch <json|->
+
+Paths are dot-separated: `notification.enabled`,
+`notification.keyword_match.0.pattern`. Numeric segments index arrays.
+
+`settings get` prints JSON. Password, passphrase, private-key, and token fields
+are redacted unless --reveal is passed. `settings set` reads the current
+settings, changes one path, and writes the whole object back; the value is
+parsed as JSON when possible, otherwise used as a string. `settings patch`
+applies an RFC 7386 merge patch object (null deletes a key); `-` reads the JSON
+from stdin.
+
+Requires the server token; no Open API needed. Notification presentation
+settings (DND, quiet hours, popup, sounds) are per-device UI settings stored in
+the browser, not in /api/settings.
+"
+}
+
+#[must_use]
+pub const fn notify_help() -> &'static str {
+    "dinotty notify - send an in-app notification
+
+Usage:
+  dinotty [GLOBAL OPTIONS] notify <body> [--title <title>]
+      [--type info|success|warning|error|urgent]
+
+POSTs /api/notify. With --pane (or DINOTTY_PANE_ID) the notification targets
+that pane; otherwise it is not pane-bound. Requires the server token; no Open
+API needed.
+
+Example:
+  dinotty notify \"Build finished\" --title \"CI\" --type success
 "
 }
 

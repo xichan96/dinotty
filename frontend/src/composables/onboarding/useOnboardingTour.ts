@@ -8,23 +8,9 @@
 import { computed, ref } from 'vue'
 import { isTouchDevice } from '../ui/useIsMobile'
 import { ONBOARDING_STEPS } from './onboardingSteps'
+import type { OnboardingAdvance, OnboardingPlacement, OnboardingStep } from './onboardingTypes'
 
-export type OnboardingAdvance = 'click' | 'contextmenu' | 'manual'
-export type OnboardingPlacement = 'top' | 'bottom' | 'left' | 'right' | 'center'
-
-export interface OnboardingStep {
-  id: string
-  titleKey: string
-  bodyKey: string
-  /** CSS selector for the control the tour points at. */
-  selector: () => string | null
-  advance: OnboardingAdvance
-  placement: OnboardingPlacement
-  /** Drop the step when the control is not present on this device. */
-  optional?: boolean
-  /** Runs before resolving the target, e.g. switch to a settings tab. */
-  prepare?: () => void
-}
+export type { OnboardingAdvance, OnboardingPlacement, OnboardingStep }
 
 export const ONBOARDING_STORAGE_KEY = 'dinotty_onboarding_v1'
 const AUTO_START_DELAY_MS = 1200

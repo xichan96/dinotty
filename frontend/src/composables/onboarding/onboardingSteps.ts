@@ -1,4 +1,4 @@
-import type { OnboardingStep } from './useOnboardingTour'
+import type { OnboardingStep } from './onboardingTypes'
 
 const sel = (selector: string) => () => selector
 

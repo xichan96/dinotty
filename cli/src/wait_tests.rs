@@ -65,6 +65,10 @@ fn spawn_screen_server() -> (String, Arc<AtomicBool>, std::thread::JoinHandle<()
         while !thread_stop.load(Ordering::Relaxed) {
             match listener.accept() {
                 Ok((mut stream, _)) => {
+                    // `accept` inherits the listener's nonblocking mode on
+                    // Windows, so the request could still be in flight when
+                    // the first read runs. Block until it arrives.
+                    let _ = stream.set_nonblocking(false);
                     let mut request = [0_u8; 2048];
                     let _ = stream.read(&mut request);
                     let content =

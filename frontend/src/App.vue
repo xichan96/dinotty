@@ -95,7 +95,6 @@
       :open="settingsOpen"
       @close="settingsOpen = false"
       @token-changed="onTokenChanged"
-      @open-plugin="openPlugin"
       @open-about="settingsOpen = true"
     />
     <ConfirmCloseDialog @confirm="onConfirmClose" />
@@ -247,6 +246,8 @@
       @close="templatePickerVisible = false"
       @apply="onTemplateApplied"
     />
+
+    <OnboardingTour />
   </div>
   <PluginOverlayHost v-if="authenticated" :get-plugin-context="getPluginContext" />
   <PluginFloatWindowHost
@@ -356,6 +357,7 @@ import { loadLocalePacks } from './composables/settings/useLocalePacks'
 import { loadThemePacks } from './composables/settings/useThemePacks'
 import { Settings, Bell, Ellipsis, Radar, RefreshCw, FolderTree, Globe } from 'lucide-vue-next'
 import AppTabBar from './components/AppTabBar.vue'
+import OnboardingTour from './components/onboarding/OnboardingTour.vue'
 
 // ── Stores & shared app services ────────────────────────────────
 const session = useSessionStore()
@@ -395,14 +397,7 @@ let disposePreviewDockListener: (() => void) | undefined
 let disposeDockTargetReporter: (() => void) | undefined
 
 // ── Tab bar placement (device-scoped; never written to the server settings) ──
-const tabPlacement = useTabPlacement()
-const workbenchClass = computed(() => [
-  `placement-${tabPlacement.mode.value}`,
-  { 'is-vertical': tabPlacement.isVertical.value },
-])
-const workbenchStyle = computed(() => ({
-  '--tab-sidebar-width': `${tabPlacement.sidebarWidth.value}px`,
-}))
+const { workbenchClass, workbenchStyle } = useTabPlacement()
 
 const appRootRef = ref<HTMLElement | null>(null)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -522,7 +517,6 @@ const {
   getSendFn,
   getPluginContext,
   getPreviewFloatContent,
-  openPlugin,
   syncWs,
   sshAuthVisible,
   sshAuthHost,

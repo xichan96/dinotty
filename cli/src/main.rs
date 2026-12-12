@@ -11,7 +11,10 @@ mod args;
 mod commands;
 mod config;
 mod error;
+mod settings;
+mod skill;
 mod viewer;
+mod wait;
 
 use std::io::Read;
 use std::process::ExitCode;
@@ -48,13 +51,26 @@ fn main() -> ExitCode {
     }
 }
 
+fn execute(options: &args::GlobalOptions, command: Command) -> Result<(), CliError> {
+    match command {
+        Command::SkillStatus => skill::status(options.json),
+        Command::SkillInstall { agents, dir, force } => {
+            skill::install(&agents, dir.as_deref(), force, options.json)
+        }
+        command => execute_server_command(options, command),
+    }
+}
+
 #[allow(
     clippy::too_many_lines,
     reason = "one arm per CLI subcommand keeps the dispatch table in a single readable place"
 )]
-fn execute(options: &args::GlobalOptions, command: Command) -> Result<(), CliError> {
+fn execute_server_command(options: &args::GlobalOptions, command: Command) -> Result<(), CliError> {
     let config = Config::from_options(options)?;
     match command {
+        Command::SkillStatus | Command::SkillInstall { .. } => {
+            unreachable!("skill commands are handled before server configuration")
+        }
         Command::ViewerOpen { file } => {
             let pane_id = config.require_pane()?.to_string();
             let http = api::HttpClient::connect(&config)?;
@@ -222,6 +238,92 @@ fn execute(options: &args::GlobalOptions, command: Command) -> Result<(), CliErr
                 println!("{}", commands::workspace_git_diff_summary(&response));
             }
         }
+        Command::Wait { pane_ids, until, timeout, interval, idle_for } => {
+            let http = api::HttpClient::connect(&config)?;
+            match wait::wait_for_event(&http, &pane_ids, &until, timeout, interval, idle_for)? {
+                wait::WaitOutcome::Event(event) => {
+                    if options.json {
+                        commands::print_json(&wait::wait_event_json(&event))?;
+                    } else {
+                        println!("{}", wait::wait_event_summary(&event));
+                    }
+                }
+                wait::WaitOutcome::Timeout { waited } => {
+                    if options.json {
+                        commands::print_json(&wait::wait_timeout_json(waited))?;
+                    } else {
+                        println!("{}", wait::wait_timeout_summary(waited));
+                    }
+                }
+            }
+        }
+        Command::SettingsGet { path, reveal } => {
+            let http = api::HttpClient::connect(&config)?;
+            let mut settings = settings::get_settings(&http)?;
+            if !reveal {
+                settings::redact_settings_secrets(&mut settings);
+            }
+            let path = path.as_deref().unwrap_or("");
+            let value = settings::settings_value(&settings, path).ok_or_else(|| {
+                CliError::runtime("PATH_NOT_FOUND", format!("settings path not found: {path}"))
+                    .with_hint("run `dinotty settings get` to inspect the current settings")
+            })?;
+            commands::print_json(value)?;
+        }
+        Command::SettingsSet { path, value } => {
+            let http = api::HttpClient::connect(&config)?;
+            let mut settings = settings::get_settings(&http)?;
+            let value = serde_json::from_str(&value).unwrap_or(serde_json::Value::String(value));
+            settings::settings_set_value(&mut settings, &path, value)?;
+            settings::prepare_settings_put(&mut settings);
+            let response = settings::put_settings(&http, &settings)?;
+            if options.json {
+                commands::print_json(&response)?;
+            } else {
+                println!("Updated {path}.");
+            }
+        }
+        Command::SettingsPatch { patch } => {
+            let text = if patch == "-" {
+                let mut text = String::new();
+                std::io::stdin().read_to_string(&mut text).map_err(|error| {
+                    CliError::runtime("IO_ERROR", format!("cannot read stdin: {error}"))
+                })?;
+                text
+            } else {
+                patch
+            };
+            let patch_value: serde_json::Value = serde_json::from_str(&text)
+                .map_err(|error| CliError::usage(format!("invalid JSON patch: {error}")))?;
+            if !patch_value.is_object() {
+                return Err(CliError::usage("settings patch expects a JSON object"));
+            }
+            let http = api::HttpClient::connect(&config)?;
+            let mut settings = settings::get_settings(&http)?;
+            settings::merge_settings_patch(&mut settings, &patch_value);
+            settings::prepare_settings_put(&mut settings);
+            let response = settings::put_settings(&http, &settings)?;
+            if options.json {
+                commands::print_json(&response)?;
+            } else {
+                println!("Patched settings.");
+            }
+        }
+        Command::Notify { body, title, notification_type, pane_id } => {
+            let http = api::HttpClient::connect(&config)?;
+            let payload = settings::notify_payload(
+                &body,
+                title.as_deref(),
+                &notification_type,
+                pane_id.as_deref(),
+            );
+            let response = settings::post_notify(&http, &payload)?;
+            if options.json {
+                commands::print_json(&response)?;
+            } else {
+                println!("{}", settings::notify_summary(&response));
+            }
+        }
     }
     Ok(())
 }
@@ -246,5 +348,9 @@ const fn help_text(topic: HelpTopic) -> &'static str {
         HelpTopic::Input => args::input_help(),
         HelpTopic::Screen => args::screen_help(),
         HelpTopic::Workspace => args::workspace_help(),
+        HelpTopic::Wait => args::wait_help(),
+        HelpTopic::Settings => args::settings_help(),
+        HelpTopic::Notify => args::notify_help(),
+        HelpTopic::Skill => args::skill_help(),
     }
 }

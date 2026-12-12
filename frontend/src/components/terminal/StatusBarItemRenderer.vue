@@ -3,6 +3,7 @@
     type="button"
     class="status-bar-item"
     :class="{ 'has-error': hasError, 'has-onclick': !!item.onClick }"
+    :data-tour="item.id === 'system:cpu' ? 'metric-cpu' : undefined"
     :title="effectiveTooltip"
     @click="handleClick"
   >

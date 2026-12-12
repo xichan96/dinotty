@@ -357,6 +357,7 @@ export default {
   'settings.header.plugins': 'Plugin Market',
   'settings.header.monitor': 'Monitor',
   'settings.header.notification': 'Notification',
+  'settings.header.advanced': 'Advanced',
   'settings.header.about': 'About',
   'settings.language': 'Language',
   'settings.previewToolbar': 'Toolbar',
@@ -781,6 +782,7 @@ export default {
   'terminal.createFailed': 'Unable to create the terminal.',
   'terminal.splitFailed': 'Unable to create the split terminal.',
   'settings.tab.notification': 'Notification',
+  'settings.tab.advanced': 'Advanced',
   'settings.tab.workspaces': 'Workspaces',
   'notification.title': 'NOTIFICATIONS',
   'notification.pin': 'Pin panel',
@@ -859,6 +861,7 @@ export default {
   'settings.plugins.none': 'No plugins installed',
   'settings.plugins.market': 'Plugin Market',
   'settings.plugins.marketDesc': 'Browse and install plugins from the community registry',
+  'plugin.market.browse': 'Browse & install',
   'settings.plugins.installFromMarket': 'Install',
   'settings.plugins.updateFromMarket': 'Update',
   'settings.plugins.author': 'by',
@@ -1174,7 +1177,11 @@ export default {
   'settings.group.filesFolders': 'Files & Folders',
   'settings.group.openApi': 'Open Interfaces',
   'settings.group.uploads': 'Uploads',
+  'settings.group.connection': 'Connection',
+  'settings.group.storageMaintenance': 'Storage & Maintenance',
+  'settings.group.commandLineAgents': 'Command Line & Agents',
   'settings.advancedText': 'Advanced',
+  'settings.advanced.integrationGuide': 'Integration guide',
   'settings.log': 'Logging',
   'settings.log.enabled': 'Enable log saving',
   'settings.log.hint': 'Save server logs to file for debugging (enabled by default)',
@@ -1232,6 +1239,42 @@ export default {
   'autostart.operation.deleteFailed': 'The startup entry could not be removed.',
   'autostart.operation.verificationFailed':
     'The startup entry could not be verified after the change.',
+  'cliPath.title': 'Command line tool',
+  'cliPath.command': 'Command',
+  'cliPath.installLocation': 'Install location',
+  'cliPath.onPath': 'dinotty is available on your PATH.',
+  'cliPath.notOnPath': 'Install the dinotty command so terminals and scripts can call it.',
+  'cliPath.install': 'Add to PATH',
+  'cliPath.reinstall': 'Reinstall',
+  'cliPath.installing': 'Installing…',
+  'cliPath.requiresAdmin': 'macOS will ask for administrator permission.',
+  'cliPath.adminPrompt': 'Dinotty wants to add the dinotty command line tool to /usr/local/bin.',
+  'cliPath.support.cliMissing': 'The bundled dinotty command was not found.',
+  'cliPath.support.unsupportedPlatform': 'This Dinotty package does not support PATH installation.',
+  'cliPath.support.unstableInstallLocation':
+    'Move Dinotty to /Applications or ~/Applications before installing the command.',
+  'cliPath.support.commandConflict':
+    'Another dinotty command is already on PATH. Remove it or adjust PATH first.',
+  'cliPath.support.pathDirectoryNotOnPath':
+    '{path} is not on your PATH. Add it and reopen the terminal.',
+  'cliPath.support.homeDirectoryUnavailable': 'The home directory is unavailable.',
+  'cliPath.error.notAllowed': 'The dinotty command cannot be installed right now.',
+  'cliPath.error.installFailed': 'The dinotty command could not be installed.',
+  'cliPath.error.canceled': 'Installation was canceled.',
+  'cliPath.error.verificationFailed':
+    'The dinotty command was installed but could not be verified on PATH.',
+  'agentSkill.title': 'Agent skill',
+  'agentSkill.hint':
+    'Install the Dinotty Agent Skills package so coding agents know the CLI contracts and safety rules. Detected agents and existing installs are listed; start a new agent session after installing.',
+  'agentSkill.install': 'Install / update',
+  'agentSkill.installing': 'Installing…',
+  'agentSkill.state.missing': 'Not installed',
+  'agentSkill.state.current': 'Installed',
+  'agentSkill.state.update': 'Update available',
+  'agentSkill.state.modified': 'Locally modified',
+  'agentSkill.confirmOverwrite':
+    'These skill files were modified locally: {agents}. Overwrite them?',
+  'agentSkill.error': 'The agent skill could not be installed.',
   'confirm.closeTabTitle': 'Close session?',
   'confirm.closeTabMessage': 'Closing this session will terminate all running processes. Close',
   // The titled variant carries the tab name in the sentence, so each language
@@ -1396,6 +1439,9 @@ export default {
   'plugin.searchPlaceholder': 'Search plugins…',
   'plugin.category.all': 'All',
   'plugin.category.system': 'System',
+  'plugin.market.tab': 'Market',
+  'plugin.selectPrompt': 'Select a plugin on the left to see details',
+  'plugin.installedVersion': 'Installed v{version}',
   'plugin.category.dev': 'Developer',
   'plugin.category.ai': 'AI',
   'plugin.category.files': 'Files',
@@ -1486,4 +1532,84 @@ export default {
   'tab.dockReceiveHint': 'Release to bring the tab back here',
   'tab.recallWorkspaceFailed': 'The tab came back, but moving it to this workspace failed.',
   'tab.closeTerminal': 'Close terminal',
+
+  // First-run guided tour (per-device). Copy stays short because it sits next
+  // to the control it points at.
+  'onboarding.progress': '{current} / {total}',
+  'onboarding.next': 'Next',
+  'onboarding.done': 'Done',
+  'onboarding.skip': 'Skip tour',
+  'onboarding.hint.click': 'Click the highlighted control to continue',
+  'onboarding.hint.contextmenu': 'Right-click the highlighted area',
+  'onboarding.hint.manual': 'Take a look, then continue',
+  'onboarding.hint.waiting': 'Waiting for the control to appear…',
+  'onboarding.hint.missing': 'The control closed; continue to the next step',
+  'onboarding.completedToast':
+    'Tour complete · Reopen it from the command palette or Settings → About',
+  'onboarding.step.terminal.title': 'Right-click the terminal',
+  'onboarding.step.terminal.body': 'Split, broadcast, and bookmark commands live in this menu.',
+  'onboarding.step.split.title': 'Split the terminal',
+  'onboarding.step.split.body':
+    'Click "Split Right" to get two panes. Drag the divider to resize them.',
+  'onboarding.step.terminalBroadcast.title': 'Right-click again',
+  'onboarding.step.terminalBroadcast.body': 'Broadcast input is in the same terminal menu.',
+  'onboarding.step.broadcast.title': 'Turn on broadcast input',
+  'onboarding.step.broadcast.body': 'Type once and the command goes to every pane in this tab.',
+  'onboarding.step.bookmarks.title': 'Save commands you run often',
+  'onboarding.step.bookmarks.body':
+    'Select text in the terminal, right-click, and choose "Bookmark command". Reopen the panel any time from the command palette or its shortcut.',
+  'onboarding.step.mission.title': 'Mission Control',
+  'onboarding.step.mission.body':
+    'Usually one code directory is one workspace. Mission Control shows every workspace and tab on one screen.',
+  'onboarding.step.overview.title': 'Return to the terminal',
+  'onboarding.step.overview.body':
+    'Click a tile to jump to that tab, or close Mission Control here.',
+  'onboarding.step.notifications.title': 'Notifications point back to the tab',
+  'onboarding.step.notifications.body':
+    'When an agent needs confirmation, the bell gets a badge. Open it to jump straight to that pane.',
+  'onboarding.step.files.title': 'Files are panes too',
+  'onboarding.step.files.body':
+    'Open the file browser next to the terminal; drag it into another tab if you like.',
+  'onboarding.step.plugins.title': 'Open the plugin menu',
+  'onboarding.step.plugins.body':
+    'Installed plugins and the plugin market live behind the puzzle-piece button.',
+  'onboarding.step.pluginMarket.title': 'Open the plugin market',
+  'onboarding.step.pluginMarket.body':
+    'Click "Plugin Market" to browse and install plugins; it opens as its own tab.',
+  'onboarding.step.pluginMarketPage.title': 'Browse and install plugins',
+  'onboarding.step.pluginMarketPage.body':
+    'Pick a plugin on the left; install, update, or uninstall on the right. Installed plugins appear in the toolbar menu.',
+  'onboarding.step.newTab.title': 'The + menu',
+  'onboarding.step.newTab.body':
+    'New tabs, splits, broadcast, SSH, and layout templates start here.',
+  'onboarding.step.ssh.title': 'Connect to a remote server',
+  'onboarding.step.ssh.body':
+    'Click "SSH Connection" to open your saved hosts; a connection becomes a normal terminal tab.',
+  'onboarding.step.sshAdd.title': 'Add a remote server',
+  'onboarding.step.sshAdd.body':
+    'Click + to add a host: name, address, port, user, and authentication.',
+  'onboarding.step.sshCancel.title': 'The add-host form',
+  'onboarding.step.sshCancel.body':
+    'Fill it in and save to keep the host for later. For now, cancel and continue the tour.',
+  'onboarding.step.sshClose.title': 'Close the host list',
+  'onboarding.step.sshClose.body':
+    'Your saved hosts stay here; the + button brings this form back.',
+  'onboarding.step.monitor.title': 'The status bar is interactive',
+  'onboarding.step.monitor.body':
+    'Click CPU, memory, or network to see live charts. Choose visible metrics in Settings → Monitor.',
+  'onboarding.step.settings.title': 'Settings',
+  'onboarding.step.settings.body':
+    'General, appearance, shortcuts, notifications, monitor, plugins, and about all live here.',
+  'onboarding.step.mobile.title': 'Continue on your phone',
+  'onboarding.step.mobile.body':
+    'Scan this code or open the address on the same network. The same session appears with a keyboard that fits the device.',
+  'onboarding.step.about.title': 'Find the tour again',
+  'onboarding.step.about.body': 'The About page keeps help and feedback links together.',
+  'onboarding.step.quickStart.title': 'Reopen this tour any time',
+  'onboarding.step.quickStart.body':
+    'This is the entry you were looking for. The command palette can also start the tour.',
+  'palette.quickStart': 'Quick start tour',
+  'palette.quickStartDesc': 'Show the guided tour of the main controls',
+  'settings.about.quickStart': 'Quick start',
+  'settings.about.quickStartAction': 'Reopen the guided tour',
 } satisfies MessageTable

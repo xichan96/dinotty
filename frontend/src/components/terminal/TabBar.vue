@@ -2,16 +2,11 @@
   <div id="tab-bar" class="tab-bar" :class="placementClass">
     <!-- Mobile compact mode -->
     <template v-if="isMobile">
-      <button class="mc-trigger" @click="$emit('open-overview')">
-        <WorkspaceBadge
-          v-if="showWsMonogram && activeWorkspaceColor"
-          :abbr="activeWorkspaceAbbr"
-          :color="activeWorkspaceColor"
-          :size="16"
-          card-bg-var="--tab-bg"
-        />
-        <LayoutDashboard v-else :size="16" />
-      </button>
+      <MissionControlButton
+        :show-monogram="showWsMonogram"
+        :workspace="{ abbr: activeWorkspaceAbbr, color: activeWorkspaceColor }"
+        @open-overview="$emit('open-overview')"
+      />
       <span class="current-tab-index">{{ currentTabIndex }}</span>
       <span
         v-if="showWsBadge && currentWorkspace"
@@ -31,16 +26,12 @@
     </template>
     <!-- Desktop mode: full tab list -->
     <template v-else>
-      <button class="mc-trigger desktop-mc" @click="$emit('open-overview')">
-        <WorkspaceBadge
-          v-if="showWsMonogram && activeWorkspaceColor"
-          :abbr="activeWorkspaceAbbr"
-          :color="activeWorkspaceColor"
-          :size="16"
-          card-bg-var="--tab-bg"
-        />
-        <LayoutDashboard v-else :size="16" />
-      </button>
+      <MissionControlButton
+        desktop
+        :show-monogram="showWsMonogram"
+        :workspace="{ abbr: activeWorkspaceAbbr, color: activeWorkspaceColor }"
+        @open-overview="$emit('open-overview')"
+      />
       <div
         id="tabs-list"
         ref="tabsListRef"
@@ -115,6 +106,7 @@
         <div v-else-if="itemId === 'new_tab'" :ref="setNewMenuWrap" class="new-tab-split">
           <button
             id="tab-new-btn"
+            data-tour="new-tab"
             :title="`${t('keybinding.newTab')} (${kbdNewTab})`"
             @click="newMenuOpen = !newMenuOpen"
             @touchend.prevent="newMenuOpen = !newMenuOpen"
@@ -172,6 +164,7 @@
             <div class="new-menu-sep" />
             <div
               class="new-menu-item"
+              data-tour="newtab-ssh"
               @click="emitAction('ssh-connect')"
               @touchend.prevent="emitAction('ssh-connect')"
             >
@@ -191,15 +184,12 @@
             </div>
           </div>
         </div>
-        <div
-          v-else-if="itemId === 'plugins' && plugins.length > 0 && toolbarPlugins.length > 0"
-          :ref="setPluginWrap"
-          class="tab-bar-plugin-wrap"
-        >
+        <div v-else-if="itemId === 'plugins'" :ref="setPluginWrap" class="tab-bar-plugin-wrap">
           <button
             type="button"
             class="tab-bar-icon-btn"
-            title="Plugins"
+            data-tour="plugins-menu"
+            :title="t('settings.previewToolbar.plugins')"
             @click="pluginMenuOpen = !pluginMenuOpen"
             @touchend.prevent="pluginMenuOpen = !pluginMenuOpen"
           >
@@ -210,8 +200,19 @@
             class="plugin-dropdown"
             :class="{ 'overflow-flip': pluginMenuOverflowFlip }"
           >
+            <!-- The market is a host page, not an installed plugin, so it is a
+                 fixed first item and keeps the button useful with zero plugins. -->
+            <div
+              class="plugin-dropdown-item plugin-dropdown-market"
+              data-tour="plugin-market"
+              @click="openMarket"
+              @touchend.prevent="openMarket"
+            >
+              <Store :size="13" class="plugin-dropdown-market-icon" />
+              <span class="plugin-dropdown-name">{{ t('settings.plugins.market') }}</span>
+            </div>
             <div v-if="toolbarPlugins.length === 0" class="plugin-dropdown-empty">
-              {{ t('plugin.toolbarEmpty') }}
+              {{ t('settings.plugins.none') }}
             </div>
             <template v-for="group in toolbarPluginGroups" :key="group.category">
               <div v-if="group.items.length > 0" class="plugin-dropdown-group">
@@ -223,7 +224,15 @@
                   @click="openPlugin(p.id)"
                   @touchend.prevent="openPlugin(p.id)"
                 >
-                  <span class="plugin-dropdown-name">{{ p.name }}</span>
+                  <span class="plugin-dropdown-name">
+                    <component
+                      :is="resolvePluginIcon(p.icon)"
+                      v-if="resolvePluginIcon(p.icon)"
+                      :size="13"
+                      class="plugin-dropdown-inline-icon"
+                    />
+                    {{ p.name }}
+                  </span>
                   <span v-if="p.description" class="plugin-dropdown-desc">{{ p.description }}</span>
                 </div>
               </div>
@@ -264,7 +273,6 @@ import {
   Columns2,
   Rows2,
   Radio,
-  LayoutDashboard,
   Globe,
   Server,
   Pencil,
@@ -277,6 +285,7 @@ import {
   ClipboardCopy,
   Copy,
   ExternalLink,
+  Store,
 } from 'lucide-vue-next'
 import { useI18n } from '../../composables/settings/useI18n'
 import { useKeybindings } from '../../composables/settings/useKeybindings'
@@ -285,7 +294,7 @@ import { resolveWorkspaceBadgeMode } from '../../composables/workspace/useWorksp
 import { uiConfirm } from '../../composables/ui/useConfirm'
 import { usePaneDrag } from '../../composables/layout/paneDragContext'
 import { useDetachedWindowFeedback } from '../../composables/layout/detachedWindowFeedback'
-import WorkspaceBadge from '../WorkspaceBadge.vue'
+import MissionControlButton from './MissionControlButton.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import type { ContextMenuItem } from '../ui/ContextMenu.vue'
 import { useTabDrag } from '../../composables/layout/useTabDrag'
@@ -299,6 +308,8 @@ import {
   PLUGIN_MENU_WIDTH,
 } from '../../composables/layout/useTabBarMenuState'
 import { buildTabContextItems } from '../../utils/tabContextItems'
+import { HIDDEN_TOOLBAR_PLUGIN_IDS, PLUGIN_MARKET_ID } from '../../utils/systemPluginIds'
+import { resolvePluginIcon } from '../../utils/pluginIcons'
 import { copyToClipboard } from '../../utils/clipboard'
 import { isTauri } from '../../composables/app/useTransport'
 import { useToast } from 'vue-toastification'
@@ -398,6 +409,7 @@ const toolbarPlugins = computed(() => {
   return props.plugins
     .filter((p) => p.showInToolbar !== false)
     .filter((p) => !hidden.includes(p.id))
+    .filter((p) => !HIDDEN_TOOLBAR_PLUGIN_IDS.includes(p.id))
     .sort((a, b) => a.name.localeCompare(b.name))
 })
 const toolbarPluginGroups = computed(() => {
@@ -430,7 +442,7 @@ const emit = defineEmits<{
     targetPaneId: string,
     direction: 'left' | 'right' | 'top' | 'bottom',
   ]
-  'open-plugin': [pluginId: string]
+  'open-plugin': [pluginId: string, title?: string]
   rename: [paneId: string, title: string]
   'detach-to-window': [paneId: string]
   'open-overview': []
@@ -676,9 +688,13 @@ function onDocTouchStart(e: TouchEvent) {
   }
 }
 
-function openPlugin(pluginId: string) {
-  emit('open-plugin', pluginId)
+function openPlugin(pluginId: string, title?: string) {
+  emit('open-plugin', pluginId, title)
   pluginMenuOpen.value = false
+}
+
+function openMarket() {
+  openPlugin(PLUGIN_MARKET_ID, t('settings.plugins.market'))
 }
 
 function onDocMenuMouseDown(e: MouseEvent) {

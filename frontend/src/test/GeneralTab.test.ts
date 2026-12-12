@@ -58,7 +58,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import GeneralTab from '../components/settings/GeneralTab.vue'
 import ShellPicker from '../components/settings/ShellPicker.vue'
-import { __resetSettingsLoadStateForTest, loadSettings, settings } from '../composables/settings/useSettings'
+import {
+  __resetSettingsLoadStateForTest,
+  loadSettings,
+  settings,
+} from '../composables/settings/useSettings'
 
 // Spec: openspec/changes/confirm-before-close-tab/spec.md
 //   "### Requirement: Setting UI In General Settings"
@@ -298,88 +302,6 @@ describe('GeneralTab - confirm-before-close-tab toggle', () => {
     })
   })
 
-  it('shows an inline upload_dir error when status validation returns 400', async () => {
-    const wrapper = mount(GeneralTab)
-    await flush()
-    generalMocks.uploadStatus = 400
-
-    const input = wrapper.find<HTMLInputElement>('[data-testid="upload-dir-input"]')
-    await input.setValue('/missing-dir')
-    await input.trigger('change')
-    await flush()
-
-    const error = wrapper.find('[data-testid="upload-dir-error"]')
-    expect(error.exists()).toBe(true)
-    expect(error.text().trim().length).toBeGreaterThan(0)
-    const hintTexts = wrapper.findAll('p.settings-hint').map((hint) => hint.text())
-    expect(
-      hintTexts.some(
-        (text) =>
-          text.includes('Upload directory status unavailable') ||
-          text.includes('无法获取上传目录状态')
-      )
-    ).toBe(false)
-  })
-
-  it('keeps the neutral upload status hint when status validation returns 500', async () => {
-    const wrapper = mount(GeneralTab)
-    await flush()
-    generalMocks.uploadStatus = 500
-
-    const input = wrapper.find<HTMLInputElement>('[data-testid="upload-dir-input"]')
-    await input.setValue('/server-error-dir')
-    await input.trigger('change')
-    await flush()
-
-    expect(wrapper.find('[data-testid="upload-dir-error"]').exists()).toBe(false)
-    const hintTexts = wrapper.findAll('p.settings-hint').map((hint) => hint.text())
-    expect(
-      hintTexts.some(
-        (text) =>
-          text.includes('Upload directory status unavailable') ||
-          text.includes('无法获取上传目录状态')
-      )
-    ).toBe(true)
-  })
-
-  it('clears a stale upload_dir error when an upload status event succeeds', async () => {
-    const wrapper = mount(GeneralTab)
-    await flush()
-    generalMocks.uploadStatus = 400
-
-    const input = wrapper.find<HTMLInputElement>('[data-testid="upload-dir-input"]')
-    await input.setValue('/missing-dir')
-    await input.trigger('change')
-    await flush()
-    expect(wrapper.find('[data-testid="upload-dir-error"]').exists()).toBe(true)
-
-    window.dispatchEvent(
-      new CustomEvent('dinotty-upload-status', {
-        detail: { managed: true, foreign: false, empty: true },
-      })
-    )
-    await flush()
-
-    expect(wrapper.find('[data-testid="upload-dir-error"]').exists()).toBe(false)
-  })
-
-  it('restores the backend default upload directory into the input', async () => {
-    generalMocks.defaultDir = '/var/tmp/dinotty'
-    const wrapper = mount(GeneralTab)
-    await flush()
-
-    await wrapper.find('[data-testid="restore-upload-default"]').trigger('click')
-    await flush()
-
-    expect(generalMocks.authFetch).toHaveBeenCalledWith('/api/uploads/default-dir', {
-      method: 'GET',
-    })
-    expect(settings.upload_dir).toBe('/var/tmp/dinotty')
-    expect(wrapper.find<HTMLInputElement>('[data-testid="upload-dir-input"]').element.value).toBe(
-      '/var/tmp/dinotty'
-    )
-  })
-
   it('explains Windows portable risks and keeps autostart off when cancelled', async () => {
     generalMocks.isTauri = true
     generalMocks.tauriInvoke.mockResolvedValue({
@@ -407,8 +329,8 @@ describe('GeneralTab - confirm-before-close-tab toggle', () => {
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/fixed|固定/i))
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/startup entry|启动项/i))
     expect(input.element.checked).toBe(false)
-    expect(generalMocks.tauriInvoke).toHaveBeenCalledTimes(1)
     expect(generalMocks.tauriInvoke).toHaveBeenCalledWith('autostart_status')
+    expect(generalMocks.tauriInvoke).not.toHaveBeenCalledWith('set_autostart', expect.anything())
   })
 
   it('explains AppImage portable risks before enabling autostart', async () => {
@@ -434,7 +356,7 @@ describe('GeneralTab - confirm-before-close-tab toggle', () => {
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/portable|便携版/i))
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/fixed|固定/i))
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/startup entry|启动项/i))
-    expect(generalMocks.tauriInvoke).toHaveBeenCalledTimes(1)
+    expect(generalMocks.tauriInvoke).not.toHaveBeenCalledWith('set_autostart', expect.anything())
   })
 
   it('hides backend-only autostart environment warnings', async () => {

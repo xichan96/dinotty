@@ -1,8 +1,12 @@
 <template>
-  <div>
+  <div class="plugin-center-layout">
+    <div v-if="statusMsg" :class="statusOk ? 'plugin-success-msg' : 'plugin-error-msg'">
+      {{ statusMsg }}
+    </div>
+
     <div class="plugin-tabs">
       <button class="plugin-tab" :class="{ active: tab === 'market' }" @click="selectTab('market')">
-        {{ t('settings.plugins.market') }}
+        {{ t('plugin.market.tab') }}
       </button>
       <button
         class="plugin-tab"
@@ -13,366 +17,271 @@
       </button>
     </div>
 
-    <div v-if="statusMsg" :class="statusOk ? 'plugin-success-msg' : 'plugin-error-msg'">
-      {{ statusMsg }}
-    </div>
+    <div class="plugin-split" :class="{ 'has-selection': !!selectedPlugin }">
+      <!-- ── Left: plugin list ───────────────────────────────────────── -->
+      <PluginListPane
+        v-model:query="listQuery"
+        v-model:category="listCategory"
+        v-model:show-incompatible="showIncompatibleModel"
+        v-model:show-dir-install="showDirInstall"
+        v-model:install-dir-path="installDirPath"
+        v-model:dev-link-mode="devLinkMode"
+        :tab="tab"
+        :category-options="categoryOptions"
+        :is-busy="isBusy"
+        :market-loading="marketLoading"
+        :market-error="marketError"
+        :items="activeListItems"
+        :selected-id="selectedId"
+        @select="selectPlugin"
+        @refresh="onRefresh"
+        @browse="browseInstallDirectory"
+        @install-from-dir="onInstallFromDir"
+        @retry="fetchMarket()"
+      />
 
-    <!-- Market Tab -->
-    <div v-show="tab === 'market' && !detailPlugin">
-      <div v-if="marketLoading" class="plugin-empty">
-        {{ t('settings.plugins.loading') }}
-      </div>
-      <div v-else-if="marketError" class="plugin-error-msg">
-        {{ t('settings.plugins.fetchError') }}: {{ marketError }}
-        <button class="plugin-retry-btn" @click="fetchMarket()">
-          {{ t('settings.plugins.retry') }}
-        </button>
-      </div>
-      <template v-else>
-        <div class="plugin-filter-bar">
-          <input
-            v-model="marketQuery"
-            type="text"
-            class="plugin-search-input"
-            :placeholder="t('plugin.searchPlaceholder')"
-          />
-          <div class="plugin-category-chips">
-            <button
-              v-for="cat in categoryOptions"
-              :key="cat.value || 'all'"
-              class="plugin-category-chip"
-              :class="{ active: marketCategory === cat.value }"
-              @click="marketCategory = cat.value"
+      <!-- ── Right: detail ──────────────────────────────────────────── -->
+      <section class="plugin-detail-pane">
+        <div v-if="!selectedPlugin" class="plugin-detail-empty">
+          <div class="plugin-detail-empty-icon">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
             >
-              {{ cat.label }}
-            </button>
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
           </div>
-          <label class="plugin-toggle-inline">
-            <input v-model="showIncompatibleModel" type="checkbox" />
-            <span>{{ t('plugin.showIncompatible') }}</span>
-          </label>
+          <p>{{ t('plugin.selectPrompt') }}</p>
         </div>
-        <div v-if="filteredMarketPlugins.length === 0" class="plugin-empty">
-          {{ t('settings.plugins.noPlugins') }}
-        </div>
-        <div
-          v-for="mp in filteredMarketPlugins"
-          :key="mp.id"
-          class="plugin-card plugin-card-clickable"
-          :class="{ 'plugin-card-incompatible': !mp.compatible }"
-          @click="openDetail(mp)"
-        >
-          <div class="plugin-card-header">
-            <span class="plugin-card-name">{{ mp.name }}</span>
-            <span v-if="mp.category" class="plugin-badge category">{{
-              t('plugin.category.' + mp.category)
-            }}</span>
-            <span class="plugin-card-version">v{{ mp.version }}</span>
-            <span v-if="mp.installed_version && !mp.has_update" class="plugin-badge installed">
-              {{ t('settings.plugins.installedBadge') }}
-            </span>
-            <span v-if="mp.has_update" class="plugin-badge update">
-              {{ t('settings.plugins.hasUpdate') }}
-            </span>
-            <span v-if="!mp.compatible" class="plugin-badge incompatible">
-              {{ t('plugin.incompatible') }}
-            </span>
+
+        <div v-else class="plugin-detail-content">
+          <button class="plugin-detail-back" @click="selectedId = null">
+            <span>&larr;</span> {{ t('settings.plugins.back') }}
+          </button>
+
+          <div class="plugin-detail-head">
+            <PluginIcon
+              class="plugin-detail-icon"
+              :icon="selectedPlugin.icon"
+              :name="selectedPlugin.name"
+              :size="48"
+            />
+            <div class="plugin-detail-title">
+              <div class="plugin-detail-name">
+                {{ selectedPlugin.name }}
+                <span class="plugin-detail-version">v{{ selectedPlugin.version }}</span>
+              </div>
+              <div class="plugin-detail-meta">
+                <template v-if="selectedPlugin.author"
+                  >{{ t('settings.plugins.author') }}: {{ selectedPlugin.author }} ·
+                </template>
+                <template v-if="selectedPlugin.category">
+                  {{ t(`plugin.category.${selectedPlugin.category}`) }}
+                </template>
+              </div>
+              <div class="plugin-detail-badges">
+                <span v-if="selectedPlugin.installed" class="plugin-badge installed">
+                  {{ t('settings.plugins.installedBadge') }}
+                </span>
+                <span v-if="selectedPlugin.hasUpdate" class="plugin-badge update">
+                  {{ t('settings.plugins.hasUpdate') }}
+                </span>
+                <span v-if="!selectedPlugin.compatible" class="plugin-badge incompatible">
+                  {{ t('plugin.incompatible') }}
+                </span>
+                <span v-if="selectedPlugin.isDevLink" class="plugin-badge dev">
+                  {{ t('settings.plugins.devBadge') }}
+                </span>
+                <span v-if="selectedPlugin.state === 'error'" class="plugin-badge error">
+                  error
+                </span>
+              </div>
+            </div>
           </div>
-          <p class="plugin-card-desc">
-            {{ localeIs(locale, 'zh') && mp.description_zh ? mp.description_zh : mp.description }}
-          </p>
-          <div class="plugin-card-actions">
+
+          <div class="plugin-detail-actions">
             <button
-              v-if="!mp.installed_version && mp.compatible"
+              v-if="!selectedPlugin.installed && selectedPlugin.marketEntry"
               class="plugin-install-btn"
-              :disabled="isBusy(mp.id)"
-              @click.stop="onMarketInstall(mp)"
+              :disabled="!selectedPlugin.compatible || isBusy(selectedPlugin.id)"
+              @click="onSelectedMarketInstall"
             >
-              <span v-if="isBusy(mp.id)" class="plugin-spinner"></span>
+              <span v-if="isBusy(selectedPlugin.id)" class="plugin-spinner"></span>
               {{ t('settings.plugins.installFromMarket') }}
             </button>
             <button
-              v-else-if="mp.has_update && mp.compatible"
+              v-else-if="selectedPlugin.hasUpdate && selectedPlugin.marketEntry"
               class="plugin-install-btn"
-              :disabled="isBusy(mp.id)"
-              @click.stop="onMarketInstall(mp)"
+              :disabled="isBusy(selectedPlugin.id)"
+              @click="onSelectedMarketInstall"
             >
-              <span v-if="isBusy(mp.id)" class="plugin-spinner"></span>
+              <span v-if="isBusy(selectedPlugin.id)" class="plugin-spinner"></span>
               {{ t('settings.plugins.updateFromMarket') }}
             </button>
-          </div>
-        </div>
-      </template>
-    </div>
-
-    <!-- Market Detail View -->
-    <div v-if="tab === 'market' && detailPlugin" class="plugin-detail">
-      <div class="plugin-detail-header">
-        <button class="plugin-back-btn" @click="detailPlugin = null">
-          <span class="plugin-back-arrow">&larr;</span> {{ t('settings.plugins.back') }}
-        </button>
-      </div>
-
-      <div class="plugin-detail-info">
-        <div class="plugin-detail-title-row">
-          <span class="plugin-detail-name">{{ detailPlugin.name }}</span>
-          <span class="plugin-card-version">v{{ detailPlugin.version }}</span>
-          <span
-            v-if="detailPlugin.installed_version && !detailPlugin.has_update"
-            class="plugin-badge installed"
-          >
-            {{ t('settings.plugins.installedBadge') }}
-          </span>
-          <span v-if="detailPlugin.has_update" class="plugin-badge update">
-            {{ t('settings.plugins.hasUpdate') }}
-          </span>
-        </div>
-        <p v-if="detailPlugin.author" class="plugin-detail-author">
-          {{ t('settings.plugins.author') }}: {{ detailPlugin.author }}
-        </p>
-        <p class="plugin-detail-desc">
-          {{
-            localeIs(locale, 'zh') && detailPlugin.description_zh
-              ? detailPlugin.description_zh
-              : detailPlugin.description
-          }}
-        </p>
-        <div class="plugin-detail-actions">
-          <button
-            v-if="!detailPlugin.installed_version"
-            class="plugin-install-btn"
-            :disabled="isBusy(detailPlugin.id)"
-            @click="onMarketInstall(detailPlugin)"
-          >
-            <span v-if="isBusy(detailPlugin.id)" class="plugin-spinner"></span>
-            {{ t('settings.plugins.installFromMarket') }}
-          </button>
-          <button
-            v-else-if="detailPlugin.has_update"
-            class="plugin-install-btn"
-            :disabled="isBusy(detailPlugin.id)"
-            @click="onMarketInstall(detailPlugin)"
-          >
-            <span v-if="isBusy(detailPlugin.id)" class="plugin-spinner"></span>
-            {{ t('settings.plugins.updateFromMarket') }}
-          </button>
-          <button
-            v-if="detailPlugin.installed_version"
-            class="plugin-action-btn plugin-danger"
-            :disabled="isBusy(detailPlugin.id)"
-            @click="onUninstall(detailPlugin.id)"
-          >
-            {{ t('settings.plugins.uninstall') }}
-          </button>
-          <a
-            v-if="detailPlugin.homepage"
-            :href="detailPlugin.homepage"
-            target="_blank"
-            class="plugin-link"
-          >
-            {{ t('settings.plugins.viewOnGithub') }}
-          </a>
-        </div>
-      </div>
-
-      <div class="plugin-detail-readme">
-        <div v-if="readmeLoadingState" class="plugin-readme-loading">
-          <span class="plugin-spinner"></span> {{ t('settings.plugins.loading') }}
-        </div>
-        <div
-          v-else-if="readmeHtmlContent"
-          class="plugin-readme-body"
-          v-html="readmeHtmlContent"
-        ></div>
-        <div v-else class="plugin-readme-empty">{{ t('settings.plugins.noReadme') }}</div>
-      </div>
-    </div>
-
-    <!-- Installed Tab -->
-    <div v-show="tab === 'installed'">
-      <div class="plugin-toolbar">
-        <button
-          class="plugin-action-btn"
-          :disabled="isBusy('dir-install')"
-          @click="showDirInstall = !showDirInstall"
-        >
-          <span v-if="isBusy('dir-install')" class="plugin-spinner"></span>
-          {{ t('settings.plugins.installFolder') }}
-        </button>
-        <button class="plugin-action-btn" :disabled="isBusy('refresh')" @click="onRefresh">
-          <span v-if="isBusy('refresh')" class="plugin-spinner"></span>
-          {{ t('settings.plugins.refresh') }}
-        </button>
-      </div>
-      <div v-if="showDirInstall" class="plugin-dir-install">
-        <button class="plugin-browse-btn" @click="browseInstallDirectory">
-          {{ installDirPath || t('settings.plugins.browseFolder') }}
-        </button>
-        <label class="plugin-dev-toggle" :title="t('settings.plugins.devLinkHint')">
-          <input v-model="devLinkMode" type="checkbox" />
-          <span>{{ t('settings.plugins.devLinkCheckbox') }}</span>
-        </label>
-        <button
-          class="plugin-action-btn"
-          :disabled="!installDirPath.trim() || isBusy('dir-install')"
-          @click="onInstallFromDir"
-        >
-          <span v-if="isBusy('dir-install')" class="plugin-spinner"></span>
-          {{ t('settings.plugins.install') }}
-        </button>
-      </div>
-
-      <div v-if="settingsPlugins.length === 0" class="plugin-empty">
-        {{ t('settings.plugins.none') }}
-      </div>
-      <template v-else>
-        <div class="plugin-filter-bar">
-          <input
-            v-model="installedQuery"
-            type="text"
-            class="plugin-search-input"
-            :placeholder="t('plugin.searchPlaceholder')"
-          />
-          <div class="plugin-category-chips">
             <button
-              v-for="cat in categoryOptions"
-              :key="cat.value || 'all'"
-              class="plugin-category-chip"
-              :class="{ active: installedCategory === cat.value }"
-              @click="installedCategory = cat.value"
-            >
-              {{ cat.label }}
-            </button>
-          </div>
-        </div>
-        <div v-if="filteredSettingsPlugins.length === 0" class="plugin-empty">
-          {{ t('settings.plugins.none') }}
-        </div>
-        <div v-for="p in filteredSettingsPlugins" :key="p.id" class="plugin-card">
-          <div class="plugin-card-header">
-            <span class="plugin-card-name">{{ p.name }}</span>
-            <span v-if="p.category" class="plugin-badge category">{{
-              t('plugin.category.' + p.category)
-            }}</span>
-            <span v-if="p.isDevLink" class="plugin-badge dev">{{
-              t('settings.plugins.devBadge')
-            }}</span>
-            <span v-if="p.state === 'error'" class="plugin-badge error">error</span>
-            <span class="plugin-card-version">v{{ p.version }}</span>
-          </div>
-          <p v-if="p.description" class="plugin-card-desc">{{ p.description }}</p>
-          <p v-if="p.error" class="plugin-card-error">{{ p.error }}</p>
-          <div v-if="p.permissions.length" class="plugin-permissions">
-            <span class="plugin-permissions-label">{{ t('settings.plugins.permissions') }}</span>
-            <code v-for="permission in p.permissions" :key="permission">{{ permission }}</code>
-          </div>
-          <div v-if="p.overlays.length" class="plugin-permissions">
-            <span class="plugin-permissions-label">{{ t('settings.plugins.overlays') }}</span>
-            <label v-for="oid in p.overlays" :key="oid" class="plugin-toggle-inline" :title="oid">
-              <input
-                type="checkbox"
-                :checked="!hiddenOverlayIncludes(oid)"
-                @change="onToggleOverlay(oid, ($event.target as HTMLInputElement).checked)"
-              />
-              <span>{{ overlayName(oid) }}</span>
-            </label>
-          </div>
-          <div class="plugin-card-actions">
-            <label
-              v-if="!p.crowded"
-              class="plugin-toggle-inline"
-              :title="t('plugin.showInToolbar')"
-            >
-              <input
-                type="checkbox"
-                :checked="!hiddenToolbarIncludes(p.id)"
-                @change="toggleToolbarVisible(p.id, ($event.target as HTMLInputElement).checked)"
-              />
-              <span>{{ t('plugin.showInToolbar') }}</span>
-            </label>
-            <button
-              v-if="p.state === 'active' && p.hasComponent"
+              v-if="
+                selectedPlugin.installed &&
+                selectedPlugin.state === 'active' &&
+                selectedPlugin.hasComponent
+              "
               class="plugin-install-btn"
-              :disabled="isBusy(p.id)"
-              @click="emit('open-plugin', p.id)"
+              @click="emit('open-plugin', selectedPlugin.id)"
             >
               {{ t('settings.plugins.openManagement') }}
             </button>
-            <button
-              v-if="p.crowded"
-              class="plugin-action-btn plugin-settings-btn"
-              :class="{ active: prefsOpen[p.id] }"
-              :aria-expanded="!!prefsOpen[p.id]"
-              @click="togglePrefs(p.id)"
+            <label
+              v-if="selectedPlugin.installed && !selectedPlugin.marketEntry"
+              class="plugin-action-btn"
+              :class="{ disabled: isBusy(`update:${selectedPlugin.id}`) }"
             >
-              {{ t('plugin.preferences') }}
-            </button>
-            <button
-              v-if="p.marketEntry"
-              class="plugin-install-btn"
-              :disabled="isBusy(p.id)"
-              @click="onUpdateFromRepo(p.marketEntry!)"
-            >
-              <span v-if="isBusy(p.id)" class="plugin-spinner"></span>
-              {{ t('settings.plugins.updateFromMarket') }}
-            </button>
-            <label v-else class="plugin-action-btn" :class="{ disabled: isBusy(`update:${p.id}`) }">
               <input
                 type="file"
                 accept=".tar.gz,.tgz"
                 hidden
-                :disabled="isBusy(`update:${p.id}`)"
-                @change="onUpdateFile($event, p.id)"
+                :disabled="isBusy(`update:${selectedPlugin.id}`)"
+                @change="onUpdateFile($event, selectedPlugin.id)"
               />
-              <span v-if="isBusy(`update:${p.id}`)" class="plugin-spinner"></span>
+              <span v-if="isBusy(`update:${selectedPlugin.id}`)" class="plugin-spinner"></span>
               <span>{{ t('settings.plugins.update') }}</span>
             </label>
             <button
+              v-if="selectedPlugin.installed"
               class="plugin-action-btn plugin-danger"
-              :disabled="isBusy(p.id)"
-              @click="onUninstall(p.id)"
+              :disabled="isBusy(selectedPlugin.id)"
+              @click="onUninstall(selectedPlugin.id)"
             >
               {{ t('settings.plugins.uninstall') }}
             </button>
+            <a
+              v-if="selectedPlugin.homepage"
+              :href="selectedPlugin.homepage"
+              target="_blank"
+              class="plugin-link"
+            >
+              {{ t('settings.plugins.viewOnGithub') }}
+            </a>
           </div>
-          <div v-if="p.crowded && prefsOpen[p.id]" class="plugin-prefs-panel">
-            <label class="plugin-toggle-inline" :title="t('plugin.showInToolbar')">
-              <input
-                type="checkbox"
-                :checked="!hiddenToolbarIncludes(p.id)"
-                @change="toggleToolbarVisible(p.id, ($event.target as HTMLInputElement).checked)"
-              />
-              <span>{{ t('plugin.showInToolbar') }}</span>
-            </label>
-            <label class="plugin-toggle-inline plugin-open-mode">
-              <span>{{ t('plugin.openMode') }}</span>
-              <select
-                class="plugin-open-mode-select"
-                :value="openModeOf(p.id)"
-                @change="onOpenModeChange(p.id, ($event.target as HTMLSelectElement).value)"
+
+          <p v-if="selectedPlugin.description" class="plugin-detail-desc">
+            {{
+              localeIs(locale, 'zh') && selectedPlugin.descriptionZh
+                ? selectedPlugin.descriptionZh
+                : selectedPlugin.description
+            }}
+          </p>
+          <p v-if="selectedPlugin.error" class="plugin-card-error">{{ selectedPlugin.error }}</p>
+
+          <div v-if="selectedPlugin.permissions.length" class="plugin-detail-section">
+            <div class="plugin-detail-section-title">{{ t('settings.plugins.permissions') }}</div>
+            <div class="plugin-permissions">
+              <code v-for="permission in selectedPlugin.permissions" :key="permission">{{
+                permission
+              }}</code>
+            </div>
+          </div>
+
+          <div v-if="selectedPlugin.overlays.length" class="plugin-detail-section">
+            <div class="plugin-detail-section-title">{{ t('settings.plugins.overlays') }}</div>
+            <div class="plugin-permissions">
+              <label
+                v-for="oid in selectedPlugin.overlays"
+                :key="oid"
+                class="plugin-toggle-inline"
+                :title="oid"
               >
-                <option value="tab">{{ t('plugin.openMode.tab') }}</option>
-                <option value="floating">{{ t('plugin.openMode.floating') }}</option>
-                <option value="pane">{{ t('plugin.openMode.pane') }}</option>
-              </select>
-            </label>
-            <div v-if="openModeOf(p.id) === 'floating'" class="plugin-float-opacity-row">
-              <span class="plugin-float-opacity-label">{{ t('plugin.floatOpacity') }}</span>
-              <input
-                type="range"
-                min="0.3"
-                max="1"
-                step="0.05"
-                class="plugin-float-opacity-range"
-                :value="floatOpacityOf(p.id)"
-                @input="onFloatOpacityInput(p.id, ($event.target as HTMLInputElement).value)"
-                @change="onFloatOpacityCommit"
-              />
-              <span class="plugin-float-opacity-val">{{ floatOpacityPercent(p.id) }}%</span>
+                <input
+                  type="checkbox"
+                  :checked="!hiddenOverlayIncludes(oid)"
+                  @change="onToggleOverlay(oid, ($event.target as HTMLInputElement).checked)"
+                />
+                <span>{{ overlayName(oid) }}</span>
+              </label>
+            </div>
+          </div>
+
+          <div
+            v-if="selectedPlugin.installed && selectedPlugin.hasComponent"
+            class="plugin-detail-section"
+          >
+            <div class="plugin-detail-section-title">{{ t('plugin.preferences') }}</div>
+            <div class="plugin-prefs-panel plugin-detail-prefs">
+              <label class="plugin-toggle-inline" :title="t('plugin.showInToolbar')">
+                <input
+                  type="checkbox"
+                  :checked="!hiddenToolbarIncludes(selectedPlugin.id)"
+                  @change="
+                    toggleToolbarVisible(
+                      selectedPlugin.id,
+                      ($event.target as HTMLInputElement).checked
+                    )
+                  "
+                />
+                <span>{{ t('plugin.showInToolbar') }}</span>
+              </label>
+              <label class="plugin-toggle-inline plugin-open-mode">
+                <span>{{ t('plugin.openMode') }}</span>
+                <select
+                  class="plugin-open-mode-select"
+                  :value="openModeOf(selectedPlugin.id)"
+                  @change="
+                    onOpenModeChange(selectedPlugin.id, ($event.target as HTMLSelectElement).value)
+                  "
+                >
+                  <option value="tab">{{ t('plugin.openMode.tab') }}</option>
+                  <option value="floating">{{ t('plugin.openMode.floating') }}</option>
+                  <option value="pane">{{ t('plugin.openMode.pane') }}</option>
+                </select>
+              </label>
+              <div
+                v-if="openModeOf(selectedPlugin.id) === 'floating'"
+                class="plugin-float-opacity-row"
+              >
+                <span class="plugin-float-opacity-label">{{ t('plugin.floatOpacity') }}</span>
+                <input
+                  type="range"
+                  min="0.3"
+                  max="1"
+                  step="0.05"
+                  class="plugin-float-opacity-range"
+                  :value="floatOpacityOf(selectedPlugin.id)"
+                  @input="
+                    onFloatOpacityInput(
+                      selectedPlugin.id,
+                      ($event.target as HTMLInputElement).value
+                    )
+                  "
+                  @change="onFloatOpacityCommit"
+                />
+                <span class="plugin-float-opacity-val"
+                  >{{ floatOpacityPercent(selectedPlugin.id) }}%</span
+                >
+              </div>
+            </div>
+          </div>
+
+          <div v-if="selectedPlugin.marketEntry" class="plugin-detail-section">
+            <div class="plugin-detail-section-title">README</div>
+            <div class="plugin-detail-readme">
+              <div v-if="readmeLoading" class="plugin-readme-loading">
+                <span class="plugin-spinner"></span> {{ t('settings.plugins.loading') }}
+              </div>
+              <div
+                v-else-if="readmeHtmlContent"
+                class="plugin-readme-body"
+                v-html="readmeHtmlContent"
+              ></div>
+              <div v-else class="plugin-readme-empty">{{ t('settings.plugins.noReadme') }}</div>
             </div>
           </div>
         </div>
-      </template>
+      </section>
     </div>
 
     <FilePickerModal
@@ -398,12 +307,14 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import PluginIcon from '../plugin/PluginIcon.vue'
 import { localeIs, useI18n } from '../../composables/settings/useI18n'
 import { describeRequestError } from '../../utils/httpError'
 import { usePluginLoader } from '../../composables/plugin/usePluginLoader'
 import { usePluginOverlaysStore } from '../../stores/pluginOverlays'
 import { useMarketplace, type MarketPlugin } from '../../composables/plugin/useMarketplace'
-import { hasHostPluginView } from '../../utils/hostPluginViews'
+import type { PluginListItem } from '../../composables/plugin/pluginCatalogTypes'
+import { hasHostPluginView } from '../../utils/systemPluginIds'
 import { uiConfirm } from '../../composables/ui/useConfirm'
 import { usePluginInstall } from '../../composables/plugin/usePluginInstall'
 import { usePluginPrefs } from '../../composables/plugin/usePluginPrefs'
@@ -411,6 +322,7 @@ import { settings, saveSettings } from '../../composables/settings/useSettings'
 import { isTauri, tauriInvoke } from '../../composables/app/useTransport'
 import ConfirmModal from '../ui/ConfirmModal.vue'
 import FilePickerModal from '../preview/FilePickerModal.vue'
+import PluginListPane from './PluginListPane.vue'
 
 const emit = defineEmits<{ 'open-plugin': [pluginId: string] }>()
 
@@ -427,7 +339,31 @@ const {
   installFromMarket,
 } = useMarketplace()
 
+interface PluginDetail {
+  id: string
+  name: string
+  icon?: string
+  version: string
+  description?: string
+  descriptionZh?: string
+  author?: string
+  homepage?: string
+  category?: string
+  installed: boolean
+  installedVersion?: string
+  hasUpdate: boolean
+  compatible: boolean
+  isDevLink: boolean
+  state?: string
+  error?: string
+  permissions: string[]
+  overlays: string[]
+  hasComponent: boolean
+  marketEntry?: MarketPlugin
+}
+
 const tab = ref<'market' | 'installed'>('market')
+const selectedId = ref<string | null>(null)
 const statusMsg = ref('')
 const statusOk = ref(false)
 const devLinkMode = ref(false)
@@ -440,23 +376,8 @@ const install = usePluginInstall({
   confirmNative: (permissions) => confirmNativePermissions(permissions),
 })
 
-// Per-card collapse state for the prefs (toolbar / open mode) behind the header gear.
-const prefsOpen = ref<Record<string, boolean>>({})
-
-function togglePrefs(pluginId: string) {
-  prefsOpen.value = { ...prefsOpen.value, [pluginId]: !prefsOpen.value[pluginId] }
-}
-
-// Detail view state
-const detailPlugin = ref<MarketPlugin | null>(null)
 const readmeCache = ref<Map<string, string | null>>(new Map())
-const readmeLoadingState = ref(false)
-
-const readmeHtmlContent = computed(() => {
-  if (!detailPlugin.value) return null
-  const cached = readmeCache.value.get(detailPlugin.value.id)
-  return cached ?? null
-})
+const readmeLoadingId = ref<string | null>(null)
 
 const settingsPlugins = computed(() =>
   Array.from(loadedPlugins.values())
@@ -465,14 +386,12 @@ const settingsPlugins = computed(() =>
       return {
         id: p.id,
         name: p.manifest.name,
+        icon: p.manifest.icon,
         version: p.manifest.version,
         description: p.manifest.description,
         state: p.state,
         error: p.error,
         hasComponent,
-        // Component plugins keep the toolbar/open-mode prefs behind the header gear
-        // (they also carry the open-mode select, which made the actions row crowded).
-        crowded: p.state === 'active' && hasComponent,
         permissions: p.manifest.permissions ?? [],
         isDevLink: p.isDevLink,
         category: p.manifest.category,
@@ -496,6 +415,22 @@ const marketQuery = ref('')
 const marketCategory = ref('')
 const installedQuery = ref('')
 const installedCategory = ref('')
+
+const listQuery = computed({
+  get: () => (tab.value === 'market' ? marketQuery.value : installedQuery.value),
+  set: (value: string) => {
+    if (tab.value === 'market') marketQuery.value = value
+    else installedQuery.value = value
+  },
+})
+
+const listCategory = computed({
+  get: () => (tab.value === 'market' ? marketCategory.value : installedCategory.value),
+  set: (value: string) => {
+    if (tab.value === 'market') marketCategory.value = value
+    else installedCategory.value = value
+  },
+})
 
 const showIncompatibleModel = computed({
   get: () => settings.plugin_prefs?.show_incompatible ?? false,
@@ -532,6 +467,88 @@ const filteredSettingsPlugins = computed(() => {
     .filter((p) => matchesQuery(installedQuery.value, [p.name, p.id, p.description]))
 })
 
+const activeListItems = computed<PluginListItem[]>(() => {
+  if (tab.value === 'market') {
+    return filteredMarketPlugins.value.map((mp) => {
+      const installed = settingsPlugins.value.find((p) => p.id === mp.id)
+      return {
+        id: mp.id,
+        name: mp.name,
+        icon: installed?.icon ?? mp.icon,
+        version: mp.version,
+        description:
+          localeIs(locale.value, 'zh') && mp.description_zh ? mp.description_zh : mp.description,
+        author: mp.author,
+        category: mp.category,
+        installed: !!installed,
+        installedVersion: installed?.version ?? mp.installed_version,
+        hasUpdate: mp.has_update,
+        compatible: mp.compatible,
+        isDevLink: installed?.isDevLink ?? false,
+        state: installed?.state,
+        error: installed?.error,
+      }
+    })
+  }
+  return filteredSettingsPlugins.value.map((p) => ({
+    id: p.id,
+    name: p.name,
+    icon: p.icon,
+    version: p.version,
+    description: p.description,
+    category: p.category,
+    installed: true,
+    installedVersion: p.version,
+    hasUpdate: !!p.marketEntry?.has_update,
+    compatible: p.marketEntry?.compatible ?? true,
+    isDevLink: p.isDevLink ?? false,
+    state: p.state,
+    error: p.error,
+  }))
+})
+
+const selectedPlugin = computed<PluginDetail | null>(() => {
+  const id = selectedId.value
+  if (!id) return null
+  const market = marketPlugins.value.find((p) => p.id === id)
+  const installed = settingsPlugins.value.find((p) => p.id === id)
+  if (!market && !installed) return null
+  const installedVersion = installed?.version ?? market?.installed_version
+  return {
+    id,
+    name: market?.name ?? installed!.name,
+    icon: installed?.icon ?? market?.icon,
+    version: market?.version ?? installed!.version,
+    description: market?.description ?? installed?.description,
+    descriptionZh: market?.description_zh,
+    author: market?.author,
+    homepage: market?.homepage,
+    category: market?.category ?? installed?.category,
+    installed: !!installed,
+    installedVersion,
+    hasUpdate: !!market?.has_update,
+    compatible: market?.compatible ?? true,
+    isDevLink: installed?.isDevLink ?? false,
+    state: installed?.state,
+    error: installed?.error,
+    permissions: installed?.permissions ?? [],
+    overlays: installed?.overlays ?? [],
+    hasComponent: installed?.hasComponent ?? false,
+    marketEntry: market ?? installed?.marketEntry,
+  }
+})
+
+const readmePluginId = computed(() =>
+  selectedPlugin.value?.marketEntry ? selectedPlugin.value.id : null
+)
+const readmeLoading = computed(
+  () => !!readmePluginId.value && readmeLoadingId.value === readmePluginId.value
+)
+const readmeHtmlContent = computed(() => {
+  const id = readmePluginId.value
+  return id ? (readmeCache.value.get(id) ?? null) : null
+})
+
 const {
   hiddenToolbarIncludes,
   toggleToolbarVisible,
@@ -556,7 +573,11 @@ function setStatus(msg: string, ok: boolean) {
 
 function selectTab(value: 'market' | 'installed') {
   tab.value = value
-  detailPlugin.value = null
+  selectedId.value = null
+}
+
+function selectPlugin(id: string) {
+  selectedId.value = id
 }
 
 function isBusy(key: string) {
@@ -592,23 +613,23 @@ async function renderMarkdown(src: string): Promise<string> {
   return dp.default.sanitize(html)
 }
 
-async function openDetail(mp: MarketPlugin) {
-  detailPlugin.value = mp
-  if (readmeCache.value.has(mp.id)) return
-
-  readmeLoadingState.value = true
+async function loadReadme(id: string) {
+  if (readmeCache.value.has(id)) return
+  readmeLoadingId.value = id
   try {
-    const md = await fetchReadme(mp.id)
-    if (md) {
-      const html = await renderMarkdown(md)
-      readmeCache.value = new Map([...readmeCache.value, [mp.id, html]])
-    } else {
-      readmeCache.value = new Map([...readmeCache.value, [mp.id, null]])
-    }
+    const md = await fetchReadme(id)
+    const html = md ? await renderMarkdown(md) : null
+    readmeCache.value = new Map([...readmeCache.value, [id, html]])
+  } catch {
+    readmeCache.value = new Map([...readmeCache.value, [id, null]])
   } finally {
-    readmeLoadingState.value = false
+    if (readmeLoadingId.value === id) readmeLoadingId.value = null
   }
 }
+
+watch(readmePluginId, (id) => {
+  if (id) void loadReadme(id)
+})
 
 async function onMarketInstall(mp: MarketPlugin) {
   let result = await installFromMarket(mp)
@@ -619,29 +640,14 @@ async function onMarketInstall(mp: MarketPlugin) {
     setStatus(`Installed ${mp.name} v${mp.version}`, true)
     await loadAll()
     await fetchMarket()
-    // Update detail plugin data only if already in detail view
-    if (detailPlugin.value?.id === mp.id) {
-      const updated = marketPlugins.value.find((p) => p.id === mp.id)
-      if (updated) detailPlugin.value = updated
-    }
   } else {
     setStatus(result.error || 'Install failed', false)
   }
 }
 
-async function onUpdateFromRepo(mp: MarketPlugin) {
-  let result = await installFromMarket(mp)
-  if (result.permissions && (await confirmNativePermissions(result.permissions))) {
-    result = await installFromMarket(mp, true)
-  }
-  if (result.ok) {
-    setStatus(`Updated ${mp.name} to v${mp.version}`, true)
-    await unloadPlugin(mp.id)
-    await loadAll()
-    await fetchMarket()
-  } else {
-    setStatus(result.error || 'Update failed', false)
-  }
+function onSelectedMarketInstall() {
+  const mp = selectedPlugin.value?.marketEntry
+  if (mp) void onMarketInstall(mp)
 }
 
 function onPickerSelect(path: string) {
@@ -730,10 +736,6 @@ async function doUninstall() {
     await unloadPlugin(id)
     setStatus(`Uninstalled ${id}`, true)
     await fetchMarket()
-    if (detailPlugin.value?.id === id) {
-      const updated = marketPlugins.value.find((p) => p.id === id)
-      if (updated) detailPlugin.value = updated
-    }
   } else {
     setStatus(result.error, false)
   }

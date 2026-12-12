@@ -25,6 +25,7 @@
       >
         <button
           class="mc-close-btn"
+          data-tour="overview-close"
           :title="t('keybinding.closeTab') + ' (Esc)'"
           @click="$emit('close')"
         >

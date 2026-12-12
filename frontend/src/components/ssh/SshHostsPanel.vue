@@ -5,10 +5,15 @@
         <div class="ssh-header">
           <h2>{{ t('ssh.title') }}</h2>
           <div class="ssh-header-actions">
-            <button class="ssh-new-btn" :title="t('ssh.newHost')" @click="openNewDialog">
+            <button
+              class="ssh-new-btn"
+              data-tour="ssh-add"
+              :title="t('ssh.newHost')"
+              @click="openNewDialog"
+            >
               <Plus :size="14" />
             </button>
-            <button class="ssh-close" @click="close">&times;</button>
+            <button class="ssh-close" data-tour="ssh-close" @click="close">&times;</button>
           </div>
         </div>
 

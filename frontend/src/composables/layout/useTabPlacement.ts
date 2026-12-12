@@ -151,6 +151,16 @@ export const placement = computed<TabPlacement>(() => ({
 
 export const isVertical = computed(() => isVerticalPlacement(state.mode))
 
+/** Bindings for the app shell, kept next to the state they derive from. */
+export const workbenchClass = computed(() => [
+  `placement-${state.mode}`,
+  { 'is-vertical': isVerticalPlacement(state.mode) },
+])
+
+export const workbenchStyle = computed(() => ({
+  '--tab-sidebar-width': `${state.sidebarWidth}px`,
+}))
+
 const listeners = new Set<(p: TabPlacement) => void>()
 
 watch(
@@ -216,6 +226,8 @@ export function useTabPlacement() {
     mode,
     sidebarWidth,
     isVertical,
+    workbenchClass,
+    workbenchStyle,
     setMode,
     setSidebarWidth,
     hasPlacementOverride,

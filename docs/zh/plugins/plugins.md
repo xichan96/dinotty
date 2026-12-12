@@ -51,7 +51,7 @@ curl.exe -X POST http://127.0.0.1:8999/api/plugins/dev-link `
 | `version` | ✅ | 语义化版本 |
 | `entry` | ❌ | JS 入口文件，默认 `./main.js` |
 | `styles` | ❌ | CSS 文件路径 |
-| `icon` | ❌ | 图标标识符（如 `braces`、`repeat`） |
+| `icon` | ❌ | 图标标识符（`terminal`、`braces`、`repeat` 等）；未知值回退为插件首字母 |
 | `bin` | ❌ | Native CLI 配置；支持 legacy `entry` 或按宿主目标选择的 `entries` |
 | `commands` | ❌ | 注册到命令面板的命令列表 `[{ "id": "...", "title": "..." }]` |
 | `permissions` | ❌ | 声明插件所需权限（如 `["terminal.output"]`） |

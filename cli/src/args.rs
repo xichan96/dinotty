@@ -2,8 +2,13 @@
 //! surface is intentionally small and documented in `docs/dinotty-cli.md`.
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use crate::error::CliError;
+
+#[path = "args_command.rs"]
+mod command_parser;
+use command_parser::command_from_positionals;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GlobalOptions {
@@ -64,6 +69,44 @@ pub enum Command {
     WorkspaceGitDiff {
         path: String,
     },
+    Wait {
+        pane_ids: Vec<String>,
+        until: Vec<WaitUntil>,
+        timeout: Duration,
+        interval: Duration,
+        idle_for: Duration,
+    },
+    SettingsGet {
+        path: Option<String>,
+        reveal: bool,
+    },
+    SettingsSet {
+        path: String,
+        value: String,
+    },
+    SettingsPatch {
+        patch: String,
+    },
+    Notify {
+        body: String,
+        title: Option<String>,
+        notification_type: String,
+        pane_id: Option<String>,
+    },
+    SkillStatus,
+    SkillInstall {
+        agents: Vec<String>,
+        dir: Option<PathBuf>,
+        force: bool,
+    },
+}
+
+/// Pane conditions understood by `dinotty wait`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WaitUntil {
+    Approval,
+    Change,
+    Idle,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +118,10 @@ pub enum HelpTopic {
     Input,
     Screen,
     Workspace,
+    Wait,
+    Settings,
+    Notify,
+    Skill,
 }
 
 /// Command-specific options. The global parser recognises them anywhere so
@@ -86,22 +133,42 @@ pub struct CommandOptions {
     pub title: Option<String>,
     pub env: Vec<String>,
     pub direction: Option<String>,
+    pub until: Vec<String>,
+    pub timeout: Option<String>,
+    pub interval: Option<String>,
+    pub idle_for: Option<String>,
+    pub notify_type: Option<String>,
+    pub reveal: bool,
+    pub agents: Vec<String>,
+    pub dir: Option<String>,
+    pub force: bool,
 }
 
 impl CommandOptions {
     fn ensure_empty(&self, command: &str) -> Result<(), CliError> {
+        self.reject_unless(command, &[])
+    }
+
+    fn reject_unless(&self, command: &str, allowed: &[&str]) -> Result<(), CliError> {
         let mut unused = Vec::new();
-        if self.cwd.is_some() {
-            unused.push("--cwd");
-        }
-        if self.title.is_some() {
-            unused.push("--title");
-        }
-        if !self.env.is_empty() {
-            unused.push("--env");
-        }
-        if self.direction.is_some() {
-            unused.push("--direction");
+        for (name, present) in [
+            ("--cwd", self.cwd.is_some()),
+            ("--title", self.title.is_some()),
+            ("--env", !self.env.is_empty()),
+            ("--direction", self.direction.is_some()),
+            ("--until", !self.until.is_empty()),
+            ("--timeout", self.timeout.is_some()),
+            ("--interval", self.interval.is_some()),
+            ("--idle-for", self.idle_for.is_some()),
+            ("--type", self.notify_type.is_some()),
+            ("--reveal", self.reveal),
+            ("--agent", !self.agents.is_empty()),
+            ("--dir", self.dir.is_some()),
+            ("--force", self.force),
+        ] {
+            if present && !allowed.contains(&name) {
+                unused.push(name);
+            }
         }
         if unused.is_empty() {
             Ok(())
@@ -109,20 +176,6 @@ impl CommandOptions {
             Err(CliError::usage(format!("{} does not accept {}", command, unused.join(", "))))
         }
     }
-}
-
-fn env_assignments(raw: &[String]) -> Result<Vec<(String, String)>, CliError> {
-    raw.iter()
-        .map(|assignment| {
-            let (key, value) = assignment.split_once('=').ok_or_else(|| {
-                CliError::usage(format!("--env expects KEY=VALUE, got {assignment:?}"))
-            })?;
-            if key.trim().is_empty() {
-                return Err(CliError::usage("--env key must not be empty"));
-            }
-            Ok((key.to_string(), value.to_string()))
-        })
-        .collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -159,7 +212,11 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
             "-V" | "--version" => version = true,
             "--json" => options.json = true,
             "--ansi" => options.ansi = true,
-            "--url" | "--pane" | "--token" | "--cwd" | "--title" | "--env" | "--direction" => {
+            "--reveal" => command_options.reveal = true,
+            "--force" => command_options.force = true,
+            "--url" | "--pane" | "--token" | "--cwd" | "--title" | "--env" | "--direction"
+            | "--until" | "--timeout" | "--interval" | "--idle-for" | "--type" | "--agent"
+            | "--dir" => {
                 let value = args
                     .get(index + 1)
                     .ok_or_else(|| CliError::usage(format!("{arg} requires a value")))?;
@@ -187,6 +244,30 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
             other if other.starts_with("--direction=") => {
                 command_options.direction =
                     Some(strip_option_value("--direction", other)?.to_string());
+            }
+            other if other.starts_with("--until=") => {
+                command_options.until.push(strip_option_value("--until", other)?.to_string());
+            }
+            other if other.starts_with("--timeout=") => {
+                command_options.timeout = Some(strip_option_value("--timeout", other)?.to_string());
+            }
+            other if other.starts_with("--interval=") => {
+                command_options.interval =
+                    Some(strip_option_value("--interval", other)?.to_string());
+            }
+            other if other.starts_with("--idle-for=") => {
+                command_options.idle_for =
+                    Some(strip_option_value("--idle-for", other)?.to_string());
+            }
+            other if other.starts_with("--type=") => {
+                command_options.notify_type =
+                    Some(strip_option_value("--type", other)?.to_string());
+            }
+            other if other.starts_with("--agent=") => {
+                command_options.agents.push(strip_option_value("--agent", other)?.to_string());
+            }
+            other if other.starts_with("--dir=") => {
+                command_options.dir = Some(strip_option_value("--dir", other)?.to_string());
             }
             other if other.starts_with('-') && other != "-" => {
                 return Err(CliError::usage(format!(
@@ -226,6 +307,13 @@ fn set_option(
         "--title" => command_options.title = Some(value),
         "--env" => command_options.env.push(value),
         "--direction" => command_options.direction = Some(value),
+        "--until" => command_options.until.push(value),
+        "--timeout" => command_options.timeout = Some(value),
+        "--interval" => command_options.interval = Some(value),
+        "--idle-for" => command_options.idle_for = Some(value),
+        "--type" => command_options.notify_type = Some(value),
+        "--agent" => command_options.agents.push(value),
+        "--dir" => command_options.dir = Some(value),
         _ => return Err(CliError::usage(format!("unknown option: {name}"))),
     }
     Ok(())
@@ -240,216 +328,6 @@ fn strip_option_value<'a>(name: &str, arg: &'a str) -> Result<&'a str, CliError>
     }
 }
 
-#[allow(
-    clippy::too_many_lines,
-    reason = "single match arm per CLI grammar rule; splitting would scatter the parser"
-)]
-fn command_from_positionals(
-    positionals: &[String],
-    options: &GlobalOptions,
-    command_options: &CommandOptions,
-) -> Result<Command, CliError> {
-    let missing =
-        |what: &str| CliError::usage(format!("missing {what}\nRun `dinotty --help` for usage."));
-    match positionals {
-        [group, action, rest @ ..] if group == "viewer" && action == "open" => {
-            command_options.ensure_empty("viewer open")?;
-            let file = rest.first().ok_or_else(|| missing("file path"))?;
-            if rest.len() > 1 {
-                return Err(CliError::usage("viewer open accepts exactly one file path"));
-            }
-            Ok(Command::ViewerOpen { file: PathBuf::from(file) })
-        }
-        [group, action] if group == "sessions" && action == "list" => {
-            command_options.ensure_empty("sessions list")?;
-            Ok(Command::SessionsList)
-        }
-        [group, action] if group == "tabs" && action == "list" => {
-            command_options.ensure_empty("tabs list")?;
-            Ok(Command::TabsList)
-        }
-        [group, action, rest @ ..] if group == "tabs" && action == "create" => {
-            if command_options.direction.is_some() {
-                return Err(CliError::usage("tabs create does not accept --direction"));
-            }
-            let env = env_assignments(&command_options.env)?;
-            if !env.is_empty() && rest.is_empty() {
-                return Err(CliError::usage(
-                    "--env requires an argv command after `--`, e.g. -- env KEY=VALUE claude",
-                ));
-            }
-            if rest.first().is_some_and(String::is_empty) {
-                return Err(CliError::usage("argv[0] must not be empty"));
-            }
-            Ok(Command::TabsCreate {
-                cwd: command_options.cwd.clone().map(PathBuf::from),
-                title: command_options.title.clone().filter(|title| !title.trim().is_empty()),
-                env,
-                argv: rest.to_vec(),
-            })
-        }
-        [group, action, tab_id] if group == "tabs" && action == "close" => {
-            command_options.ensure_empty("tabs close")?;
-            Ok(Command::TabsClose { tab_id: tab_id.clone() })
-        }
-        [group, action, rest @ ..] if group == "tabs" && action == "rename" => {
-            if command_options.cwd.is_some()
-                || !command_options.env.is_empty()
-                || command_options.direction.is_some()
-            {
-                return Err(CliError::usage(
-                    "tabs rename accepts only the tab id, a title, and --title",
-                ));
-            }
-            let tab_id = rest.first().ok_or_else(|| missing("tab id"))?;
-            let title = rest
-                .get(1)
-                .cloned()
-                .or_else(|| command_options.title.clone())
-                .ok_or_else(|| missing("title"))?;
-            if rest.len() > 2 {
-                return Err(CliError::usage("tabs rename accepts one tab id and one title"));
-            }
-            if title.trim().is_empty() {
-                return Err(CliError::usage("title must not be empty"));
-            }
-            Ok(Command::TabsRename { tab_id: tab_id.clone(), title })
-        }
-        [group, action, rest @ ..] if group == "tabs" && action == "split" => {
-            if command_options.title.is_some() || !command_options.env.is_empty() {
-                return Err(CliError::usage(
-                    "tabs split accepts --direction and --cwd, not --title/--env",
-                ));
-            }
-            let tab_id = rest.first().ok_or_else(|| missing("tab id"))?;
-            if rest.len() > 1 {
-                return Err(CliError::usage("tabs split accepts exactly one tab id"));
-            }
-            let raw_direction = command_options
-                .direction
-                .as_deref()
-                .ok_or_else(|| missing("--direction horizontal|vertical"))?;
-            let direction = normalize_direction(raw_direction)?;
-            Ok(Command::TabsSplit {
-                tab_id: tab_id.clone(),
-                pane_id: options.pane.clone(),
-                direction,
-                cwd: command_options.cwd.clone().map(PathBuf::from),
-            })
-        }
-        [group, action, rest @ ..] if group == "tabs" && action == "activate" => {
-            command_options.ensure_empty("tabs activate")?;
-            let tab_id = rest.first().ok_or_else(|| missing("tab id"))?;
-            if rest.len() > 2 {
-                return Err(CliError::usage(
-                    "tabs activate accepts a tab id and an optional pane id",
-                ));
-            }
-            let pane_id = rest.get(1).cloned().or_else(|| options.pane.clone());
-            Ok(Command::TabsActivate { tab_id: tab_id.clone(), pane_id })
-        }
-        [group, action, rest @ ..] if group == "input" && action == "send" => {
-            command_options.ensure_empty("input send")?;
-            match rest {
-                [pane_id, text] => {
-                    Ok(Command::InputSend { pane_id: pane_id.clone(), text: text.clone() })
-                }
-                [text] => match options.pane.clone() {
-                    Some(pane_id) => Ok(Command::InputSend { pane_id, text: text.clone() }),
-                    // Without a default pane a lone argument is read as the pane
-                    // id, which is the older two-argument form missing its text.
-                    None => Err(missing("text to send")),
-                },
-                [] => Err(missing("text to send")),
-                _ => Err(CliError::usage(
-                    "input send accepts a pane id and one text argument; quote the text",
-                )),
-            }
-        }
-        [group, rest @ ..] if group == "screen" => {
-            command_options.ensure_empty("screen")?;
-            match rest {
-                [pane_id] => Ok(Command::Screen { pane_id: pane_id.clone() }),
-                [] => match options.pane.clone() {
-                    Some(pane_id) => Ok(Command::Screen { pane_id }),
-                    None => Err(missing("pane id (or set --pane / DINOTTY_PANE_ID)")),
-                },
-                _ => Err(CliError::usage("screen accepts exactly one pane id")),
-            }
-        }
-        [group, action, rest @ ..] if group == "workspace" && action == "list" => {
-            command_options.ensure_empty("workspace list")?;
-            if rest.len() > 1 {
-                return Err(CliError::usage("workspace list accepts at most one path"));
-            }
-            Ok(Command::WorkspaceList { path: rest.first().cloned().unwrap_or_default() })
-        }
-        [group, action, path] if group == "workspace" && action == "read" => {
-            command_options.ensure_empty("workspace read")?;
-            Ok(Command::WorkspaceRead { path: path.clone() })
-        }
-        [group, action, _path] if group == "workspace" && action == "write" => {
-            Err(CliError::usage("workspace write reads from stdin: pass the path followed by `-`"))
-        }
-        [group, action, path, dash @ ..] if group == "workspace" && action == "write" => {
-            command_options.ensure_empty("workspace write")?;
-            if dash.len() != 1 || dash[0] != "-" {
-                return Err(CliError::usage(
-                    "workspace write reads from stdin: pass the path followed by `-`",
-                ));
-            }
-            Ok(Command::WorkspaceWrite { path: path.clone() })
-        }
-        [group, action, sub, rest @ ..] if group == "workspace" && action == "git" => {
-            command_options.ensure_empty("workspace git")?;
-            match (sub.as_str(), rest) {
-                ("status", []) => Ok(Command::WorkspaceGitStatus),
-                ("diff", [path]) => Ok(Command::WorkspaceGitDiff { path: path.clone() }),
-                ("diff", []) => Err(missing("path for `workspace git diff`")),
-                ("diff", _) => Err(CliError::usage("workspace git diff accepts one path")),
-                _ => Err(CliError::usage(format!(
-                    "unknown workspace git command: {sub}\nRun `dinotty workspace --help` for usage."
-                ))),
-            }
-        }
-        [group, action]
-            if group == "tabs"
-                && matches!(action.as_str(), "close" | "rename" | "split" | "activate") =>
-        {
-            Err(CliError::usage(format!(
-                "missing tab id for `tabs {action}`\nRun `dinotty tabs --help` for usage."
-            )))
-        }
-        [] => Err(CliError::usage("no command given\nRun `dinotty --help` for usage.")),
-        [first, ..]
-            if matches!(
-                first.as_str(),
-                "viewer" | "sessions" | "tabs" | "input" | "screen" | "workspace"
-            ) =>
-        {
-            Err(CliError::usage(format!(
-                "unknown {} command: {}\nRun `dinotty {first} --help` for usage.",
-                first,
-                positionals[1..].join(" ")
-            )))
-        }
-        _ => Err(CliError::usage(format!(
-            "unknown command: {}\nRun `dinotty --help` for usage.",
-            positionals.join(" ")
-        ))),
-    }
-}
-
-fn normalize_direction(raw: &str) -> Result<String, CliError> {
-    match raw.to_ascii_lowercase().as_str() {
-        "h" | "horizontal" => Ok("horizontal".to_string()),
-        "v" | "vertical" => Ok("vertical".to_string()),
-        _ => {
-            Err(CliError::usage(format!("invalid --direction {raw:?}: use horizontal or vertical")))
-        }
-    }
-}
-
 fn help_topic(positionals: &[String]) -> HelpTopic {
     match positionals.first().map(String::as_str) {
         Some("viewer") => HelpTopic::Viewer,
@@ -458,6 +336,10 @@ fn help_topic(positionals: &[String]) -> HelpTopic {
         Some("input") => HelpTopic::Input,
         Some("screen") => HelpTopic::Screen,
         Some("workspace") => HelpTopic::Workspace,
+        Some("wait") => HelpTopic::Wait,
+        Some("settings") => HelpTopic::Settings,
+        Some("notify") => HelpTopic::Notify,
+        Some("skill") => HelpTopic::Skill,
         _ => HelpTopic::General,
     }
 }
@@ -478,6 +360,28 @@ Commands:
   screen <pane_id>              Print a terminal pane's screen
   workspace list|read|write|git
                                 List, read, write, and diff workspace files
+  wait [<pane_id>...]           Wait for approval, change, or idle on panes
+  settings get|set|patch        Read or change Dinotty server settings
+  notify <body>                 Send an in-app notification
+  skill status|install          Install the Agent Skills package for local agents
+
+Wait options:
+  --until approval|change|idle  Condition to wait for (repeatable, OR semantics)
+  --timeout <dur>               Give up after this long; 0 waits forever (default: 1h)
+  --interval <dur>              Poll interval (default: 3s)
+  --idle-for <dur>              With --until idle: unchanged time (default: 15m)
+
+Settings options:
+  --reveal                      With `settings get`: show secret values
+
+Notify options:
+  --title <title>               Notification title
+  --type <type>                 info|success|warning|error|urgent (default: info)
+
+Skill options:
+  --agent <id>                  Target agent (repeatable; default: agents)
+  --dir <path>                  Install into an explicit skill directory
+  --force                       Overwrite locally modified skill files
 
 Global options:
   --url <URL>       Dinotty base URL (env: DINOTTY_URL; default: http://127.0.0.1:8999)
@@ -589,6 +493,107 @@ Pass --ansi to keep escape sequences; the default is plain text. The pane id
 may also come from --pane or DINOTTY_PANE_ID.
 
 Requires the server's Open API to be enabled (Settings -> Open API).
+"
+}
+
+#[must_use]
+pub const fn wait_help() -> &'static str {
+    "dinotty wait - wait for a terminal pane event
+
+Usage:
+  dinotty [GLOBAL OPTIONS] wait --until <condition>... [--timeout <dur>]
+      [--interval <dur>] [--idle-for <dur>] [<pane_id>...]
+
+Polls GET /api/sessions/<pane>/screen and exits when any pane matches one of
+the --until conditions (OR semantics):
+
+  approval  the screen contains an approval prompt, such as `to proceed?`
+  change    the screen differs from the first sample
+  idle      the screen has not changed for --idle-for
+
+Durations accept s, m, and h suffixes (30s, 5m, 2h); a bare number is seconds.
+Defaults: --timeout 1h (0 waits forever), --interval 3s, --idle-for 15m.
+--idle-for requires --until idle.
+
+On a match the command prints `<reason> pane <pane_id>`; --json prints
+{reason, pane_id, content}. A timeout prints `timeout` and still exits 0, so
+background watchers wake up either way. API errors exit 1.
+
+The pane ids may also come from --pane or DINOTTY_PANE_ID. Requires Open API
+(Settings -> Open API).
+"
+}
+
+#[must_use]
+pub const fn settings_help() -> &'static str {
+    "dinotty settings - read and change Dinotty server settings
+
+Usage:
+  dinotty [GLOBAL OPTIONS] settings get [<path>] [--reveal]
+  dinotty [GLOBAL OPTIONS] settings set <path> <value>
+  dinotty [GLOBAL OPTIONS] settings patch <json|->
+
+Paths are dot-separated: `notification.enabled`,
+`notification.keyword_match.0.pattern`. Numeric segments index arrays.
+
+`settings get` prints JSON. Password, passphrase, private-key, and token fields
+are redacted unless --reveal is passed. `settings set` reads the current
+settings, changes one path, and writes the whole object back; the value is
+parsed as JSON when possible, otherwise used as a string. `settings patch`
+applies an RFC 7386 merge patch object (null deletes a key); `-` reads the JSON
+from stdin.
+
+Requires the server token; no Open API needed. Notification presentation
+settings (DND, quiet hours, popup, sounds) are per-device UI settings stored in
+the browser, not in /api/settings.
+"
+}
+
+#[must_use]
+pub const fn notify_help() -> &'static str {
+    "dinotty notify - send an in-app notification
+
+Usage:
+  dinotty [GLOBAL OPTIONS] notify <body> [--title <title>]
+      [--type info|success|warning|error|urgent]
+
+POSTs /api/notify. With --pane (or DINOTTY_PANE_ID) the notification targets
+that pane; otherwise it is not pane-bound. Requires the server token; no Open
+API needed.
+
+Example:
+  dinotty notify \"Build finished\" --title \"CI\" --type success
+"
+}
+
+#[must_use]
+pub const fn skill_help() -> &'static str {
+    "dinotty skill - install the bundled Agent Skills package
+
+Usage:
+  dinotty skill status
+  dinotty skill install [--agent <id>]... [--dir <path>] [--force]
+
+The package is embedded in this binary; these commands never contact the
+Dinotty server. With no --agent, it installs to the interoperable
+~/.agents/skills/dinotty target.
+
+Agents:
+  agents     ~/.agents/skills/dinotty   (shared alias: Codex, Gemini, Zed, ...)
+  claude     ~/.claude/skills/dinotty
+  codex      ~/.codex/skills/dinotty    (older Codex builds)
+  gemini     ~/.gemini/skills/dinotty
+  copilot    ~/.copilot/skills/dinotty
+  cursor     ~/.cursor/skills/dinotty
+  opencode   ~/.config/opencode/skills/dinotty
+  windsurf   ~/.codeium/windsurf/skills/dinotty
+  cline      ~/.cline/skills/dinotty
+  kiro       ~/.kiro/skills/dinotty
+
+`--dir` installs the package directory verbatim (for project-scoped or
+non-standard locations) and cannot be combined with --agent. Locally modified
+files are left untouched unless --force is passed. `status` lists every known
+target; --json prints the machine-readable report.
 "
 }
 

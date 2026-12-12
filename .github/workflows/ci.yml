@@ -131,6 +131,13 @@ jobs:
           sudo mkdir -p /run/sshd
           ls -l /usr/sbin/sshd
 
+      # `tauri.conf.json` ships the CLI as a bundle sidecar, and `tauri-build`
+      # fails to compile while `src-tauri/binaries/dinotty-<triple>` is missing.
+      # Packaging stages the release build through `beforeBuildCommand`; clippy
+      # and tests only need a file there, so stage the cheaper debug build.
+      - name: Stage the CLI sidecar
+        run: node scripts/build-cli-sidecar.mjs --debug
+
       - name: Check formatting
         run: cargo fmt --check
 

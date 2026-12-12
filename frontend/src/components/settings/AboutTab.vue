@@ -131,6 +131,17 @@
         <p v-if="fileActionErrorText" class="update-open-error">{{ fileActionErrorText }}</p>
       </div>
       <div class="settings-row">
+        <label>{{ t('settings.about.quickStart') }}</label>
+        <button
+          type="button"
+          class="about-link about-link-button"
+          data-tour="quick-start"
+          @click="openQuickStart"
+        >
+          {{ t('settings.about.quickStartAction') }}
+        </button>
+      </div>
+      <div class="settings-row">
         <label>{{ t('settings.about.repository') }}</label>
         <a
           href="https://github.com/xichan96/dinotty"
@@ -193,6 +204,11 @@ import { getIsAppForeground, onAppForegroundGain } from '../../composables/app/u
 import { useSettings } from '../../composables/settings/useSettings'
 import { useUpdateCheck } from '../../composables/system/useUpdateCheck'
 import { isTauri } from '../../composables/app/useTransport'
+import {
+  startOnboardingTour,
+  useOnboardingTour,
+} from '../../composables/onboarding/useOnboardingTour'
+import { useUiStore } from '../../stores/uiStore'
 import { openExternalUrl, openReleaseAssetUrl } from '../../utils/openExternalUrl'
 import type { InfoResponse } from '../../types/generated'
 
@@ -201,6 +217,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const ui = useUiStore()
 const { settings, settingsLoaded, saveSettings } = useSettings()
 const update = useUpdateCheck()
 const toast = useToast()
@@ -236,6 +253,20 @@ function formatBytes(bytes: number): string {
 
 function checkNow() {
   void update.recheck()
+}
+
+function openQuickStart() {
+  // The tour's first step points at the terminal, so the settings overlay must
+  // be out of the way before it starts.
+  ui.settingsOpen = false
+  // Clicking this row while the tour is already on its final step means
+  // "I've seen it": finish instead of leaving a stale spotlight behind.
+  const tour = useOnboardingTour()
+  if (tour.visible.value) {
+    tour.finish()
+    return
+  }
+  startOnboardingTour()
 }
 
 function openAlternate(url: string) {
@@ -344,6 +375,13 @@ onUnmounted(() => {
 }
 .about-link:hover {
   text-decoration: underline;
+}
+.about-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
 }
 .update-check-row {
   display: flex;

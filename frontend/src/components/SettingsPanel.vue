@@ -61,12 +61,11 @@
           role="tabpanel"
           :aria-labelledby="`settings-tab-notification`"
         />
-        <PluginsTab
-          v-show="activeTab === 'plugins'"
-          id="settings-tabpanel-plugins"
+        <AdvancedTab
+          v-show="activeTab === 'advanced'"
+          id="settings-tabpanel-advanced"
           role="tabpanel"
-          :aria-labelledby="`settings-tab-plugins`"
-          @open-plugin="openPlugin"
+          :aria-labelledby="`settings-tab-advanced`"
         />
         <AboutTab
           v-show="activeTab === 'about'"
@@ -90,7 +89,7 @@ import {
   Keyboard,
   Activity,
   Bell,
-  Puzzle,
+  Shield,
   Info,
   X,
 } from 'lucide-vue-next'
@@ -99,23 +98,17 @@ import AppearanceTab from './settings/AppearanceTab.vue'
 import KeyboardTab from './settings/KeyboardTab.vue'
 const MonitorTab = defineAsyncComponent(() => import('./settings/MonitorTab.vue'))
 import NotificationTab from './settings/NotificationTab.vue'
-import PluginsTab from './settings/PluginsTab.vue'
+import AdvancedTab from './settings/AdvancedTab.vue'
 import AboutTab from './settings/AboutTab.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{
   close: []
   'token-changed': []
-  'open-plugin': [pluginId: string]
   'open-about': []
 }>()
 
 const { t } = useI18n()
-
-function openPlugin(pluginId: string) {
-  emit('close')
-  emit('open-plugin', pluginId)
-}
 
 const tabs = computed(() => [
   {
@@ -137,12 +130,6 @@ const tabs = computed(() => [
     icon: Keyboard,
   },
   {
-    id: 'plugins' as const,
-    label: t('settings.tab.plugins'),
-    header: t('settings.header.plugins'),
-    icon: Puzzle,
-  },
-  {
     id: 'monitor' as const,
     label: t('settings.tab.monitor'),
     header: t('settings.header.monitor'),
@@ -153,6 +140,12 @@ const tabs = computed(() => [
     label: t('settings.tab.notification'),
     header: t('settings.header.notification'),
     icon: Bell,
+  },
+  {
+    id: 'advanced' as const,
+    label: t('settings.tab.advanced'),
+    header: t('settings.header.advanced'),
+    icon: Shield,
   },
   {
     id: 'about' as const,

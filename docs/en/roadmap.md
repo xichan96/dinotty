@@ -16,6 +16,10 @@ Built-in plugin for cron-style scheduled command execution. Combined with the no
 
 Built-in plugin to manage todo lists on the terminal side, integrated with Coding Agent workflows.
 
+### Settings Information Architecture
+
+Move low-frequency configuration out of General into a dedicated Advanced tab: access URL, token, IP allowlist, Agent API / MCP, upload directory, logs, and diagnostics. Rows keep only a toggle and a one-line summary; long integration guides collapse into an "Integration guide" disclosure. Move the plugin market out of Settings into a host-owned system plugin page in its own tab, with a fixed entry in the toolbar plugin menu. The market uses a left plugin list with a detail pane on the right; install, update, and uninstall live on the detail page. Land the IA split first, then evaluate upgrading the top tabs to a left sidebar. Prototypes: `docs/mockups/settings-redesign.html`, `docs/mockups/plugin-market-tab.html`, and `docs/mockups/plugin-market-detail.html`.
+
 ### Docs & Website
 
 Add screenshots to docs; build the project website.

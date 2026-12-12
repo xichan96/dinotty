@@ -30,6 +30,13 @@
     :is-visible="isVisible"
     :is-focused="isFocused"
   />
+  <!-- Host-owned system pages (e.g. the plugin market) have no installed
+       plugin behind them, so there is no LoadedPlugin to hand to PluginView. -->
+  <component
+    :is="hostView"
+    v-else-if="kind === 'plugin' && hostView && !plugin"
+    :data-plugin-pane-id="leaf.paneId"
+  />
   <FileWorkspacePreview
     v-else-if="kind === 'files'"
     :ref="(el: any) => emit('register', leaf.paneId, el)"
@@ -65,6 +72,7 @@ import FileWorkspacePreview from '../preview/FileWorkspacePreview.vue'
 import WebPreview from '../preview/WebPreview.vue'
 import { usePluginLoader } from '../../composables/plugin/usePluginLoader'
 import { useI18n } from '../../composables/settings/useI18n'
+import { HOST_PLUGIN_VIEWS } from '../../utils/hostPluginViews'
 import { workspaceIdFromPaneId } from '../../utils/pluginPaneId'
 
 const props = defineProps<{
@@ -102,6 +110,11 @@ const kind = computed(() => paneKind(props.leaf))
 const plugin = computed(() =>
   kind.value === 'plugin' && props.leaf.pluginId
     ? loadedPlugins.get(props.leaf.pluginId)
+    : undefined
+)
+const hostView = computed(() =>
+  kind.value === 'plugin' && props.leaf.pluginId
+    ? HOST_PLUGIN_VIEWS[props.leaf.pluginId]
     : undefined
 )
 const api = computed(() =>

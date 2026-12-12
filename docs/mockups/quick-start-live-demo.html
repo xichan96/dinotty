@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinotty 首次使用引导 · 真实操作演示</title>
+<style>
+  :root {
+    --bg: #101011;
+    --surface: #1e1e1e;
+    --panel: #212125;
+    --elevated: #26262b;
+    --border: #34343a;
+    --border-soft: #2b2b30;
+    --fg: #cccccc;
+    --bright: #ececec;
+    --muted: #8a8a8a;
+    --dim: #6f6f76;
+    --accent: #6796e6;
+    --accent-bright: #9dbcff;
+    --accent-soft: rgba(103, 150, 230, .13);
+    --green: #49cc90;
+    --yellow: #d7a34a;
+    --mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+    --ui: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(1000px 520px at 76% -14%, rgba(103,150,230,.09), transparent 62%),
+      #101011;
+    color: var(--fg);
+    font-family: var(--ui);
+    font-size: 14px;
+    line-height: 1.55;
+    padding: 40px 28px 84px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .gallery { max-width: 1180px; margin: 0 auto; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .18em;
+    color: var(--accent); text-transform: uppercase; margin-bottom: 10px;
+  }
+  h1.page-title { font-size: 26px; font-weight: 620; letter-spacing: -.02em; color: #f1f1f1; }
+  .lede { color: var(--muted); font-size: 13.5px; margin-top: 8px; max-width: 800px; }
+  .lede b { color: #bcbcc2; font-weight: 550; }
+
+  .toolbar { display: flex; align-items: center; gap: 10px; margin: 22px 0 16px; flex-wrap: wrap; }
+  .ghost-btn {
+    font: inherit; font-size: 12.5px; color: var(--muted);
+    background: #1a1a1c; border: 1px solid #303034; border-radius: 9px;
+    padding: 7px 13px; cursor: pointer; transition: .15s;
+  }
+  .ghost-btn:hover { color: var(--fg); border-color: #45454b; }
+  .hint-tag { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+
+  /* ── app window ─────────────────────────────────────────── */
+  .window {
+    position: relative; display: flex; flex-direction: column; overflow: hidden;
+    background: #1b1b1d; border: 1px solid #35353a; border-radius: 13px;
+    box-shadow: 0 34px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.015) inset;
+    min-height: 700px; font-size: 12.5px;
+  }
+  .titlebar {
+    position: relative; height: 38px; flex: none;
+    display: flex; align-items: center; gap: 8px; padding: 0 14px;
+    background: #212124; border-bottom: 1px solid #2c2c30;
+  }
+  .lights { display: flex; gap: 7px; }
+  .lights i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .lights i:nth-child(1) { background: #ff5f57; }
+  .lights i:nth-child(2) { background: #febc2e; }
+  .lights i:nth-child(3) { background: #28c840; }
+  .app-title {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    font-size: 11.5px; color: #86868b; letter-spacing: .02em;
+  }
+  .tabbar {
+    height: 44px; flex: none; display: flex; align-items: stretch;
+    gap: 2px; padding: 0 10px; background: #1e1e20;
+    border-bottom: 1px solid #2b2b2f; position: relative; z-index: 10;
+  }
+  .tab {
+    display: flex; align-items: center; gap: 8px; padding: 0 14px;
+    color: #8f8f95; font-size: 12px; border-bottom: 2px solid transparent;
+    white-space: nowrap; cursor: pointer; transition: .12s;
+  }
+  .tab:hover { color: #c4c4c9; }
+  .tab.active { color: #e4e4e6; background: #242427; border-bottom-color: var(--accent); }
+  .tab.hidden { display: none; }
+  .tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .tab .x { color: #5a5a60; font-size: 13px; margin-left: 4px; }
+  .tab .x:hover { color: #d0d0d4; }
+  .tab .tab-ico { width: 14px; height: 14px; color: var(--accent-bright); }
+  .tab-plus {
+    display: flex; align-items: center; padding: 0 11px;
+    color: #6f6f76; font-size: 16px;
+  }
+  .tabbar .spacer { flex: 1; }
+  .icon-btn {
+    position: relative; align-self: center; width: 28px; height: 28px; border-radius: 6px;
+    display: grid; place-items: center; color: #8b8b91; margin-left: 2px;
+  }
+  .icon-btn:hover { background: #2c2c30; color: #d0d0d4; }
+  .icon-btn svg { width: 15px; height: 15px; }
+  .icon-btn .badge {
+    position: absolute; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); transform: translate(8px, -8px);
+  }
+
+  .content { position: relative; flex: 1; display: flex; min-height: 0; }
+
+  /* ── terminals ──────────────────────────────────────────── */
+  .terminal-view { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
+  .panes { flex: 1; display: flex; min-height: 0; background: #1b1b1d; }
+  .pane {
+    flex: 1; min-width: 0; padding: 16px 20px; overflow: hidden;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.66;
+    color: #c8c8cc; transition: padding .35s, flex-basis .35s, opacity .2s;
+  }
+  .pane-right { flex: 0 0 0; padding: 0; opacity: 0; overflow: hidden; }
+  .panes.split .pane-right { flex: 1 1 50%; padding: 16px 20px; opacity: 1; }
+  .panes.broadcast .pane {
+    box-shadow: inset 0 0 0 1.5px rgba(103,150,230,.42);
+    border-radius: 2px;
+  }
+  .divider {
+    width: 0; flex: none; position: relative; background: #2e2e33;
+    transition: width .32s;
+  }
+  .panes.split .divider { width: 5px; cursor: col-resize; }
+  .divider::after {
+    content: ''; position: absolute; left: 1px; top: 50%; width: 3px; height: 34px;
+    transform: translateY(-50%); border-radius: 2px; background: #45454d;
+  }
+  .panes.split .divider:hover { background: rgba(103,150,230,.28); }
+
+  .term-body { animation: fadein .2s; }
+  @keyframes fadein { from { opacity: .2; } to { opacity: 1; } }
+  .term-line { white-space: pre-wrap; word-break: break-word; }
+  .prompt-user { color: var(--green); }
+  .prompt-git { color: #c586c0; }
+  .prompt-caret { color: #7a7a82; }
+  .dim { color: #6d6d74; }
+  .box-line { color: #4a4a52; }
+  .box-title { color: #d7ba7d; }
+  .box-body { color: #9a9aa2; }
+  .ok { color: var(--green); }
+  .cursor {
+    display: inline-block; width: 7px; height: 15px; vertical-align: -2px;
+    background: #c8c8cc; animation: blink 1.1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .broadcast-banner {
+    position: absolute; z-index: 12; top: 12px; left: 50%;
+    transform: translateX(-50%) translateY(-6px);
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11.5px; color: #cfe0ff;
+    background: rgba(34, 52, 86, .92); border: 1px solid rgba(103,150,230,.48);
+    border-radius: 999px; padding: 6px 13px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    opacity: 0; pointer-events: none; transition: .22s;
+  }
+  .broadcast-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .broadcast-banner svg { width: 13px; height: 13px; color: var(--accent-bright); }
+
+  .divider-hint {
+    position: absolute; z-index: 14; left: 50%; top: 46%;
+    transform: translate(-50%, -50%) scale(.96);
+    display: none; align-items: center; gap: 7px;
+    font-size: 11px; color: #cddcf7;
+    background: rgba(31, 44, 66, .95); border: 1px solid rgba(103,150,230,.4);
+    border-radius: 8px; padding: 5px 10px; white-space: nowrap;
+    box-shadow: 0 10px 28px rgba(0,0,0,.45);
+  }
+  .divider-hint.show { display: flex; animation: pop-in .25s; }
+  .divider-hint svg { width: 13px; height: 13px; }
+  @keyframes pop-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.92); } }
+
+  /* ── context menu ───────────────────────────────────────── */
+  .ctx-menu {
+    position: absolute; z-index: 60; left: 50%; top: 26%; width: 226px;
+    transform: translateX(-50%);
+    display: none; padding: 5px;
+    background: #26262c; border: 1px solid #44444d; border-radius: 10px;
+    box-shadow: 0 22px 56px rgba(0,0,0,.6);
+    font-size: 12px;
+  }
+  .ctx-menu.show { display: block; animation: ctx-in .16s ease-out; }
+  @keyframes ctx-in { from { opacity: 0; transform: translateX(-50%) translateY(-5px) scale(.985); } }
+  .ctx-item {
+    display: flex; align-items: center; gap: 8px; height: 30px;
+    padding: 0 9px; border-radius: 6px; color: #c3c3c9; position: relative;
+  }
+  .ctx-item .kbd { margin-left: auto; }
+  .ctx-item.inert { opacity: .55; }
+  .ctx-sep { height: 1px; background: #38383f; margin: 4px 6px; }
+  .ctx-target {
+    background: var(--accent-soft); color: #e8f0ff; cursor: pointer;
+    box-shadow: inset 0 0 0 1px rgba(103,150,230,.38);
+  }
+  .ctx-target:hover { background: rgba(103,150,230,.24); }
+  .ctx-pulse {
+    position: absolute; left: calc(100% + 12px); top: 50%;
+    transform: translateY(-50%);
+    background: #5b8ae0; color: #fff; font-size: 10px; font-weight: 600;
+    padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+    animation: nudge 1.2s ease-in-out infinite;
+  }
+  .ctx-pulse::before {
+    content: ''; position: absolute; left: -4px; top: 50%;
+    transform: translateY(-50%) rotate(45deg);
+    width: 7px; height: 7px; background: #5b8ae0;
+  }
+  @keyframes nudge {
+    0%, 100% { transform: translateY(-50%) translateX(0); }
+    50% { transform: translateY(-50%) translateX(4px); }
+  }
+  .kbd {
+    font-family: var(--mono); font-size: 9.5px; color: #8f8f97;
+    background: #1a1a1e; border: 1px solid #3a3a40; border-radius: 4px;
+    padding: 0 4px; line-height: 15px; font-weight: 400;
+  }
+
+  /* ── mission control ────────────────────────────────────── */
+  .overview {
+    position: absolute; inset: 0; z-index: 30;
+    display: none; flex-direction: column;
+    background: rgba(10,10,13,.86); backdrop-filter: blur(7px);
+  }
+  .overview.show { display: flex; animation: fadein .18s; }
+  .mc-head {
+    display: flex; align-items: center; gap: 16px;
+    padding: 18px 24px 14px;
+  }
+  .mc-title { font-size: 15px; font-weight: 600; color: #e8e8ec; letter-spacing: -.01em; }
+  .mc-ws { display: flex; gap: 5px; margin-left: 6px; }
+  .ws-chip {
+    font-size: 11px; color: #8a8a92; border: 1px solid #38383f;
+    border-radius: 6px; padding: 3px 10px; background: #1f1f24;
+  }
+  .ws-chip.active { color: #dce8ff; border-color: rgba(103,150,230,.42); background: var(--accent-soft); }
+  .mc-head .spacer { flex: 1; }
+  .mc-close {
+    width: 28px; height: 28px; border-radius: 7px; border: 1px solid #38383f;
+    background: #232328; color: #9a9aa2; font-size: 15px; cursor: pointer;
+  }
+  .mc-close:hover { color: #e0e0e4; background: #2c2c32; }
+  .mc-section {
+    padding: 0 24px 9px; font-family: var(--mono); font-size: 10px;
+    letter-spacing: .14em; color: #6f6f78; text-transform: uppercase;
+  }
+  .mc-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+    padding: 0 24px 24px;
+  }
+  .mc-card {
+    background: #1e1e22; border: 1px solid #34343b; border-radius: 11px;
+    overflow: hidden; cursor: pointer; transition: .16s; min-height: 178px;
+    display: flex; flex-direction: column;
+  }
+  .mc-card:hover { border-color: #4a4a54; transform: translateY(-2px); box-shadow: 0 14px 30px rgba(0,0,0,.35); }
+  .mc-card.active { border-color: rgba(103,150,230,.65); box-shadow: 0 0 0 1px rgba(103,150,230,.28) inset; }
+  .mc-card-head {
+    display: flex; align-items: center; gap: 7px; padding: 9px 11px;
+    font-size: 11px; color: #d0d0d6; border-bottom: 1px solid #2c2c32;
+  }
+  .mc-card-head .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .mc-badge {
+    margin-left: auto; font-size: 9.5px; color: #7e7e88;
+    background: #26262c; border: 1px solid #34343b; border-radius: 5px; padding: 1px 6px;
+  }
+  .mc-preview {
+    flex: 1; padding: 10px 11px; font-family: var(--mono); font-size: 8.5px;
+    line-height: 1.7; color: #8f8f99; background: #19191c; overflow: hidden;
+  }
+  .mc-preview.split { display: flex; gap: 8px; padding: 9px; }
+  .mc-mini { flex: 1; min-width: 0; border-right: 1px solid #303036; padding-right: 8px; }
+  .mc-mini:last-child { border-right: 0; padding-right: 0; }
+  .mc-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mc-line .g { color: #57a06f; }
+  .mc-line .b { color: #7f9ed0; }
+  .mc-line .d { color: #55555e; }
+  .mc-card-foot {
+    padding: 7px 11px; font-size: 9.5px; color: #6f6f78;
+    border-top: 1px solid #2c2c32; font-family: var(--mono);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .mc-card.new {
+    align-items: center; justify-content: center; border-style: dashed;
+    border-color: #3a3a42; color: #6f6f79; background: transparent;
+  }
+  .mc-card.new:hover { border-color: rgba(103,150,230,.45); color: #a8bce0; }
+  .mc-new { font-size: 12px; display: flex; align-items: center; gap: 8px; }
+  .mc-new span { font-size: 17px; font-weight: 300; }
+
+  /* ── plugin market ──────────────────────────────────────── */
+  .market-view { display: none; flex: 1; flex-direction: column; background: #1b1b1d; min-width: 0; }
+  .market-view.show { display: flex; }
+  .market-head {
+    display: flex; align-items: center; gap: 14px;
+    padding: 13px 20px; border-bottom: 1px solid #2b2b30; background: #1e1e21;
+  }
+  .market-title { font-size: 14px; font-weight: 600; color: #ececef; }
+  .market-search {
+    flex: 1; max-width: 340px; height: 30px; display: flex; align-items: center;
+    gap: 8px; padding: 0 11px; font-size: 11.5px; color: #74747d;
+    background: #17171a; border: 1px solid #323238; border-radius: 8px;
+  }
+  .market-search svg { width: 13px; height: 13px; }
+  .market-count { margin-left: auto; font-size: 11px; color: #7c7c85; }
+  .market-body { flex: 1; display: flex; min-height: 0; }
+  .market-list {
+    width: 228px; flex: none; border-right: 1px solid #2b2b30;
+    padding: 8px; display: flex; flex-direction: column; gap: 2px;
+  }
+  .plugin-item {
+    display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+    border-radius: 8px; font-size: 11.5px; color: #b9b9c0; cursor: pointer;
+  }
+  .plugin-item:hover { background: #232328; }
+  .plugin-item.active { background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgba(103,150,230,.22); }
+  .plugin-icon {
+    width: 27px; height: 27px; border-radius: 7px; flex: none;
+    display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff;
+  }
+  .pi-1 { background: linear-gradient(145deg, #5b8ae0, #355ca8); }
+  .pi-2 { background: linear-gradient(145deg, #49b98a, #2b7d5c); }
+  .pi-3 { background: linear-gradient(145deg, #b07bd6, #7a4fa6); }
+  .pi-4 { background: linear-gradient(145deg, #d1a052, #9a6f2e); }
+  .plugin-item .meta { min-width: 0; }
+  .plugin-item .pname { color: #d6d6dc; font-size: 11.5px; }
+  .plugin-item .pver { color: #74747d; font-size: 9.5px; font-family: var(--mono); }
+  .plugin-item .installed {
+    margin-left: auto; font-size: 9px; color: var(--green);
+    border: 1px solid rgba(73,204,144,.3); border-radius: 4px; padding: 0 4px;
+  }
+  .market-detail { flex: 1; padding: 24px 28px; overflow: auto; }
+  .md-head { display: flex; align-items: flex-start; gap: 14px; }
+  .md-icon {
+    width: 46px; height: 46px; border-radius: 11px;
+    background: linear-gradient(145deg, #5b8ae0, #355ca8);
+    display: grid; place-items: center; color: #fff; font-size: 17px; font-weight: 700;
+  }
+  .md-name { font-size: 17px; font-weight: 620; color: #eeeef1; }
+  .md-sub { font-size: 11px; color: #7d7d86; font-family: var(--mono); margin-top: 2px; }
+  .md-actions { margin-left: auto; display: flex; gap: 8px; }
+  .md-btn {
+    font: inherit; font-size: 11.5px; border-radius: 7px; padding: 6px 14px;
+    border: 1px solid #3c3c44; background: #232328; color: #c0c0c7; cursor: pointer;
+  }
+  .md-btn.primary { background: #5b8ae0; border-color: #6f9ceb; color: #fff; }
+  .md-desc { font-size: 12px; color: #93939c; margin-top: 18px; max-width: 560px; line-height: 1.6; }
+  .md-features {
+    margin-top: 18px; border: 1px solid #2f2f36; border-radius: 10px;
+    background: #1e1e22; padding: 14px 16px; max-width: 560px;
+  }
+  .md-feature {
+    display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: #aeaeB7;
+    padding: 6px 0;
+  }
+  .md-feature + .md-feature { border-top: 1px solid #2a2a30; }
+  .md-feature .ftag {
+    font-size: 9px; color: #8fa8d8; background: rgba(103,150,230,.12);
+    border: 1px solid rgba(103,150,230,.24); border-radius: 4px; padding: 1px 5px;
+  }
+
+  /* ── guide bar ──────────────────────────────────────────── */
+  .guide-bar {
+    position: absolute; z-index: 50; left: 50%; bottom: 42px;
+    transform: translateX(-50%);
+    display: flex; align-items: center; gap: 12px;
+    width: max-content; max-width: calc(100% - 32px);
+    background: #26262c; border: 1px solid #45454e; border-radius: 999px;
+    padding: 8px 9px 8px 16px;
+    box-shadow: 0 18px 48px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.02) inset;
+    animation: guide-in .28s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes guide-in { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+  .guide-bar.hidden { display: none; }
+  .guide-dots { display: flex; gap: 5px; flex: none; }
+  .guide-dots i {
+    width: 6px; height: 6px; border-radius: 50%; background: #4a4a53; display: block;
+    transition: .2s;
+  }
+  .guide-dots i.done { background: var(--green); }
+  .guide-dots i.active { background: var(--accent); box-shadow: 0 0 0 3px rgba(103,150,230,.18); }
+  .guide-text {
+    display: flex; align-items: baseline; gap: 9px; min-width: 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .guide-step { font-family: var(--mono); font-size: 10px; color: #7e7e88; flex: none; }
+  .guide-desc { font-size: 12px; color: #cfcfd5; overflow: hidden; text-overflow: ellipsis; }
+  .guide-desc b { color: #f0f0f3; font-weight: 600; }
+  .guide-primary {
+    font: inherit; font-size: 11.5px; font-weight: 560; color: #fff;
+    background: #5b8ae0; border: 1px solid #6f9ceb; border-radius: 999px;
+    padding: 7px 15px; cursor: pointer; white-space: nowrap; flex: none;
+    transition: .15s;
+  }
+  .guide-primary:hover { background: #6a98ea; }
+  .guide-primary:disabled { background: #3a4459; border-color: #46526c; color: #9da8bd; cursor: default; }
+  .guide-exit {
+    font: inherit; font-size: 11px; color: #85858e; background: transparent;
+    border: 0; padding: 6px 8px; cursor: pointer; flex: none;
+  }
+  .guide-exit:hover { color: #c3c3c9; }
+
+  .reopen-pill {
+    position: absolute; z-index: 45; right: 16px; bottom: 40px;
+    display: none; align-items: center; gap: 7px;
+    font-size: 11.5px; color: #c0c0c7; background: #26262c;
+    border: 1px solid #42424a; border-radius: 999px;
+    padding: 7px 13px; cursor: pointer; box-shadow: 0 10px 30px rgba(0,0,0,.45);
+  }
+  .reopen-pill.show { display: inline-flex; }
+  .reopen-pill svg { width: 13px; height: 13px; color: var(--accent-bright); }
+
+  /* ── statusbar ──────────────────────────────────────────── */
+  .statusbar {
+    height: 28px; flex: none; display: flex; align-items: center; gap: 14px;
+    padding: 0 14px; font-size: 11px; color: #6f6f76;
+    background: #1e1e20; border-top: 1px solid #2b2b2f; position: relative; z-index: 20;
+  }
+  .statusbar .ws {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 7px; border-radius: 5px; background: #26262a; color: #9a9aa2;
+  }
+  .statusbar .ws i { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+  .statusbar .spacer { flex: 1; }
+  .statusbar .metric { font-family: var(--mono); font-size: 10.5px; }
+  .statusbar .bcast { color: #9dbcff; display: none; align-items: center; gap: 5px; }
+  .statusbar .bcast.show { display: inline-flex; }
+
+  /* ── notes ──────────────────────────────────────────────── */
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  .note { background: #1a1a1d; border: 1px solid #2e2e33; border-radius: 11px; padding: 13px 15px; }
+  .note h3 {
+    font-size: 11px; font-family: var(--mono); letter-spacing: .1em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 6px; font-weight: 500;
+  }
+  .note p { font-size: 12px; color: #9a9aa2; line-height: 1.55; }
+  .note p b { color: #cfcfd4; font-weight: 550; }
+
+  .footnote {
+    margin-top: 42px; font-size: 11.5px; color: #66666d;
+    border-top: 1px solid #26262b; padding-top: 16px;
+    display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+
+  @media (max-width: 860px) {
+    body { padding: 26px 14px 64px; }
+    .notes { grid-template-columns: 1fr; }
+    .hint-tag { margin-left: 0; width: 100%; }
+    .guide-bar { flex-wrap: wrap; border-radius: 14px; width: calc(100% - 24px); }
+    .guide-text { white-space: normal; }
+    .mc-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="gallery">
+  <div class="eyebrow">Prototype · First-run experience · v3</div>
+  <h1 class="page-title">首次使用引导 · 直接演示真实效果</h1>
+  <p class="lede">
+    不讲解、不截图。点底部的 <b>「执行」</b>，效果就在界面里真实发生：
+    右键菜单真的弹出、终端真的分屏、Mission Control 真的打开、插件市场真的成为新 tab。
+  </p>
+
+  <div class="toolbar">
+    <button class="ghost-btn" id="reset-demo">重新演示</button>
+    <span class="hint-tag">建议从第 1 步开始，点「执行」→ 在菜单里点「分屏（左右）」</span>
+  </div>
+
+  <!-- app window -->
+  <div class="window" id="window">
+    <div class="titlebar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="app-title">Dinotty — dev / dinotty</div>
+    </div>
+
+    <div class="tabbar">
+      <div class="tab active" id="tab-terminal"><span class="dot"></span>claude code<span class="x">×</span></div>
+      <div class="tab hidden" id="tab-market">
+        <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/>
+        </svg>
+        插件市场<span class="x" id="market-close">×</span>
+      </div>
+      <div class="tab-plus">＋</div>
+      <div class="spacer"></div>
+      <div class="icon-btn" title="广播输入">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M4.9 19.1a10 10 0 0 1 0-14.2M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M19.1 4.9a10 10 0 0 1 0 14.2"/>
+        </svg>
+      </div>
+      <div class="icon-btn" title="重新加载">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/>
+        </svg>
+      </div>
+      <div class="icon-btn" title="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/>
+        </svg>
+      </div>
+      <div class="icon-btn" title="通知">
+        <span class="badge"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- terminal -->
+      <div class="terminal-view" id="terminal-view">
+        <div class="panes" id="panes">
+          <div class="pane" id="pane-left">
+            <div class="term-body" id="left-body">
+              <div class="term-line dim">Last login: Thu Dec 11 18:31:07 on ttys004</div>
+              <div class="term-line"><span class="prompt-user">~/project/rust/dinotty</span> <span class="prompt-git">git:(dev)</span></div>
+              <div class="term-line"><span class="prompt-caret">❯</span> claude</div>
+              <div class="term-line box-line">╭──────────────────────────────────────────────╮</div>
+              <div class="term-line box-line">│ <span class="box-title">✻ Welcome to Claude Code</span>                     │</div>
+              <div class="term-line box-line">│   <span class="box-body">cwd: /Volumes/MacAPP/project/rust/dinotty</span>  │</div>
+              <div class="term-line box-line">╰──────────────────────────────────────────────╯</div>
+              <div class="term-line">&nbsp;</div>
+              <div class="term-line"><span class="prompt-caret">❯</span> <span id="type-left"></span><span class="cursor" id="cursor-left"></span></div>
+            </div>
+          </div>
+
+          <div class="divider" id="divider"></div>
+
+          <div class="pane pane-right" id="pane-right">
+            <div class="term-body" id="right-body">
+              <div class="term-line dim">Last login: Thu Dec 11 18:34:12 on ttys007</div>
+              <div class="term-line"><span class="prompt-user">~/project/rust/dinotty</span> <span class="prompt-git">git:(dev)</span></div>
+              <div class="term-line"><span class="prompt-caret">❯</span> <span id="type-right"></span><span class="cursor" id="cursor-right"></span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="broadcast-banner" id="broadcast-banner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M4.9 19.1a10 10 0 0 1 0-14.2M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M19.1 4.9a10 10 0 0 1 0 14.2"/>
+          </svg>
+          广播输入已开启 · 输入会同时发送到 2 个窗格
+        </div>
+
+        <div class="divider-hint" id="divider-hint">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M8 7 4 12l4 5M16 7l4 5-4 5"/>
+          </svg>
+          拖动分隔线调整比例
+        </div>
+
+        <div class="ctx-menu" id="ctx-menu">
+          <div class="ctx-item inert">复制 <span class="kbd">⌘C</span></div>
+          <div class="ctx-item inert">粘贴 <span class="kbd">⌘V</span></div>
+          <div class="ctx-sep"></div>
+          <div class="ctx-item ctx-target" id="ctx-split">
+            分屏（左右） <span class="kbd">⌘D</span>
+            <span class="ctx-pulse">点这里</span>
+          </div>
+          <div class="ctx-item inert">分屏（上下） <span class="kbd">⌘⇧D</span></div>
+          <div class="ctx-item inert">广播输入 <span class="kbd">⌘⇧I</span></div>
+          <div class="ctx-sep"></div>
+          <div class="ctx-item inert">命令收藏</div>
+          <div class="ctx-item inert">清屏</div>
+        </div>
+      </div>
+
+      <!-- plugin market -->
+      <div class="market-view" id="market-view">
+        <div class="market-head">
+          <div class="market-title">插件市场</div>
+          <div class="market-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/>
+            </svg>
+            搜索插件…
+          </div>
+          <div class="market-count">已安装 3</div>
+        </div>
+        <div class="market-body">
+          <div class="market-list">
+            <div class="plugin-item active">
+              <div class="plugin-icon pi-1">CC</div>
+              <div class="meta"><div class="pname">CC Switch</div><div class="pver">v1.4.2</div></div>
+              <span class="installed">已装</span>
+            </div>
+            <div class="plugin-item">
+              <div class="plugin-icon pi-2">{ }</div>
+              <div class="meta"><div class="pname">JSON Formatter</div><div class="pver">v0.9.1</div></div>
+              <span class="installed">已装</span>
+            </div>
+            <div class="plugin-item">
+              <div class="plugin-icon pi-3">G</div>
+              <div class="meta"><div class="pname">Git 变更</div><div class="pver">v1.1.0</div></div>
+              <span class="installed">已装</span>
+            </div>
+            <div class="plugin-item">
+              <div class="plugin-icon pi-4">⌘</div>
+              <div class="meta"><div class="pname">命令收藏</div><div class="pver">v0.6.3</div></div>
+            </div>
+          </div>
+          <div class="market-detail">
+            <div class="md-head">
+              <div class="md-icon">CC</div>
+              <div>
+                <div class="md-name">CC Switch</div>
+                <div class="md-sub">v1.4.2 · by dinotty</div>
+              </div>
+              <div class="md-actions">
+                <button class="md-btn">卸载</button>
+                <button class="md-btn primary">打开</button>
+              </div>
+            </div>
+            <p class="md-desc">
+              在 Claude Code、opencode、Codex 等 agent 之间切换配置，不改动项目文件。
+              插件以独立 tab 或浮窗运行，和终端 pane 并排使用。
+            </p>
+            <div class="md-features">
+              <div class="md-feature"><span class="ftag">HOT</span> 一键切换 agent 与模型配置</div>
+              <div class="md-feature"><span class="ftag">HOT</span> 配置变更即时广播到其他设备</div>
+              <div class="md-feature"><span class="ftag">TAB</span> 作为独立 tab 打开，可拖成 pane</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- mission control -->
+      <div class="overview" id="overview">
+        <div class="mc-head">
+          <div class="mc-title">Mission Control</div>
+          <div class="mc-ws">
+            <span class="ws-chip active">dev</span>
+            <span class="ws-chip">infra</span>
+          </div>
+          <div class="spacer"></div>
+          <button class="mc-close" id="mc-close">×</button>
+        </div>
+        <div class="mc-section">Dev · 2 tabs</div>
+        <div class="mc-grid">
+          <div class="mc-card active" id="mc-terminal">
+            <div class="mc-card-head"><span class="dot"></span>claude code <span class="mc-badge">2 panes</span></div>
+            <div class="mc-preview split">
+              <div class="mc-mini">
+                <div class="mc-line"><span class="g">~/dinotty</span> <span class="b">git:(dev)</span></div>
+                <div class="mc-line">❯ claude</div>
+                <div class="mc-line d">✻ Welcome to Claude Code</div>
+                <div class="mc-line d">  ⎿ Read SettingsPanel.vue</div>
+                <div class="mc-line"><span class="g">+128</span> <span class="d">−44</span></div>
+              </div>
+              <div class="mc-mini">
+                <div class="mc-line"><span class="g">~/dinotty</span> <span class="b">git:(dev)</span></div>
+                <div class="mc-line">❯ git pull --rebase</div>
+                <div class="mc-line d">Already up to date.</div>
+                <div class="mc-line d">❯</div>
+              </div>
+            </div>
+            <div class="mc-card-foot">~/project/rust/dinotty</div>
+          </div>
+
+          <div class="mc-card" id="mc-market">
+            <div class="mc-card-head">
+              <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;color:#9dbcff">
+                <path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/>
+              </svg>
+              插件市场 <span class="mc-badge">host</span>
+            </div>
+            <div class="mc-preview">
+              <div class="mc-line"><span class="b">CC Switch</span> <span class="d">v1.4.2 · 已装</span></div>
+              <div class="mc-line"><span class="g">{ }</span> JSON Formatter <span class="d">v0.9.1</span></div>
+              <div class="mc-line"><span class="b">Git 变更</span> <span class="d">v1.1.0</span></div>
+              <div class="mc-line"><span class="d">命令收藏 · 可安装</span></div>
+            </div>
+            <div class="mc-card-foot">host-owned tab</div>
+          </div>
+
+          <div class="mc-card new">
+            <div class="mc-new"><span>＋</span> 新建终端</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="reopen-pill" id="reopen-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="m5 8 4 4-4 4M12 16h7"/>
+        </svg>
+        上手演示
+      </button>
+
+      <div class="guide-bar" id="guide-bar">
+        <div class="guide-dots" id="guide-dots"></div>
+        <div class="guide-text">
+          <span class="guide-step" id="guide-step">1 / 4</span>
+          <span class="guide-desc" id="guide-desc">分屏：右键终端，选择「分屏（左右）」</span>
+        </div>
+        <button class="guide-primary" id="guide-primary">打开右键菜单</button>
+        <button class="guide-exit" id="guide-exit">退出</button>
+      </div>
+    </div>
+
+    <div class="statusbar">
+      <span class="ws"><i></i> dev · dinotty</span>
+      <span id="status-tabs">1 tab · <span id="status-panes">1 pane</span></span>
+      <span class="bcast" id="status-bcast">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="width:11px;height:11px">
+          <path d="M4.9 19.1a10 10 0 0 1 0-14.2M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M19.1 4.9a10 10 0 0 1 0 14.2"/>
+        </svg>
+        广播 2
+      </span>
+      <span class="spacer"></span>
+      <span class="metric">CPU 12%</span>
+      <span class="metric">3.1 GB</span>
+      <span class="metric">18:42</span>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <h3>真实动作驱动</h3>
+      <p>每一步调用的是真实命令：<b>splitPane / toggleBroadcast / openOverview / openPlugin</b>，不是录屏、截图或纯文案说明。</p>
+    </div>
+    <div class="note">
+      <h3>不打断工作</h3>
+      <p>只有底部一条控制条，终端始终可输入；随时「退出」。演示完成后不再自动出现，<b>⌘K / About</b> 可重放。</p>
+    </div>
+    <div class="note">
+      <h3>状态与范围</h3>
+      <p>进度 <b>per-device</b> 记录，不写 server settings。首版 4 步，移动端把「分屏/广播」换成键盘与多设备相关动作。</p>
+    </div>
+  </div>
+
+  <div class="footnote">
+    <span>第 1 步会先弹出真实的右键菜单，让你自己点「分屏（左右）」；其余步骤点「执行」直接发生。</span>
+    <span>文案只需 en / zh 两张内置表。</span>
+  </div>
+</div>
+
+<script>
+  const windowEl = document.getElementById('window')
+  const panes = document.getElementById('panes')
+  const paneLeft = document.getElementById('pane-left')
+  const paneRight = document.getElementById('pane-right')
+  const leftBody = document.getElementById('left-body')
+  const rightBody = document.getElementById('right-body')
+  const ctxMenu = document.getElementById('ctx-menu')
+  const ctxSplit = document.getElementById('ctx-split')
+  const dividerHint = document.getElementById('divider-hint')
+  const broadcastBanner = document.getElementById('broadcast-banner')
+  const statusPanes = document.getElementById('status-panes')
+  const statusBcast = document.getElementById('status-bcast')
+  const overview = document.getElementById('overview')
+  const terminalView = document.getElementById('terminal-view')
+  const marketView = document.getElementById('market-view')
+  const tabTerminal = document.getElementById('tab-terminal')
+  const tabMarket = document.getElementById('tab-market')
+  const guideBar = document.getElementById('guide-bar')
+  const guideDots = document.getElementById('guide-dots')
+  const guideStep = document.getElementById('guide-step')
+  const guideDesc = document.getElementById('guide-desc')
+  const guidePrimary = document.getElementById('guide-primary')
+  const reopenPill = document.getElementById('reopen-pill')
+
+  const originalLeft = leftBody.innerHTML
+  const originalRight = rightBody.innerHTML
+
+  const steps = [
+    {
+      title: '分屏',
+      desc: '右键终端，选择「分屏（左右）」',
+      idle: '打开右键菜单',
+      done: '<b>分屏完成。</b>拖动中间的分隔线可以调整比例。'
+    },
+    {
+      title: '广播输入',
+      desc: '一次输入，两个窗格同时执行',
+      idle: '开启广播',
+      done: '<b>两个窗格收到了同一份输入。</b>再按一次 ⌘⇧I 关闭。'
+    },
+    {
+      title: 'Mission Control',
+      desc: '一屏查看所有 tab 和 workspace',
+      idle: '打开',
+      done: '<b>点任意格子直接跳转。</b>关闭后回到终端。'
+    },
+    {
+      title: '插件市场',
+      desc: 'host-owned tab，装插件不用离开终端',
+      idle: '打开',
+      done: '<b>演示完成。</b>这些效果都是真实操作，随时可以重来。'
+    }
+  ]
+
+  const state = { step: 0, phase: 'idle' }
+
+  function renderGuide() {
+    const s = steps[state.step]
+    guideDots.innerHTML = steps.map((_, i) => {
+      const cls = i < state.step || (i === state.step && state.phase === 'done') ? 'done'
+        : i === state.step ? 'active' : ''
+      return '<i class="' + cls + '"></i>'
+    }).join('')
+
+    guideStep.textContent = (state.step + 1) + ' / ' + steps.length
+
+    if (state.phase === 'done') {
+      guideDesc.innerHTML = s.done
+      guidePrimary.textContent = state.step === steps.length - 1 ? '完成' : '下一步'
+      guidePrimary.disabled = false
+    } else if (state.phase === 'menu') {
+      guideDesc.innerHTML = '<b>右键菜单已打开。</b>在终端里点「分屏（左右）」。'
+      guidePrimary.textContent = '在菜单中选择…'
+      guidePrimary.disabled = true
+    } else if (state.phase === 'running') {
+      guideDesc.innerHTML = '<b>正在输入…</b>两个窗格同步接收同一份输入。'
+      guidePrimary.textContent = '执行中…'
+      guidePrimary.disabled = true
+    } else {
+      guideDesc.innerHTML = '<b>' + s.title + '</b> · ' + s.desc
+      guidePrimary.textContent = s.idle
+      guidePrimary.disabled = false
+    }
+  }
+
+  function doSplit() {
+    panes.classList.add('split')
+    statusPanes.textContent = '2 panes'
+    setTimeout(() => dividerHint.classList.add('show'), 420)
+  }
+
+  function typeBoth(text, done) {
+    const left = document.getElementById('type-left')
+    const right = document.getElementById('type-right')
+    let i = 0
+    const timer = setInterval(() => {
+      i++
+      left.textContent = text.slice(0, i)
+      right.textContent = text.slice(0, i)
+      if (i >= text.length) {
+        clearInterval(timer)
+        done()
+      }
+    }, 52)
+  }
+
+  function finishTyping() {
+    const cl = document.getElementById('cursor-left')
+    const cr = document.getElementById('cursor-right')
+    if (cl) cl.style.display = 'none'
+    if (cr) cr.style.display = 'none'
+    leftBody.insertAdjacentHTML('beforeend',
+      '<div class="term-line dim">Already up to date.</div>' +
+      '<div class="term-line"><span class="prompt-caret">❯</span> <span class="cursor"></span></div>')
+    rightBody.insertAdjacentHTML('beforeend',
+      '<div class="term-line dim">Already up to date.</div>' +
+      '<div class="term-line"><span class="prompt-caret">❯</span> <span class="cursor"></span></div>')
+  }
+
+  function enableBroadcast(done) {
+    panes.classList.add('broadcast')
+    broadcastBanner.classList.add('show')
+    statusBcast.classList.add('show')
+    typeBoth('git pull --rebase', () => {
+      finishTyping()
+      setTimeout(done, 450)
+    })
+  }
+
+  function openOverview() {
+    overview.classList.add('show')
+  }
+
+  function closeOverview() {
+    overview.classList.remove('show')
+  }
+
+  function switchTab(name) {
+    const market = name === 'market'
+    tabTerminal.classList.toggle('active', !market)
+    tabMarket.classList.toggle('active', market)
+    terminalView.style.display = market ? 'none' : 'flex'
+    marketView.classList.toggle('show', market)
+  }
+
+  function openMarket() {
+    closeOverview()
+    tabMarket.classList.remove('hidden')
+    switchTab('market')
+  }
+
+  function executeStep() {
+    const step = state.step
+    if (step === 0) {
+      ctxMenu.classList.add('show')
+      state.phase = 'menu'
+      renderGuide()
+      return
+    }
+    if (step === 1) {
+      state.phase = 'running'
+      renderGuide()
+      enableBroadcast(() => {
+        state.phase = 'done'
+        renderGuide()
+      })
+      return
+    }
+    if (step === 2) {
+      switchTab('terminal')
+      openOverview()
+      state.phase = 'done'
+      renderGuide()
+      return
+    }
+    if (step === 3) {
+      openMarket()
+      state.phase = 'done'
+      renderGuide()
+    }
+  }
+
+  function advance() {
+    if (state.step >= steps.length - 1) {
+      // finish
+      guideBar.classList.add('hidden')
+      reopenPill.classList.add('show')
+      reopenPill.lastChild.textContent = ' 重新演示'
+      return
+    }
+    if (state.step === 0) dividerHint.classList.remove('show')
+    state.step += 1
+    state.phase = 'idle'
+    renderGuide()
+  }
+
+  ctxSplit.addEventListener('click', () => {
+    if (state.phase !== 'menu') return
+    ctxMenu.classList.remove('show')
+    doSplit()
+    state.phase = 'done'
+    renderGuide()
+  })
+
+  guidePrimary.addEventListener('click', () => {
+    if (state.phase === 'done') advance()
+    else if (state.phase === 'idle') executeStep()
+  })
+
+  document.getElementById('guide-exit').addEventListener('click', () => {
+    guideBar.classList.add('hidden')
+    reopenPill.classList.add('show')
+  })
+
+  document.getElementById('mc-close').addEventListener('click', closeOverview)
+  document.getElementById('mc-terminal').addEventListener('click', () => {
+    closeOverview()
+    switchTab('terminal')
+  })
+  document.getElementById('mc-market').addEventListener('click', openMarket)
+
+  tabTerminal.addEventListener('click', () => switchTab('terminal'))
+  tabMarket.addEventListener('click', (e) => {
+    if (e.target.id === 'market-close') return
+    switchTab('market')
+  })
+  document.getElementById('market-close').addEventListener('click', (e) => {
+    e.stopPropagation()
+    switchTab('terminal')
+    tabMarket.classList.add('hidden')
+  })
+
+  reopenPill.addEventListener('click', resetDemo)
+  document.getElementById('reset-demo').addEventListener('click', resetDemo)
+
+  function resetDemo() {
+    // restore panes
+    leftBody.innerHTML = originalLeft
+    rightBody.innerHTML = originalRight
+    panes.classList.remove('split', 'broadcast')
+    ctxMenu.classList.remove('show')
+    dividerHint.classList.remove('show')
+    broadcastBanner.classList.remove('show')
+    statusBcast.classList.remove('show')
+    statusPanes.textContent = '1 pane'
+    closeOverview()
+    tabMarket.classList.add('hidden')
+    switchTab('terminal')
+
+    state.step = 0
+    state.phase = 'idle'
+    guideBar.classList.remove('hidden')
+    reopenPill.classList.remove('show')
+    reopenPill.lastChild.textContent = ' 上手演示'
+    renderGuide()
+  }
+
+  renderGuide()
+</script>
+</body>
+</html>

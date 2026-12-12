@@ -41,7 +41,13 @@
           <span class="tcm-hint">{{ shortcutHint('searchTerminal') }}</span>
         </button>
         <div class="tcm-sep" />
-        <button class="tcm-item" role="menuitem" :disabled="!hasSelection" @click="onBookmark">
+        <button
+          class="tcm-item"
+          role="menuitem"
+          data-tour="ctx-bookmark"
+          :disabled="!hasSelection"
+          @click="onBookmark"
+        >
           <Bookmark :size="12" class="tcm-icon" />
           <span class="tcm-label">{{ t('terminal.ctxBookmark') }}</span>
           <span class="tcm-hint">{{ isMac ? '⌘⇧B' : 'Ctrl+Shift+B' }}</span>
@@ -52,7 +58,7 @@
           <span class="tcm-hint">{{ isMac ? '⌘A' : 'Ctrl+A' }}</span>
         </button>
         <div class="tcm-sep" />
-        <button class="tcm-item" role="menuitem" @click="onSplitRight">
+        <button class="tcm-item" role="menuitem" data-tour="ctx-split-right" @click="onSplitRight">
           <Columns2 :size="12" class="tcm-icon" />
           <span class="tcm-label">{{ t('terminal.ctxSplitRight') }}</span>
           <span class="tcm-hint">{{ shortcutHint('splitHorizontal') }}</span>
@@ -62,7 +68,7 @@
           <span class="tcm-label">{{ t('terminal.ctxSplitDown') }}</span>
           <span class="tcm-hint">{{ shortcutHint('splitVertical') }}</span>
         </button>
-        <button class="tcm-item" role="menuitem" @click="onBroadcast">
+        <button class="tcm-item" role="menuitem" data-tour="ctx-broadcast" @click="onBroadcast">
           <Radio :size="12" class="tcm-icon" />
           <span class="tcm-label">{{ t('terminal.ctxBroadcast') }}</span>
           <span class="tcm-hint">{{ shortcutHint('toggleBroadcast') }}</span>

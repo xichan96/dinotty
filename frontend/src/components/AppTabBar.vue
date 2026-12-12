@@ -19,7 +19,7 @@
     @action="onNewMenuAction"
     @reorder="reorderTab"
     @merge-tab-into-pane="onMergeTabIntoPane"
-    @open-plugin="openPlugin"
+    @open-plugin="onOpenPlugin"
     @rename="onRenameTab"
     @detach-to-window="detachTab"
     @open-overview="openOverview"
@@ -45,6 +45,7 @@
         "
         type="button"
         class="tab-bar-icon-btn"
+        :data-tour="itemId === 'files' ? 'file-preview' : undefined"
         :title="previewToolbarLabel(itemId)"
         @click="openPreview(itemId as 'files' | 'web')"
         @touchend.prevent="openPreview(itemId as 'files' | 'web')"
@@ -66,6 +67,7 @@
         <button
           type="button"
           class="tab-bar-icon-btn"
+          data-tour="settings"
           :title="t('app.settings')"
           @click="settingsOpen = true"
           @touchend.prevent="settingsOpen = true"
@@ -80,6 +82,7 @@
         "
         type="button"
         class="tab-bar-icon-btn notif-btn"
+        data-tour="notifications"
         :title="t('notification.title')"
         @click="notif.togglePanel()"
         @touchend.prevent="notif.togglePanel()"
@@ -190,6 +193,10 @@ const {
 } = props.core
 
 const tabBarRef = ref<InstanceType<typeof TabBar> | null>(null)
+
+function onOpenPlugin(pluginId: string, title?: string) {
+  void openPlugin(pluginId, undefined, title)
+}
 const previewToolbarItems = computed(() =>
   normalizePreviewToolbarItems(appSettings.preview.toolbar_items)
 )

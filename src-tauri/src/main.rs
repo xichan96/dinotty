@@ -20,7 +20,9 @@ use std::sync::{
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
 
+mod agent_skill;
 mod autostart;
+mod cli_path;
 mod commands;
 mod detached_windows;
 mod embedded_server;
@@ -160,6 +162,8 @@ fn main() {
         .manage(manager.clone())
         .manage(shell_probe.clone())
         .manage(autostart::AutostartController::default())
+        .manage(cli_path::CliPathController::default())
+        .manage(agent_skill::AgentSkillController::default())
         .manage(tray::state::TrayCapabilityState::default())
         .manage(tray::state::TrayMenuState::default())
         .manage(window_actions::MainWindowState::default())
@@ -299,6 +303,11 @@ fn main() {
             window_actions::open_system_tray_settings,
             autostart::autostart_status,
             autostart::set_autostart,
+            cli_path::cli_path_status,
+            cli_path::install_cli_path,
+            cli_path::prompt_cli_path_once,
+            agent_skill::agent_skill_status,
+            agent_skill::install_agent_skill,
             commands::window::set_window_title,
             commands::window::reveal_path,
         ])

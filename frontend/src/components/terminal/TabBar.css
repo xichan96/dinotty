@@ -190,6 +190,30 @@
   font-size: 12px;
   color: var(--text-muted, #888);
 }
+/* Fixed market entry: one compact row, same padding rhythm as a plugin name,
+ * with a divider instead of extra vertical space. The extra `.plugin-dropdown`
+ * ancestor outranks `.plugin-dropdown-item`'s column layout regardless of
+ * source order. */
+.plugin-dropdown .plugin-dropdown-market {
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 12px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  box-sizing: border-box;
+}
+.plugin-dropdown .plugin-dropdown-market .plugin-dropdown-name {
+  flex: 1;
+}
+.plugin-dropdown-market-icon {
+  flex-shrink: 0;
+  order: -1;
+  color: var(--text-muted, #888);
+}
 .plugin-dropdown-group + .plugin-dropdown-group {
   border-top: 1px solid var(--border);
   margin-top: 4px;
@@ -215,6 +239,12 @@
 }
 .plugin-dropdown-name {
   white-space: nowrap;
+}
+.plugin-dropdown-inline-icon {
+  flex-shrink: 0;
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: var(--text-muted, #888);
 }
 .plugin-dropdown-desc {
   font-size: 11px;

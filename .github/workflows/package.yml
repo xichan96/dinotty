@@ -290,12 +290,28 @@ jobs:
             echo "::error::Expected a Linux deb output."
             exit 1
           fi
-          dpkg-deb -c "${deb}" | grep -E ' /usr/bin/dinotty$' >/dev/null
+          # dpkg-deb lists members as ./usr/bin/dinotty, so match the suffix
+          # rather than a path that starts with a slash.
+          listing="$(dpkg-deb -c "${deb}")"
+          if ! grep -E 'usr/bin/dinotty$' <<<"${listing}" >/dev/null; then
+            echo "::error::The deb does not contain an executable usr/bin/dinotty."
+            echo "${listing}" | tail -30
+            exit 1
+          fi
+
           appimage="$(find target src-tauri/target -type f -path '*/release/bundle/appimage/*.AppImage' -print -quit 2>/dev/null || true)"
           if [[ -n "${appimage}" ]]; then
             appimage="$(realpath "${appimage}")"
             workdir="$(mktemp -d)"
-            (cd "${workdir}" && "${appimage}" --appimage-extract usr/bin/dinotty >/dev/null && test -x squashfs-root/usr/bin/dinotty)
+            if ! (
+              cd "${workdir}"
+              "${appimage}" --appimage-extract >/dev/null
+              test -x squashfs-root/usr/bin/dinotty
+            ); then
+              echo "::error::The AppImage does not contain an executable usr/bin/dinotty."
+              find "${workdir}/squashfs-root/usr/bin" -maxdepth 1 -type f -print 2>/dev/null || true
+              exit 1
+            fi
           fi
 
       - name: Verify the bundled CLI (Windows)

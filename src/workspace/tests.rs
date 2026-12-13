@@ -176,13 +176,19 @@ async fn preview_token_covers_the_parent_directory_only() {
     // A page in `docs/prototype/` links `../assets/app.css`. The token covers
     // `docs/` (the parent), so the `../` stays inside it, while a file at the
     // workspace root stays out of reach.
+    //
+    // The parent is only widened far enough for assets: a sibling of the
+    // document's directory that is *not* a renderable asset (here `notes.md`)
+    // stays unreachable, and the document's own directory keeps its old reach.
     let root = TempDir::new().unwrap();
     let proto = root.path().join("docs").join("prototype");
     let assets = root.path().join("docs").join("assets");
     fs::create_dir_all(&proto).unwrap();
     fs::create_dir_all(&assets).unwrap();
     fs::write(proto.join("index.html"), b"<link href=\"../assets/app.css\">").unwrap();
+    fs::write(proto.join("table.csv"), b"a,b\n1,2\n").unwrap();
     fs::write(assets.join("app.css"), b"body{color:red}").unwrap();
+    fs::write(root.path().join("docs").join("notes.md"), b"private notes").unwrap();
     fs::write(root.path().join("secret.txt"), b"top secret").unwrap();
 
     let manager = Arc::new(SessionManager::new());
@@ -201,13 +207,15 @@ async fn preview_token_covers_the_parent_directory_only() {
     assert_eq!(json["base_path"].as_str(), Some("prototype"));
     let token = json["token"].as_str().unwrap().to_string();
 
-    let asset =
-        serve_preview_asset(axum::extract::Path((token.clone(), "assets/app.css".to_string())))
-            .await;
-    assert_eq!(asset.status(), StatusCode::OK);
+    let serve =
+        |path: &str| serve_preview_asset(axum::extract::Path((token.clone(), path.to_string())));
 
-    let outside = serve_preview_asset(axum::extract::Path((token, "secret.txt".to_string()))).await;
-    assert_eq!(outside.status(), StatusCode::NOT_FOUND);
+    assert_eq!(serve("assets/app.css").await.status(), StatusCode::OK);
+    // The document's own directory is unchanged: any file there still loads.
+    assert_eq!(serve("prototype/table.csv").await.status(), StatusCode::OK);
+    // The widening above it is assets-only, not a second directory.
+    assert_eq!(serve("notes.md").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(serve("secret.txt").await.status(), StatusCode::NOT_FOUND);
 }
 
 #[test]

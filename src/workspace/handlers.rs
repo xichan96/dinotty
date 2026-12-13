@@ -416,6 +416,10 @@ pub async fn workspace_meta(
 /// token: the base is `/preview-ws/<token>/prototype/`, and `..` walks to
 /// `/preview-ws/<token>/assets/app.css`. A document at the workspace root has
 /// no parent to widen to, so its own directory is the scope.
+///
+/// Files above the document's own directory are served only when they carry a
+/// static-asset extension; the document's own directory keeps its old reach.
+/// See [`super::preview_ws`] for the boundary.
 #[allow(clippy::unused_async)]
 pub async fn workspace_preview_token(
     State(manager): State<Arc<SessionManager>>,
@@ -453,7 +457,8 @@ pub async fn workspace_preview_token(
     let scope = scope.canonicalize().unwrap_or(scope);
     try_res!(path_must_be_under(&root, &scope));
     let base_path = rel_from_root(&scope, &dir).unwrap_or_default();
-    Json(PreviewTokenResponse { token: super::preview_ws::mint(&scope), base_path }).into_response()
+    Json(PreviewTokenResponse { token: super::preview_ws::mint(&scope, &dir), base_path })
+        .into_response()
 }
 
 pub async fn workspace_raw(

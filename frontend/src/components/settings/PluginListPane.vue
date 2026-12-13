@@ -140,3 +140,5 @@ const devLinkMode = defineModel<boolean>('devLinkMode', { required: true })
 
 const { t } = useI18n()
 </script>
+
+<style scoped src="./PluginListPane.css"></style>

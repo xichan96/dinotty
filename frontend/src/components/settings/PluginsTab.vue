@@ -754,4 +754,7 @@ async function onRefresh() {
 }
 </script>
 
+<!-- Unscoped: PluginListPane is a child component, so its internals cannot be
+     reached by the scoped sheet below. These primitives are shared by both. -->
+<style src="./PluginControls.css"></style>
 <style scoped src="./PluginsTab.css"></style>

@@ -69,6 +69,7 @@ try {
 
     Add-PathIfExists (Join-Path $env:USERPROFILE ".cargo\bin")
 
+    Require-Command "node" "请先安装 Node.js 20 或更高版本。"
     Require-Command "pnpm" "请先安装 pnpm，或启用 corepack 后重试。"
     Require-Command "cargo" "请先安装 Rust 工具链，或确认 %USERPROFILE%\.cargo\bin 已加入 PATH 后重试。"
     Require-Command "cargo-tauri" '请先运行 cargo install tauri-cli --version "^2" 安装 Tauri CLI。'
@@ -125,6 +126,11 @@ try {
         '{"build":{"beforeBuildCommand":null}}',
         (New-Object System.Text.UTF8Encoding($false))
     )
+
+    # This script disables Tauri's beforeBuildCommand below, so stage the CLI
+    # sidecar explicitly before `tauri build`.
+    Write-Step "构建 CLI sidecar"
+    Invoke-External "node" @((Join-Path $repoRoot "scripts\build-cli-sidecar.mjs"))
 
     Write-Step "构建 Tauri portable 可执行文件"
     Push-Location $repoRoot

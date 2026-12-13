@@ -41,7 +41,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import type { EditorTab } from '../../types/editorTabs'
 
 export type TabMenuCommand =

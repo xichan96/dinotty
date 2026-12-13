@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   plugin_prefs: undefined as any,
 }))
 
-vi.mock('../composables/useSettings', () => ({
+vi.mock('../composables/settings/useSettings', () => ({
   useSettings: () => ({ settings: state, saveSettings: mocks.saveSettings }),
 }))
 
@@ -18,7 +18,7 @@ vi.mock('../stores/pluginOverlays', () => ({
   usePluginOverlaysStore: () => ({ setUserVisible: mocks.setUserVisible }),
 }))
 
-import { FLOAT_OPACITY_MAX, FLOAT_OPACITY_MIN, usePluginPrefs } from '../composables/usePluginPrefs'
+import { FLOAT_OPACITY_MAX, FLOAT_OPACITY_MIN, usePluginPrefs } from '../composables/plugin/usePluginPrefs'
 
 describe('usePluginPrefs', () => {
   beforeEach(() => {

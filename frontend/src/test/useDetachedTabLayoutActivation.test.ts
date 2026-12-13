@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
     | undefined,
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: async () => '',
   wsUrl: (path: string) => `ws://localhost${path}`,
   apiUrl: (path: string) => path,
@@ -28,7 +28,7 @@ vi.mock('../composables/apiBase', () => ({
   hasAuthToken: () => false,
 }))
 
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   useSyncWebSocket: () => ({
     sendLayoutSync: mocks.sendLayoutSync,
     sendSync: mocks.sendSync,
@@ -38,7 +38,7 @@ vi.mock('../composables/useSyncWebSocket', () => ({
   }),
 }))
 
-vi.mock('../composables/useSplitPane', () => ({
+vi.mock('../composables/layout/useSplitPane', () => ({
   useSplitPane: (opts: {
     sendLayoutSync: (tabPaneId: string, layout: unknown, activePaneId: string) => void
   }) => {
@@ -54,16 +54,16 @@ vi.mock('../composables/useSplitPane', () => ({
   },
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
   tauriInvoke: vi.fn(async () => undefined),
 }))
 
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   setActivePaneId: vi.fn(),
 }))
 
-import { useDetachedTab } from '../composables/useDetachedTab'
+import { useDetachedTab } from '../composables/layout/useDetachedTab'
 import { useSessionStore } from '../stores/sessionStore'
 import type { TerminalTab } from '../types/pane'
 

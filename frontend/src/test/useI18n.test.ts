@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { useI18n, t } from '../composables/useI18n'
+import { useI18n, t } from '../composables/settings/useI18n'
 import { tables } from '../composables/i18n/tables'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 
 // Behavioral tests for the new confirm-before-close-tab i18n strings.
 // These keys are added by Task 3 in openspec change `confirm-before-close-tab`.

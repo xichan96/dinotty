@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useWorkspaceChanges } from '../useWorkspaceChanges'
+import { useWorkspaceChanges } from '../workspace/useWorkspaceChanges'
 import type { WorkspaceChangesResponse } from '../../types/workspaceChanges'
 
 function response(body: unknown, status = 200): Response {

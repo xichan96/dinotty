@@ -3,7 +3,7 @@ import { ref } from 'vue'
 
 const authFetch = vi.fn()
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: vi.fn(async () => ''),
   apiUrl: (path: string) => path,
   authFetch: (...args: unknown[]) => authFetch(...args),
@@ -18,12 +18,12 @@ vi.mock('../types/editorPane', () => ({
 import {
   useFileWorkspaceBoot,
   type FileWorkspaceBootOptions,
-} from '../composables/useFileWorkspaceBoot'
+} from '../composables/workspace/useFileWorkspaceBoot'
 import {
   clearFileWorkspaceState,
   loadFileWorkspaceState,
   saveFileWorkspaceState,
-} from '../composables/useFileWorkspaceState'
+} from '../composables/workspace/useFileWorkspaceState'
 
 const layout = {
   type: 'editor-leaf' as const,

@@ -71,7 +71,7 @@ const selectedName = ref<string>('')
 const browseRoot = ref(props.root)
 
 async function fetchList(rel: string) {
-  const { authFetch, apiUrl } = await import('../../composables/apiBase')
+  const { authFetch, apiUrl } = await import('../../composables/shared/apiBase')
   const path = props.free
     ? rel
       ? absJoinWorkspaceRoot(cwdLabel.value || browseRoot.value, rel)

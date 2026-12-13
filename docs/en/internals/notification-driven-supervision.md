@@ -1,13 +1,13 @@
 # Notification-driven agent supervision (replace poll watcher)
 
 Status: **proposal in review — 2026-09-09**. Not implemented. This doc explores replacing the
-3s-poll `tabwatch.py` (dinotty-dispatch-tabs skill) with dinotty's built-in notification
+3s-poll `dinotty wait` (the `dinotty` skill's dispatch reference; formerly `tabwatch.py`) with dinotty's built-in notification
 system as the event source, per the user's direction ("dinotty 内建通知系统…可以通过通知 ws 获取").
 
 ## Problem
 
-Supervising N remote agent tabs today = `tabwatch.py` polling every pane's `/screen` + git HEAD
-every 3s, exiting on APPROVAL / COMMITTED / CRASHED / IDLE to wake the admin session.
+Supervising N remote agent tabs today = `dinotty wait` polling every pane's `/screen`
+every 3s, exiting on APPROVAL / CHANGE / IDLE / timeout; the admin follows up with git/PR checks.
 Costs:
 - Poll latency up to 3s per event; burns prompt cache while idle (screen md5 churn keeps waking).
 - Manual restart of the one-shot watcher after every event.
@@ -62,7 +62,7 @@ Two event classes the admin cares about:
   pointing at `/api/notify` with `$DINOTTY_PANE_ID` (dinotty injects it into every pane process).
   Because claude ALREADY emits OSC 9 natively, the hooks are optional refinements (custom type,
   extra body) — native OSC detection may suffice.
-- Admin side: replace `tabwatch.py` with a small `notifywatch.py` that opens `/ws/sync`, filters
+- Admin side: replace the polling `dinotty wait` loop with a small `notifywatch.py` that opens `/ws/sync`, filters
   `notify`/`bell` frames whose `pane_id` is one of the supervised panes (or any pane in the remote
   that is a claude tab), prints the event, exits → wakes admin. Git HEAD still checked at lower
   frequency (e.g. every 20-30s) for COMMITTED, or rely on a Stop hook notify.
@@ -127,7 +127,7 @@ Findings:
 > `osc_notify_uses_pane_decoupled_notif_path`, which guards the empty `pane_id`).
 >
 > **Follow-up not done here (frontend, separate decision):** the web UI still reads only
-> `event.pane_id` (`frontend/src/composables/useNotification.ts:539`), so an OSC-detected
+> `event.pane_id` (`frontend/src/composables/notification/useNotification.ts:539`), so an OSC-detected
 > notification is still not click-to-jump even though the pane is now on the wire. Wiring it up
 > would also require revisiting the `source:` inference on `useNotification.ts:543`, which
 > currently classifies "no `pane_id`" as a plugin notification. That is a behaviour change and
@@ -195,7 +195,7 @@ Proceed in two steps:
    whether `sourcePaneId` matches the tab's leaf pane. This settles question 1 (the only one still
    open — it is about *claude's* emission, not about dinotty's attribution).
 2. Implement **Shape A** as `notifywatch.py` — a `/ws/sync` subscriber, **no hooks and no
-   `.claude` change**, replacing the polling `tabwatch.py` in the dinotty-dispatch-tabs skill.
+   `.claude` change**, replacing the polling `dinotty wait` loop in the `dinotty` skill's dispatch reference.
    Only fall back to hooks if step 1 shows claude's native OSC emission is absent on the deployed
    version.
 
@@ -208,7 +208,7 @@ to expose supervision events rather than the admin-side script adapting to notif
 - Broadcast/ledger: `src/notification/broadcast.rs`, `src/attention/ledger.rs`
 - PTY OSC detect: `src/pty.rs:476,505-517`
 - Sync WS: `src/ws/sync.rs`, route `src/main.rs:426`, origin check `src/auth`
-- Frontend consume: `frontend/src/composables/useSyncWebSocket.ts:712-719`
+- Frontend consume: `frontend/src/composables/sync/useSyncWebSocket.ts:712-719`
 - Notify settings: `src/settings/types/notification.rs`
 - Agent subprocess + OSC 133: `src/agent.rs`, `/ws/events` `src/main.rs:584`
 - Docs: `docs/{zh,en}/features/notifications.md`

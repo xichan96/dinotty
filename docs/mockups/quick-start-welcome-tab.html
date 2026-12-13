@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinotty 首次使用引导 · 欢迎 Tab 原型</title>
+<style>
+  :root {
+    --bg: #121213;
+    --surface: #1e1e1e;
+    --panel: #212125;
+    --elevated: #26262b;
+    --border: #34343a;
+    --border-soft: #2b2b30;
+    --fg: #cccccc;
+    --bright: #ececec;
+    --muted: #8a8a8a;
+    --dim: #6f6f76;
+    --accent: #6796e6;
+    --accent-bright: #9dbcff;
+    --accent-soft: rgba(103, 150, 230, .13);
+    --green: #49cc90;
+    --yellow: #d7a34a;
+    --mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+    --ui: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(1000px 520px at 76% -14%, rgba(103,150,230,.09), transparent 62%),
+      #101011;
+    color: var(--fg);
+    font-family: var(--ui);
+    font-size: 14px;
+    line-height: 1.55;
+    padding: 40px 28px 84px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .gallery { max-width: 1160px; margin: 0 auto; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .18em;
+    color: var(--accent); text-transform: uppercase; margin-bottom: 10px;
+  }
+  h1.page-title { font-size: 26px; font-weight: 620; letter-spacing: -.02em; color: #f1f1f1; }
+  .lede { color: var(--muted); font-size: 13.5px; margin-top: 8px; max-width: 780px; }
+  .lede b { color: #bcbcc2; font-weight: 550; }
+
+  .toolbar { display: flex; align-items: center; gap: 10px; margin: 22px 0 16px; flex-wrap: wrap; }
+  .ghost-btn {
+    font: inherit; font-size: 12.5px; color: var(--muted);
+    background: #1a1a1c; border: 1px solid #303034; border-radius: 9px;
+    padding: 7px 13px; cursor: pointer; transition: .15s;
+  }
+  .ghost-btn:hover { color: var(--fg); border-color: #45454b; }
+  .hint-tag { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+
+  /* ── app window ─────────────────────────────────────────── */
+  .window {
+    display: flex; flex-direction: column; overflow: hidden;
+    background: #1b1b1d; border: 1px solid #35353a; border-radius: 13px;
+    box-shadow: 0 34px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.015) inset;
+    min-height: 690px; font-size: 12.5px;
+  }
+  .titlebar {
+    position: relative; height: 38px; flex: none;
+    display: flex; align-items: center; gap: 8px; padding: 0 14px;
+    background: #212124; border-bottom: 1px solid #2c2c30;
+  }
+  .lights { display: flex; gap: 7px; }
+  .lights i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .lights i:nth-child(1) { background: #ff5f57; }
+  .lights i:nth-child(2) { background: #febc2e; }
+  .lights i:nth-child(3) { background: #28c840; }
+  .app-title {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    font-size: 11.5px; color: #86868b; letter-spacing: .02em;
+  }
+  .tabbar {
+    height: 44px; flex: none; display: flex; align-items: stretch;
+    gap: 2px; padding: 0 10px; background: #1e1e20;
+    border-bottom: 1px solid #2b2b2f;
+  }
+  .tab {
+    display: flex; align-items: center; gap: 8px; padding: 0 14px;
+    color: #8f8f95; font-size: 12px; border-bottom: 2px solid transparent;
+    white-space: nowrap; cursor: pointer;
+  }
+  .tab:hover { color: #c4c4c9; }
+  .tab.active { color: #e4e4e6; background: #242427; border-bottom-color: var(--accent); }
+  .tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .tab .x { color: #5a5a60; font-size: 13px; margin-left: 4px; }
+  .tab .tab-ico { width: 14px; height: 14px; color: var(--accent-bright); }
+  .tab-plus {
+    display: flex; align-items: center; padding: 0 11px;
+    color: #6f6f76; font-size: 16px;
+  }
+  .tabbar .spacer { flex: 1; }
+  .icon-btn {
+    position: relative; align-self: center; width: 28px; height: 28px; border-radius: 6px;
+    display: grid; place-items: center; color: #8b8b91; margin-left: 2px;
+  }
+  .icon-btn:hover { background: #2c2c30; color: #d0d0d4; }
+  .icon-btn svg { width: 15px; height: 15px; }
+  .icon-btn .badge {
+    position: absolute; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); transform: translate(8px, -8px);
+  }
+
+  /* ── welcome page ───────────────────────────────────────── */
+  .welcome {
+    flex: 1; overflow: auto;
+    background:
+      radial-gradient(760px 340px at 78% -6%, rgba(103,150,230,.06), transparent 70%),
+      #1b1b1d;
+    padding: 52px 32px 44px;
+  }
+  .welcome-inner { max-width: 780px; margin: 0 auto; }
+  .welcome .eyebrow { margin-bottom: 12px; }
+  .welcome h2 {
+    font-size: 27px; font-weight: 620; letter-spacing: -.022em; color: #f2f2f4;
+  }
+  .welcome-sub {
+    font-size: 13px; color: #94949c; margin-top: 7px; max-width: 600px;
+  }
+  .progress-row {
+    display: flex; align-items: center; gap: 12px; margin-top: 24px;
+  }
+  .progress-track {
+    width: 168px; height: 4px; border-radius: 99px; background: #303036; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; width: 0%; border-radius: 99px;
+    background: linear-gradient(90deg, #5b8ae0, #7fb0ff);
+    transition: width .35s cubic-bezier(.2,.8,.2,1);
+  }
+  .progress-label { font-family: var(--mono); font-size: 11px; color: #85858d; }
+  .progress-done {
+    font-size: 11.5px; color: var(--green); margin-left: 4px;
+    opacity: 0; transition: opacity .25s;
+  }
+  .progress-done.show { opacity: 1; }
+
+  .checklist { list-style: none; display: grid; gap: 10px; margin-top: 20px; }
+  .step {
+    display: grid; grid-template-columns: 24px 1fr auto; gap: 13px; align-items: start;
+    background: #202024; border: 1px solid #313137; border-radius: 12px;
+    padding: 15px 16px;
+    transition: background .18s, border-color .18s, opacity .18s;
+  }
+  .step:hover { border-color: #3d3d45; background: #222227; }
+  .step.done { opacity: .5; background: #1d1d21; }
+  .step.done .step-title { color: #a4a4ac; }
+  .check {
+    width: 21px; height: 21px; margin-top: 1px; border-radius: 50%;
+    border: 1.5px solid #4b4b53; background: transparent;
+    display: grid; place-items: center; cursor: pointer; color: transparent;
+    transition: .16s; padding: 0;
+  }
+  .check svg { width: 11px; height: 11px; }
+  .check:hover { border-color: var(--accent); }
+  .step.done .check {
+    background: var(--green); border-color: var(--green); color: #10241a;
+  }
+  .step-title {
+    font-size: 13px; font-weight: 580; color: #dedee2;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .step-desc { font-size: 12px; color: #8c8c94; margin-top: 3px; line-height: 1.5; }
+  .step-desc code {
+    font-family: var(--mono); font-size: 11px; color: #b2c8f0;
+    background: #262a33; border-radius: 4px; padding: 0 4px;
+  }
+  .kbd {
+    font-family: var(--mono); font-size: 9.5px; color: #8f8f97;
+    background: #1a1a1e; border: 1px solid #3a3a40; border-radius: 4px;
+    padding: 0 4px; line-height: 15px; font-weight: 400;
+  }
+  .step-action {
+    align-self: center; font: inherit; font-size: 11.5px; font-weight: 550;
+    color: var(--accent-bright); background: var(--accent-soft);
+    border: 1px solid rgba(103,150,230,.28); border-radius: 7px;
+    padding: 6px 12px; cursor: pointer; white-space: nowrap; transition: .15s;
+  }
+  .step-action:hover { background: rgba(103,150,230,.22); border-color: rgba(103,150,230,.5); }
+  .step.done .step-action { display: none; }
+
+  .more-row {
+    display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap;
+    margin-top: 24px; padding-top: 18px; border-top: 1px solid #2d2d32;
+    font-size: 12px;
+  }
+  .more-row .label { font-size: 11px; color: #6f6f76; font-family: var(--mono); letter-spacing: .06em; }
+  .more-link {
+    color: #9a9aa2; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .more-link:hover { color: #d6d6da; text-decoration: underline; }
+  .more-link svg { width: 12px; height: 12px; }
+  .more-row .sep { color: #3a3a40; }
+
+  .page-foot {
+    margin-top: 18px; font-size: 11.5px; color: #6d6d75; line-height: 1.55;
+  }
+  .page-foot b { color: #9a9aa2; font-weight: 500; }
+
+  /* ── secondary hint strip ───────────────────────────────── */
+  .section-label {
+    display: flex; align-items: center; gap: 10px;
+    margin: 38px 0 14px; font-family: var(--mono); font-size: 11px;
+    letter-spacing: .14em; text-transform: uppercase; color: #6f6f76;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: #2b2b30; }
+  .mini-window {
+    background: #1b1b1d; border: 1px solid #34343a; border-radius: 11px;
+    overflow: hidden; box-shadow: 0 18px 44px rgba(0,0,0,.35);
+  }
+  .mini-tabbar {
+    height: 38px; display: flex; align-items: center; gap: 2px; padding: 0 10px;
+    background: #1e1e20; border-bottom: 1px solid #2b2b2f;
+  }
+  .mini-tab {
+    display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 100%;
+    font-size: 11.5px; color: #e0e0e4; border-bottom: 2px solid var(--accent);
+    background: #242427;
+  }
+  .mini-tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .hint-strip {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 14px; font-size: 11.5px; color: #a8b8d8;
+    background: linear-gradient(90deg, rgba(103,150,230,.14), rgba(103,150,230,.05));
+    border-bottom: 1px solid rgba(103,150,230,.22);
+  }
+  .hint-strip .spark { width: 13px; height: 13px; color: var(--accent-bright); flex: none; }
+  .hint-strip b { color: #e2e8f5; font-weight: 550; }
+  .hint-strip .hint-sep { color: rgba(157,188,255,.32); }
+  .hint-strip .hint-link { color: var(--accent-bright); text-decoration: none; }
+  .hint-strip .hint-link:hover { text-decoration: underline; }
+  .hint-strip .hint-x {
+    margin-left: auto; border: 0; background: transparent; color: #8a9bb8;
+    font-size: 14px; cursor: pointer; padding: 2px 4px; border-radius: 4px;
+  }
+  .hint-strip .hint-x:hover { background: rgba(255,255,255,.06); color: #cfd8ea; }
+  .mini-term {
+    padding: 12px 18px 16px; font-family: var(--mono); font-size: 11.5px;
+    line-height: 1.65; color: #b9b9c0; background: #1b1b1d;
+  }
+  .mini-term .dim { color: #65656d; }
+  .mini-term .ok { color: var(--green); }
+
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  .note { background: #1a1a1d; border: 1px solid #2e2e33; border-radius: 11px; padding: 13px 15px; }
+  .note h3 {
+    font-size: 11px; font-family: var(--mono); letter-spacing: .1em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 6px; font-weight: 500;
+  }
+  .note p { font-size: 12px; color: #9a9aa2; line-height: 1.55; }
+  .note p b { color: #cfcfd4; font-weight: 550; }
+
+  .footnote {
+    margin-top: 42px; font-size: 11.5px; color: #66666d;
+    border-top: 1px solid #26262b; padding-top: 16px;
+    display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+
+  @media (max-width: 820px) {
+    body { padding: 26px 14px 64px; }
+    .welcome { padding: 34px 18px; }
+    .step { grid-template-columns: 24px 1fr; }
+    .step-action { grid-column: 2; justify-self: start; }
+    .notes { grid-template-columns: 1fr; }
+    .hint-tag { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="gallery">
+  <div class="eyebrow">Prototype · First-run experience · v2</div>
+  <h1 class="page-title">首次使用引导 · 欢迎 Tab</h1>
+  <p class="lede">
+    不再用浮层遮住终端。引导本身是一个 <b>host-owned tab</b>，和插件市场同一套机制：
+    终端 tab 照常可切换、可输入，关掉这个 tab 就是关闭引导。
+  </p>
+
+  <div class="toolbar">
+    <button class="ghost-btn" id="reset-demo">重置勾选</button>
+    <span class="hint-tag">点左侧圆圈或「试试」可预览完成状态</span>
+  </div>
+
+  <!-- app window -->
+  <div class="window">
+    <div class="titlebar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="app-title">Dinotty — dev / dinotty</div>
+    </div>
+
+    <div class="tabbar">
+      <div class="tab"><span class="dot"></span>claude code<span class="x">×</span></div>
+      <div class="tab active">
+        <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m5 8 4 4-4 4M12 16h7"/>
+        </svg>
+        快速上手<span class="x">×</span>
+      </div>
+      <div class="tab-plus">＋</div>
+      <div class="spacer"></div>
+      <div class="icon-btn" title="广播输入">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M4.9 19.1a10 10 0 0 1 0-14.2M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M19.1 4.9a10 10 0 0 1 0 14.2"/>
+        </svg>
+      </div>
+      <div class="icon-btn" title="重新加载">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/>
+        </svg>
+      </div>
+      <div class="icon-btn" title="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/>
+        </svg>
+      </div>
+      <div class="icon-btn" title="通知">
+        <span class="badge"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="welcome">
+      <div class="welcome-inner">
+        <div class="eyebrow">Getting started</div>
+        <h2>欢迎使用 Dinotty</h2>
+        <p class="welcome-sub">
+          终端、文件、SSH、预览都是 pane。先把这 3 件事做一遍，剩下的按自己的方式用就行。
+        </p>
+
+        <div class="progress-row">
+          <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+          <span class="progress-label" id="progress-label">0 / 3 已完成</span>
+          <span class="progress-done" id="progress-done">都试过了，开始吧。</span>
+        </div>
+
+        <ul class="checklist" id="checklist">
+          <li class="step" data-step="split">
+            <button class="check" aria-label="标记完成">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+            </button>
+            <div>
+              <div class="step-title">分屏出第二个终端 <span class="kbd">⌘D</span></div>
+              <div class="step-desc">
+                右键终端选择「分屏」，或按 <code>⌘D</code>。分屏后拖动分隔线可以调整比例，
+                也可以把文件 pane 拖进当前 tab。
+              </div>
+            </div>
+            <button class="step-action" data-action="split">试试</button>
+          </li>
+
+          <li class="step" data-step="mission">
+            <button class="check" aria-label="标记完成">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+            </button>
+            <div>
+              <div class="step-title">打开 Mission Control <span class="kbd">⌘⇧M</span></div>
+              <div class="step-desc">
+                一屏看到所有 tab 和 workspace 的实时画面；拖动 tab 可以换序，
+                点任意格子直接跳过去。
+              </div>
+            </div>
+            <button class="step-action" data-action="mission">打开</button>
+          </li>
+
+          <li class="step" data-step="mobile">
+            <button class="check" aria-label="标记完成">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+            </button>
+            <div>
+              <div class="step-title">在手机上继续这个会话</div>
+              <div class="step-desc">
+                同一个 server，手机或 iPad 浏览器打开访问地址即可；虚拟键盘和快捷键会自动适配。
+              </div>
+            </div>
+            <button class="step-action" data-action="mobile">查看地址</button>
+          </li>
+        </ul>
+
+        <div class="more-row">
+          <span class="label">MORE</span>
+          <a class="more-link" href="#">
+            完整文档
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/>
+            </svg>
+          </a>
+          <span class="sep">·</span>
+          <a class="more-link" href="#">快捷键</a>
+          <span class="sep">·</span>
+          <a class="more-link" href="#">插件市场</a>
+          <span class="sep">·</span>
+          <a class="more-link" href="#">命令面板 ⌘K</a>
+        </div>
+
+        <p class="page-foot">
+          关掉「快速上手」这个 tab 就是关闭引导，之后不再自动出现。
+          想找回来：<b>Settings → About → 快速上手</b>，或命令面板 <b>⌘K</b>。
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- alternative -->
+  <div class="section-label">更轻的替代 / 补充 · 单行提示条</div>
+  <div class="mini-window">
+    <div class="mini-tabbar">
+      <div class="mini-tab"><span class="dot"></span>claude code</div>
+      <div class="tab-plus">＋</div>
+    </div>
+    <div class="hint-strip">
+      <svg class="spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m5 8 4 4-4 4M12 16h7"/>
+      </svg>
+      <span><b>第一次用？</b>右键终端可分屏</span>
+      <span class="hint-sep">·</span>
+      <span><b>⌘K</b> 查看全部命令</span>
+      <span class="hint-sep">·</span>
+      <a class="hint-link" href="#">打开快速上手</a>
+      <button class="hint-x" aria-label="关闭">×</button>
+    </div>
+    <div class="mini-term">
+      <div class="dim">Last login: Thu Dec 11 18:31:07 on ttys004</div>
+      <div>~/project/rust/dinotty <span class="dim">git:(dev)</span></div>
+      <div>❯ claude</div>
+      <div class="dim">  ⎿  Read frontend/src/components/SettingsPanel.vue</div>
+      <div class="dim">  ⎿  Updated 3 files <span class="ok">+128 −44</span></div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <h3>为什么是 tab</h3>
+      <p>复用插件市场的 <b>host-owned tab</b> 机制，不新增浮层组件；终端 tab 始终可切换、可输入，不抢焦点。</p>
+    </div>
+    <div class="note">
+      <h3>勾选从哪来</h3>
+      <p>由真实动作自动完成（首次分屏、打开 Mission Control、手机端首次连接），也可手动点；状态 <b>per-device</b>，不写 server settings。</p>
+    </div>
+    <div class="note">
+      <h3>关闭与找回</h3>
+      <p>关 tab = 不再自动出现；<b>Settings → About</b> 与 <b>⌘K</b> 可重开。移动端同页单列渲染，内容换成键盘相关三条。</p>
+    </div>
+  </div>
+
+  <div class="footnote">
+    <span>欢迎 Tab 负责「第一次知道有什么」；单行提示条负责「第一次用到时提醒一下」，两者可叠加。</span>
+    <span>文案只需 en / zh 两张内置表。</span>
+  </div>
+</div>
+
+<script>
+  const steps = Array.from(document.querySelectorAll('.step'))
+  const fill = document.getElementById('progress-fill')
+  const label = document.getElementById('progress-label')
+  const doneNote = document.getElementById('progress-done')
+
+  function render() {
+    const done = steps.filter((s) => s.classList.contains('done')).length
+    fill.style.width = ((done / steps.length) * 100) + '%'
+    label.textContent = done + ' / ' + steps.length + ' 已完成'
+    doneNote.classList.toggle('show', done === steps.length)
+  }
+
+  function complete(step) {
+    step.classList.add('done')
+    render()
+  }
+
+  steps.forEach((step) => {
+    step.querySelector('.check').addEventListener('click', () => {
+      step.classList.toggle('done')
+      render()
+    })
+    const action = step.querySelector('.step-action')
+    if (action) {
+      action.addEventListener('click', () => complete(step))
+    }
+  })
+
+  document.getElementById('reset-demo').addEventListener('click', () => {
+    steps.forEach((s) => s.classList.remove('done'))
+    render()
+  })
+</script>
+</body>
+</html>

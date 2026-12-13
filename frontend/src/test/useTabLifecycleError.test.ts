@@ -12,21 +12,21 @@ const api = vi.hoisted(() => ({
   applyTemplate: vi.fn(),
 }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiActivatePane: api.activatePane,
   apiCloseTab: api.closeTab,
   apiCreateTab: api.createTab,
   apiCreateSshTab: api.createSshTab,
   apiGetPaneCwd: api.getPaneCwd,
 }))
-vi.mock('../composables/useTemplateApi', () => ({
+vi.mock('../composables/workspace/useTemplateApi', () => ({
   apiApplyTemplate: api.applyTemplate,
 }))
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   isKbTypingLocked: () => false,
 }))
 
-import { useTabLifecycle } from '../composables/useTabLifecycle'
+import { useTabLifecycle } from '../composables/layout/useTabLifecycle'
 
 function setup(
   options: {

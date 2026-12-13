@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { TerminalWritePump, type WritePumpHost } from '../composables/terminalWritePump'
+import { TerminalWritePump, type WritePumpHost } from '../composables/terminal/terminalWritePump'
 
 function setup(overrides: Partial<WritePumpHost> = {}) {
   const written: string[] = []

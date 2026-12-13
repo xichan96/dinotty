@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { settings, type SettingsData } from '../composables/useSettings'
+import { settings, type SettingsData } from '../composables/settings/useSettings'
 
 describe('useSettings - confirm_before_close_tab mirror', () => {
   it('exposes mobile_input_mode as a global setting with no initial choice', () => {

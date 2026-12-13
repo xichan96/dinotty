@@ -13,14 +13,40 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
-use serde_json::json;
+use serde::Serialize;
 
 use crate::session::SessionManager;
 use crate::settings::SettingsState;
 
+/// Body of `/healthz` and `/readyz`.
+///
+/// `reason` is present only on the 503 answer, so a healthy probe stays a
+/// single-key object. This shape is what orchestrators already parse; the
+/// optional key is expressed once here instead of once per arm.
+#[derive(Debug, Serialize)]
+struct HealthResponse {
+    status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<&'static str>,
+}
+
+impl HealthResponse {
+    fn ok() -> Self {
+        Self { status: "ok", reason: None }
+    }
+
+    fn ready() -> Self {
+        Self { status: "ready", reason: None }
+    }
+
+    fn not_ready(reason: &'static str) -> Self {
+        Self { status: "not_ready", reason: Some(reason) }
+    }
+}
+
 /// Process is alive and the HTTP stack answers.
 async fn liveness() -> impl IntoResponse {
-    (StatusCode::OK, Json(json!({ "status": "ok" })))
+    (StatusCode::OK, Json(HealthResponse::ok()))
 }
 
 /// The process can serve requests and its configuration lock is readable.
@@ -30,10 +56,10 @@ async fn liveness() -> impl IntoResponse {
 /// it should be reported as not ready rather than healthy.
 async fn readiness(State(settings): State<SettingsState>) -> impl IntoResponse {
     match settings.try_read() {
-        Ok(_) => (StatusCode::OK, Json(json!({ "status": "ready" }))),
+        Ok(_) => (StatusCode::OK, Json(HealthResponse::ready())),
         Err(_) => (
             StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({ "status": "not_ready", "reason": "settings_unavailable" })),
+            Json(HealthResponse::not_ready("settings_unavailable")),
         ),
     }
 }
@@ -92,6 +118,25 @@ mod tests {
         serde_json::from_slice(&bytes).unwrap()
     }
 
+    /// The probes are an orchestrator contract: all three answers must keep the
+    /// exact keys (and the absence of `reason` in the two healthy ones) that
+    /// the hand-built bodies carried before they were typed.
+    #[test]
+    fn responses_keep_the_legacy_wire_shape() {
+        assert_eq!(
+            serde_json::to_value(HealthResponse::ok()).unwrap(),
+            serde_json::json!({ "status": "ok" })
+        );
+        assert_eq!(
+            serde_json::to_value(HealthResponse::ready()).unwrap(),
+            serde_json::json!({ "status": "ready" })
+        );
+        assert_eq!(
+            serde_json::to_value(HealthResponse::not_ready("settings_unavailable")).unwrap(),
+            serde_json::json!({ "status": "not_ready", "reason": "settings_unavailable" })
+        );
+    }
+
     #[tokio::test]
     async fn liveness_answers_ok() {
         let response = app(Arc::new(RwLock::new(crate::settings::Settings::default())))
@@ -99,7 +144,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(body_json(response).await["status"], "ok");
+        assert_eq!(body_json(response).await, serde_json::json!({ "status": "ok" }));
     }
 
     #[tokio::test]
@@ -109,7 +154,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(body_json(response).await["status"], "ready");
+        assert_eq!(body_json(response).await, serde_json::json!({ "status": "ready" }));
     }
 
     #[cfg(feature = "metrics")]
@@ -138,8 +183,9 @@ mod tests {
             .unwrap();
         drop(guard);
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-        let body = body_json(response).await;
-        assert_eq!(body["status"], "not_ready");
-        assert_eq!(body["reason"], "settings_unavailable");
+        assert_eq!(
+            body_json(response).await,
+            serde_json::json!({ "status": "not_ready", "reason": "settings_unavailable" })
+        );
     }
 }

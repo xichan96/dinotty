@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createUrlLinkProvider } from '../composables/useTerminal'
+import { createUrlLinkProvider } from '../composables/terminal/useTerminal'
 import type { LogicalTerminalLine } from '../utils/terminalLogicalLine'
 
 /** Lay `text` out over `cols`-wide rows, like xterm's soft wrap. */

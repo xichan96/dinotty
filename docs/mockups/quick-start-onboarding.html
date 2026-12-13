@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinotty 首次使用引导 · Quick Start 原型</title>
+<style>
+  :root {
+    --bg: #121213;
+    --surface: #1e1e1e;
+    --panel: #252526;
+    --elevated: #28282c;
+    --border: #3c3c3c;
+    --border-soft: #2f2f33;
+    --fg: #cccccc;
+    --bright: #ececec;
+    --muted: #8a8a8a;
+    --dim: #6f6f6f;
+    --accent: #6796e6;
+    --accent-bright: #9dbcff;
+    --accent-soft: rgba(103, 150, 230, .14);
+    --green: #49cc90;
+    --yellow: #d7a34a;
+    --mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+    --ui: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(1100px 560px at 74% -12%, rgba(103,150,230,.10), transparent 62%),
+      radial-gradient(800px 420px at 12% 108%, rgba(73,204,144,.05), transparent 60%),
+      var(--bg);
+    color: var(--fg);
+    font-family: var(--ui);
+    font-size: 14px;
+    line-height: 1.55;
+    padding: 44px 28px 90px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .gallery { max-width: 1180px; margin: 0 auto; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .18em;
+    color: var(--accent); text-transform: uppercase; margin-bottom: 10px;
+  }
+  h1 { font-size: 27px; font-weight: 620; letter-spacing: -.02em; color: #f1f1f1; }
+  .lede { color: var(--muted); font-size: 13.5px; margin-top: 9px; max-width: 760px; }
+  .lede b { color: #b9b9b9; font-weight: 550; }
+
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    margin-top: 24px;
+  }
+  .switch {
+    display: inline-flex; padding: 3px; gap: 3px;
+    background: #1a1a1c; border: 1px solid #303034; border-radius: 10px;
+  }
+  .switch button, .ghost-btn {
+    font: inherit; font-size: 12.5px; color: var(--muted);
+    background: transparent; border: 0; border-radius: 7px;
+    padding: 7px 13px; cursor: pointer; transition: .15s;
+  }
+  .switch button:hover, .ghost-btn:hover { color: var(--fg); }
+  .switch button.active {
+    color: #fff; background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px rgba(103,150,230,.42);
+  }
+  .ghost-btn { background: #1a1a1c; border: 1px solid #303034; border-radius: 9px; }
+  .ghost-btn:hover { border-color: #45454b; }
+  .hint-tag {
+    margin-left: auto; font-family: var(--mono); font-size: 11px;
+    color: var(--dim); letter-spacing: .02em;
+  }
+
+  /* ── desktop window ─────────────────────────────────────── */
+  .stage { position: relative; margin-top: 26px; }
+  .window {
+    position: relative; width: 100%; min-height: 610px;
+    display: flex; flex-direction: column; overflow: hidden;
+    background: #1b1b1d; border: 1px solid #35353a; border-radius: 13px;
+    box-shadow: 0 34px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.015) inset;
+    font-size: 12.5px;
+  }
+  .titlebar {
+    position: relative; height: 38px; flex: none;
+    display: flex; align-items: center; gap: 8px; padding: 0 14px;
+    background: #212124; border-bottom: 1px solid #2c2c30;
+  }
+  .lights { display: flex; gap: 7px; }
+  .lights i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .lights i:nth-child(1) { background: #ff5f57; }
+  .lights i:nth-child(2) { background: #febc2e; }
+  .lights i:nth-child(3) { background: #28c840; }
+  .app-title {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    font-size: 11.5px; color: #86868b; letter-spacing: .02em;
+  }
+  .tabbar {
+    height: 42px; flex: none; display: flex; align-items: stretch;
+    gap: 2px; padding: 0 10px; background: #1e1e20;
+    border-bottom: 1px solid #2b2b2f;
+  }
+  .tab {
+    display: flex; align-items: center; gap: 8px; padding: 0 14px;
+    color: #9a9a9f; font-size: 12px; border-bottom: 2px solid transparent;
+    white-space: nowrap;
+  }
+  .tab.active { color: #e4e4e6; background: #242427; border-bottom-color: var(--accent); }
+  .tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .tab .dot.yellow { background: var(--yellow); }
+  .tab .x { color: #5a5a60; font-size: 13px; margin-left: 4px; }
+  .tab-plus {
+    display: flex; align-items: center; padding: 0 11px;
+    color: #6f6f76; font-size: 16px;
+  }
+  .tabbar .spacer { flex: 1; }
+  .icon-btn {
+    align-self: center; width: 28px; height: 28px; border-radius: 6px;
+    display: grid; place-items: center; color: #8b8b91; margin-left: 2px;
+  }
+  .icon-btn:hover { background: #2c2c30; color: #d0d0d4; }
+  .icon-btn svg { width: 15px; height: 15px; }
+  .icon-btn .badge {
+    position: absolute; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); transform: translate(8px, -8px);
+  }
+  .icon-btn { position: relative; }
+
+  .terminal {
+    flex: 1; padding: 18px 22px 8px; overflow: hidden;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.65;
+    color: #c8c8cc; background:
+      radial-gradient(700px 300px at 80% 0%, rgba(103,150,230,.035), transparent 70%),
+      #1b1b1d;
+  }
+  .term-line { white-space: pre; }
+  .prompt-user { color: var(--green); }
+  .prompt-path { color: var(--accent-bright); }
+  .prompt-git { color: #c586c0; }
+  .prompt-caret { color: #7a7a82; }
+  .dim { color: #6d6d74; }
+  .box-line { color: #4a4a52; }
+  .box-title { color: #d7ba7d; }
+  .box-body { color: #9a9aa2; }
+  .ok { color: var(--green); }
+  .cursor {
+    display: inline-block; width: 7px; height: 15px; vertical-align: -2px;
+    background: #c8c8cc; animation: blink 1.1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .statusbar {
+    height: 28px; flex: none; display: flex; align-items: center; gap: 14px;
+    padding: 0 14px; font-size: 11px; color: #6f6f76;
+    background: #1e1e20; border-top: 1px solid #2b2b2f;
+  }
+  .statusbar .ws {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 7px; border-radius: 5px; background: #26262a; color: #9a9aa2;
+  }
+  .statusbar .ws i { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+  .statusbar .spacer { flex: 1; }
+  .statusbar .metric { font-family: var(--mono); font-size: 10.5px; }
+
+  /* ── quick start card ───────────────────────────────────── */
+  .qs-card {
+    position: absolute; z-index: 4; width: 388px;
+    right: 18px; bottom: 42px;
+    background: linear-gradient(180deg, #2a2a2f 0%, #232327 100%);
+    border: 1px solid #414149; border-radius: 15px;
+    box-shadow: 0 28px 64px rgba(0,0,0,.6), 0 2px 8px rgba(0,0,0,.35),
+                0 0 0 1px rgba(255,255,255,.02) inset;
+    padding: 17px 17px 13px;
+    animation: rise .34s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px) scale(.985); }
+    to { opacity: 1; transform: none; }
+  }
+  .qs-head { display: flex; align-items: flex-start; gap: 10px; }
+  .qs-mark {
+    width: 30px; height: 30px; flex: none; border-radius: 9px;
+    display: grid; place-items: center;
+    background: linear-gradient(145deg, rgba(103,150,230,.28), rgba(103,150,230,.08));
+    border: 1px solid rgba(103,150,230,.36); color: var(--accent-bright);
+  }
+  .qs-mark svg { width: 16px; height: 16px; }
+  .qs-title { font-size: 14.5px; font-weight: 600; color: #f0f0f2; letter-spacing: -.01em; }
+  .qs-sub { font-size: 11.5px; color: #8f8f97; margin-top: 2px; line-height: 1.45; }
+  .qs-close {
+    margin-left: auto; margin-top: -2px; width: 24px; height: 24px;
+    display: grid; place-items: center; border: 0; border-radius: 6px;
+    background: transparent; color: #7a7a82; cursor: pointer; font-size: 15px;
+  }
+  .qs-close:hover { background: #35353b; color: #d2d2d6; }
+  .qs-list { list-style: none; margin: 13px 0 11px; display: grid; gap: 2px; }
+  .qs-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 8px 8px; border-radius: 9px; cursor: pointer;
+    transition: background .14s;
+  }
+  .qs-item:hover { background: rgba(255,255,255,.035); }
+  .qs-item:hover .qs-arrow { opacity: 1; transform: translateX(0); }
+  .qs-ico {
+    width: 27px; height: 27px; flex: none; border-radius: 7px;
+    display: grid; place-items: center; color: var(--accent-bright);
+    background: var(--accent-soft); border: 1px solid rgba(103,150,230,.2);
+  }
+  .qs-ico svg { width: 14px; height: 14px; }
+  .qs-text { min-width: 0; }
+  .qs-name {
+    font-size: 12.5px; color: #dcdce0; font-weight: 550;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .kbd {
+    font-family: var(--mono); font-size: 9.5px; color: #8f8f97;
+    background: #1f1f23; border: 1px solid #3a3a40; border-radius: 4px;
+    padding: 0 4px; line-height: 15px;
+  }
+  .qs-desc { font-size: 11.5px; color: #898991; margin-top: 1px; line-height: 1.45; }
+  .qs-arrow {
+    margin-left: auto; align-self: center; color: #6b6b73;
+    opacity: 0; transform: translateX(-3px); transition: .15s; font-size: 14px;
+  }
+  .qs-foot {
+    display: flex; align-items: center; gap: 10px;
+    padding-top: 11px; border-top: 1px solid #34343a;
+  }
+  .qs-skip {
+    font: inherit; font-size: 11.5px; color: #808088; background: none;
+    border: 0; padding: 6px 2px; cursor: pointer;
+  }
+  .qs-skip:hover { color: #b9b9bf; text-decoration: underline; }
+  .qs-more { font-size: 11.5px; color: #7e7e86; display: flex; align-items: center; gap: 5px; }
+  .qs-more svg { width: 12px; height: 12px; }
+  .qs-primary {
+    margin-left: auto; font: inherit; font-size: 12px; font-weight: 560;
+    color: #fff; background: #5b8ae0; border: 1px solid #6f9ceb;
+    border-radius: 8px; padding: 7px 16px; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(91,138,224,.28);
+    transition: .15s;
+  }
+  .qs-primary:hover { background: #6a98ea; }
+
+  /* variant B: centered */
+  .stage[data-variant="b"] .qs-card {
+    right: auto; bottom: auto; left: 50%; top: 50%;
+    width: 408px;
+    transform: translate(-50%, -50%);
+    animation: pop .26s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translate(-50%, -47%) scale(.98); }
+    to { opacity: 1; transform: translate(-50%, -50%); }
+  }
+  .scrim {
+    position: absolute; inset: 0; z-index: 3; display: none;
+    background: rgba(8,8,10,.48); backdrop-filter: blur(1.5px);
+  }
+  .stage[data-variant="b"] .scrim { display: block; }
+  .stage[data-variant="b"] .qs-close { display: none; }
+
+  .reopen-pill {
+    position: absolute; z-index: 5; right: 18px; bottom: 42px;
+    display: none; align-items: center; gap: 7px;
+    font-size: 11.5px; color: #b9b9bf; background: #26262b;
+    border: 1px solid #3d3d44; border-radius: 999px;
+    padding: 7px 13px; cursor: pointer; box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  }
+  .reopen-pill svg { width: 13px; height: 13px; color: var(--accent-bright); }
+  .window.dismissed .qs-card { display: none; }
+  .window.dismissed .reopen-pill { display: inline-flex; }
+
+  .annotation-row {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    margin-top: 14px;
+  }
+  .annotation {
+    background: #1a1a1d; border: 1px solid #2e2e33; border-radius: 11px;
+    padding: 13px 15px;
+  }
+  .annotation h3 {
+    font-size: 11px; font-family: var(--mono); letter-spacing: .1em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 6px;
+    font-weight: 500;
+  }
+  .annotation p { font-size: 12px; color: #9a9aa2; line-height: 1.55; }
+  .annotation p b { color: #cfcfd4; font-weight: 550; }
+
+  .section-label {
+    display: flex; align-items: center; gap: 10px;
+    margin: 42px 0 14px; font-family: var(--mono); font-size: 11px;
+    letter-spacing: .14em; text-transform: uppercase; color: #6f6f76;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: #2b2b30; }
+
+  /* ── mobile ─────────────────────────────────────────────── */
+  .mobile-row { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+  .phone {
+    position: relative; width: 318px; height: 640px; flex: none;
+    border-radius: 38px; padding: 9px;
+    background: linear-gradient(160deg, #3a3a40, #17171a 42%, #2a2a2f);
+    box-shadow: 0 30px 70px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.05) inset;
+  }
+  .phone-screen {
+    position: relative; width: 100%; height: 100%; overflow: hidden;
+    border-radius: 30px; background: #1b1b1d; display: flex; flex-direction: column;
+  }
+  .phone-notch {
+    position: absolute; z-index: 3; top: 8px; left: 50%; transform: translateX(-50%);
+    width: 96px; height: 22px; border-radius: 999px; background: #0d0d0f;
+  }
+  .phone-status {
+    flex: none; height: 40px; display: flex; align-items: flex-end; justify-content: space-between;
+    padding: 0 18px 5px; font-size: 10px; color: #b0b0b6; font-family: var(--mono);
+  }
+  .phone-tabs {
+    flex: none; display: flex; align-items: center; gap: 8px;
+    padding: 0 12px; height: 36px; border-bottom: 1px solid #2b2b2f;
+    font-size: 11px; color: #a0a0a6;
+  }
+  .phone-tabs .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .phone-tabs .grow { flex: 1; }
+  .phone-term {
+    flex: 1; padding: 12px 14px; font-family: var(--mono); font-size: 10.5px;
+    line-height: 1.7; color: #b9b9c0; overflow: hidden;
+  }
+  .phone-term .dim { color: #62626a; }
+  .phone-sheet {
+    position: absolute; z-index: 4; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(180deg, #2a2a2f, #222226);
+    border-top: 1px solid #414149; border-radius: 20px 20px 0 0;
+    box-shadow: 0 -18px 44px rgba(0,0,0,.55);
+    padding: 9px 16px 18px;
+    animation: sheet .34s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes sheet { from { transform: translateY(24px); opacity: .4; } to { transform: none; opacity: 1; } }
+  .sheet-grip { width: 34px; height: 4px; border-radius: 99px; background: #4a4a52; margin: 0 auto 12px; }
+  .sheet-title { font-size: 14px; font-weight: 600; color: #f0f0f2; }
+  .sheet-sub { font-size: 11px; color: #8f8f97; margin-top: 2px; }
+  .sheet-list { list-style: none; margin: 10px 0 12px; display: grid; gap: 1px; }
+  .sheet-item { display: flex; gap: 10px; align-items: flex-start; padding: 7px 2px; }
+  .sheet-item .qs-ico { width: 25px; height: 25px; }
+  .sheet-item .qs-name { font-size: 12px; }
+  .sheet-item .qs-desc { font-size: 10.5px; }
+  .sheet-actions { display: flex; gap: 8px; }
+  .sheet-actions .qs-skip {
+    flex: 0 0 auto; padding: 8px 10px; border-radius: 8px;
+  }
+  .sheet-actions .qs-primary { flex: 1; margin: 0; padding: 9px 12px; font-size: 12.5px; }
+  .mobile-notes { flex: 1; min-width: 280px; max-width: 520px; }
+  .mobile-notes h3 { font-size: 14px; color: #e6e6ea; font-weight: 580; margin-bottom: 8px; }
+  .mobile-notes p { font-size: 12.5px; color: #93939b; margin-bottom: 10px; }
+  .mobile-notes ul { list-style: none; display: grid; gap: 8px; }
+  .mobile-notes li { font-size: 12px; color: #a8a8b0; padding-left: 18px; position: relative; }
+  .mobile-notes li::before {
+    content: ''; position: absolute; left: 2px; top: 7px;
+    width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+  }
+
+  /* ── about entry ────────────────────────────────────────── */
+  .about-panel {
+    width: 100%; max-width: 560px;
+    background: #1e1e21; border: 1px solid #323237; border-radius: 12px;
+    overflow: hidden;
+  }
+  .about-head {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+    border-bottom: 1px solid #2b2b30; background: #222226;
+  }
+  .about-logo {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: linear-gradient(145deg, #4f7fd4, #2f5aa8);
+    display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 700;
+  }
+  .about-head .name { font-size: 13px; color: #e8e8ec; font-weight: 580; }
+  .about-head .ver { font-size: 11px; color: #77777f; font-family: var(--mono); }
+  .about-body { padding: 6px 0; }
+  .about-row {
+    display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+    font-size: 12.5px; color: #c4c4ca;
+  }
+  .about-row .k { width: 86px; flex: none; color: #83838b; font-size: 11.5px; }
+  .about-row .v { color: #b5b5bd; }
+  .about-row .link { color: var(--accent-bright); text-decoration: none; }
+  .about-row .link:hover { text-decoration: underline; }
+  .about-row.highlight { background: rgba(103,150,230,.07); }
+  .about-row.highlight .v { color: #e2e2e8; display: flex; align-items: center; gap: 7px; }
+  .about-row .spark { width: 13px; height: 13px; color: var(--accent-bright); }
+
+  .footnote {
+    margin-top: 46px; font-size: 11.5px; color: #66666d;
+    border-top: 1px solid #26262b; padding-top: 16px;
+    display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+
+  @media (max-width: 860px) {
+    body { padding: 28px 16px 70px; }
+    .annotation-row { grid-template-columns: 1fr; }
+    .hint-tag { margin-left: 0; width: 100%; }
+    .window { min-height: 560px; }
+    .qs-card { width: calc(100% - 28px); right: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="gallery">
+  <div class="eyebrow">Prototype · First-run experience</div>
+  <h1>首次使用引导 · Quick Start</h1>
+  <p class="lede">
+    首次认证成功后出现的一次性卡片。<b>不挡终端输入</b>，不需要分步点击；
+    用户可以直接继续敲命令，也可以顺手认识 4 个高频动作。
+  </p>
+
+  <div class="toolbar">
+    <div class="switch" role="tablist">
+      <button class="active" data-variant="a" role="tab">方案 A · 右下浮层（推荐）</button>
+      <button data-variant="b" role="tab">方案 B · 居中卡片</button>
+    </div>
+    <button class="ghost-btn" id="reset-demo">重置演示</button>
+    <span class="hint-tag">点击 × / 不再显示 / 知道了 可预览关闭状态</span>
+  </div>
+
+  <!-- desktop -->
+  <div class="stage" data-variant="a" id="stage">
+    <div class="window" id="window">
+      <div class="titlebar">
+        <div class="lights"><i></i><i></i><i></i></div>
+        <div class="app-title">Dinotty — dev / dinotty</div>
+      </div>
+
+      <div class="tabbar">
+        <div class="tab active"><span class="dot"></span>claude code<span class="x">×</span></div>
+        <div class="tab"><span class="dot yellow"></span>deploy<span class="x">×</span></div>
+        <div class="tab-plus">＋</div>
+        <div class="spacer"></div>
+        <div class="icon-btn" title="广播输入">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M4.9 19.1a10 10 0 0 1 0-14.2M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M19.1 4.9a10 10 0 0 1 0 14.2"/>
+          </svg>
+        </div>
+        <div class="icon-btn" title="重新加载">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/>
+          </svg>
+        </div>
+        <div class="icon-btn" title="设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/>
+          </svg>
+        </div>
+        <div class="icon-btn" title="通知">
+          <span class="badge"></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="terminal">
+        <div class="term-line dim">Last login: Thu Dec 11 18:31:07 on ttys004</div>
+        <div class="term-line"><span class="prompt-user">~/project/rust/dinotty</span> <span class="prompt-git">git:(dev)</span></div>
+        <div class="term-line"><span class="prompt-caret">❯</span> claude</div>
+        <div class="term-line box-line">╭──────────────────────────────────────────────────────────────╮</div>
+        <div class="term-line box-line">│ <span class="box-title">✻ Welcome to Claude Code</span>                                     │</div>
+        <div class="term-line box-line">│                                                              │</div>
+        <div class="term-line box-line">│   <span class="box-body">/help for help, /status for your setup</span>                    │</div>
+        <div class="term-line box-line">│   <span class="box-body">cwd: /Volumes/MacAPP/project/rust/dinotty</span>                 │</div>
+        <div class="term-line box-line">╰──────────────────────────────────────────────────────────────╯</div>
+        <div class="term-line">&nbsp;</div>
+        <div class="term-line"><span class="prompt-caret">❯</span> Refactor the settings panel into tabs</div>
+        <div class="term-line dim">  ⎿  Read frontend/src/components/SettingsPanel.vue</div>
+        <div class="term-line dim">  ⎿  Updated 3 files <span class="ok">+128 −44</span></div>
+        <div class="term-line"><span class="cursor"></span></div>
+      </div>
+
+      <div class="statusbar">
+        <span class="ws"><i></i> dev · dinotty</span>
+        <span>1 tab · 2 panes</span>
+        <span class="spacer"></span>
+        <span class="metric">CPU 12%</span>
+        <span class="metric">3.1 GB</span>
+        <span class="metric">18:42</span>
+      </div>
+
+      <div class="scrim"></div>
+
+      <aside class="qs-card" id="qs-card" aria-label="快速上手">
+        <div class="qs-head">
+          <div class="qs-mark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m5 8 4 4-4 4M12 16h7"/>
+            </svg>
+          </div>
+          <div>
+            <div class="qs-title">开始使用 Dinotty</div>
+            <div class="qs-sub">终端、文件、SSH、预览都是 pane。4 个动作就能上手。</div>
+          </div>
+          <button class="qs-close" id="close-x" aria-label="关闭">×</button>
+        </div>
+
+        <ul class="qs-list">
+          <li class="qs-item">
+            <div class="qs-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/>
+              </svg>
+            </div>
+            <div class="qs-text">
+              <div class="qs-name">分屏与拖拽 <span class="kbd">⌘D</span></div>
+              <div class="qs-desc">右键终端即可分屏；把 pane 拖进任意 tab，拼出自己的工作台。</div>
+            </div>
+            <span class="qs-arrow">›</span>
+          </li>
+
+          <li class="qs-item">
+            <div class="qs-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+              </svg>
+            </div>
+            <div class="qs-text">
+              <div class="qs-name">Mission Control <span class="kbd">⌘⇧M</span></div>
+              <div class="qs-desc">一屏查看所有 tab 和 workspace，拖动即可换序。</div>
+            </div>
+            <span class="qs-arrow">›</span>
+          </li>
+
+          <li class="qs-item">
+            <div class="qs-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                <circle cx="12" cy="12" r="2.2"/>
+                <path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.5 4.5a10.6 10.6 0 0 0 0 15M19.5 4.5a10.6 10.6 0 0 1 0 15"/>
+              </svg>
+            </div>
+            <div class="qs-text">
+              <div class="qs-name">广播输入 <span class="kbd">⌘⇧I</span></div>
+              <div class="qs-desc">一次输入，在所有分屏同时执行；适合多机部署和批量操作。</div>
+            </div>
+            <span class="qs-arrow">›</span>
+          </li>
+
+          <li class="qs-item">
+            <div class="qs-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>
+              </svg>
+            </div>
+            <div class="qs-text">
+              <div class="qs-name">手机上继续</div>
+              <div class="qs-desc">同一会话在手机 / iPad 打开，虚拟键盘和快捷键自动适配。</div>
+            </div>
+            <span class="qs-arrow">›</span>
+          </li>
+        </ul>
+
+        <div class="qs-foot">
+          <button class="qs-skip" id="dont-show">不再显示</button>
+          <span class="qs-more">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>
+            </svg>
+            文档
+          </span>
+          <button class="qs-primary" id="got-it">知道了</button>
+        </div>
+      </aside>
+
+      <button class="reopen-pill" id="reopen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="m5 8 4 4-4 4M12 16h7"/>
+        </svg>
+        快速上手
+      </button>
+    </div>
+  </div>
+
+  <div class="annotation-row">
+    <div class="annotation">
+      <h3>触发</h3>
+      <p>首次认证成功后显示一次。标记存在 <b>per-device localStorage</b>，一个 server 服务多台设备时各自只弹一次，不写 server settings。</p>
+    </div>
+    <div class="annotation">
+      <h3>关闭后入口</h3>
+      <p>Settings → About 的「快速上手」+ 命令面板（<b>⌘K</b>）可随时重开；<b>不加工具栏按钮</b>。</p>
+    </div>
+    <div class="annotation">
+      <h3>边界</h3>
+      <p>不抢焦点、不拦截输入、无分步高亮、无强制流程。移动端改为底部抽屉，内容裁到 3 条。</p>
+    </div>
+  </div>
+
+  <!-- mobile -->
+  <div class="section-label">移动端适配 · 底部抽屉</div>
+  <div class="mobile-row">
+    <div class="phone">
+      <div class="phone-notch"></div>
+      <div class="phone-screen">
+        <div class="phone-status"><span>18:42</span><span>5G ▪▪▪</span></div>
+        <div class="phone-tabs">
+          <span class="dot"></span><span>claude code</span><span class="grow"></span><span>⌘</span>
+        </div>
+        <div class="phone-term">
+          <div>~/project/rust/dinotty</div>
+          <div>❯ claude</div>
+          <div class="dim">✻ Welcome to Claude Code</div>
+          <div class="dim">  ⎿  Read SettingsPanel.vue</div>
+          <div class="dim">  ⎿  Updated 3 files</div>
+          <div>&nbsp;</div>
+        </div>
+        <div class="phone-sheet">
+          <div class="sheet-grip"></div>
+          <div class="sheet-title">开始使用 Dinotty</div>
+          <div class="sheet-sub">3 个动作，手机上也顺手。</div>
+          <ul class="sheet-list">
+            <li class="sheet-item">
+              <div class="qs-ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                  <path d="m7 9 3 3-3 3M13 15h4"/><rect x="3" y="4" width="18" height="16" rx="2"/>
+                </svg>
+              </div>
+              <div>
+                <div class="qs-name">虚拟键盘与快捷键</div>
+                <div class="qs-desc">点键盘按钮选择内置或系统输入。</div>
+              </div>
+            </li>
+            <li class="sheet-item">
+              <div class="qs-ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                  <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                </svg>
+              </div>
+              <div>
+                <div class="qs-name">Mission Control</div>
+                <div class="qs-desc">点顶部网格，查看所有 tab 与 workspace。</div>
+              </div>
+            </li>
+            <li class="sheet-item">
+              <div class="qs-ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                  <path d="M5 12h14M12 5v14"/><circle cx="12" cy="12" r="9"/>
+                </svg>
+              </div>
+              <div>
+                <div class="qs-name">多设备继续</div>
+                <div class="qs-desc">在桌面和手机之间无缝接续同一会话。</div>
+              </div>
+            </li>
+          </ul>
+          <div class="sheet-actions">
+            <button class="qs-skip">不再显示</button>
+            <button class="qs-primary">知道了</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mobile-notes">
+      <h3>移动端规则</h3>
+      <p>手机首屏本身就是终端，抽屉停在底部，终端内容仍可滚动；点「知道了」下滑退出，不打断正在运行的 agent。</p>
+      <ul>
+        <li>只在 <b>首次认证后的设备</b> 出现一次；关掉后不再自动弹出。</li>
+        <li>内容按设备裁剪：移动端只保留键盘、Mission Control、多设备三条。</li>
+        <li>「不再显示」与「知道了」都写同一个 per-device 标记。</li>
+        <li>重开入口与桌面一致：Settings → About / 命令面板。</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- about entry -->
+  <div class="section-label">关闭后的找回入口 · Settings → About</div>
+  <div class="about-panel">
+    <div class="about-head">
+      <div class="about-logo">D</div>
+      <div>
+        <div class="name">Dinotty</div>
+        <div class="ver">v0.32.8</div>
+      </div>
+    </div>
+    <div class="about-body">
+      <div class="about-row highlight">
+        <span class="k">快速上手</span>
+        <span class="v">
+          <svg class="spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="m5 8 4 4-4 4M12 16h7"/>
+          </svg>
+          重新打开首次使用引导
+        </span>
+      </div>
+      <div class="about-row">
+        <span class="k">文档</span>
+        <span class="v"><a class="link" href="#">xichan96.github.io/dinotty</a></span>
+      </div>
+      <div class="about-row">
+        <span class="k">反馈</span>
+        <span class="v"><a class="link" href="#">github.com/xichan96/dinotty/issues</a></span>
+      </div>
+      <div class="about-row">
+        <span class="k">社区</span>
+        <span class="v"><a class="link" href="#">Discord</a></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footnote">
+    <span>方案 A 推荐：卡片贴右下角，用户可以直接继续打字；方案 B 命中率更高但会遮挡终端。</span>
+    <span>全部文案仅需 en / zh 两张内置表。</span>
+  </div>
+</div>
+
+<script>
+  const stage = document.getElementById('stage')
+  const win = document.getElementById('window')
+
+  document.querySelectorAll('[data-variant]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-variant]').forEach((b) => b.classList.remove('active'))
+      btn.classList.add('active')
+      stage.dataset.variant = btn.dataset.variant
+      win.classList.remove('dismissed')
+    })
+  })
+
+  const dismiss = () => win.classList.add('dismissed')
+  document.getElementById('close-x').addEventListener('click', dismiss)
+  document.getElementById('dont-show').addEventListener('click', dismiss)
+  document.getElementById('got-it').addEventListener('click', dismiss)
+  document.getElementById('reopen').addEventListener('click', () => win.classList.remove('dismissed'))
+
+  document.getElementById('reset-demo').addEventListener('click', () => {
+    win.classList.remove('dismissed')
+    document.querySelectorAll('[data-variant]').forEach((b) => b.classList.remove('active'))
+    const a = document.querySelector('[data-variant="a"]')
+    a.classList.add('active')
+    stage.dataset.variant = 'a'
+  })
+</script>
+</body>
+</html>

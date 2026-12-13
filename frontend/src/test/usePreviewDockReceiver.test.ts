@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   PREVIEW_DOCK_REQUEST_EVENT,
   PREVIEW_DOCK_RESULT_EVENT,
-} from '../composables/previewWindowBridge'
+} from '../composables/workspace/previewWindowBridge'
 
 const mocks = vi.hoisted(() => ({
   tauri: true,
@@ -14,11 +14,11 @@ const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.tauri,
 }))
 
-import { usePreviewDockReceiver } from '../composables/usePreviewDockReceiver'
+import { usePreviewDockReceiver } from '../composables/workspace/usePreviewDockReceiver'
 
 let handlers: Map<string, (event: { payload?: unknown }) => void>
 let emitTo: ReturnType<typeof vi.fn>

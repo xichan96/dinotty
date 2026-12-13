@@ -11,7 +11,7 @@ import {
   resetPlacement,
   setMode,
   setSidebarWidth,
-} from '../composables/useTabPlacement'
+} from '../composables/layout/useTabPlacement'
 
 const KEY = 'dinotty_device_tab_placement_v1'
 

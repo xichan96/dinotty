@@ -7,6 +7,5 @@ zh/internals/outline-panel-design.md
 zh/internals/standalone-file-viewer.md
 zh/internals/type-generation-design.md
 zh/internals/typed-pane-layout-design.md
-en/internals/dev-map.md
 en/internals/float-previews.md
 en/internals/notification-driven-supervision.md

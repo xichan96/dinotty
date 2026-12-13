@@ -1,0 +1,513 @@
+.font-dropdown-item.active {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+}
+.font-item-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.font-item-sample {
+  font-size: 12px;
+  color: var(--fg-muted);
+  flex-shrink: 0;
+}
+.font-dropdown-divider {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--bg-hover);
+}
+.font-custom-input-wrap {
+  padding: 4px 8px 6px;
+}
+.font-custom-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+.range-wrap input[type='range'] {
+  flex: 1;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--border);
+  border-radius: 2px;
+  outline: none;
+}
+.range-wrap input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+}
+.range-val {
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--fg-muted);
+  min-width: 40px;
+  text-align: right;
+}
+.setting-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--fg-muted);
+  cursor: pointer;
+  opacity: 0.7;
+  transition:
+    color 0.15s ease,
+    opacity 0.15s ease,
+    background 0.15s ease;
+}
+.setting-reset:hover {
+  color: var(--fg);
+  opacity: 1;
+  background: var(--border);
+}
+
+.toggle {
+  position: relative;
+  cursor: pointer;
+}
+.toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.toggle-track {
+  display: block;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--border);
+  transition: background 0.2s;
+}
+.toggle input:checked + .toggle-track {
+  background: var(--accent);
+}
+.toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s;
+}
+.toggle input:checked ~ .toggle-track .toggle-thumb {
+  transform: translateX(16px);
+}
+
+.shortcut-input {
+  flex: 1;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--fg);
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.shortcut-check {
+  font-size: 12px;
+  color: var(--fg-muted);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.shortcut-del {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+  color: var(--fg-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.shortcut-del:hover {
+  background: color-mix(in srgb, var(--danger) 20%, transparent);
+  color: var(--danger);
+}
+.shortcut-add {
+  font-size: 12px;
+  color: var(--accent);
+  padding: 4px 0;
+}
+
+/* ── Action Keyboard Settings ─────────────────────────────── */
+.settings-hint {
+  font-size: 11px;
+  color: var(--fg-muted);
+  margin-bottom: 10px;
+}
+
+.ak-wysiwyg {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 6px 10px;
+  margin-bottom: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.ak-zone-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ak-zone-title {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--fg-muted);
+  letter-spacing: 0.04em;
+}
+
+.ak-zone-sep {
+  border-top: 1px dashed var(--border);
+  margin: 6px 0 2px;
+}
+
+.ak-wyg-row-outer {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ak-wyg-row-outer .mkb-row-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.ak-wyg-chrome {
+  pointer-events: none;
+  opacity: 0.88;
+  flex-shrink: 0;
+}
+
+.ak-wyg-slot {
+  min-width: 0;
+  display: flex;
+}
+
+.ak-wyg-target-row {
+  display: contents;
+}
+
+.ak-wyg-target-row:empty {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 32px;
+  min-height: 36px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+}
+
+.ak-wyg-key {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding-left: 18px;
+  padding-right: 20px;
+  box-sizing: border-box;
+  cursor: default;
+}
+
+.ak-wyg-label {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ak-wyg-label:hover {
+  text-decoration: underline;
+}
+
+.ak-key-grip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px 0 0 6px;
+  background: var(--bg-hover);
+  color: var(--fg-muted);
+  cursor: grab;
+  touch-action: none;
+  z-index: 2;
+}
+
+.ak-key-grip:active {
+  cursor: grabbing;
+}
+
+.ak-key-del {
+  position: absolute;
+  right: 14px;
+  top: 2px;
+  font-size: 8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted);
+  z-index: 3;
+  padding: 0;
+}
+
+.ak-key-del:hover {
+  background: color-mix(in srgb, var(--danger) 35%, transparent);
+  color: var(--danger);
+}
+
+.ak-key-resize {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  cursor: ew-resize;
+  touch-action: none;
+  border-radius: 0 6px 6px 0;
+  background: var(--bg-hover);
+  z-index: 2;
+}
+
+.ak-key-resize:hover {
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.ak-wyg-add-key {
+  flex: 0 0 40px !important;
+  width: 40px !important;
+  min-width: 40px !important;
+  font-size: 18px !important;
+  font-weight: 300;
+  color: var(--fg-muted) !important;
+}
+
+.ak-wyg-remove-row {
+  flex-shrink: 0;
+  align-self: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+}
+
+.ak-wyg-remove-row:hover {
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+
+.ak-wyg-bottom-cluster {
+  opacity: 0.92;
+  margin-top: 2px;
+}
+
+.ak-wyg-bottom-cluster .ak-wyg-row-outer {
+  gap: 4px;
+}
+
+.ak-wyg-bottom-cluster .mkb-action-grid-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.ak-wyg-enter {
+  position: relative;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.ak-enter-resize {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  border-radius: 6px 0 0 6px;
+  background: var(--bg-hover);
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 2;
+}
+
+.ak-enter-resize:hover {
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.ak-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Preset buttons sit closer to the keyboard box above (8px) than to the
+   toolbar-shortcuts heading below (16px) — a deliberate 1:2 ratio. */
+.ak-actions + h4 {
+  margin-top: 16px;
+}
+
+.ak-reset {
+  color: var(--fg-muted) !important;
+}
+
+/* Edit modal */
+.ak-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ak-modal {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px;
+  width: 300px;
+  max-width: 90vw;
+}
+
+.ak-modal h4 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg-bright);
+  margin-bottom: 12px;
+}
+
+.ak-field {
+  display: block;
+  margin-bottom: 10px;
+}
+.ak-field > span {
+  display: block;
+  font-size: 11px;
+  color: var(--fg-muted);
+  margin-bottom: 4px;
+}
+
+.ak-send-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 72px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  line-height: 1.35;
+}
+
+.ak-send-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+  margin-bottom: 10px;
+}
+
+.ak-esc-preview {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ak-record-focus-sink {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  opacity: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  left: 0;
+  top: 0;
+  z-index: 1001;
+}
+
+.ak-record-btn {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  background: var(--bg-hover);
+  color: var(--fg);
+  border: 1px solid var(--border);
+}
+.ak-record-btn.recording {
+  background: var(--danger);
+  color: #fff;
+  border-color: var(--danger);
+}
+
+.ak-modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.ak-modal-actions .settings-save {
+  flex: 1;
+}
+.ak-modal-actions .shortcut-add {
+  flex: 1;
+  text-align: center;
+}
+
+.settings-footer {
+  display: none;
+}
+.settings-save {
+  width: 100%;
+  padding: 8px;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg-bright);
+  font-size: 13px;
+  font-weight: 500;
+  border: none;
+  transition: background 0.15s;
+}
+.settings-save:hover {
+  background: var(--bg-hover);
+}

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Terminal as XTerm } from '@xterm/xterm'
-import { useScrollPosition } from '../useScrollPosition'
+import { useScrollPosition } from '../ui/useScrollPosition'
 
 type BufferType = 'normal' | 'alternate'
 

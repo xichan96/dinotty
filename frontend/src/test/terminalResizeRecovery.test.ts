@@ -11,6 +11,7 @@ vi.mock('@xterm/xterm', () => ({
     registerOscHandler() {}
     onTitleChange() {}
     onData() {}
+    onScroll() {}
     dispose() {}
     focus() {}
     blur() {}
@@ -20,7 +21,7 @@ vi.mock('@xterm/addon-fit', () => ({ FitAddon: class {} }))
 vi.mock('@xterm/addon-unicode11', () => ({ Unicode11Addon: class {} }))
 vi.mock('@xterm/addon-webgl', () => ({ WebglAddon: class {} }))
 vi.mock('@xterm/addon-search', () => ({ SearchAddon: class {} }))
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
   createTransport: () => ({
     onConnect() {},
@@ -36,7 +37,7 @@ vi.mock('../utils/clientPlatform', () => ({
   isWindowsClient: false,
   isMacClient: false,
 }))
-vi.mock('../composables/useTerminalWheel', () => ({
+vi.mock('../composables/terminal/useTerminalWheel', () => ({
   createTerminalWheel: () => ({
     setup: vi.fn(),
     cleanup: vi.fn(),
@@ -45,8 +46,11 @@ vi.mock('../composables/useTerminalWheel', () => ({
   }),
 }))
 
-import { TerminalInstance, setActivePaneId } from '../composables/useTerminal'
-import { SNAPSHOT_RETRY_MS, TRANSACTION_WATCHDOG_MS } from '../composables/terminalTransactions'
+import { TerminalInstance, setActivePaneId } from '../composables/terminal/useTerminal'
+import {
+  SNAPSHOT_RETRY_MS,
+  TRANSACTION_WATCHDOG_MS,
+} from '../composables/terminal/terminalTransactions'
 
 interface FakeTerm {
   term: any

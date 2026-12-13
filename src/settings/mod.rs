@@ -66,8 +66,18 @@ pub fn instance_suffix() -> String {
         .unwrap_or_default()
 }
 
+/// The directory that holds the server's configuration and token records.
+///
+/// `DINOTTY_CONFIG_DIR` overrides it with an explicit absolute path. The
+/// platform location cannot be redirected on every platform — Windows resolves
+/// the roaming `AppData` folder regardless of `HOME` or `XDG_CONFIG_HOME` — so
+/// tests that must not touch the real one point this at a temporary directory.
+/// The instance suffix does not apply to an explicit override.
 #[must_use]
 pub fn config_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("DINOTTY_CONFIG_DIR").filter(|dir| !dir.is_empty()) {
+        return PathBuf::from(dir);
+    }
     let suffix = instance_suffix();
     dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join(format!("dinotty{suffix}"))
 }

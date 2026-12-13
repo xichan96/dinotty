@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { nextTick, ref } from 'vue'
-import { isTauri, tauriInvoke } from '../composables/useTransport'
+import { isTauri, tauriInvoke } from '../composables/app/useTransport'
 
 /** Shape of the Rust registry entry (`list_detached_tab_windows`). */
 export interface DetachedWindowInfo {

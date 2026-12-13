@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const apiMocks = vi.hoisted(() => ({ authFetch: vi.fn() }))
@@ -24,13 +25,14 @@ const aboutMocks = vi.hoisted(() => ({
   toastInfo: vi.fn(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   getApiBase: async () => '',
   authFetch: apiMocks.authFetch,
+  hasAuthToken: () => false,
 }))
 
-vi.mock('../composables/useSettings', async () => {
+vi.mock('../composables/settings/useSettings', async () => {
   const { reactive, ref } = await vi.importActual<typeof import('vue')>('vue')
   const settings = reactive({
     locale: 'zh',
@@ -46,7 +48,7 @@ vi.mock('../composables/useSettings', async () => {
   }
 })
 
-vi.mock('../composables/useAppForeground', () => ({
+vi.mock('../composables/app/useAppForeground', () => ({
   getIsAppForeground: () => aboutMocks.foreground,
   onAppForegroundGain: (callback: () => void) => {
     aboutMocks.foregroundCallback = callback
@@ -54,7 +56,7 @@ vi.mock('../composables/useAppForeground', () => ({
   },
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => aboutMocks.isTauri,
   tauriInvoke: aboutMocks.tauriInvoke,
 }))
@@ -130,7 +132,7 @@ async function mountAboutTab() {
   if (aboutMocks.settingsLoaded) {
     aboutMocks.settingsLoaded.value = aboutMocks.initialSettingsLoaded
   }
-  return mount(AboutTab)
+  return mount(AboutTab, { global: { plugins: [createPinia()] } })
 }
 
 describe('AboutTab update card and automatic check preference', () => {

@@ -1,4 +1,4 @@
-import { isTauri } from '../composables/useTransport'
+import { isTauri } from '../composables/app/useTransport'
 
 const RELEASE_PATH_PREFIX = '/xichan96/dinotty/releases/tag/'
 const DOWNLOAD_PATH_PREFIX = '/xichan96/dinotty/releases/download/'

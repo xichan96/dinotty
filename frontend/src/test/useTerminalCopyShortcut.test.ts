@@ -43,6 +43,7 @@ vi.mock('@xterm/xterm', () => ({
     registerLinkProvider() {}
     onTitleChange() {}
     onData() {}
+    onScroll() {}
     hasSelection() {
       return true
     }
@@ -67,7 +68,7 @@ vi.mock('@xterm/addon-webgl', () => ({
   },
 }))
 vi.mock('@xterm/addon-search', () => ({ SearchAddon: class {} }))
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
   createTransport: () => ({
     onConnect() {},
@@ -83,7 +84,7 @@ vi.mock('../utils/clientPlatform', () => ({
   isWindowsClient: true,
   isMacClient: false,
 }))
-vi.mock('../composables/useTerminalWheel', () => ({
+vi.mock('../composables/terminal/useTerminalWheel', () => ({
   createTerminalWheel: () => ({
     setup: vi.fn(),
     cleanup: vi.fn(),
@@ -92,7 +93,7 @@ vi.mock('../composables/useTerminalWheel', () => ({
   }),
 }))
 
-import { TerminalInstance } from '../composables/useTerminal'
+import { TerminalInstance } from '../composables/terminal/useTerminal'
 
 class MemoryStorage implements Storage {
   private data = new Map<string, string>()

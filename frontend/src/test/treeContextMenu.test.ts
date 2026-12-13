@@ -1,7 +1,7 @@
 import { nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { useTreeContextMenu } from '../composables/useTreeContextMenu'
+import { useTreeContextMenu } from '../composables/workspace/useTreeContextMenu'
 
 function createContextMenu(isSsh = ref(false)) {
   // 步骤1：创建文件树右键菜单所需的最小状态。

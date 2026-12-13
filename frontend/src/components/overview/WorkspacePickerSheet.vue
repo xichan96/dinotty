@@ -185,9 +185,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { Check, GripVertical, Pencil, Plus, Search, Trash2, X } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
-import { uiConfirm } from '../../composables/useConfirm'
-import { DEFAULT_WORKSPACE_ID } from '../../composables/useWorkspaces'
+import { useI18n } from '../../composables/settings/useI18n'
+import { uiConfirm } from '../../composables/ui/useConfirm'
+import { DEFAULT_WORKSPACE_ID } from '../../composables/workspace/useWorkspaces'
 import { resolveAbbr, resolveColor } from '../../utils/workspaceIcon'
 import type { Workspace } from '../../types/workspace'
 import WorkspaceBadge from '../WorkspaceBadge.vue'

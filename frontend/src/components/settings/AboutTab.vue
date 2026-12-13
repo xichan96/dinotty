@@ -131,6 +131,17 @@
         <p v-if="fileActionErrorText" class="update-open-error">{{ fileActionErrorText }}</p>
       </div>
       <div class="settings-row">
+        <label>{{ t('settings.about.quickStart') }}</label>
+        <button
+          type="button"
+          class="about-link about-link-button"
+          data-tour="quick-start"
+          @click="openQuickStart"
+        >
+          {{ t('settings.about.quickStartAction') }}
+        </button>
+      </div>
+      <div class="settings-row">
         <label>{{ t('settings.about.repository') }}</label>
         <a
           href="https://github.com/xichan96/dinotty"
@@ -187,19 +198,26 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useToast } from 'vue-toastification'
 import { AlertTriangle, Check, LoaderCircle, RefreshCw, Sparkles } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
-import { apiUrl, authFetch, getApiBase } from '../../composables/apiBase'
-import { getIsAppForeground, onAppForegroundGain } from '../../composables/useAppForeground'
-import { useSettings } from '../../composables/useSettings'
-import { useUpdateCheck } from '../../composables/useUpdateCheck'
-import { isTauri } from '../../composables/useTransport'
+import { useI18n } from '../../composables/settings/useI18n'
+import { apiUrl, authFetch, getApiBase } from '../../composables/shared/apiBase'
+import { getIsAppForeground, onAppForegroundGain } from '../../composables/app/useAppForeground'
+import { useSettings } from '../../composables/settings/useSettings'
+import { useUpdateCheck } from '../../composables/system/useUpdateCheck'
+import { isTauri } from '../../composables/app/useTransport'
+import {
+  startOnboardingTour,
+  useOnboardingTour,
+} from '../../composables/onboarding/useOnboardingTour'
+import { useUiStore } from '../../stores/uiStore'
 import { openExternalUrl, openReleaseAssetUrl } from '../../utils/openExternalUrl'
+import type { InfoResponse } from '../../types/generated'
 
 const emit = defineEmits<{
   'open-about': []
 }>()
 
 const { t } = useI18n()
+const ui = useUiStore()
 const { settings, settingsLoaded, saveSettings } = useSettings()
 const update = useUpdateCheck()
 const toast = useToast()
@@ -237,6 +255,20 @@ function checkNow() {
   void update.recheck()
 }
 
+function openQuickStart() {
+  // The tour's first step points at the terminal, so the settings overlay must
+  // be out of the way before it starts.
+  ui.settingsOpen = false
+  // Clicking this row while the tour is already on its final step means
+  // "I've seen it": finish instead of leaving a stale spotlight behind.
+  const tour = useOnboardingTour()
+  if (tour.visible.value) {
+    tour.finish()
+    return
+  }
+  startOnboardingTour()
+}
+
 function openAlternate(url: string) {
   void openReleaseAssetUrl(url)
 }
@@ -261,7 +293,7 @@ async function loadInfo() {
   try {
     await getApiBase()
     const res = await authFetch(apiUrl('/api/info'))
-    const data = await res.json()
+    const data: Partial<InfoResponse> = await res.json()
     info.value = {
       version: data.version || '',
       repo_url: data.repo_url || '',
@@ -343,6 +375,13 @@ onUnmounted(() => {
 }
 .about-link:hover {
   text-decoration: underline;
+}
+.about-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
 }
 .update-check-row {
   display: flex;

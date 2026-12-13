@@ -1,5 +1,5 @@
 import * as monaco from 'monaco-editor'
-import { getEditorContext } from '../composables/useEditorRegistry'
+import { getEditorContext } from '../composables/workspace/useEditorRegistry'
 import { getWorkspaceNavigator } from './workspaceNavigator'
 import { resolveLspUri } from './client'
 

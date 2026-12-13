@@ -3,21 +3,21 @@ import { describe, expect, it, vi } from 'vitest'
 // Breaks the useFileNavigation -> ... -> usePluginLoader -> useEventBridge ->
 // useSyncWebSocket -> usePluginLoader cycle (known issue, same as
 // createKeyboardContext.spec.ts).
-vi.mock('../../composables/useEventBridge', () => ({
+vi.mock('../../composables/app/useEventBridge', () => ({
   subscribe: vi.fn(() => ({ dispose() {} })),
   emit: vi.fn(),
 }))
 
 import { installHostBridge } from '../installHostBridge'
-import { settings as hostSettings } from '../../composables/useSettings'
-import { useHistory } from '../../composables/useHistory'
-import { useSelectedPath } from '../../composables/useFileNavigation'
+import { settings as hostSettings } from '../../composables/settings/useSettings'
+import { useHistory } from '../../composables/keyboard/useHistory'
+import { useSelectedPath } from '../../composables/workspace/useFileNavigation'
 
 type HostBridge = {
-  useSettings: typeof import('../../composables/useSettings')
-  useHistory: typeof import('../../composables/useHistory')
-  useI18n: typeof import('../../composables/useI18n')
-  useFileNavigation: typeof import('../../composables/useFileNavigation')
+  useSettings: typeof import('../../composables/settings/useSettings')
+  useHistory: typeof import('../../composables/keyboard/useHistory')
+  useI18n: typeof import('../../composables/settings/useI18n')
+  useFileNavigation: typeof import('../../composables/workspace/useFileNavigation')
 }
 
 function bridge(): HostBridge {

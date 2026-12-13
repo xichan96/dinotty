@@ -1,0 +1,50 @@
+.mkb-toolbar .mkb-tool-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 32px;
+  padding: 0 8px;
+}
+
+.mkb-btn-label {
+  font-size: 12px;
+  white-space: nowrap;
+  margin-left: 5px;
+}
+
+.mkb-btn-danger {
+  color: #ff9a9a;
+  border-color: #5a3a3a;
+}
+
+.mkb-upload-progress {
+  position: absolute;
+  right: 12px;
+  bottom: calc(100% + 12vh);
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 132px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(22, 22, 24, 0.92);
+  color: #d8d8d8;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.mkb-upload-progress-track {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.mkb-upload-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #4da3ff;
+  transition: width 0.16s ease;
+}

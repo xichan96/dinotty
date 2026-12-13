@@ -37,18 +37,18 @@ const apiBaseMocks = vi.hoisted(() => ({
 
 const externalUrlMocks = vi.hoisted(() => ({ openUrlInSystemBrowser: vi.fn() }))
 
-vi.mock('../composables/useTerminal', () => ({
+vi.mock('../composables/terminal/useTerminal', () => ({
   TerminalInstance: paneMocks.TerminalInstance,
   setKbTypingLock: () => {},
 }))
-vi.mock('../composables/useAppForeground', () => ({ getIsAppForeground: () => false }))
-vi.mock('../composables/useNotification', () => ({ markPaneReadIfUnread: vi.fn() }))
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useAppForeground', () => ({ getIsAppForeground: () => false }))
+vi.mock('../composables/notification/useNotification', () => ({ markPaneReadIfUnread: vi.fn() }))
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: transportMocks.isTauri,
   tauriInvoke: transportMocks.tauriInvoke,
   createTransport: vi.fn(),
 }))
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: apiBaseMocks.getApiBase,
   authFetch: apiBaseMocks.authFetch,
   apiUrl: (path: string) => path,

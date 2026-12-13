@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { TerminalInstance } from '../useTerminal'
-import { createTerminalWheel, type WheelHost } from '../useTerminalWheel'
+import { TerminalInstance } from '../terminal/useTerminal'
+import { createTerminalWheel, type WheelHost } from '../terminal/useTerminalWheel'
 
 function createMinimalXterm(options: { viewportY?: number; baseY?: number } = {}) {
   const active = {

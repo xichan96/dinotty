@@ -16,7 +16,7 @@ use crate::settings::{default_upload_dir, Settings};
 use super::remote;
 use super::types::{
     UploadBase, UploadDefaultDirResponse, UploadDirStatus, UploadFileEntry, UploadOpResponse,
-    UploadQuery,
+    UploadQuery, WorkspaceUploadResponse,
 };
 use super::util::{normalize_join, path_contains_parent_dir, path_must_be_under, try_res, ws_err};
 use crate::context::SessionCtx;
@@ -78,8 +78,13 @@ pub(crate) fn write_upload_marker(base: &Path) -> Result<(), Response> {
     let marker = base.join(UPLOAD_MARKER);
     match std::fs::OpenOptions::new().write(true).create_new(true).open(&marker) {
         Ok(_) => Ok(()),
-        Err(e) if e.kind() == ErrorKind::AlreadyExists && upload_marker_present(base) => Ok(()),
-        Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(ws_err(
+        // The marker path already being occupied is idempotent when it is the
+        // expected regular file. When it is something else (e.g. a directory),
+        // the OS error kind differs by platform - Windows reports access denied
+        // rather than `AlreadyExists` - so classify from the filesystem state
+        // instead of the error kind to keep the response stable everywhere.
+        Err(_) if upload_marker_present(base) => Ok(()),
+        Err(_) if marker.exists() => Err(ws_err(
             StatusCode::CONFLICT,
             "upload_dir_not_managed",
             "uploads marker is not a regular file",
@@ -469,11 +474,8 @@ pub async fn workspace_upload(
         }
     }
     tracing::info!("workspace_upload: done - {} saved, {} errors", saved.len(), errors.len());
-    let mut resp = serde_json::json!({ "saved": saved });
-    if !errors.is_empty() {
-        resp["errors"] = serde_json::json!(errors);
-    }
-    Json(resp).into_response()
+    Json(WorkspaceUploadResponse { saved, errors: (!errors.is_empty()).then_some(errors) })
+        .into_response()
 }
 
 #[allow(clippy::too_many_lines)]
@@ -697,3 +699,7 @@ pub async fn uploads_adopt(
     })
     .into_response()
 }
+
+#[cfg(test)]
+#[path = "upload_tests.rs"]
+mod tests;

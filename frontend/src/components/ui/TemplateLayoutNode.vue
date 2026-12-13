@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Terminal, Puzzle, Folder, Globe } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { paneKind } from '../../types/pane'
 import type { PaneLayout, LeafPane, SplitPane } from '../../types/pane'
 

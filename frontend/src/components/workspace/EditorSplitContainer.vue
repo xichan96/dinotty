@@ -76,7 +76,7 @@
 import { ref, computed } from 'vue'
 import type { EditorPaneLayout, EditorLeafPane, EditorSplitPane } from '../../types/editorPane'
 import type { DropPosition } from '../../types/pane'
-import type { EditorDropPosition } from '../../composables/useEditorSplit'
+import type { EditorDropPosition } from '../../composables/workspace/useEditorSplit'
 import EditorPane, { type EditorRevealTarget } from './EditorPane.vue'
 import SplitDivider from '../split/SplitDivider.vue'
 

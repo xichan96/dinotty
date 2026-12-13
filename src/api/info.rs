@@ -8,7 +8,27 @@
 //! `settings_version` came to be missing from both while the remote-server
 //! probe that consumes it already expected it.
 
+use serde::Serialize;
+
 use crate::settings::CURRENT_SETTINGS_VERSION;
+
+/// Body of `GET /api/info`.
+///
+/// Both hosts answer with this type, and hubs probe it across versions. Fields
+/// added after a release (`settings_version`, `capabilities`) are absent from
+/// older servers' answers, so a consumer must treat them as optional; this
+/// type describes what *this* binary sends.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Debug, Serialize)]
+pub struct InfoResponse {
+    pub lan_ip: String,
+    pub port: u16,
+    pub version: String,
+    pub repo_url: String,
+    pub settings_version: u32,
+    pub capabilities: Vec<String>,
+}
 
 /// Build the `/api/info` payload.
 ///
@@ -26,17 +46,17 @@ use crate::settings::CURRENT_SETTINGS_VERSION;
 /// that needs it treats its absence as "this upstream is too old to say" rather
 /// than as an error.
 #[must_use]
-pub fn info_payload(port: u16, version: &str, repo_url: &str) -> serde_json::Value {
+pub fn info_payload(port: u16, version: &str, repo_url: &str) -> InfoResponse {
     let lan_ip =
         local_ip_address::local_ip().map_or_else(|_| "127.0.0.1".to_string(), |ip| ip.to_string());
-    serde_json::json!({
-        "lan_ip": lan_ip,
-        "port": port,
-        "version": version,
-        "repo_url": repo_url,
-        "settings_version": CURRENT_SETTINGS_VERSION,
-        "capabilities": CAPABILITIES,
-    })
+    InfoResponse {
+        lan_ip,
+        port,
+        version: version.to_owned(),
+        repo_url: repo_url.to_owned(),
+        settings_version: CURRENT_SETTINGS_VERSION,
+        capabilities: CAPABILITIES.iter().map(|capability| (*capability).to_owned()).collect(),
+    }
 }
 
 /// What this build can be asked to do, beyond what the wire protocol has always
@@ -69,19 +89,43 @@ pub const CAPABILITIES: &[&str] = &[
 mod tests {
     use super::*;
 
-    /// The remote-server probe reads exactly this key out of this payload, so a
-    /// rename here would silently turn every probe's version check into
-    /// `None` - the failure mode that motivated exposing it at all.
+    /// The remote-server probe reads exactly these keys out of this payload, so
+    /// a rename (or a moved/added key) would silently break an existing
+    /// consumer. The string comparison also pins the field order the old
+    /// hand-built object had.
     #[test]
-    fn payload_carries_the_settings_version_the_probe_reads() {
+    fn response_keeps_the_legacy_wire_shape() {
+        let response = InfoResponse {
+            lan_ip: "192.168.1.10".to_string(),
+            port: 58911,
+            version: "0.26.0".to_string(),
+            repo_url: "https://example.invalid/repo".to_string(),
+            settings_version: CURRENT_SETTINGS_VERSION,
+            capabilities: CAPABILITIES.iter().map(|capability| (*capability).to_owned()).collect(),
+        };
+
+        let expected = format!(
+            concat!(
+                r#"{{"lan_ip":"192.168.1.10","port":58911,"version":"0.26.0","#,
+                r#""repo_url":"https://example.invalid/repo","#,
+                r#""settings_version":{},"#,
+                r#""capabilities":["mc_op_set"]}}"#,
+            ),
+            CURRENT_SETTINGS_VERSION
+        );
+        assert_eq!(serde_json::to_string(&response).unwrap(), expected);
+    }
+
+    #[test]
+    fn payload_reports_the_binary_settings_version_the_probe_reads() {
         let payload = info_payload(58911, "0.26.0", "https://example.invalid/repo");
 
-        assert_eq!(payload["settings_version"], serde_json::json!(CURRENT_SETTINGS_VERSION));
-        assert_eq!(payload["capabilities"], serde_json::json!(CAPABILITIES));
+        assert_eq!(payload.settings_version, CURRENT_SETTINGS_VERSION);
+        assert_eq!(payload.capabilities, vec!["mc_op_set".to_string()]);
         // The pre-existing fields must not be disturbed by the addition.
-        assert_eq!(payload["port"], serde_json::json!(58911));
-        assert_eq!(payload["version"], serde_json::json!("0.26.0"));
-        assert_eq!(payload["repo_url"], serde_json::json!("https://example.invalid/repo"));
-        assert!(payload["lan_ip"].is_string(), "lan_ip must still be reported: {payload}");
+        assert_eq!(payload.port, 58911);
+        assert_eq!(payload.version, "0.26.0");
+        assert_eq!(payload.repo_url, "https://example.invalid/repo");
+        assert!(!payload.lan_ip.is_empty(), "lan_ip must still be reported");
     }
 }

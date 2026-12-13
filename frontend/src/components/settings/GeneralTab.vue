@@ -1,6 +1,76 @@
 <template>
   <div>
     <div class="settings-group">
+      <h3 class="settings-group-title">{{ t('settings.group.connection') }}</h3>
+
+      <section class="settings-section">
+        <h3>{{ t('settings.accessUrl') }}</h3>
+        <div class="access-url-row" data-tour="access-url">
+          <div class="access-url-display">
+            <span class="access-url-text">{{ accessUrl }}</span>
+            <button class="access-url-copy" :title="t('settings.copyUrl')" @click="copyAccessUrl()">
+              <Check v-if="copied" :size="14" /><Copy v-else :size="14" />
+            </button>
+          </div>
+          <div v-if="accessUrl" class="qr-code-wrap">
+            <canvas ref="qrCanvasRef"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>{{ t('settings.token') }}</h3>
+        <div class="token-row">
+          <input
+            ref="tokenInputRef"
+            :type="tokenVisible ? 'text' : 'password'"
+            :value="tokenEditing ? customToken : currentToken"
+            :readonly="!tokenEditing"
+            class="token-input"
+            :placeholder="tokenEditing ? t('settings.token.custom') : ''"
+            @input="customToken = ($event.target as HTMLInputElement).value"
+          />
+          <button
+            class="icon-btn"
+            :title="tokenVisible ? t('settings.token.hide') : t('settings.token.show')"
+            @click="tokenVisible = !tokenVisible"
+          >
+            <EyeOff v-if="tokenVisible" :size="14" /><Eye v-else :size="14" />
+          </button>
+          <template v-if="!tokenEditing">
+            <button class="icon-btn" :title="t('settings.token.copy')" @click="copyToken()">
+              <Check v-if="tokenCopied" :size="14" /><Copy v-else :size="14" />
+            </button>
+            <button class="icon-btn" :title="t('settings.token.edit')" @click="startEditToken()">
+              <Pencil :size="14" />
+            </button>
+            <button
+              class="icon-btn danger"
+              :title="t('settings.token.regenerate')"
+              @click="regenerateToken()"
+            >
+              <RefreshCw :size="14" />
+            </button>
+          </template>
+          <template v-else>
+            <button
+              class="icon-btn"
+              :disabled="customToken.trim().length < 8 || tokenSaving"
+              :title="t('settings.token.save')"
+              @click="saveToken()"
+            >
+              <Save :size="14" />
+            </button>
+            <button class="icon-btn" :title="t('settings.token.cancel')" @click="cancelEditToken()">
+              <X :size="14" />
+            </button>
+          </template>
+        </div>
+        <p v-if="tokenError" class="token-error">{{ tokenError }}</p>
+      </section>
+    </div>
+
+    <div class="settings-group">
       <h3 class="settings-group-title">{{ t('settings.group.interface') }}</h3>
 
       <section class="settings-section">
@@ -271,246 +341,6 @@
       </section>
     </div>
 
-    <div class="settings-group">
-      <h3 class="settings-group-title">{{ t('settings.group.security') }}</h3>
-
-      <section class="settings-section">
-        <h3>{{ t('settings.accessUrl') }}</h3>
-        <div class="access-url-row">
-          <div class="access-url-display">
-            <span class="access-url-text">{{ accessUrl }}</span>
-            <button class="access-url-copy" :title="t('settings.copyUrl')" @click="copyAccessUrl()">
-              <Check v-if="copied" :size="14" /><Copy v-else :size="14" />
-            </button>
-          </div>
-          <div v-if="accessUrl" class="qr-code-wrap">
-            <canvas ref="qrCanvasRef"></canvas>
-          </div>
-          <p class="settings-hint">{{ t('settings.accessUrlHint') }}</p>
-        </div>
-      </section>
-
-      <section class="settings-section">
-        <h3>{{ t('settings.token') }}</h3>
-        <div class="token-row">
-          <input
-            ref="tokenInputRef"
-            :type="tokenVisible ? 'text' : 'password'"
-            :value="tokenEditing ? customToken : currentToken"
-            :readonly="!tokenEditing"
-            class="token-input"
-            :placeholder="tokenEditing ? t('settings.token.custom') : ''"
-            @input="customToken = ($event.target as HTMLInputElement).value"
-          />
-          <button
-            class="icon-btn"
-            :title="tokenVisible ? t('settings.token.hide') : t('settings.token.show')"
-            @click="tokenVisible = !tokenVisible"
-          >
-            <EyeOff v-if="tokenVisible" :size="14" /><Eye v-else :size="14" />
-          </button>
-          <template v-if="!tokenEditing">
-            <button class="icon-btn" :title="t('settings.token.copy')" @click="copyToken()">
-              <Check v-if="tokenCopied" :size="14" /><Copy v-else :size="14" />
-            </button>
-            <button class="icon-btn" :title="t('settings.token.edit')" @click="startEditToken()">
-              <Pencil :size="14" />
-            </button>
-            <button
-              class="icon-btn danger"
-              :title="t('settings.token.regenerate')"
-              @click="regenerateToken()"
-            >
-              <RefreshCw :size="14" />
-            </button>
-          </template>
-          <template v-else>
-            <button
-              class="icon-btn"
-              :disabled="customToken.trim().length < 8 || tokenSaving"
-              :title="t('settings.token.save')"
-              @click="saveToken()"
-            >
-              <Save :size="14" />
-            </button>
-            <button class="icon-btn" :title="t('settings.token.cancel')" @click="cancelEditToken()">
-              <X :size="14" />
-            </button>
-          </template>
-        </div>
-        <p class="settings-hint">{{ t('settings.token.hint') }}</p>
-        <p v-if="tokenError" class="token-error">{{ tokenError }}</p>
-      </section>
-
-      <CollapsibleSection :title="t('settings.group.advancedSecurity')" level="section">
-        <section class="settings-section">
-          <h3>{{ t('settings.ipWhitelist') }}</h3>
-          <div v-for="(ip, idx) in settings.ip_whitelist" :key="idx" class="ip-row">
-            <span class="ip-text">{{ ip }}</span>
-            <button
-              class="icon-btn danger"
-              :aria-label="t('settings.ipWhitelist.remove')"
-              @click="removeIp(idx)"
-            >
-              <X :size="14" />
-            </button>
-          </div>
-          <div class="ip-row mt-8">
-            <input
-              v-model="newIp"
-              type="text"
-              class="token-input"
-              :placeholder="t('settings.ipWhitelist.placeholder')"
-              @keydown.enter="addIp"
-            />
-            <button class="icon-btn" @click="addIp">{{ t('settings.ipWhitelist.add') }}</button>
-          </div>
-          <p class="settings-hint">{{ t('settings.ipWhitelist.hint') }}</p>
-        </section>
-
-        <section class="settings-section">
-          <h3>{{ t('security.authConfig') }}</h3>
-
-          <div class="settings-row">
-            <label>{{ t('security.loginMethod') }}</label>
-            <SegmentedControl
-              class="login-method-control"
-              data-setting="auth.login_method"
-              :model-value="loginMethodValue"
-              :options="loginMethodOptions"
-              :aria-label="t('security.loginMethod')"
-              @update:model-value="onLoginMethodChange"
-            />
-          </div>
-          <p v-if="!hasCodeSubscriber" class="settings-hint">
-            {{ t('security.loginMethodNoSubscriberHint') }}
-          </p>
-          <p v-else class="settings-hint">
-            {{ t('security.loginMethodHint') }}
-          </p>
-
-          <div v-if="showConfirmDialog" class="login-method-confirm">
-            <p class="confirm-title">{{ t('security.loginMethodConfirmTitle') }}</p>
-            <p class="confirm-body">{{ t('security.loginMethodConfirmBody') }}</p>
-            <label class="confirm-checkbox">
-              <input v-model="confirmAcknowledged" type="checkbox" />
-              <span>{{ t('security.loginMethodConfirmAck') }}</span>
-            </label>
-            <div class="confirm-actions">
-              <button class="icon-btn" @click="cancelLoginMethodChange">
-                {{ t('security.loginMethodConfirmCancel') }}
-              </button>
-              <button
-                class="icon-btn"
-                :disabled="!confirmAcknowledged"
-                @click="confirmLoginMethodChange"
-              >
-                {{ t('security.loginMethodConfirmApply') }}
-              </button>
-            </div>
-          </div>
-
-          <div class="settings-row mt-12">
-            <label>{{ t('security.lockoutStrategy') }}</label>
-            <select v-model="settings.auth.lockout_strategy" @change="saveSettings()">
-              <option value="ip">IP</option>
-              <option value="global">Global</option>
-              <option value="off">Off</option>
-            </select>
-          </div>
-
-          <template v-if="settings.auth.lockout_strategy === 'ip'">
-            <div class="settings-row">
-              <label>{{ t('security.lockoutMaxFailures') }}</label>
-              <input
-                v-model.number="settings.auth.lockout_max_failures"
-                type="number"
-                min="1"
-                max="100"
-                class="settings-input-number"
-                @change="saveSettings()"
-              />
-            </div>
-            <div class="settings-row">
-              <label>{{ t('security.lockoutSecs') }}</label>
-              <input
-                v-model.number="settings.auth.lockout_secs"
-                type="number"
-                min="10"
-                max="3600"
-                class="settings-input-number"
-                @change="saveSettings()"
-              />
-            </div>
-          </template>
-
-          <template v-if="settings.auth.lockout_strategy === 'global'">
-            <div class="settings-row">
-              <label>{{ t('security.globalLockoutMaxFailures') }}</label>
-              <input
-                v-model.number="settings.auth.global_lockout_max_failures"
-                type="number"
-                min="1"
-                max="1000"
-                class="settings-input-number"
-                @change="saveSettings()"
-              />
-            </div>
-            <div class="settings-row">
-              <label>{{ t('security.globalLockoutSecs') }}</label>
-              <input
-                v-model.number="settings.auth.global_lockout_secs"
-                type="number"
-                min="10"
-                max="86400"
-                class="settings-input-number"
-                @change="saveSettings()"
-              />
-            </div>
-          </template>
-
-          <div class="settings-row mt-8">
-            <label>{{ t('security.allowedOrigins') }}</label>
-          </div>
-          <textarea
-            class="config-textarea"
-            :value="settings.auth.allowed_origins.join('\n')"
-            :placeholder="t('security.allowedOriginsPlaceholder')"
-            rows="3"
-            @input="onAllowedOriginsInput"
-          ></textarea>
-          <p class="settings-hint">{{ t('security.allowedOriginsHint') }}</p>
-
-          <div class="settings-row mt-8">
-            <label>{{ t('security.trustedProxies') }}</label>
-          </div>
-          <textarea
-            class="config-textarea"
-            :value="settings.auth.trusted_proxies.join('\n')"
-            :placeholder="t('security.trustedProxiesPlaceholder')"
-            rows="3"
-            @input="onTrustedProxiesInput"
-          ></textarea>
-          <p class="settings-hint">{{ t('security.trustedProxiesHint') }}</p>
-
-          <div class="settings-row mt-8">
-            <label>{{ t('security.previewAllowExternal') }}</label>
-            <label class="toggle">
-              <input
-                v-model="settings.preview.allow_external"
-                type="checkbox"
-                @change="saveSettings()"
-              />
-              <span class="toggle-track"><span class="toggle-thumb"></span></span>
-            </label>
-          </div>
-          <p class="settings-hint">{{ t('security.previewAllowExternalHint') }}</p>
-        </section>
-      </CollapsibleSection>
-    </div>
-
-    <OpenInterfacesSection />
-
     <CollapsibleSection :title="t('settings.group.filesFolders')" level="group">
       <section class="settings-section">
         <div class="settings-row">
@@ -549,91 +379,6 @@
           </div>
         </div>
         <p class="settings-hint">{{ t('settings.workspace.defaultRootHint') }}</p>
-        <div class="settings-row">
-          <label>{{ t('settings.uploads.dir') }}</label>
-          <div class="upload-dir-control">
-            <input
-              v-model="settings.upload_dir"
-              class="shortcut-input upload-dir-input"
-              data-testid="upload-dir-input"
-              :placeholder="uploadDirPlaceholder"
-              @change="onUploadSettingsChange()"
-              @blur="refreshUploadStatus()"
-            />
-            <button
-              v-if="isTauri()"
-              class="icon-btn"
-              type="button"
-              :disabled="!!uploadBusy"
-              @click="pickUploadDir()"
-            >
-              <FolderOpen :size="14" />
-              {{ t('settings.uploads.pickDir') }}
-            </button>
-          </div>
-        </div>
-        <p v-if="uploadDirError" class="settings-error" data-testid="upload-dir-error">
-          {{ uploadDirError }}
-        </p>
-        <div class="settings-row">
-          <label>{{ t('settings.uploads.capMb') }}</label>
-          <input
-            v-model.number="settings.upload_cap_mb"
-            type="number"
-            min="0"
-            class="shortcut-input upload-number-input"
-            @change="onUploadSettingsChange()"
-          />
-        </div>
-        <div class="settings-row">
-          <label>{{ t('settings.uploads.fileCapMb') }}</label>
-          <input
-            v-model.number="settings.upload_file_cap_mb"
-            type="number"
-            min="0"
-            class="shortcut-input upload-number-input"
-            @change="onUploadSettingsChange()"
-          />
-        </div>
-        <p class="settings-hint">{{ t('settings.uploads.fileCapUnlimited') }}</p>
-        <div class="settings-row">
-          <label>{{ t('settings.uploads.capCount') }}</label>
-          <input
-            v-model.number="settings.upload_cap_count"
-            type="number"
-            min="0"
-            class="shortcut-input upload-number-input"
-            @change="onUploadSettingsChange()"
-          />
-        </div>
-        <div class="upload-actions">
-          <button
-            class="icon-btn"
-            data-testid="restore-upload-default"
-            :disabled="!!uploadBusy"
-            @click="restoreDefaultUploadDir()"
-          >
-            <RefreshCw :size="14" />
-            {{ t('settings.uploads.restoreDefault') }}
-          </button>
-          <button class="icon-btn danger" :disabled="!!uploadBusy" @click="clearUploads()">
-            {{
-              uploadBusy === 'clear' ? t('settings.uploads.clearing') : t('settings.uploads.clear')
-            }}
-          </button>
-          <button
-            v-if="uploadStatus.foreign"
-            class="icon-btn"
-            :disabled="!!uploadBusy"
-            @click="adoptUploads()"
-          >
-            {{
-              uploadBusy === 'adopt' ? t('settings.uploads.adopting') : t('settings.uploads.adopt')
-            }}
-          </button>
-        </div>
-        <p class="settings-hint">{{ t('settings.uploads.hint') }}</p>
-        <p v-if="!uploadDirError" class="settings-hint">{{ uploadStatusLabel }}</p>
       </section>
     </CollapsibleSection>
 
@@ -751,110 +496,34 @@
         </p>
       </section>
     </div>
-
-    <CollapsibleSection :title="t('settings.log')" level="group">
-      <section class="settings-section">
-        <div class="settings-row">
-          <label>{{ t('settings.log.enabled') }}</label>
-          <label class="toggle">
-            <input v-model="settings.log.enabled" type="checkbox" @change="saveSettings()" />
-            <span class="toggle-track"><span class="toggle-thumb"></span></span>
-          </label>
-        </div>
-        <p class="settings-hint">{{ t('settings.log.hint') }}</p>
-
-        <template v-if="settings.log.enabled">
-          <div class="settings-row mt-12">
-            <label>{{ t('settings.log.path') }}</label>
-            <input
-              v-model="settings.log.path"
-              class="shortcut-input"
-              :placeholder="t('settings.log.pathHint')"
-              @change="saveSettings()"
-            />
-          </div>
-          <div class="settings-row mt-8">
-            <label>{{ t('settings.log.maxSize') }}</label>
-            <input
-              v-model.number="settings.log.max_size_mb"
-              type="number"
-              class="shortcut-input"
-              min="1"
-              max="500"
-              @change="saveSettings()"
-            />
-          </div>
-          <div class="mt-12">
-            <button class="icon-btn" @click="viewLog()">{{ t('settings.log.view') }}</button>
-          </div>
-        </template>
-      </section>
-    </CollapsibleSection>
-
-    <CollapsibleSection :title="t('settings.diagnostics')" level="group">
-      <section class="settings-section">
-        <div class="settings-row">
-          <label>{{ t('settings.diagnostics.panel') }}</label>
-          <button class="icon-btn" type="button" @click="showDebugPanel()">
-            {{ t('settings.diagnostics.show') }}
-          </button>
-        </div>
-        <p class="settings-hint">{{ t('settings.diagnostics.hint') }}</p>
-      </section>
-    </CollapsibleSection>
-
-    <!-- Log Viewer Modal -->
-    <div v-if="logModalVisible" class="log-modal-overlay" @click.self="logModalVisible = false">
-      <div class="log-modal">
-        <div class="log-modal-header">
-          <h3>{{ t('settings.log.viewTitle') }}</h3>
-          <div class="log-modal-actions">
-            <button class="icon-btn" @click="refreshLog()">{{ t('settings.log.refresh') }}</button>
-            <button class="icon-btn" @click="logModalVisible = false">
-              {{ t('settings.log.close') }}
-            </button>
-          </div>
-        </div>
-        <pre class="log-content">{{
-          logLoading ? t('settings.log.loading') : logContent || t('settings.log.noLog')
-        }}</pre>
-      </div>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onBeforeUnmount, onMounted, watch } from 'vue'
-import { Eye, EyeOff, Copy, Check, Pencil, RefreshCw, Save, X, FolderOpen } from 'lucide-vue-next'
-import { useSettings } from '../../composables/useSettings'
-import type { WorkspaceBadgeMode } from '../../composables/useSettings'
-import type { PreviewOpenMode } from '../../types/floatWindow'
-import { useI18n } from '../../composables/useI18n'
-import { useIsMobile } from '../../composables/useIsMobile'
-import { resolveWorkspaceBadgeMode } from '../../composables/useWorkspaceBadgeMode'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { FolderOpen, Eye, EyeOff, Copy, Check, Pencil, RefreshCw, Save, X } from 'lucide-vue-next'
+import { invoke } from '@tauri-apps/api/core'
+import { useSettings } from '../../composables/settings/useSettings'
+import { useI18n } from '../../composables/settings/useI18n'
+import { useIsMobile } from '../../composables/ui/useIsMobile'
 import CollapsibleSection from './CollapsibleSection.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import ShellPicker from './ShellPicker.vue'
-import OpenInterfacesSection from './OpenInterfacesSection.vue'
-import { useToast } from 'vue-toastification'
-import { isTauri } from '../../composables/useTransport'
-import { authFetch, apiUrl } from '../../composables/apiBase'
-import { useUploadManagement } from '../../composables/useUploadManagement'
-import { useTokenManagement } from '../../composables/useTokenManagement'
-import { useAccessUrl } from '../../composables/useAccessUrl'
-import { useAutostart } from '../../composables/useAutostart'
-import { useAutostartCard } from '../../composables/useAutostartCard'
-import { useLocalePackSettings } from '../../composables/useLocalePackSettings'
-import { showDebugPanel } from '../../composables/useDebugRecorder'
-import { uiConfirm } from '../../composables/useConfirm'
-import { onAppForegroundGain } from '../../composables/useAppForeground'
+import { isTauri } from '../../composables/app/useTransport'
+import { useAutostart } from '../../composables/ui/useAutostart'
+import { useAutostartCard } from '../../composables/ui/useAutostartCard'
+import { useLocalePackSettings } from '../../composables/settings/useLocalePackSettings'
+import { uiConfirm } from '../../composables/ui/useConfirm'
+import { onAppForegroundGain } from '../../composables/app/useAppForeground'
+import { useGeneralShellAppearance } from '../../composables/ui/useGeneralShellAppearance'
+import { useTokenManagement } from '../../composables/settings/useTokenManagement'
+import { useAccessUrl } from '../../composables/ui/useAccessUrl'
 
 const emit = defineEmits<{ 'token-changed': [] }>()
 const props = withDefaults(defineProps<{ visible?: boolean }>(), { visible: true })
 const { settings, saveSettings } = useSettings()
 const { t } = useI18n()
 const { isMobile } = useIsMobile()
-const toast = useToast()
 const autostart = useAutostart()
 
 const {
@@ -892,71 +561,36 @@ const {
 const stopAutostartFocusRefresh = onAppForegroundGain(() => void autostart.refresh())
 onBeforeUnmount(stopAutostartFocusRefresh)
 
-const wsBadgeEffective = computed(() =>
-  resolveWorkspaceBadgeMode(settings.workspace_badge_mode, isMobile.value)
-)
-const wsBadgeModeOptions = computed(() => [
-  { value: 'off', label: t('settings.workspaceBadge.mode.off') },
-  { value: 'tab', label: t('settings.workspaceBadge.mode.tab') },
-  { value: 'icon', label: t('settings.workspaceBadge.mode.icon') },
-  { value: 'both', label: t('settings.workspaceBadge.mode.both') },
-])
-
-function onWsBadgeModeChange(value: string) {
-  settings.workspace_badge_mode = value as WorkspaceBadgeMode
-  saveSettings()
-}
-
-type PreviewPaneKind = 'files' | 'web'
-/** 'window' is a desktop-only mode; the server may hold it from another
- *  client, so web/touch displays the float it would fall back to. */
-const desktopShell = isTauri()
-function previewOpenModeValue(kind: PreviewPaneKind): string {
-  const mode = settings.preview_open_modes?.[kind] ?? 'split'
-  return mode === 'window' && !desktopShell ? 'floating' : mode
-}
-function onPreviewOpenModeChange(kind: PreviewPaneKind, mode: string) {
-  settings.preview_open_modes = {
-    ...settings.preview_open_modes,
-    [kind]: mode as PreviewOpenMode,
-  }
-  saveSettings()
-}
-
-const shellPathInput = ref(settings.shell_path ?? '')
-
-function onShellSelection(selection: { kind: string; distro: string | null }) {
-  settings.shell = selection.kind
-  settings.wsl_distro = selection.kind === 'wsl' ? selection.distro : null
-  if (selection.kind !== 'custom') {
-    settings.shell_path = null
-    shellPathInput.value = ''
-  }
-  saveSettings()
-}
-
-function commitShellPath() {
-  const trimmed = shellPathInput.value.trim()
-  settings.shell_path = trimmed.length > 0 ? trimmed : null
-  saveSettings()
-}
-
-const upload = useUploadManagement({ settings, saveSettings, toast, t })
 const {
-  uploadBusy,
-  uploadStatus,
-  uploadDirError,
-  uploadStatusLabel,
-  uploadDirPlaceholder,
-  refreshUploadStatus,
-  onUploadSettingsChange,
-  pickUploadDir,
-  pickDefaultBaseDir,
-  pickDefaultWorkspaceRoot,
-  restoreDefaultUploadDir,
-  clearUploads,
-  adoptUploads,
-} = upload
+  desktopShell,
+  wsBadgeEffective,
+  wsBadgeModeOptions,
+  onWsBadgeModeChange,
+  previewOpenModeValue,
+  onPreviewOpenModeChange,
+  shellPathInput,
+  onShellSelection,
+  commitShellPath,
+} = useGeneralShellAppearance({ settings, saveSettings, isMobile, t })
+
+async function pickDefaultBaseDir() {
+  const dir = await invoke<string | null>('pick_workspace_dir', {
+    base: settings.default_base_dir || undefined,
+  })
+  if (!dir) return
+  settings.default_base_dir = dir
+  await saveSettings()
+}
+
+async function pickDefaultWorkspaceRoot() {
+  const dir = await invoke<string | null>('pick_workspace_dir', {
+    base: settings.default_workspace_root || undefined,
+  })
+  if (!dir) return
+  settings.default_workspace_root = dir
+  await saveSettings()
+}
+
 const token = useTokenManagement({ t, onTokenChanged: () => emit('token-changed') })
 const {
   currentToken,
@@ -973,22 +607,12 @@ const {
   saveToken,
   regenerateToken,
 } = token
-const accessUrlApi = useAccessUrl({ t })
-const {
-  accessUrl,
-  logModalVisible,
-  logContent,
-  logLoading,
-  copied,
-  qrCanvasRef,
-  copyAccessUrl,
-  refreshAccessUrl,
-  viewLog,
-  refreshLog,
-} = accessUrlApi
 
-// SettingsPanel remains mounted after its first open, so onMounted only
-// refreshes once. Refresh whenever the user opens the General settings tab.
+const accessUrlApi = useAccessUrl({ t })
+const { accessUrl, copied, qrCanvasRef, copyAccessUrl, refreshAccessUrl } = accessUrlApi
+
+// SettingsPanel stays mounted, so show-driven refresh is keyed on this tab
+// becoming visible rather than on the panel's own open state.
 watch(
   () => props.visible,
   (visible) => {
@@ -997,465 +621,9 @@ watch(
   { immediate: true }
 )
 
-const newIp = ref('')
-
-function onAllowedOriginsInput(e: Event) {
-  const val = (e.target as HTMLTextAreaElement).value
-  settings.auth.allowed_origins = val
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean)
-  saveSettings()
-}
-
-function onTrustedProxiesInput(e: Event) {
-  const val = (e.target as HTMLTextAreaElement).value
-  settings.auth.trusted_proxies = val
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean)
-  saveSettings()
-}
-
-function addIp() {
-  const val = newIp.value.trim()
-  if (!val) return
-  if (!settings.ip_whitelist.includes(val)) {
-    settings.ip_whitelist.push(val)
-  }
-  newIp.value = ''
-}
-
-function removeIp(idx: number) {
-  settings.ip_whitelist.splice(idx, 1)
-}
-
-const hasCodeSubscriber = ref(true)
-const showConfirmDialog = ref(false)
-const confirmAcknowledged = ref(false)
-const pendingLoginMethod = ref<'token' | 'verification_code'>('token')
-const loginMethodValue = ref<'token' | 'verification_code'>('token')
-
-const loginMethodOptions = computed(() => [
-  { value: 'token', label: t('security.loginMethodToken') },
-  { value: 'verification_code', label: t('security.loginMethodVerificationCode') },
-])
-
-async function refreshHasSubscriber() {
-  try {
-    const res = await authFetch(
-      apiUrl('/api/plugins/events/has-subscriber?event=auth.verification_code')
-    )
-    if (!res.ok) return
-    const data = await res.json()
-    hasCodeSubscriber.value = !!data.has_subscriber
-  } catch {
-    hasCodeSubscriber.value = true
-  }
-}
-
-function onLoginMethodChange(next: string) {
-  const current = settings.auth.login_method
-  if (next === current) return
-  if (next === 'token') {
-    settings.auth.login_method = 'token'
-    loginMethodValue.value = 'token'
-    saveSettings()
-    return
-  }
-  if (next === 'verification_code') {
-    if (!hasCodeSubscriber.value) {
-      toast.error(t('security.loginMethodNoSubscriberHint'))
-      loginMethodValue.value = current
-      return
-    }
-    pendingLoginMethod.value = 'verification_code'
-    confirmAcknowledged.value = false
-    showConfirmDialog.value = true
-    loginMethodValue.value = current
-    return
-  }
-  loginMethodValue.value = current
-}
-
-function cancelLoginMethodChange() {
-  showConfirmDialog.value = false
-  pendingLoginMethod.value = 'token'
-  confirmAcknowledged.value = false
-  loginMethodValue.value = settings.auth.login_method
-}
-
-function confirmLoginMethodChange() {
-  if (!confirmAcknowledged.value) return
-  settings.auth.login_method = pendingLoginMethod.value
-  loginMethodValue.value = pendingLoginMethod.value
-  saveSettings()
-  showConfirmDialog.value = false
-}
-
 onMounted(async () => {
   await autostart.refresh()
-  loginMethodValue.value = settings.auth.login_method
-  await refreshHasSubscriber()
 })
 </script>
 
-<style scoped>
-.lang-packs-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.lang-packs-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.lang-pack-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.lang-pack-row {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.lang-pack-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.lang-pack-name {
-  font-weight: 600;
-}
-
-.lang-pack-tag {
-  font-size: 12px;
-  opacity: 0.6;
-}
-
-.lang-pack-coverage {
-  margin-left: auto;
-  font-size: 12px;
-  opacity: 0.8;
-}
-
-.lang-pack-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Driven by the Import button, never shown. */
-.lang-pack-file {
-  display: none;
-}
-
-.lang-pack-remove {
-  padding: 2px 8px;
-  font-size: 12px;
-}
-
-/* A registry row that is already installed states it instead of offering a
-   button: re-installing is possible via Import, and the common case is
-   "already have it". */
-.lang-pack-installed {
-  margin-left: auto;
-  font-size: 12px;
-  opacity: 0.6;
-}
-
-/* Out-of-date and dropped-entry notes are advisories, not failures: the pack
-   still works, its untranslated keys just fall back to English. */
-.lang-pack-warn,
-.lang-pack-error {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--warn, #d08b28);
-}
-
-.mt-8 {
-  margin-top: 8px;
-}
-.mt-12 {
-  margin-top: 12px;
-}
-
-.token-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.token-input {
-  flex: 1;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--bg-input);
-  color: var(--fg-bright);
-  font-size: 13px;
-  font-family: monospace;
-  outline: none;
-  min-width: 0;
-}
-
-.token-input:focus {
-  border-color: var(--accent);
-}
-
-.icon-btn {
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--bg-input);
-  color: var(--fg);
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.icon-btn:hover {
-  background: var(--bg-hover);
-}
-
-.icon-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.icon-btn.danger {
-  color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
-}
-
-.icon-btn.danger:hover {
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
-}
-
-.ip-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-bottom: 4px;
-}
-
-.ip-text {
-  flex: 1;
-  font-size: 13px;
-  color: var(--fg);
-  font-family: monospace;
-  padding: 4px 2px;
-}
-
-.upload-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin: 10px 0 6px;
-}
-
-.autostart-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-
-.upload-dir-control {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-}
-
-.upload-dir-input {
-  flex: 1;
-  min-width: 0;
-}
-
-.upload-number-input {
-  max-width: 120px;
-}
-
-.token-error,
-.settings-error {
-  color: var(--danger);
-  font-size: 14px;
-  font-weight: 600;
-  margin: 4px 0 0;
-}
-
-.qr-code-wrap {
-  display: flex;
-  justify-content: flex-start;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 12px 0 8px;
-}
-
-.qr-code-wrap canvas {
-  border-radius: 8px;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  padding: 8px;
-}
-
-.qr-refresh-btn {
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-secondary);
-  cursor: pointer;
-  padding: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    color 0.2s,
-    border-color 0.2s;
-}
-
-.qr-refresh-btn:hover {
-  color: var(--text-primary);
-  border-color: var(--text-secondary);
-}
-
-.log-modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-
-.log-modal {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  width: 90vw;
-  max-width: 900px;
-  height: 80vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.log-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-.log-modal-header h3 {
-  margin: 0;
-  font-size: 16px;
-  color: var(--text-primary);
-}
-
-.log-modal-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.log-content {
-  flex: 1;
-  overflow: auto;
-  padding: 16px 20px;
-  margin: 0;
-  font-family: monospace;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-secondary);
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
-.config-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
-  padding: 8px 10px;
-  font-size: 12px;
-  font-family: var(--font-mono);
-  resize: vertical;
-}
-
-.settings-input-number {
-  width: 80px;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
-  padding: 6px 8px;
-  font-size: 12px;
-  text-align: center;
-}
-
-/* match SettingsPanel .settings-row gap rhythm (10px) removed when the wrapping row was dropped */
-.ws-badge-control {
-  margin-bottom: 10px;
-}
-
-.login-method-control {
-  flex: 1;
-  min-width: 0;
-}
-
-.login-method-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-input);
-  margin-top: 10px;
-}
-.confirm-title {
-  font-weight: 600;
-  margin: 0;
-  color: var(--fg-bright);
-  font-size: 13px;
-}
-.confirm-body {
-  margin: 0;
-  font-size: 12px;
-  color: var(--fg-muted);
-  line-height: 1.5;
-}
-.confirm-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--fg);
-}
-.confirm-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-}
-</style>
+<style scoped src="./GeneralTab.css"></style>

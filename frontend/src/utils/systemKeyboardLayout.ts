@@ -1,4 +1,4 @@
-import type { ActionKey, SystemKeyboardConfig } from '../composables/useSettings'
+import type { ActionKey, SystemKeyboardConfig } from '../composables/settings/useSettings'
 import { agentIconForLabel } from './agentShortcutIcon'
 import { getAppAction } from './appActionCatalog'
 

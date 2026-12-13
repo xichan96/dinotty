@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { useAutostartCard } from '../composables/useAutostartCard'
-import type { AutostartStatus } from '../composables/useAutostart'
+import { useAutostartCard } from '../composables/ui/useAutostartCard'
+import type { AutostartStatus } from '../composables/ui/useAutostart'
 
 function status(overrides: Partial<AutostartStatus> = {}): AutostartStatus {
   return {

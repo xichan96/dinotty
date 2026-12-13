@@ -15,7 +15,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import { getAllLeaves } from '../../types/pane'
 import type { PaneLayout } from '../../types/pane'
 import TemplateLayoutNode from './TemplateLayoutNode.vue'

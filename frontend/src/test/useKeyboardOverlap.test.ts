@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeOverlapPx, type KeyboardOverlapGate } from '../composables/useKeyboardOverlap'
+import { computeOverlapPx, type KeyboardOverlapGate } from '../composables/keyboard/useKeyboardOverlap'
 
 const activeGate: KeyboardOverlapGate = {
   kbVisible: true,

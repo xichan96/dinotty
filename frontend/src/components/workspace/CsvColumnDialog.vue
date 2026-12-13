@@ -104,7 +104,7 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { Columns3, X } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 
 const props = defineProps<{
   modelValue: number[]

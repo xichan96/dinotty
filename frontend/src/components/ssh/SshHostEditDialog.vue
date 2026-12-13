@@ -82,7 +82,9 @@
     </div>
 
     <template #footer>
-      <button class="dialog-btn" @click="$emit('close')">{{ t('ssh.cancel') }}</button>
+      <button class="dialog-btn" data-tour="ssh-cancel" @click="$emit('close')">
+        {{ t('ssh.cancel') }}
+      </button>
       <button class="dialog-btn dialog-btn--primary" :disabled="!isValid" @click="onSave">
         {{ t('ssh.save') }}
       </button>
@@ -92,8 +94,8 @@
 
 <script setup lang="ts">
 import { ref, computed, reactive } from 'vue'
-import { useI18n } from '../../composables/useI18n'
-import type { SshProfile, SshAuthMethod } from '../../composables/useSettings'
+import { useI18n } from '../../composables/settings/useI18n'
+import type { SshProfile, SshAuthMethod } from '../../composables/settings/useSettings'
 import BaseDialog from '../ui/BaseDialog.vue'
 
 const { t } = useI18n()

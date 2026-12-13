@@ -5,7 +5,7 @@ import {
   withWorkspaceErrorRel,
   workspaceErrorFromResponse,
   workspaceErrorKind,
-} from '../useFileWorkspaceBoot'
+} from '../workspace/useFileWorkspaceBoot'
 
 describe('workspace error helpers', () => {
   it('keeps status and the server error detail', async () => {

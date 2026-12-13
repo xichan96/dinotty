@@ -127,13 +127,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Check, Trash2, TriangleAlert } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 import {
   draftWillHaveToken,
   probeFailureText,
   type ProbeResult,
   type RemoteServerDraft,
-} from '../../composables/useRemoteServerAdmin'
+} from '../../composables/remote/useRemoteServerAdmin'
 
 const props = defineProps<{
   draft: RemoteServerDraft | null

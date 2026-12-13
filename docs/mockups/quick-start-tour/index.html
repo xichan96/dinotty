@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinotty 首次使用引导 · 完整演示</title>
+<link rel="stylesheet" href="tour.css">
+</head>
+<body>
+<div class="gallery">
+  <div class="eyebrow">Prototype · First-run tour · v5</div>
+  <h1 class="page-title">首次使用引导 · 点亮每一个入口</h1>
+  <p class="lede">
+    从分屏、广播、Mission Control，到通知、文件预览、命令收藏、SSH、手机继续、底部监控和设置，
+    全部用 <b>遮罩高亮 + 光标</b> 指向真实控件。点对了，效果立即发生。
+  </p>
+
+  <div class="toolbar">
+    <button class="ghost-btn" id="reset-demo">重新演示</button>
+    <span class="hint-tag">共 18 步 · 可随时跳过 · 第 1 步：在终端里右键（或直接点）</span>
+  </div>
+
+  <div class="window" id="window">
+    <div class="titlebar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="app-title">Dinotty — dinotty / dev</div>
+    </div>
+
+    <div class="tabbar">
+      <div class="tab active" id="tab-terminal"><span class="dot"></span>claude code<span class="x">×</span></div>
+      <div class="tab hidden" id="tab-file">
+        <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
+        SettingsPanel.vue<span class="x" id="file-tab-close">×</span>
+      </div>
+      <button class="tab-plus" id="btn-newtab" title="新建标签页">＋<span class="caret">▾</span></button>
+      <div class="spacer"></div>
+      <button class="icon-btn on" id="btn-broadcast" title="广播输入">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M4.9 19.1a10 10 0 0 1 0-14.2M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M19.1 4.9a10 10 0 0 1 0 14.2"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-mc" title="Mission Control">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+        </svg>
+      </button>
+      <button class="icon-btn" title="重新加载">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-settings" title="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-notifications" title="通知">
+        <span class="badge"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>
+        </svg>
+      </button>
+
+      <div class="newtab-menu" id="newtab-menu">
+        <div class="ntm-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
+          新建终端 <span class="kbd">⌘T</span>
+        </div>
+        <div class="ntm-sep"></div>
+        <div class="ntm-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
+          左右分屏 <span class="kbd">⌘D</span>
+        </div>
+        <div class="ntm-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/></svg>
+          上下分屏 <span class="kbd">⌘⇧D</span>
+        </div>
+        <div class="ntm-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.9 19.1a10 10 0 0 1 0-14.2M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>
+          广播输入 <span class="kbd">⌘⇧I</span>
+        </div>
+        <div class="ntm-sep"></div>
+        <div class="ntm-item" id="ntm-ssh">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>
+          SSH 连接 <span class="kbd">⌘⇧N</span>
+        </div>
+        <div class="ntm-sep"></div>
+        <div class="ntm-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+          从模板创建 <span class="kbd">⌘⇧T</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="terminal-view" id="terminal-view">
+        <div class="panes" id="panes">
+          <div class="pane">
+            <div class="term-body" id="left-body">
+              <div class="term-line dim">Last login: Thu Dec 11 18:31:07 on ttys004</div>
+              <div class="term-line"><span class="prompt-user">~/project/rust/dinotty</span> <span class="prompt-git">git:(dev)</span></div>
+              <div class="term-line"><span class="prompt-caret">❯</span> claude</div>
+              <div class="term-line box-line">╭──────────────────────────────────────────────╮</div>
+              <div class="term-line box-line">│ <span class="box-title">✻ Welcome to Claude Code</span>                     │</div>
+              <div class="term-line box-line">│   <span class="box-body">cwd: /Volumes/MacAPP/project/rust/dinotty</span>  │</div>
+              <div class="term-line box-line">╰──────────────────────────────────────────────╯</div>
+              <div class="term-line dim">  ⎿  Read <span class="file-link" id="file-link">frontend/src/components/SettingsPanel.vue</span></div>
+              <div class="term-line">&nbsp;</div>
+              <div class="term-line"><span class="prompt-caret">❯</span> <span id="type-left"></span><span class="cursor" id="cursor-left"></span></div>
+            </div>
+          </div>
+
+          <div class="divider" id="divider"></div>
+
+          <div class="pane pane-right" id="pane-right">
+            <div class="term-body" id="right-body">
+              <div class="term-line dim">Last login: Thu Dec 11 18:34:12 on ttys007</div>
+              <div class="term-line"><span class="prompt-user">~/project/rust/dinotty</span> <span class="prompt-git">git:(dev)</span></div>
+              <div class="term-line"><span class="prompt-caret">❯</span> <span id="type-right"></span><span class="cursor" id="cursor-right"></span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="broadcast-banner" id="broadcast-banner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M4.9 19.1a10 10 0 0 1 0-14.2M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M19.1 4.9a10 10 0 0 1 0 14.2"/>
+          </svg>
+          广播输入已开启 · 输入会同时发送到 2 个窗格
+        </div>
+
+        <div class="divider-hint" id="divider-hint">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M8 7 4 12l4 5M16 7l4 5-4 5"/>
+          </svg>
+          拖动分隔线调整比例
+        </div>
+
+        <div class="ctx-menu" id="ctx-menu">
+          <div class="ctx-item inert">
+            <svg class="ctx-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            复制 <span class="kbd">⌘C</span>
+          </div>
+          <div class="ctx-item inert">
+            <svg class="ctx-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
+            粘贴 <span class="kbd">⌘V</span>
+          </div>
+          <div class="ctx-sep"></div>
+          <div class="ctx-item" id="ctx-split">
+            <svg class="ctx-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
+            分屏（左右） <span class="kbd">⌘D</span>
+          </div>
+          <div class="ctx-item inert">
+            <svg class="ctx-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/></svg>
+            分屏（上下） <span class="kbd">⌘⇧D</span>
+          </div>
+          <div class="ctx-item inert">
+            <svg class="ctx-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.9 19.1a10 10 0 0 1 0-14.2M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>
+            广播输入 <span class="kbd">⌘⇧I</span>
+          </div>
+          <div class="ctx-sep"></div>
+          <div class="ctx-item" id="ctx-bookmark">
+            <svg class="ctx-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4V3Z"/></svg>
+            收藏为命令
+          </div>
+          <div class="ctx-item inert">清屏</div>
+        </div>
+      </div>
+
+      <!-- File preview tab -->
+      <div class="file-view" id="file-view">
+        <div class="fv-head">
+          <div class="fv-path">frontend/src/components/SettingsPanel.vue</div>
+          <span class="fv-badge">已保存</span>
+          <span class="spacer"></span>
+          <span class="fv-meta">Vue · 642 行 · UTF-8</span>
+        </div>
+        <div class="fv-body">
+          <div class="code-line"><span class="ln">1</span><span class="code"><span class="tk">&lt;template&gt;</span></span></div>
+          <div class="code-line"><span class="ln">2</span><span class="code">  <span class="tk">&lt;div</span> <span class="at">class</span>=<span class="st">"settings-panel"</span> <span class="at">:class</span>=<span class="st">"{ open }"</span><span class="tk">&gt;</span></span></div>
+          <div class="code-line"><span class="ln">3</span><span class="code">    <span class="tk">&lt;header</span> <span class="at">class</span>=<span class="st">"settings-header"</span><span class="tk">&gt;</span></span></div>
+          <div class="code-line"><span class="ln">4</span><span class="code">      <span class="tk">&lt;h2&gt;</span>{{ t(<span class="st">'settings.title'</span>) }}<span class="tk">&lt;/h2&gt;</span></span></div>
+          <div class="code-line"><span class="ln">5</span><span class="code">      <span class="tk">&lt;button</span> <span class="at">class</span>=<span class="st">"close"</span> <span class="at">@click</span>=<span class="st">"$emit('close')"</span><span class="tk">&gt;</span></span></div>
+          <div class="code-line"><span class="ln">6</span><span class="code">        <span class="tk">&lt;X</span> <span class="at">:size</span>=<span class="st">"16"</span> <span class="tk">/&gt;</span></span></div>
+          <div class="code-line"><span class="ln">7</span><span class="code">      <span class="tk">&lt;/button&gt;</span></span></div>
+          <div class="code-line"><span class="ln">8</span><span class="code">    <span class="tk">&lt;/header&gt;</span></span></div>
+          <div class="code-line"><span class="ln">9</span><span class="code">&nbsp;</span></div>
+          <div class="code-line"><span class="ln">10</span><span class="code">    <span class="tk">&lt;nav</span> <span class="at">class</span>=<span class="st">"settings-tabs"</span><span class="tk">&gt;</span></span></div>
+          <div class="code-line"><span class="ln">11</span><span class="code">      <span class="tk">&lt;button</span> <span class="at">v-for</span>=<span class="st">"tab in tabs"</span> <span class="at">:key</span>=<span class="st">"tab.id"</span></span></div>
+          <div class="code-line hl"><span class="ln">12</span><span class="code">        <span class="at">:class</span>=<span class="st">"{ active: tab.id === activeTab }"</span></span></div>
+          <div class="code-line"><span class="ln">13</span><span class="code">        <span class="at">@click</span>=<span class="st">"activeTab = tab.id"</span><span class="tk">&gt;</span></span></div>
+          <div class="code-line"><span class="ln">14</span><span class="code">        {{ tab.label }}</span></div>
+          <div class="code-line"><span class="ln">15</span><span class="code">      <span class="tk">&lt;/button&gt;</span></span></div>
+          <div class="code-line"><span class="ln">16</span><span class="code">    <span class="tk">&lt;/nav&gt;</span></span></div>
+          <div class="code-line"><span class="ln">17</span><span class="code">&nbsp;</span></div>
+          <div class="code-line"><span class="ln">18</span><span class="code">    <span class="tk">&lt;GeneralTab</span> <span class="at">v-if</span>=<span class="st">"activeTab === 'general'"</span> <span class="tk">/&gt;</span></span></div>
+          <div class="code-line"><span class="ln">19</span><span class="code">    <span class="tk">&lt;AppearanceTab</span> <span class="at">v-else-if</span>=<span class="st">"activeTab === 'appearance'"</span> <span class="tk">/&gt;</span></span></div>
+          <div class="code-line"><span class="ln">20</span><span class="code">  <span class="tk">&lt;/div&gt;</span></span></div>
+          <div class="code-line"><span class="ln">21</span><span class="code"><span class="tk">&lt;/template&gt;</span></span></div>
+        </div>
+      </div>
+
+      <!-- Mission Control -->
+      <div class="overview" id="overview">
+        <div class="mc-head">
+          <div class="mc-title">Mission Control</div>
+          <div class="mc-ws">
+            <span class="ws-chip active">dinotty</span>
+            <span class="ws-chip">infra</span>
+          </div>
+          <div class="spacer"></div>
+          <button class="mc-close" id="mc-close">×</button>
+        </div>
+
+        <div class="mc-section">
+          <span class="mc-ws-name">dinotty</span>
+          <span class="mc-path">~/project/rust/dinotty</span>
+          <span class="mc-count">2 tabs</span>
+        </div>
+        <div class="mc-grid">
+          <div class="mc-card active" id="mc-terminal">
+            <div class="mc-card-head"><span class="dot"></span>claude code <span class="mc-badge">2 panes · 广播</span></div>
+            <div class="mc-preview split">
+              <div class="mc-mini">
+                <div class="mc-line"><span class="g">~/dinotty</span> <span class="b">git:(dev)</span></div>
+                <div class="mc-line">❯ claude</div>
+                <div class="mc-line d">✻ Welcome to Claude Code</div>
+                <div class="mc-line d">  ⎿ Read SettingsPanel.vue</div>
+                <div class="mc-line"><span class="g">+128</span> <span class="d">−44</span></div>
+              </div>
+              <div class="mc-mini">
+                <div class="mc-line"><span class="g">~/dinotty</span> <span class="b">git:(dev)</span></div>
+                <div class="mc-line">❯ git pull --rebase</div>
+                <div class="mc-line d">Already up to date.</div>
+                <div class="mc-line d">❯</div>
+              </div>
+            </div>
+            <div class="mc-card-foot">开发这个仓库</div>
+          </div>
+
+          <div class="mc-card" id="mc-deploy">
+            <div class="mc-card-head"><span class="dot"></span>deploy <span class="mc-badge">1 pane</span></div>
+            <div class="mc-preview">
+              <div class="mc-line"><span class="g">~/dinotty</span> <span class="b">git:(main)</span></div>
+              <div class="mc-line">❯ npm run deploy</div>
+              <div class="mc-line d">building…</div>
+              <div class="mc-line d">published to staging</div>
+            </div>
+            <div class="mc-card-foot">发布脚本</div>
+          </div>
+
+          <div class="mc-card new">
+            <div class="mc-new"><span>＋</span> 新建终端</div>
+          </div>
+        </div>
+
+        <div class="mc-section">
+          <span class="mc-ws-name">infra</span>
+          <span class="mc-path">~/infra</span>
+          <span class="mc-count">1 tab</span>
+        </div>
+        <div class="mc-grid">
+          <div class="mc-card" id="mc-prod">
+            <div class="mc-card-head"><span class="dot"></span>prod <span class="mc-badge">ssh</span></div>
+            <div class="mc-preview">
+              <div class="mc-line"><span class="g">prod</span>:~$ docker ps</div>
+              <div class="mc-line d">3 containers running</div>
+              <div class="mc-line"><span class="b">prod</span>:~$ docker compose pull</div>
+              <div class="mc-line d">pulling latest images…</div>
+            </div>
+            <div class="mc-card-foot">10.0.0.12 · root</div>
+          </div>
+          <div class="mc-card new">
+            <div class="mc-new"><span>＋</span> 新建终端</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Command bookmarks panel -->
+      <div class="side-panel" id="bookmarks-panel">
+        <div class="sp-head">
+          <div class="sp-title">命令收藏</div>
+          <span class="sp-sub">⌘⇧B</span>
+          <span class="spacer"></span>
+          <button class="sp-close" id="bm-close">×</button>
+        </div>
+        <div class="bm-groups">
+          <span class="bm-tag active">全部</span>
+          <span class="bm-tag">部署</span>
+          <span class="bm-tag">调试</span>
+          <span class="bm-tag">Git</span>
+        </div>
+        <div class="bm-list" id="bm-list">
+          <div class="bm-item" id="bm-fresh" hidden>
+            <span class="bm-new">新</span>
+            <span class="bm-name">git pull --rebase</span>
+            <span class="bm-group">Git</span>
+            <button class="bm-play">▷</button>
+          </div>
+          <div class="bm-item">
+            <span class="bm-name">npm run build</span>
+            <span class="bm-group">部署</span>
+            <button class="bm-play">▷</button>
+          </div>
+          <div class="bm-item">
+            <span class="bm-name">docker compose up -d</span>
+            <span class="bm-group">部署</span>
+            <button class="bm-play">▷</button>
+          </div>
+          <div class="bm-item">
+            <span class="bm-name">cargo test</span>
+            <span class="bm-group">调试</span>
+            <button class="bm-play">▷</button>
+          </div>
+          <div class="bm-item">
+            <span class="bm-name">git status --short</span>
+            <span class="bm-group">Git</span>
+            <button class="bm-play">▷</button>
+          </div>
+        </div>
+        <div class="bm-foot">选中终端文本后右键「收藏为命令」；支持分组与拖拽排序。</div>
+      </div>
+
+      <!-- Notifications -->
+      <div class="notif-panel" id="notif-panel">
+        <div class="np-head">
+          <div class="np-title">通知</div>
+          <span class="np-sub">2 条未读</span>
+          <span class="spacer"></span>
+          <button class="np-close" id="notif-close">×</button>
+        </div>
+        <div class="np-list">
+          <div class="np-item unread" id="notif-agent">
+            <span class="np-dot"></span>
+            <div class="np-body">
+              <div class="np-name">claude code · 等待确认</div>
+              <div class="np-desc">Agent 正在请求执行 <code>npm test</code></div>
+              <div class="np-time">刚刚 · 来自 claude code tab</div>
+            </div>
+          </div>
+          <div class="np-item">
+            <span class="np-dot"></span>
+            <div class="np-body">
+              <div class="np-name">deploy · 完成</div>
+              <div class="np-desc">published to staging</div>
+              <div class="np-time">2 分钟前 · 来自 deploy tab</div>
+            </div>
+          </div>
+          <div class="np-item">
+            <span class="np-dot"></span>
+            <div class="np-body">
+              <div class="np-name">prod · docker compose pull</div>
+              <div class="np-desc">3 images updated</div>
+              <div class="np-time">5 分钟前 · 来自 prod (SSH)</div>
+            </div>
+          </div>
+        </div>
+        <div class="np-foot">通知会带上 tab 来源；点击直接跳回对应 pane。</div>
+      </div>
+
+      <!-- SSH host list -->
+      <div class="modal-backdrop" id="ssh-panel">
+        <div class="ssh-card">
+          <div class="ssh-head">
+            <div class="ssh-title">SSH 连接</div>
+            <span class="spacer"></span>
+            <button class="ssh-add-btn" id="ssh-add" title="添加主机">＋</button>
+            <button class="ssh-close-btn" id="ssh-close">×</button>
+          </div>
+          <div class="ssh-search">
+            <div class="ssh-search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+              搜索主机…
+            </div>
+          </div>
+          <div class="ssh-groups">
+            <span class="ssh-group-tag active">全部</span>
+            <span class="ssh-group-tag">prod</span>
+            <span class="ssh-group-tag">staging</span>
+          </div>
+          <div class="ssh-list">
+            <div class="ssh-item active">
+              <div class="ssh-ico">P</div>
+              <div><div class="ssh-name">prod</div><div class="ssh-meta">root@10.0.0.12:22 · 密码</div></div>
+              <button class="ssh-connect-btn">连接</button>
+            </div>
+            <div class="ssh-item">
+              <div class="ssh-ico">S</div>
+              <div><div class="ssh-name">staging</div><div class="ssh-meta">deploy@10.0.0.31:22 · 私钥</div></div>
+              <button class="ssh-connect-btn">连接</button>
+            </div>
+            <div class="ssh-item">
+              <div class="ssh-ico">G</div>
+              <div><div class="ssh-name">gpu-box</div><div class="ssh-meta">ubuntu@10.0.0.42:22 · 私钥</div></div>
+              <button class="ssh-connect-btn">连接</button>
+            </div>
+          </div>
+          <div class="ssh-foot">点右上角 ＋ 添加远程服务器；回车直接连接选中的主机。</div>
+        </div>
+      </div>
+
+      <!-- Add SSH host form -->
+      <div class="dialog-backdrop above" id="ssh-add-dialog">
+        <div class="dialog-card">
+          <div class="dialog-title">添加远程服务器</div>
+          <div class="dialog-sub">保存后可以随时从 SSH 列表里连接。</div>
+          <div class="form-grid">
+            <label class="form-field"><span>名称</span><input class="form-input" value="prod"></label>
+            <label class="form-field"><span>主机</span><input class="form-input" value="10.0.0.12"></label>
+            <label class="form-field"><span>端口</span><input class="form-input" value="22"></label>
+            <label class="form-field"><span>用户名</span><input class="form-input" value="root"></label>
+            <label class="form-field"><span>认证</span><input class="form-input" value="密码 / 私钥"></label>
+          </div>
+          <div class="dialog-actions">
+            <button class="btn-ghost" id="ssh-form-cancel">取消</button>
+            <button class="btn-primary" id="ssh-form-save">保存并连接</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bookmark save dialog -->
+      <div class="dialog-backdrop" id="bookmark-dialog">
+        <div class="dialog-card">
+          <div class="dialog-title">收藏为命令</div>
+          <div class="dialog-sub">保存后可在命令收藏面板（⌘⇧B）里一键执行。</div>
+          <div class="form-grid">
+            <label class="form-field"><span>名称</span><input class="form-input" value="git pull --rebase"></label>
+            <label class="form-field"><span>命令</span><input class="form-input" value="git pull --rebase"></label>
+          </div>
+          <div class="dialog-actions">
+            <button class="btn-ghost" id="bm-cancel">取消</button>
+            <button class="btn-primary" id="bm-save">保存</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile access dialog -->
+      <div class="dialog-backdrop" id="mobile-dialog">
+        <div class="mobile-card">
+          <div class="mobile-head">
+            <div>
+              <div class="dialog-title">在手机上继续</div>
+              <div class="dialog-sub">同一个 server，同一份会话</div>
+            </div>
+            <button class="np-close" id="mobile-close">×</button>
+          </div>
+          <div class="mobile-body">
+            <div class="qr" id="qr" aria-label="访问二维码"></div>
+            <div class="mobile-info">
+              <div class="mobile-url">
+                <span>http://192.168.1.24:8999</span>
+                <button class="btn-ghost" id="mobile-copy">复制</button>
+              </div>
+              <ol class="mobile-steps">
+                <li>手机和电脑连接同一个网络</li>
+                <li>扫码，或直接在浏览器里输入上面的地址</li>
+                <li>输入访问令牌登录；虚拟键盘会自动适配</li>
+              </ol>
+              <div class="mobile-note">桌面上的分屏、Mission Control 和通知都会同步过去。</div>
+            </div>
+          </div>
+          <div class="dialog-actions">
+            <button class="btn-primary" id="mobile-know">知道了</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CPU monitor popover -->
+      <div class="monitor-pop" id="monitor-pop">
+        <div class="mp-head">
+          <div class="mp-title">CPU</div>
+          <span class="mp-sub">本地 · dinotty</span>
+          <button class="mp-close" id="mp-close">×</button>
+        </div>
+        <div class="mp-chart">
+          <svg viewBox="0 0 240 54" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="cpuFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="rgba(103,150,230,.35)"/>
+                <stop offset="100%" stop-color="rgba(103,150,230,0)"/>
+              </linearGradient>
+            </defs>
+            <path d="M0 40 L20 34 L40 37 L60 24 L80 30 L100 18 L120 26 L140 14 L160 22 L180 12 L200 20 L220 16 L240 22 L240 54 L0 54 Z" fill="url(#cpuFill)"/>
+            <path d="M0 40 L20 34 L40 37 L60 24 L80 30 L100 18 L120 26 L140 14 L160 22 L180 12 L200 20 L220 16 L240 22" fill="none" stroke="#7fb0ff" stroke-width="1.6"/>
+          </svg>
+        </div>
+        <div class="mp-row"><span>Total Usage</span><b>12.4%</b></div>
+        <div class="mp-row"><span>Cores</span><b>8P / 12L</b></div>
+        <div class="mp-row"><span>Load Avg</span><b>1.42 / 1.18 / 0.96</b></div>
+        <div class="mp-divider"></div>
+        <div class="mp-subtitle">Per Core</div>
+        <div class="core-row"><span>Core 0</span><span class="core-bar"><i style="width:18%"></i></span><span>18%</span></div>
+        <div class="core-row"><span>Core 1</span><span class="core-bar"><i style="width:9%"></i></span><span>9%</span></div>
+        <div class="core-row"><span>Core 2</span><span class="core-bar"><i style="width:14%"></i></span><span>14%</span></div>
+        <div class="core-row"><span>Core 3</span><span class="core-bar"><i style="width:6%"></i></span><span>6%</span></div>
+      </div>
+
+      <!-- Settings -->
+      <div class="settings-panel" id="settings-panel">
+        <div class="settings-card">
+          <div class="settings-head">
+            <div class="settings-title">设置</div>
+            <span class="settings-sub">server · dinotty</span>
+            <span class="spacer"></span>
+            <button class="settings-close" id="settings-close">×</button>
+          </div>
+          <div class="settings-body">
+            <nav class="settings-nav" id="settings-nav">
+              <button class="s-tab active" data-tab="general">通用</button>
+              <button class="s-tab" data-tab="appearance">外观</button>
+              <button class="s-tab" data-tab="keyboard">快捷键</button>
+              <button class="s-tab" data-tab="notifications">通知</button>
+              <button class="s-tab" data-tab="monitor">监控</button>
+              <button class="s-tab" data-tab="plugins">插件</button>
+              <button class="s-tab" data-tab="about">关于</button>
+            </nav>
+            <div class="settings-content">
+              <section class="settings-pane" data-pane="general">
+                <div class="s-group-title">界面</div>
+                <div class="s-row">
+                  <div class="s-label"><div>语言</div><small>界面与文档语言</small></div>
+                  <div class="s-control"><button class="s-select">中文 ▾</button></div>
+                </div>
+                <div class="s-row">
+                  <div class="s-label"><div>主题</div><small>固定深色，或跟随系统</small></div>
+                  <div class="s-control">
+                    <div class="s-seg"><button class="active">深色</button><button>浅色</button><button>跟随系统</button></div>
+                  </div>
+                </div>
+                <div class="s-row">
+                  <div class="s-label"><div>启动时恢复上次会话</div><small>重新打开窗口后接着用</small></div>
+                  <div class="s-control"><div class="s-toggle on"></div></div>
+                </div>
+                <div class="s-group-title">访问</div>
+                <div class="s-row">
+                  <div class="s-label"><div>访问地址</div><small>手机 / 其他设备通过它连接</small></div>
+                  <div class="s-control"><button class="s-select" id="access-address">http://192.168.1.24:8999</button></div>
+                </div>
+                <div class="s-row">
+                  <div class="s-label"><div>默认工作目录</div><small>新终端从这里开始</small></div>
+                  <div class="s-control"><button class="s-select">/Volumes/MacAPP/project</button></div>
+                </div>
+              </section>
+
+              <section class="settings-pane" data-pane="appearance" hidden>
+                <div class="s-group-title">主题</div>
+                <div class="theme-grid">
+                  <button class="theme-card active"><div class="theme-preview dark"></div><div class="theme-name">Dinotty Dark</div></button>
+                  <button class="theme-card"><div class="theme-preview light"></div><div class="theme-name">Dinotty Light</div></button>
+                  <button class="theme-card"><div class="theme-preview midnight"></div><div class="theme-name">Midnight</div></button>
+                </div>
+                <div class="s-row">
+                  <div class="s-label"><div>字体大小</div><small>终端与编辑器</small></div>
+                  <div class="s-control"><button class="s-select">13 px</button></div>
+                </div>
+                <div class="s-row">
+                  <div class="s-label"><div>标签栏位置</div><small>顶部或左侧</small></div>
+                  <div class="s-control"><div class="s-seg"><button class="active">顶部</button><button>左侧</button></div></div>
+                </div>
+              </section>
+
+              <section class="settings-pane" data-pane="keyboard" hidden>
+                <div class="s-group-title">应用快捷键</div>
+                <div class="kbd-row"><span>命令面板</span><span class="kbd">⌘K</span></div>
+                <div class="kbd-row"><span>新建标签页</span><span class="kbd">⌘T</span></div>
+                <div class="kbd-row"><span>左右分屏</span><span class="kbd">⌘D</span></div>
+                <div class="kbd-row"><span>广播输入</span><span class="kbd">⌘⇧I</span></div>
+                <div class="kbd-row"><span>Mission Control</span><span class="kbd">⌘⇧M</span></div>
+                <div class="kbd-row"><span>命令收藏</span><span class="kbd">⌘⇧B</span></div>
+                <div class="kbd-row"><span>SSH 连接</span><span class="kbd">⌘⇧N</span></div>
+              </section>
+
+              <section class="settings-pane" data-pane="notifications" hidden>
+                <div class="s-group-title">通知</div>
+                <div class="s-row">
+                  <div class="s-label"><div>系统通知</div><small>终端 bell / OSC 触发桌面通知</small></div>
+                  <div class="s-control"><div class="s-toggle on"></div></div>
+                </div>
+                <div class="s-row">
+                  <div class="s-label"><div>提示音</div><small>收到通知时播放声音</small></div>
+                  <div class="s-control"><div class="s-toggle"></div></div>
+                </div>
+                <div class="s-row">
+                  <div class="s-label"><div>免打扰</div><small>只保留角标，不弹窗</small></div>
+                  <div class="s-control"><div class="s-toggle"></div></div>
+                </div>
+              </section>
+
+              <section class="settings-pane" data-pane="monitor" hidden>
+                <div class="s-group-title">状态栏指标</div>
+                <div class="s-row">
+                  <div class="s-label"><div>CPU</div><small>使用率、核心、负载</small></div>
+                  <div class="s-control"><div class="s-toggle on"></div></div>
+                </div>
+                <div class="s-row">
+                  <div class="s-label"><div>内存</div><small>已用、可用、Swap</small></div>
+                  <div class="s-control"><div class="s-toggle on"></div></div>
+                </div>
+                <div class="s-row">
+                  <div class="s-label"><div>磁盘</div><small>各挂载点使用率</small></div>
+                  <div class="s-control"><div class="s-toggle"></div></div>
+                </div>
+                <div class="s-row">
+                  <div class="s-label"><div>网络</div><small>上下行实时速率</small></div>
+                  <div class="s-control"><div class="s-toggle on"></div></div>
+                </div>
+              </section>
+
+              <section class="settings-pane" data-pane="plugins" hidden>
+                <div class="s-group-title">已安装</div>
+                <div class="plugin-row"><span class="plugin-dot" style="background:#5b8ae0">CC</span> CC Switch <span class="bm-tag active" style="margin-left:auto">已装</span></div>
+                <div class="plugin-row"><span class="plugin-dot" style="background:#49b98a">{ }</span> JSON Formatter <span class="bm-tag active" style="margin-left:auto">已装</span></div>
+                <div class="plugin-row"><span class="plugin-dot" style="background:#b07bd6">G</span> Git 变更 <span class="bm-tag active" style="margin-left:auto">已装</span></div>
+                <div class="s-row">
+                  <div class="s-label"><div>插件市场</div><small>浏览、安装、更新插件</small></div>
+                  <div class="s-control"><button class="s-select">打开插件市场 ↗</button></div>
+                </div>
+              </section>
+
+              <section class="settings-pane" data-pane="about" hidden>
+                <div class="s-group-title">Dinotty</div>
+                <div class="kbd-row"><span>版本</span><span class="kbd">v0.32.8</span></div>
+                <div class="kbd-row"><span>文档</span><a class="about-link" href="#">xichan96.github.io/dinotty</a></div>
+                <div class="kbd-row"><span>反馈</span><a class="about-link" href="#">github.com/xichan96/dinotty/issues</a></div>
+                <div class="kbd-row"><span>快速上手</span><a class="about-link" href="#">重新打开引导</a></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="reopen-pill" id="reopen-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5 8 4 4-4 4M12 16h7"/></svg>
+        重新演示
+      </button>
+    </div>
+
+    <div class="statusbar">
+      <span class="ws"><i></i> dinotty · dev</span>
+      <span><span id="status-tabcount">1 tab</span> · <span id="status-panes">1 pane</span></span>
+      <span class="bcast" id="status-bcast">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="width:11px;height:11px"><path d="M4.9 19.1a10 10 0 0 1 0-14.2M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>
+        广播 2
+      </span>
+      <span class="spacer"></span>
+      <span class="metric clickable" id="metric-cpu" title="CPU 详情">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>
+        CPU 12%
+      </span>
+      <span class="metric clickable" id="metric-mem" title="内存详情">MEM 3.1G</span>
+      <span class="metric clickable" id="metric-net" title="网络详情">NET ↓1.2M</span>
+      <span class="metric">18:42</span>
+    </div>
+
+    <!-- tour overlay is a direct child of the window so coordinates match -->
+    <div class="tour-spot" id="tour-spot"></div>
+    <div class="tour-tip" id="tour-tip" data-arrow="none">
+      <div class="tour-tip-head">
+        <span class="tour-chapter" id="tour-chapter">基础</span>
+        <div class="tour-dots" id="tour-dots"></div>
+        <span class="tour-count" id="tour-count">1 / 15</span>
+      </div>
+      <div class="tour-title" id="tour-title">先右键终端</div>
+      <div class="tour-desc" id="tour-desc">在终端空白处右键。分屏、广播、收藏命令都在这个菜单里。</div>
+      <div class="tour-foot">
+        <span class="tour-kbd" id="tour-kbd">右键 / 点击</span>
+        <button class="tour-skip" id="tour-skip">跳过引导</button>
+      </div>
+    </div>
+    <div class="tour-hand" id="tour-hand">
+      <svg viewBox="0 0 24 24"><path d="M5 3 19 11 12.2 12.4 9.4 19.3 5 3Z" fill="#ffffff" stroke="#101011" stroke-width="1.3" stroke-linejoin="round"/></svg>
+      <span class="hand-label" id="hand-label">右键</span>
+    </div>
+    <div class="tour-toast" id="tour-toast"></div>
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <h3>指位置</h3>
+      <p>遮罩只挖出当前控件，光标和文案只说<b>点这里</b>，用户不用先读功能说明。</p>
+    </div>
+    <div class="note">
+      <h3>讲用途</h3>
+      <p>Mission Control 的提示会解释：<b>一个代码目录就是一个工作区</b>，一屏管理所有项目。</p>
+    </div>
+    <div class="note">
+      <h3>完整覆盖</h3>
+      <p>分屏、广播、MC、通知、文件预览、命令收藏、SSH / 添加主机、手机继续、底部监控、设置都在这里。</p>
+    </div>
+    <div class="note">
+      <h3>下次再看</h3>
+      <p>完成后入口放两处：<b>⌘K 命令面板</b>搜「快速上手」，以及 <b>Settings → About</b> 的「快速上手」行。进度 per-device。</p>
+    </div>
+  </div>
+
+  <div class="footnote">
+    <span>18 步可能偏长：正式实现建议拆成「基础 6 步」+「进阶 12 步」，或在 MC 之后插入一次“继续 / 稍后”的选择。</span>
+    <span>所有效果由真实动作驱动：splitPane / toggleBroadcast / openOverview / 收藏 / SSH / 设置。</span>
+  </div>
+</div>
+
+<script src="tour.js"></script>
+</body>
+</html>

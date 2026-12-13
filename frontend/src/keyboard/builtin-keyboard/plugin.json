@@ -5,6 +5,7 @@
   "description": "Dinotty builtin mobile virtual keyboard (single-sourced in the host core; seed-shipped with the app)",
   "description_zh": "Dinotty 内置移动端虚拟键盘（宿主编译树单源，随 app seed 分发）",
   "category": "system",
+  "showInToolbar": false,
   "icon": "keyboard",
   "entry": "./main.js",
   "styles": "./styles.css",

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const apiMocks = vi.hoisted(() => ({ authFetch: vi.fn() }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: apiMocks.authFetch,
   getApiBase: vi.fn(async () => ''),
@@ -15,7 +15,7 @@ import {
   saveSettings,
   SETTINGS_SCHEMA_VERSION,
   settings,
-} from '../composables/useSettings'
+} from '../composables/settings/useSettings'
 
 function response(body: object = {}) {
   return new Response(JSON.stringify(body), { status: 200 })

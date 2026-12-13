@@ -44,8 +44,8 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onBeforeUnmount, nextTick, computed } from 'vue'
 import { Search, ChevronUp, ChevronDown, X } from 'lucide-vue-next'
-import type { TerminalInstance } from '../../composables/useTerminal'
-import { useI18n } from '../../composables/useI18n'
+import type { TerminalInstance } from '../../composables/terminal/useTerminal'
+import { useI18n } from '../../composables/settings/useI18n'
 
 const props = defineProps<{
   terminal: TerminalInstance

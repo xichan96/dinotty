@@ -6,8 +6,8 @@ import {
   onThemeChange,
   onTextChange,
   notifyTextChange,
-} from '../composables/useSettings'
-import type { SettingsData, TextConfig } from '../composables/useSettings'
+} from '../composables/settings/useSettings'
+import type { SettingsData, TextConfig } from '../composables/settings/useSettings'
 import type { getXtermTheme } from '../themes'
 
 /**

@@ -17,142 +17,12 @@
     @touchstart.capture="onAppTouchStartCapture"
   >
     <div class="workbench" :class="workbenchClass" :style="workbenchStyle">
-      <TabBar
+      <AppTabBar
         ref="tabBarRef"
-        :tabs="visibleTabList"
-        :active-pane-id="activePaneId"
-        :indicators="tabIndicators"
-        :plugins="pluginList"
-        :can-broadcast="canBroadcast"
-        :broadcast-active="isBroadcastActive"
-        :is-mobile="isMobile"
-        :current-tab-title="currentTabTitle"
-        :current-tab-index="currentTabIndex"
-        :active-workspace-abbr="activeWorkspaceAbbr"
-        :active-workspace-color="activeWorkspaceColor"
-        :toolbar-order="previewToolbarItems.map((item) => item.id)"
-        @activate="activateTab"
-        @close="requestCloseTab"
-        @close-tabs="onCloseTabsBulk"
-        @action="onNewMenuAction"
-        @reorder="reorderTab"
-        @merge-tab-into-pane="onMergeTabIntoPane"
-        @open-plugin="openPlugin"
-        @rename="onRenameTab"
-        @detach-to-window="detachTab"
-        @open-overview="openOverview"
-        @save-as-template="openSaveTemplateDialog"
-        @apply-template="templatePickerVisible = true"
-      >
-        <template #toolbar-item="{ itemId }">
-          <button
-            v-if="itemId === 'broadcast' && isBroadcastActive"
-            type="button"
-            class="tab-bar-icon-btn broadcast-btn"
-            :title="t('split.toggleBroadcast')"
-            @click="splitPane.toggleBroadcast()"
-            @touchend.prevent="splitPane.toggleBroadcast()"
-          >
-            <Radar :size="16" />
-          </button>
-          <button
-            v-else-if="
-              activeTabType === 'terminal' &&
-              (itemId === 'files' || itemId === 'web') &&
-              isPreviewToolbarItemVisible(itemId)
-            "
-            type="button"
-            class="tab-bar-icon-btn"
-            :title="previewToolbarLabel(itemId)"
-            @click="openPreview(itemId as 'files' | 'web')"
-            @touchend.prevent="openPreview(itemId as 'files' | 'web')"
-          >
-            <FolderTree v-if="itemId === 'files'" :size="16" />
-            <Globe v-else :size="16" />
-          </button>
-          <button
-            v-else-if="itemId === 'reload'"
-            type="button"
-            class="tab-bar-icon-btn"
-            :title="t('app.reload')"
-            @click="reloadApp"
-            @touchend.prevent="reloadApp"
-          >
-            <RefreshCw :size="16" />
-          </button>
-          <template v-else-if="itemId === 'settings'">
-            <button
-              type="button"
-              class="tab-bar-icon-btn"
-              :title="t('app.settings')"
-              @click="settingsOpen = true"
-              @touchend.prevent="settingsOpen = true"
-            >
-              <Settings :size="16" />
-            </button>
-          </template>
-          <button
-            v-else-if="
-              itemId === 'notifications' &&
-              (notif.notifications.value.length > 0 || notif.unreadAttentionCount.value > 0)
-            "
-            type="button"
-            class="tab-bar-icon-btn notif-btn"
-            :title="t('notification.title')"
-            @click="notif.togglePanel()"
-            @touchend.prevent="notif.togglePanel()"
-          >
-            <Bell :size="16" />
-            <span v-if="notif.unreadAttentionCount.value > 0" class="notif-badge">{{
-              notif.unreadAttentionCount.value > 9 ? '9+' : notif.unreadAttentionCount.value
-            }}</span>
-          </button>
-        </template>
-        <template #more>
-          <div
-            v-if="activeTabType === 'terminal' && hiddenPreviewToolbarItems.length"
-            ref="previewMenuWrapRef"
-            class="preview-menu-wrap"
-          >
-            <button
-              type="button"
-              class="tab-bar-icon-btn"
-              :class="{ 'is-active': previewMenuOpen }"
-              :title="t('previewToolbar.more')"
-              @click="previewMenuOpen = !previewMenuOpen"
-              @touchend.prevent="previewMenuOpen = !previewMenuOpen"
-            >
-              <Ellipsis :size="16" />
-            </button>
-            <div
-              v-if="previewMenuOpen"
-              class="preview-menu-backdrop"
-              @click="previewMenuOpen = false"
-              @contextmenu.prevent="previewMenuOpen = false"
-            ></div>
-            <div
-              v-if="previewMenuOpen"
-              class="preview-menu-dropdown"
-              :class="{ 'overflow-flip': previewMenuOverflowFlip }"
-              role="menu"
-            >
-              <button
-                v-for="item in hiddenPreviewToolbarItems"
-                :key="item.id"
-                type="button"
-                class="preview-menu-item"
-                role="menuitem"
-                @click="((previewMenuOpen = false), openPreview(item.id as 'files' | 'web'))"
-              >
-                <FolderTree v-if="item.id === 'files'" :size="14" />
-                <Globe v-else :size="14" />
-                <span>{{ previewToolbarLabel(item.id) }}</span>
-              </button>
-            </div>
-          </div>
-        </template>
-      </TabBar>
-
+        :core="core"
+        :on-new-menu-action="onNewMenuAction"
+        :notif="notif"
+      />
       <div
         id="tab-content"
         @mousedown.capture="onTabContentMouseDownCapture"
@@ -215,28 +85,19 @@
         </div>
       </div>
     </div>
-
     <NotificationPanel :pane-labels="notificationPaneLabels" @goto-pane="revealPane" />
-
     <DropPreview />
-
     <DetachedWindowDropHint />
-
     <StatusBar />
-
     <CommandPalette ref="paletteRef" :commands="paletteCommands" />
-
     <SettingsPanel
       v-if="settingsMounted"
       :open="settingsOpen"
       @close="settingsOpen = false"
       @token-changed="onTokenChanged"
-      @open-plugin="openPlugin"
       @open-about="settingsOpen = true"
     />
-
     <ConfirmCloseDialog @confirm="onConfirmClose" />
-
     <ConfirmModal
       :visible="confirmState.visible"
       :title="confirmState.title"
@@ -247,7 +108,6 @@
       @confirm="confirmResolve"
       @cancel="confirmCancel"
     />
-
     <AlertModal
       :visible="alertState.visible"
       :title="alertState.title"
@@ -255,12 +115,10 @@
       :confirm-text="alertState.confirmText"
       @confirm="alertResolve"
     />
-
     <!-- One instance, opened from the Mission Control switcher and the status
          bar alike: two would race over the same roster. It owns its own
          visibility (`managerOpen`), so nothing here has to pass it down. -->
     <ServerManagerDialog />
-
     <PromptModal
       :visible="promptState.visible"
       :title="promptState.title"
@@ -271,7 +129,6 @@
       @confirm="promptResolve"
       @cancel="promptCancel"
     />
-
     <WindowCloseDialog
       :visible="windowCloseConfirmVisible"
       :can-hide-to-tray="desktopLifecycle.capabilities.value.canHideToTray"
@@ -389,6 +246,8 @@
       @close="templatePickerVisible = false"
       @apply="onTemplateApplied"
     />
+
+    <OnboardingTour />
   </div>
   <PluginOverlayHost v-if="authenticated" :get-plugin-context="getPluginContext" />
   <PluginFloatWindowHost
@@ -448,11 +307,11 @@ import ImeDebugOverlay from './components/terminal/ImeDebugOverlay.vue'
 import KbToggleButton from './components/keyboard/KbToggleButton.vue'
 import LoginPage from './components/LoginPage.vue'
 import SetupPage from './components/SetupPage.vue'
-import { useFileViewerPresenter } from './composables/useFileViewerPresenter'
-import { useTabPlacement } from './composables/useTabPlacement'
-import { confirmState, confirmResolve, confirmCancel } from './composables/useConfirm'
-import { alertState, alertResolve } from './composables/useAlert'
-import { promptState, promptResolve, promptCancel } from './composables/usePrompt'
+import { useFileViewerPresenter } from './composables/workspace/useFileViewerPresenter'
+import { useTabPlacement } from './composables/layout/useTabPlacement'
+import { confirmState, confirmResolve, confirmCancel } from './composables/ui/useConfirm'
+import { alertState, alertResolve } from './composables/ui/useAlert'
+import { promptState, promptResolve, promptCancel } from './composables/ui/usePrompt'
 import {
   getApiBase,
   checkTokenConfigured,
@@ -460,15 +319,15 @@ import {
   validateToken,
   apiUrl,
   authFetch,
-} from './composables/apiBase'
-import { reconcileActiveServer } from './composables/useRemoteServers'
+} from './composables/shared/apiBase'
+import { reconcileActiveServer } from './composables/remote/useRemoteServers'
 import { useToast } from 'vue-toastification'
 import {
   useNotification,
   disposeNotificationPresentationScheduler,
-} from './composables/useNotification'
-import { initMonitorHistory } from './composables/useMonitor'
-import { apiListTabs } from './composables/useTabApi'
+} from './composables/notification/useNotification'
+import { initMonitorHistory } from './composables/system/useMonitor'
+import { apiListTabs } from './composables/layout/useTabApi'
 import {
   getAllLeaves,
   findLeaf,
@@ -483,26 +342,22 @@ import { storeToRefs } from 'pinia'
 import { useSessionStore } from './stores/sessionStore'
 import { useUiStore } from './stores/uiStore'
 import { useSettingsStore } from './stores/settingsStore'
-import { useTabPersistence } from './composables/useTabPersistence'
-import { useDesktopLifecycle } from './composables/useDesktopLifecycle'
-import { useDockTargetReporter } from './composables/useDockTargetReporter'
-import { useAppCore } from './composables/useAppCore'
-import { isTauri } from './composables/useTransport'
-import { useSettingsSync } from './composables/useSettingsSync'
-import { useAppActions } from './composables/useAppActions'
-import { useAppKeyboard } from './composables/useAppKeyboard'
-import { useAppConnectivity } from './composables/useAppConnectivity'
-import { useAppTauri } from './composables/useAppTauri'
-import { usePluginBridge } from './composables/usePluginBridge'
-import { loadLocalePacks } from './composables/useLocalePacks'
-import { loadThemePacks } from './composables/useThemePacks'
+import { useTabPersistence } from './composables/layout/useTabPersistence'
+import { useDesktopLifecycle } from './composables/app/useDesktopLifecycle'
+import { useDockTargetReporter } from './composables/ui/useDockTargetReporter'
+import { useAppCore } from './composables/app/useAppCore'
+import { isTauri } from './composables/app/useTransport'
+import { useSettingsSync } from './composables/settings/useSettingsSync'
+import { useAppActions } from './composables/app/useAppActions'
+import { useAppKeyboard } from './composables/keyboard/useAppKeyboard'
+import { useAppConnectivity } from './composables/app/useAppConnectivity'
+import { useAppTauri } from './composables/app/useAppTauri'
+import { usePluginBridge } from './composables/plugin/usePluginBridge'
+import { loadLocalePacks } from './composables/settings/useLocalePacks'
+import { loadThemePacks } from './composables/settings/useThemePacks'
 import { Settings, Bell, Ellipsis, Radar, RefreshCw, FolderTree, Globe } from 'lucide-vue-next'
-import {
-  normalizePreviewToolbarItems,
-  previewToolbarLabel as previewToolbarLabelPure,
-  splitPreviewToolbarItems,
-  type PreviewToolbarId,
-} from './utils/previewToolbar'
+import AppTabBar from './components/AppTabBar.vue'
+import OnboardingTour from './components/onboarding/OnboardingTour.vue'
 
 // ── Stores & shared app services ────────────────────────────────
 const session = useSessionStore()
@@ -535,49 +390,18 @@ watch(
 
 // ── App-layer template refs & local dialog state ────────────────
 const windowCloseConfirmVisible = ref(false)
-const trayVisibilityDialogVisible = ref(false)
-const previewMenuOpen = ref(false)
 const lastTabCloseShortcutAt = ref(0)
+const trayVisibilityDialogVisible = ref(false)
 let disposeDetachedListener: (() => void) | undefined
 let disposePreviewDockListener: (() => void) | undefined
 let disposeDockTargetReporter: (() => void) | undefined
 
 // ── Tab bar placement (device-scoped; never written to the server settings) ──
-const tabPlacement = useTabPlacement()
-const workbenchClass = computed(() => [
-  `placement-${tabPlacement.mode.value}`,
-  { 'is-vertical': tabPlacement.isVertical.value },
-])
-const workbenchStyle = computed(() => ({
-  '--tab-sidebar-width': `${tabPlacement.sidebarWidth.value}px`,
-}))
-
-// Vertical only: the preview menu opens sideways out of the sidebar. When the
-// window is too narrow for that, overlap the sidebar instead of overflowing.
-const PREVIEW_MENU_WIDTH = 180
-const previewMenuWrapRef = ref<HTMLElement | null>(null)
-const previewMenuOverflowFlip = ref(false)
-
-watch(previewMenuOpen, (open) => {
-  if (!open) return
-  void nextTick(() => {
-    const wrap = previewMenuWrapRef.value
-    if (!wrap || !tabPlacement.isVertical.value) {
-      previewMenuOverflowFlip.value = false
-      return
-    }
-    // The menu is anchored to the bar, not to its 30px button, so the bar's
-    // inner edge is what decides whether it fits outside the sidebar.
-    const rect = (wrap.closest('#tab-bar') ?? wrap).getBoundingClientRect()
-    previewMenuOverflowFlip.value =
-      tabPlacement.mode.value === 'right'
-        ? rect.left - PREVIEW_MENU_WIDTH < 0
-        : rect.right + PREVIEW_MENU_WIDTH > window.innerWidth
-  })
-})
+const { workbenchClass, workbenchStyle } = useTabPlacement()
 
 const appRootRef = ref<HTMLElement | null>(null)
-const tabBarRef = ref<InstanceType<typeof TabBar> | null>(null)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const tabBarRef = ref<any>(null)
 const paletteRef = ref<InstanceType<typeof CommandPalette>>()
 const bookmarksRef = ref<InstanceType<typeof CommandBookmarks>>()
 const sshPanelRef = ref<InstanceType<typeof SshHostsPanel>>()
@@ -693,7 +517,6 @@ const {
   getSendFn,
   getPluginContext,
   getPreviewFloatContent,
-  openPlugin,
   syncWs,
   sshAuthVisible,
   sshAuthHost,
@@ -727,25 +550,6 @@ const {
 /** Tearing a split pane off by dragging its header out of the window is
  *  desktop-only: mobile/web have no native window to open. */
 const detachPanesEnabled = computed(() => isTauri() && !isMobile.value)
-
-const previewToolbarItems = computed(() =>
-  normalizePreviewToolbarItems(appSettings.preview.toolbar_items)
-)
-const previewToolbarLayout = computed(() => splitPreviewToolbarItems(previewToolbarItems.value))
-const visiblePreviewToolbarItems = computed(() => previewToolbarLayout.value.visible)
-const hiddenPreviewToolbarItems = computed(() => previewToolbarLayout.value.hidden)
-
-function isPreviewToolbarItemVisible(id: 'files' | 'web') {
-  return visiblePreviewToolbarItems.value.some((item) => item.id === id)
-}
-
-watch(hiddenPreviewToolbarItems, (items) => {
-  if (items.length === 0) previewMenuOpen.value = false
-})
-
-function previewToolbarLabel(id: PreviewToolbarId) {
-  return previewToolbarLabelPure(id, t)
-}
 
 // Lazy-mount the Mission Control overview on first open; stays mounted
 // afterwards so re-opens are instant.
@@ -987,167 +791,4 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style>
-.auth-probe-screen {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  background: var(--bg, #1a1a1a);
-}
-.auth-probe-spinner {
-  color: var(--fg-muted, #888);
-  animation: auth-probe-spin 1s linear infinite;
-}
-@keyframes auth-probe-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-#app-root {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: calc(
-    100% - max(0px, var(--mkb-height, 0px) - var(--kb-overlap, 0px)) - var(--sys-kb-height, 0px)
-  );
-}
-/* The fixed system shortcut toolbar reserves its own height through the host
- * keyboard band (--mkb-height), and --sys-kb-height covers the native keyboard
- * occlusion. Do NOT make #app-root position:fixed: iOS WebKit's caret pan on
- * IME open pushes the whole fixed box - terminal included - off the top of the
- * screen (#260 regression). Do NOT dock the toolbar in this flow either: on
- * devices where 100dvh does not track the keyboard the in-flow bar stays at
- * the screen bottom, buried under the IME (v0.22.0 kept it fixed for exactly
- * this reason). The system-toolbar-docked / system-ime-open classes stay as
- * state markers for diagnostics (KbDebugOverlay) and tests. */
-.broadcast-btn {
-  position: relative;
-  color: #ef4444;
-  animation: broadcast-pulse 2s ease-in-out infinite;
-}
-@keyframes broadcast-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-.notif-btn {
-  position: relative;
-}
-.notif-badge {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 14px;
-  height: 14px;
-  border-radius: 7px;
-  background: var(--color-red, #ef4444);
-  color: #fff;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 14px;
-  text-align: center;
-  padding: 0 3px;
-  pointer-events: none;
-}
-
-.preview-menu-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 100%;
-}
-/* Vertically the wrapper is a 30px square in the control grid, so anchoring the
- * menu to it would open it mid-sidebar. Going static hands the containing block
- * to #tab-bar (already position: relative), i.e. the sidebar's own edges. */
-.is-vertical .preview-menu-wrap {
-  position: static;
-}
-.preview-menu-wrap .tab-bar-icon-btn.is-active {
-  color: var(--fg-bright);
-  background: var(--tab-hover-bg);
-}
-.preview-menu-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 499;
-  background: transparent;
-}
-.preview-menu-dropdown {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: 500;
-  min-width: 180px;
-  background: var(--bg-surface, #1a1a1a);
-  border: 1px solid var(--border, #333);
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  padding: 4px 0;
-  display: flex;
-  flex-direction: column;
-}
-/* The menu opens downward by default; in the other three placements that would
- * push it past the viewport edge, so flip it against the bar it hangs off. */
-.placement-bottom .preview-menu-dropdown {
-  top: auto;
-  bottom: 100%;
-}
-/* The vertical controls sit at the bottom of the sidebar, so growing downward
- * from the button leaves the viewport. Anchor to the bar's bottom edge and grow
- * upward, capped at the viewport on both axes. */
-.is-vertical .preview-menu-dropdown {
-  top: auto;
-  bottom: 0;
-  /* The containing block is the sidebar, so 100% is exactly the room above the
-   * anchored bottom edge — the menu can never exceed the bar's own height. */
-  max-height: 100%;
-  overflow-y: auto;
-  /* min-width would win over max-width and reintroduce the overflow. */
-  min-width: 0;
-  max-width: min(180px, calc(100vw - var(--tab-sidebar-width, 180px) - 16px));
-}
-.placement-left .preview-menu-dropdown {
-  left: 100%;
-  right: auto;
-}
-.placement-right .preview-menu-dropdown {
-  right: 100%;
-  left: auto;
-}
-/* No room outside the sidebar: overlap it rather than hang off the screen. */
-.placement-left .preview-menu-dropdown.overflow-flip {
-  left: auto;
-  right: 0;
-}
-.placement-right .preview-menu-dropdown.overflow-flip {
-  right: auto;
-  left: 0;
-}
-.preview-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  background: transparent;
-  border: none;
-  color: var(--fg, #c7c7c7);
-  font-size: 13px;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-  border-radius: 0;
-}
-.preview-menu-item:hover {
-  background: var(--tab-hover-bg, rgba(255, 255, 255, 0.06));
-  color: var(--fg-bright, #fff);
-}
-</style>
+<style src="./App.css"></style>

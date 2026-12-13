@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   tauri: true,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.tauri,
 }))
 
@@ -19,7 +19,7 @@ vi.mock('vue-toastification', () => ({
 import TabBar from '../components/terminal/TabBar.vue'
 import type { TabInfo } from '../components/terminal/TabBar.vue'
 import { useSessionStore } from '../stores/sessionStore'
-import { t } from '../composables/useI18n'
+import { t } from '../composables/settings/useI18n'
 import type { PaneKind, TerminalTab } from '../types/pane'
 
 function terminalTabWithLeaves(kinds: PaneKind[]): TerminalTab {

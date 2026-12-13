@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { useWindowResize } from '../composables/useWindowResize'
+import { useWindowResize } from '../composables/layout/useWindowResize'
 
 const raf = () => new Promise((r) => requestAnimationFrame(r))
 

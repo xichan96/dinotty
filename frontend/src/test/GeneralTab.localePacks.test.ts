@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   isTauri: false,
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: mocks.authFetch,
   getAuthToken: () => '',
@@ -16,22 +16,22 @@ vi.mock('../composables/apiBase', () => ({
   hasAuthToken: () => true,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.isTauri,
   tauriInvoke: mocks.tauriInvoke,
 }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 vi.mock('qrcode', () => ({ default: { toCanvas: vi.fn() }, toCanvas: vi.fn() }))
 vi.mock('../utils/clipboard', () => ({ copyToClipboard: vi.fn(async () => true) }))
-vi.mock('../composables/useConfirm', () => ({
+vi.mock('../composables/ui/useConfirm', () => ({
   uiConfirm: (message: string) => window.confirm(message),
   confirmState: { visible: false },
 }))
 
 import { flushPromises, mount } from '@vue/test-utils'
 import GeneralTab from '../components/settings/GeneralTab.vue'
-import { localePacks } from '../composables/useLocalePacks'
-import { settings } from '../composables/useSettings'
+import { localePacks } from '../composables/settings/useLocalePacks'
+import { settings } from '../composables/settings/useSettings'
 import { setInstalledPacks } from '../composables/i18n/tables'
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -254,7 +254,10 @@ describe('GeneralTab importing a pack', () => {
 describe('GeneralTab removing a pack', () => {
   it('asks before removing, then deletes by tag', async () => {
     seedCovers()
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const confirmSpy = vi.fn().mockReturnValue(true)
+    // happy-dom does not implement window.confirm; vitest 4 refuses to spy on
+    // the missing method, so define it for the duration of the test.
+    vi.stubGlobal('confirm', confirmSpy)
     const deleted: string[] = []
     mocks.authFetch.mockImplementation(async (url: string, init?: RequestInit) => {
       if (init?.method === 'DELETE') {
@@ -270,12 +273,15 @@ describe('GeneralTab removing a pack', () => {
     await flushPromises()
 
     expect(deleted).toEqual(['/api/locales/ja'])
-    confirmSpy.mockRestore()
+    vi.unstubAllGlobals()
   })
 
   it('leaves the pack alone when the confirmation is declined', async () => {
     seedCovers()
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const confirmSpy = vi.fn().mockReturnValue(false)
+    // happy-dom does not implement window.confirm; vitest 4 refuses to spy on
+    // the missing method, so define it for the duration of the test.
+    vi.stubGlobal('confirm', confirmSpy)
     const wrapper = mount(GeneralTab)
 
     const remove = wrapper.findAll('button').find((b) => b.text().includes('Remove'))!
@@ -285,6 +291,6 @@ describe('GeneralTab removing a pack', () => {
     expect(mocks.authFetch.mock.calls.some((c) => (c[1] as RequestInit)?.method === 'DELETE')).toBe(
       false
     )
-    confirmSpy.mockRestore()
+    vi.unstubAllGlobals()
   })
 })

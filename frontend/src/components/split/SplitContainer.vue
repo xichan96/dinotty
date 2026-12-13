@@ -163,7 +163,7 @@ import type { PaneLayout, LeafPane, DropPosition } from '../../types/pane'
 import PaneContent from './PaneContent.vue'
 import SplitDivider from './SplitDivider.vue'
 import PaneHeader from './PaneHeader.vue'
-import { useI18n } from '../../composables/useI18n'
+import { useI18n } from '../../composables/settings/useI18n'
 
 const props = withDefaults(
   defineProps<{

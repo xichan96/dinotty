@@ -1,21 +1,33 @@
 # `dinotty` CLI
 
 A small command-line client for a running Dinotty instance. It consolidates the
-ad-hoc scripts previously copied into skills (most notably
-`dinotty-html-viewer`) into one binary with stable output and error codes.
+ad-hoc scripts previously copied into skills (most notably the former HTML
+viewer skill) into one binary with stable output and error codes.
 
 The CLI lives in its own workspace member, [`cli/`](https://github.com/xichan96/dinotty/tree/dev/cli), and depends only on
 `reqwest` (blocking + rustls), `serde`, `serde_json`, and `dirs`.
 
 ## Install
 
-From the repository root:
+The desktop installer bundles the CLI with the app:
+
+| Platform | Location | On PATH |
+| --- | --- | --- |
+| macOS (DMG) | `/Applications/Dinotty.app/Contents/MacOS/dinotty` | First launch offers a `/usr/local/bin/dinotty` symlink (administrator prompt; the app must be in `/Applications` or `~/Applications`); retry from Settings → Advanced |
+| Windows (NSIS) | `%LOCALAPPDATA%\Dinotty\dinotty.exe` (next to `Dinotty.exe`) | The installer adds the install directory to the user PATH |
+| Linux (deb) | `/usr/bin/dinotty` | Yes |
+| Linux (AppImage) | copied to `~/.local/bin/dinotty` (or another writable PATH directory) | Settings → Advanced → Command line tool |
+
+On macOS and Windows the command is part of the app installation; no separate
+CLI download is needed. If PATH was edited by hand, Settings → Advanced → Command
+line tool re-adds or repairs it. From the repository root you can also install
+the CLI into `~/.cargo/bin`:
 
 ```bash
 cargo install --path cli
 ```
 
-This installs the `dinotty` binary into `~/.cargo/bin`. For a one-off build:
+For a one-off build:
 
 ```bash
 cargo build -p dinotty-cli --release
@@ -194,6 +206,164 @@ positional argument.
 
 Requires Open API.
 
+### `dinotty wait [<pane_id>...]`
+
+```bash
+dinotty wait --until approval|change|idle [--until ...] [--timeout <dur>] \
+  [--interval <dur>] [--idle-for <dur>] [<pane_id>...]
+```
+
+Polls each pane's screen (`GET /api/sessions/:pane/screen?format=plain`) every
+`--interval` and exits when any pane matches a condition:
+
+| `--until` | Fires when |
+| --- | --- |
+| `approval` | the last 20 screen lines contain an approval marker (`to proceed?`, `Do you want to`, `Would you like to`, `Allow this`) |
+| `change` | the screen differs from the first sample |
+| `idle` | the screen has not changed for `--idle-for` |
+
+Repeat `--until` to wait for several conditions with OR semantics. Defaults:
+`--timeout 1h` (`0` waits forever), `--interval 3s`, `--idle-for 15m`
+(`--idle-for` requires `--until idle`). Durations accept `s`, `m`, and `h`
+suffixes, or a bare number of seconds.
+
+Human output is `<reason> pane <pane_id>`; `--json` prints
+`{"reason":"approval","pane_id":"...","content":"..."}`. A timeout prints
+`timeout` (JSON: `{"reason":"timeout","waited_seconds":N}`) and **still exits
+0**, so a background watcher wakes on either outcome; API errors exit 1.
+
+Pane ids may come from `--pane` / `DINOTTY_PANE_ID` when no positional ids are
+given. Requires Open API.
+
+This replaces the polling watcher scripts the dispatch skills used to bundle.
+It does not observe git state; after a wake, check `git log`/`workspace git
+status` yourself.
+
+### `dinotty settings get [<path>] [--reveal]`
+
+`GET /api/settings` and prints the JSON settings object, or the value at a
+dot-separated path (`notification.enabled`,
+`notification.keyword_match.0.pattern`; numeric segments index arrays).
+Passwords, passphrases, private keys, and tokens are replaced with
+`<redacted>` unless `--reveal` is passed. The server itself returns SSH
+credentials in `/api/settings`, so treat `--reveal` output as secret.
+
+Does not require Open API.
+
+### `dinotty settings set <path> <value>`
+
+Reads the current settings, replaces one path, and `PUT`s the whole object
+back. The value is parsed as JSON when possible (`false`, `42`, `["a"]`),
+otherwise used as a string (`dark`). Use `--` before a value that starts with
+`-`. The CLI sets `client_settings_version` to the fetched `settings_version`
+so the server does not apply legacy-field preservation.
+
+The write path is a full round-trip: the server preserves server-owned
+`active_workspace_id` and merges remote-server tokens by id. SSH credentials
+read from `GET` are written back unchanged.
+
+### `dinotty settings patch <json|->`
+
+Applies an RFC 7386 merge patch to the current settings: objects merge
+recursively, `null` deletes a key, arrays and scalars replace. Pass `-` to read
+the JSON object from stdin. This is the way to change several settings at once
+or add entries to arrays such as `notification.keyword_match` and
+`notification.hooks`.
+
+```bash
+dinotty settings patch '{"notification":{"enabled":false,"idle_reminder":true}}'
+dinotty settings patch - < settings.json
+```
+
+### `dinotty notify <body>`
+
+`POST /api/notify` with `{body, notification_type, title?, pane_id?}`.
+`--title` sets the title, `--type` accepts `info`, `success`, `warning`,
+`error`, or `urgent` (default `info`), and `--pane`/`DINOTTY_PANE_ID` targets a
+pane. Human output says `Notification sent.` or
+`Notification <status>: <reason>` when a policy suppresses it; `--json` prints
+the raw response. A pane that no longer exists returns 404. Does not require
+Open API.
+
+```bash
+dinotty notify "Build finished" --title "CI" --type success
+```
+
+### `dinotty skill status`
+
+Lists every known agent skill directory and its state. The package is embedded
+in this binary, so no server or Dinotty instance is needed.
+
+```text
+agents     missing   ~/.agents/skills/dinotty
+claude     current   ~/.claude/skills/dinotty
+gemini     missing   ~/.gemini/skills/dinotty
+```
+
+States:
+
+| State | Meaning |
+| --- | --- |
+| `missing` | the skill directory does not exist |
+| `current` | every embedded file matches |
+| `update` | the installed copy is older and unmodified (safe to update) |
+| `modified` | files differ from the managed copy, or have no manifest; `--force` is required |
+
+`--json` prints `{packageVersion, agents:[{id,label,path,detected,state,files}]}`.
+
+### `dinotty skill install [--agent <id>]... [--dir <path>] [--force]`
+
+Copies the embedded Agent Skills package into the selected directories. With no
+`--agent`, it installs to the interoperable `~/.agents/skills/dinotty` target.
+A per-directory manifest records the installed hashes, so a later app upgrade
+can distinguish “old copy” from “locally edited copy”.
+
+| Agent id | User-level directory |
+| --- | --- |
+| `agents` | `~/.agents/skills/dinotty` (shared alias: Codex, Gemini CLI, Zed, …) |
+| `claude` | `~/.claude/skills/dinotty` |
+| `codex` | `~/.codex/skills/dinotty` (older Codex builds) |
+| `gemini` | `~/.gemini/skills/dinotty` |
+| `copilot` | `~/.copilot/skills/dinotty` |
+| `cursor` | `~/.cursor/skills/dinotty` |
+| `opencode` | `~/.config/opencode/skills/dinotty` |
+| `windsurf` | `~/.codeium/windsurf/skills/dinotty` |
+| `cline` | `~/.cline/skills/dinotty` |
+| `kiro` | `~/.kiro/skills/dinotty` |
+
+`--dir` installs into an explicit absolute directory (for project-scoped or
+non-standard layouts) and cannot be combined with `--agent`. Locally modified
+files are never overwritten unless `--force` is passed; stale files recorded in
+the old manifest are removed, while unrelated user files are left alone.
+
+```bash
+dinotty skill status
+dinotty skill install --agent agents --agent claude
+dinotty skill install --dir "$PWD/.agents/skills/dinotty"
+```
+
+The desktop app exposes the same operation under **Settings → Advanced → Agent
+skill**; it calls this command and only lists agents whose config directory was
+detected.
+
+### Settings scope
+
+`GET/PUT /api/settings` contains the server-side settings for every Settings
+tab (General, Appearance, Keyboard, Monitor, Notification, Advanced). Two
+groups are **per-device UI settings stored in `localStorage`**, not in this
+object and not writable through the CLI:
+
+- notification presentation: `presentation_enabled`, `channels.*`, `sounds.*`,
+  `dnd_level`, `ignore_current_tab`, `quiet_hours`, `coalesce_window_ms`
+  (`dinotty_notification_presentation_{tauri,web}_v1`);
+- device text overrides: font size/family, line height, letter spacing
+  (`dinotty_device_text_overrides_v1`).
+
+The server-side `notification.*` config (enabled, bell, OSC, idle reminder,
+command complete, keyword rules, hooks) is writable through `settings`. The
+UI hides the legacy `notification.channels`/`notification.sounds` fields
+because presentation moved to the per-device store.
+
 ## Workspace commands
 
 All workspace commands resolve the pane from `--pane` / `DINOTTY_PANE_ID` and
@@ -278,20 +448,31 @@ Exit codes: `0` success, `1` API/runtime error, `2` usage error.
 
 ## Relationship to skills
 
-`~/.claude/skills/dinotty-html-viewer/SKILL.md` now uses
-`dinotty viewer open <file>` as its primary path. Its
-`scripts/open_in_dinotty.py` is kept as a legacy fallback for environments
-where the binary is not installed; it implements the same resolve → stage →
-`POST /viewer` flow.
-
 Skills should shell out to `dinotty` rather than growing their own scripts. The
 expected contract is: stable command names, machine-readable `--json` output,
 and the error codes above.
 
-The repository's `skills/` directory holds the reusable Dinotty skill series
-(`dinotty-cli`, `dinotty-viewer`, `dinotty-sessions`, `dinotty-tabs`,
-`dinotty-workspace`). They are the source of truth and are copied to
-`~/.claude/skills/`; see `skills/README.md`.
+The repository's `skills/` directory is the source of truth for one portable
+**Agent Skills** package (`SKILL.md` + references). It is not tied to a single
+agent: `dinotty skill install` writes it to the interoperable
+`~/.agents/skills/dinotty/` alias (or to agent-specific directories with
+`--agent`), or you can copy/link it by hand (Claude Code `~/.claude/skills/`,
+Gemini CLI `~/.gemini/skills/`, and so on); see `skills/README.md`. It uses
+progressive disclosure:
+
+- `SKILL.md` — router, core command table, runtime/token quick reference, and
+  safety boundaries.
+- `references/cli.md`, `viewer.md`, `sessions.md`, `tabs.md`, `workspace.md` —
+  the detailed CLI and operation playbooks.
+- `references/settings.md` — the settings JSON, UI-tab mapping, notification
+  config, per-device limits, and test notifications.
+- `references/dispatch.md` and `supervisor.md` — multi-tab dispatch and
+  long-run agent supervision. They use `dinotty wait`, `tabs create --env`,
+  `screen`, and `input send` instead of bundled polling scripts.
+- `scripts/watch_prs.sh` watches GitHub CI (outside Dinotty) for the supervisor
+  reference.
+- `scripts/open_in_dinotty.py` is the legacy fallback for machines without the
+  CLI; new flows use `viewer open`.
 
 ## Remote Dinotty instances
 
@@ -308,8 +489,9 @@ current surface:
 
 - `dinotty tabs move` / `dinotty tabs close-pane` for the remaining layout
   endpoints (`/pane/move`, `DELETE /api/tabs/:tab_id/pane/:pane_id`)
-- `dinotty wait --pane <id> --until approval|idle|change` for event-driven
-  dispatch (the current watcher polls `/screen` and `git rev-parse`)
+- WebSocket-driven notifications on top of `dinotty wait` so supervision no
+  longer polls `/screen` (see
+  `docs/en/internals/notification-driven-supervision.md`)
 - `dinotty viewer open -` to read a path from stdin
 - `--env` for `tabs create` once `/api/tabs` grows an env field (today it uses
   the `/usr/bin/env` argv prefix)

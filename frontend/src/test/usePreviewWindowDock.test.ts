@@ -5,14 +5,14 @@ import {
   PREVIEW_DOCK_RESULT_EVENT,
   PREVIEW_DOCK_TARGET_EVENT,
   PREVIEW_DOCK_TARGET_REQUEST_EVENT,
-} from '../composables/previewWindowBridge'
+} from '../composables/workspace/previewWindowBridge'
 
 const mocks = vi.hoisted(() => ({
   tauri: true,
   invoke: vi.fn(async (_cmd: string): Promise<unknown> => null),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.tauri,
   tauriInvoke: mocks.invoke,
 }))
@@ -20,7 +20,7 @@ vi.mock('../composables/useTransport', () => ({
 import {
   usePreviewWindowDock,
   type PreviewWindowDockOptions,
-} from '../composables/usePreviewWindowDock'
+} from '../composables/workspace/usePreviewWindowDock'
 
 interface FakeWindow {
   label: string

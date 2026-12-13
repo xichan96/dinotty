@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -5,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   renderMermaidBlocks: vi.fn(async (_root: ParentNode, _options?: unknown) => {}),
 }))
 
-vi.mock('../composables/mermaidPreview', () => ({
+vi.mock('../composables/workspace/mermaidPreview', () => ({
   renderMermaidBlocks: mocks.renderMermaidBlocks,
 }))
 

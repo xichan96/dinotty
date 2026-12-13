@@ -4,8 +4,8 @@ const ACTIVE_KEY = 'dinotty_device_active_server_v1'
 
 async function load() {
   vi.resetModules()
-  const servers = await import('../composables/useRemoteServers')
-  const active = await import('../composables/activeServer')
+  const servers = await import('../composables/remote/useRemoteServers')
+  const active = await import('../composables/remote/activeServer')
   return { servers, active }
 }
 

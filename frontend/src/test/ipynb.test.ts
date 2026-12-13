@@ -1,9 +1,10 @@
+// @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FilePreviewContent from '../components/workspace/FilePreviewContent.vue'
 import IpynbPreview from '../components/workspace/IpynbPreview.vue'
-import { authFetch } from '../composables/apiBase'
-import { settings } from '../composables/useSettings'
+import { authFetch } from '../composables/shared/apiBase'
+import { settings } from '../composables/settings/useSettings'
 import {
   imageDataUrl,
   isIpynbFile,
@@ -24,8 +25,8 @@ vi.mock('../components/workspace/MonacoEditor.vue', () => ({
   },
 }))
 
-vi.mock('../composables/apiBase', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/apiBase')>()
+vi.mock('../composables/shared/apiBase', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/shared/apiBase')>()
   return { ...actual, authFetch: vi.fn() }
 })
 

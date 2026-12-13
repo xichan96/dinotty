@@ -6,7 +6,7 @@ import {
   workspaceIdOfTab,
   type MatchWorkspace,
 } from '../utils/appTabPresentation'
-import { DEFAULT_WORKSPACE_ID } from '../composables/useWorkspaces'
+import { DEFAULT_WORKSPACE_ID } from '../composables/workspace/useWorkspaces'
 import type { Tab, TerminalTab } from '../types/pane'
 
 const leaf = (paneId: string, title = paneId) => ({

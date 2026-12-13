@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import MkbKey from '../components/keyboard/MkbKey.vue'
 
-vi.mock('../composables/useSettings', () => ({
+vi.mock('../composables/settings/useSettings', () => ({
   settings: { keyboard_sound: false },
 }))
 

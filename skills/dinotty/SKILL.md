@@ -1,0 +1,135 @@
+---
+name: dinotty
+description: Operate a running Dinotty instance through the `dinotty` CLI. Use for opening or previewing files in the Dinotty UI, inspecting tabs and terminal sessions, reading a pane's screen, sending input or approving an agent, opening/closing/renaming/splitting tabs, reading or writing a pane's workspace, dispatching parallel agents into tabs, or supervising a long-running agent's CI and PRs.
+# `allowed-tools` is optional and host-specific (Claude Code uses it for
+# pre-approval); other agents ignore it. Keep it to the portable tools plus the
+# optional scheduler used by the supervisor fallback.
+allowed-tools: Bash, Read, Write, Edit, CronCreate, CronDelete, CronList
+---
+
+# Dinotty
+
+All Dinotty operations go through the `dinotty` CLI. This skill is
+self-contained: it assumes only a running Dinotty instance and the `dinotty`
+binary, not a source checkout. It is a router: read only the reference that
+matches the task.
+
+This package follows the portable Agent Skills format and is **not tied to one
+agent**. It needs shell and file read/write access. Where a reference mentions a
+host-specific feature (scheduled tasks, todo lists, subagents), treat it as
+optional: use your host's equivalent when it exists, otherwise follow the shell
+fallback given there. The core commands and safety rules are identical in every
+agent.
+
+**Read the matching reference before the first mutating action** in a task:
+writing a file, sending input, approving a prompt, or creating/closing a tab.
+The core table below is a map, not the full contract.
+
+## Prerequisites
+
+- Dinotty is running (default `http://127.0.0.1:8999`).
+- The `dinotty` binary is available. The desktop app can put it on PATH
+  (macOS offers a `/usr/local/bin/dinotty` symlink when the app is in
+  `/Applications` or `~/Applications`; the Windows installer adds the install
+  directory; the Linux deb installs `/usr/bin/dinotty`). Older installs may not
+  have it on PATH yet: the bundled binaries live at
+  `/Applications/Dinotty.app/Contents/MacOS/dinotty` (or under
+  `~/Applications`) and `%LOCALAPPDATA%\Dinotty\dinotty.exe`.
+  `references/cli.md` shows how to resolve either form.
+- `sessions`, `screen`, `input send`, and `wait` need **Settings → Open API**
+  enabled. `viewer`, `tabs`, `workspace`, `settings`, and `notify` do not.
+- Notification DND, quiet hours, popup, sounds, and device text overrides are
+  **per-device UI settings** stored in the browser; the server API and CLI
+  cannot change them. Only the server-side `notification.*` config is
+  writable through `settings`.
+
+## Pick a reference
+
+| Task | Read |
+|---|---|
+| Install/upgrade the CLI; token, global options, command and error reference | `references/cli.md` |
+| Open HTML/Markdown/PDF/office/images in the Dinotty UI, with staging | `references/viewer.md` |
+| List sessions, read a pane's screen, send text/keys, approval safety | `references/sessions.md` |
+| List/create/close/rename/split/activate tabs; argv/env conventions | `references/tabs.md` |
+| List/read/write workspace files, path jail, git status/diff | `references/workspace.md` |
+| Dispatch a batch of tasks to parallel agents in worktrees and tabs | `references/dispatch.md` |
+| Supervise a long-running agent: CI/PR checks, merges, cron fallback | `references/supervisor.md` |
+| Read/write all server settings; notification config; send test notifications | `references/settings.md` |
+
+## Core commands
+
+| Command | Purpose | Open API |
+|---|---|---|
+| `viewer open <file>` | Open a file in the main UI's file viewer (stages outside files) | No |
+| `sessions list` | List terminal sessions | Yes |
+| `screen [pane_id]` | Print a pane's current screen | Yes |
+| `input send <pane_id> <text>` | Write text into a pane | Yes |
+| `wait --until <condition>... [pane_id...]` | Wait for approval, change, or idle | Yes |
+| `tabs list` | List tabs (id/pane/title/cwd) | No |
+| `tabs create [--cwd --title --env] [-- argv...]` | Create a tab | No |
+| `tabs close/rename/split/activate` | Manage tabs and panes | No |
+| `workspace list/read/write/git` | Read, write, and diff workspace files | No |
+| `settings get/set/patch` | Read or change any server setting | No |
+| `notify <body>` | Send an in-app notification | No |
+
+`dinotty <group> --help` has the full argument list; the references below carry
+the operational contract.
+
+## Runtime quick reference
+
+Inside a Dinotty terminal tab, Dinotty injects `DINOTTY_URL` (default
+`http://127.0.0.1:8999`) and `DINOTTY_PANE_ID`, so `viewer`, `workspace`,
+`screen`, and `wait` can omit `--pane`. Outside a tab, pass `--url`, `--pane`,
+and `--token` (or the environment variables). Token precedence: `--token`,
+`DINOTTY_TOKEN`, `/api/auto-token` on loopback, then the desktop token file.
+`--json` makes output machine-readable; errors go to stderr as
+`CODE: message` with an optional `hint:`.
+
+Exit codes: `0` success, `1` API/runtime error, `2` usage error.
+
+## Waiting for pane events
+
+`dinotty wait --until approval|change|idle [--until ...] [--timeout 30m]
+[--interval 3s] <pane...>` polls the screens and exits on the first matching
+condition (`--until` is repeatable, OR semantics). `--until idle` uses
+`--idle-for` (default 15m). Approval markers are checked only in the last 20
+lines of the screen, so a prompt that scrolled into history does not re-trigger.
+A timeout still exits 0, so use `--json` to tell an event from a timeout. This
+replaces ad-hoc watcher scripts for multi-tab dispatch; it does not observe git
+state.
+
+## Safety boundaries
+
+- Do not kill or restart the instance the user is using (8999 by default). Test
+  instances use port 589xx with an isolated `DINOTTY_CONFIG_SUFFIX`.
+- Do not push or modify user data. The CLI only reads and writes explicitly.
+- Send input only to panes you created or that the user delegated to you.
+  Reading the user's own tabs is fine; sending input is not.
+- Ask before destructive actions: `rm -rf`, `git reset --hard`, `git push`,
+  deployments, killing processes you did not start.
+- Do not answer questions on the user's behalf; relay them.
+- When approving agent prompts, choose by text, not by option number; option
+  counts vary. Never approve blanket rules such as `git add *`.
+- Do not launch a local browser (`open`, `xdg-open`, `start`) when the user is
+  working through Dinotty; use `viewer open`.
+- `settings get` redacts passwords/keys/tokens by default. Do not pass
+  `--reveal` unless the user explicitly needs the secrets, and never paste the
+  output into chat, logs, commits, or reports.
+
+## Scripts
+
+Only two scripts remain, both bundled in `scripts/` next to this `SKILL.md`,
+and both cover cases outside the CLI's control plane:
+
+- `scripts/open_in_dinotty.py` — legacy fallback when `dinotty` is not
+  installed (see `references/viewer.md`).
+- `scripts/watch_prs.sh` — watches GitHub CI checks, which Dinotty does not
+  expose (see `references/supervisor.md`).
+
+Do not add new helper scripts; extend the CLI and its references instead.
+
+## Optional source checkout
+
+If the Dinotty source is available, `docs/dinotty-cli.md` and
+`docs/en/internals/` have deeper design notes. They are **not** required to use
+this skill, and nothing in `references/` depends on them.

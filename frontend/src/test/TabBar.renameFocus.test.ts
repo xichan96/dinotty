@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => false,
 }))
 
@@ -14,7 +14,7 @@ vi.mock('vue-toastification', () => ({
 
 import TabBar from '../components/terminal/TabBar.vue'
 import { useSessionStore } from '../stores/sessionStore'
-import { FOCUS_ACTIVE_KEY } from '../composables/useFocusActive'
+import { FOCUS_ACTIVE_KEY } from '../composables/ui/useFocusActive'
 import { TAB_TITLE_INPUT_CLASS } from '../utils/renameFocusGuard'
 import type { TerminalTab } from '../types/pane'
 

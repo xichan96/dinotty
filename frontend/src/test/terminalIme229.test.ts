@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { TerminalIme229 } from '../composables/terminalIme229'
+import { TerminalIme229 } from '../composables/terminal/terminalIme229'
 
 function textarea(value = '', start = value.length, end = start): HTMLTextAreaElement {
   const el = document.createElement('textarea')

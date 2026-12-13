@@ -3,12 +3,28 @@
 
 # Governance and documentation.
 /docs/ @xichan96
+/.github/ @xichan96
+/CONTRIBUTING.md @xichan96
 
-# Session lifecycle, snapshots, and layout contracts.
+# Core runtime modules. Every core-module PR needs a reviewer who is not the
+# author; the per-module second readers are tracked in
+# docs/en/internals/dev-map.md and docs/zh/internals/dev-map.md. They are
+# currently "TBD" until a contributor takes the role.
 /src/session/ @xichan96
-
-# Authentication, tokens, and authorization.
+/src/ws/ @xichan96
+/src/plugin/ @xichan96
+/src/settings/ @xichan96
+/src/workspace/ @xichan96
+/src/workspace_mgmt/ @xichan96
 /src/auth/ @xichan96
+/src/token.rs @xichan96
 
-# Frontend API boundary and cross-end contract types.
+# Desktop shell, Tauri commands, and platform-specific code.
+/src-tauri/ @xichan96
+
+# Frontend contract boundary, terminal, and app shell.
 /frontend/src/api/ @xichan96
+/frontend/src/composables/ @xichan96
+/frontend/src/components/terminal/ @xichan96
+/frontend/src/App.vue @xichan96
+/frontend/src/stores/ @xichan96

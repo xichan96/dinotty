@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 // terminalInput.ts pulls in the keybinding catalog at module scope, which has
 // a pre-existing circular import that only surfaces under direct test import.
 // The composition-timing contract under test does not depend on it.
-vi.mock('../../composables/useKeybindings', () => ({
+vi.mock('../../composables/settings/useKeybindings', () => ({
   terminalKeyBindingDefs: [],
   useKeybindings: () => ({ t: (k: string) => k }),
 }))

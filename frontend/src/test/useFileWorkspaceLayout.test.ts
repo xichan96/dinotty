@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useFileWorkspaceLayout } from '../composables/useFileWorkspaceLayout'
+import { useFileWorkspaceLayout } from '../composables/workspace/useFileWorkspaceLayout'
 
 function setViewport(width: number, height: number) {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })

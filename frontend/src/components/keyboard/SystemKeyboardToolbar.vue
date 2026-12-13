@@ -257,14 +257,14 @@ import type {
   KeyboardIncomingEventMap,
 } from '../../../../plugin-api/index'
 import type { AppActionOptions, KeyDef, ModState } from './mkbTypes'
-import { useKeyboardLayout } from '../../composables/useKeyboardLayout'
+import { useKeyboardLayout } from '../../composables/keyboard/useKeyboardLayout'
 import {
   DEFAULT_SYSTEM_KEYBOARD,
   type ActionKey,
   type SettingsData,
   type SystemKeyboardConfig,
-} from '../../composables/useSettings'
-import type { SuggestionItem } from '../../composables/useHistory'
+} from '../../composables/settings/useSettings'
+import type { SuggestionItem } from '../../composables/keyboard/useHistory'
 import {
   applyMobileTerminalModifiers,
   emptyMobileTerminalModifiers,
@@ -272,7 +272,7 @@ import {
   type MobileTerminalModifiers,
 } from '../../utils/terminalInput'
 import { shellEscapePath } from '../../utils/shell'
-import { useUpload } from '../../composables/useUpload'
+import { useUpload } from '../../composables/workspace/useUpload'
 import { POSITION, useToast } from 'vue-toastification'
 import { actionKeyToKeyDef } from '../../utils/actionKeyDef'
 import {

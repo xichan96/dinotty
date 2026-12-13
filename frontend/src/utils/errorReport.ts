@@ -13,7 +13,7 @@
  * fails is one more error to report.
  */
 import type { ComponentPublicInstance } from 'vue'
-import { authFetch, hubApiUrl } from '../composables/apiBase'
+import { authFetch, hubApiUrl } from '../composables/shared/apiBase'
 import { useSessionStore } from '../stores/sessionStore'
 
 /** What raised the error. */

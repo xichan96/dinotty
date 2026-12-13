@@ -5,7 +5,7 @@ import {
   effectiveSystemKeyboard,
   resetSystemKeyboard,
   settings,
-} from '../composables/useSettings'
+} from '../composables/settings/useSettings'
 
 describe('system keyboard settings model', () => {
   beforeEach(() => {

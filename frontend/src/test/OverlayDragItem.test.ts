@@ -7,14 +7,14 @@ import { defineComponent, h } from 'vue'
 // -> useHistory -> useSyncWebSocket forms a circular import; useHistory calls
 // onSuggestions at module scope, so the real useSyncWebSocket is in a temporal
 // dead zone by the time it is reached. Stub the module to break the cycle.
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onEvent: () => () => {},
   getClientId: () => null,
   onSuggestions: () => () => {},
 }))
 
 import OverlayDragItem from '../components/plugin/OverlayDragItem.vue'
-import { FOCUS_ACTIVE_KEY } from '../composables/useFocusActive'
+import { FOCUS_ACTIVE_KEY } from '../composables/ui/useFocusActive'
 import { usePluginOverlaysStore } from '../stores/pluginOverlays'
 import type { RegisteredOverlay } from '../stores/pluginOverlays'
 

@@ -1,11 +1,11 @@
 import { ref, watch } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
-import { settings, type SystemKeyboardConfig } from '../composables/useSettings'
+import { settings, type SystemKeyboardConfig } from '../composables/settings/useSettings'
 import {
   moveSystemKeyboardKey,
   resizeSystemKey,
   useSystemKeyboardGesture,
-} from '../composables/useSystemKeyboardGesture'
+} from '../composables/keyboard/useSystemKeyboardGesture'
 import { systemKeyUnits } from '../utils/systemKeyboardLayout'
 
 function layout(): SystemKeyboardConfig {

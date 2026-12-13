@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { effectScope, nextTick, ref, type EffectScope } from 'vue'
-import { useMonacoOutlineSymbols } from '../composables/useMonacoOutlineSymbols'
-import { registerEditor, unregisterEditor } from '../composables/useEditorRegistry'
+import { useMonacoOutlineSymbols } from '../composables/workspace/useMonacoOutlineSymbols'
+import { registerEditor, unregisterEditor } from '../composables/workspace/useEditorRegistry'
 import type {
   MonacoSymbolModel,
   MonacoSymbolsApi,

@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 
 const authFetch = vi.fn()
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: vi.fn(async () => ''),
   apiUrl: (path: string) => path,
   authFetch: (...args: unknown[]) => authFetch(...args),
 }))
 
-import { useOpenApiTest } from '../composables/useOpenApiTest'
+import { useOpenApiTest } from '../composables/system/useOpenApiTest'
 
 describe('the OpenAPI test result', () => {
   it('shows the message from the shared error envelope', async () => {

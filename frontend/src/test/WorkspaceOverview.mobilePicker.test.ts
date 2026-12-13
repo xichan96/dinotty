@@ -35,7 +35,7 @@ const hoisted = vi.hoisted(() => ({
   closeServerPicker: vi.fn(),
 }))
 
-vi.mock('../composables/useMissionControlState', async () => {
+vi.mock('../composables/layout/useMissionControlState', async () => {
   const { reactive } = await import('vue')
   hoisted.mc = reactive({
     open: true,
@@ -50,12 +50,12 @@ vi.mock('../composables/useMissionControlState', async () => {
   }
 })
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => true,
   tauriInvoke: hoisted.invoke,
 }))
 
-vi.mock('../composables/useAppCore', async () => {
+vi.mock('../composables/app/useAppCore', async () => {
   const { ref } = await import('vue')
   return {
     serverPickerOpen: ref(false),
@@ -64,12 +64,12 @@ vi.mock('../composables/useAppCore', async () => {
   }
 })
 
-vi.mock('../composables/useConfirm', () => ({ uiConfirm: vi.fn() }))
+vi.mock('../composables/ui/useConfirm', () => ({ uiConfirm: vi.fn() }))
 
 import WorkspaceOverview from '../components/overview/WorkspaceOverview.vue'
 import WorkspacePickerSheet from '../components/overview/WorkspacePickerSheet.vue'
 import WorkspaceList from '../components/overview/WorkspaceList.vue'
-import { useWorkspaces } from '../composables/useWorkspaces'
+import { useWorkspaces } from '../composables/workspace/useWorkspaces'
 import { useUiStore } from '../stores/uiStore'
 
 const RECENT_KEY = 'dinotty_mc_recent_workspaces_v1'

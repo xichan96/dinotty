@@ -9,7 +9,7 @@ function browserMode() {
 
 async function load() {
   vi.resetModules()
-  return import('../composables/apiBase')
+  return import('../composables/shared/apiBase')
 }
 
 function stubFetch(body: unknown = {}, status = 200) {

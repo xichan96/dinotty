@@ -10,13 +10,13 @@ afterEach(() => {
 describe('useAppForeground', () => {
   it('requires web visibility and focus for each foreground event source', async () => {
     vi.resetModules()
-    vi.doMock('../useTransport', () => ({ isTauri: () => false }))
+    vi.doMock('../app/useTransport', () => ({ isTauri: () => false }))
     let visibility: DocumentVisibilityState = 'hidden'
     let focused = false
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
     vi.spyOn(document, 'hasFocus').mockImplementation(() => focused)
 
-    const foreground = await import('../useAppForeground')
+    const foreground = await import('../app/useAppForeground')
     const gained = vi.fn()
     foreground.onAppForegroundGain(gained)
     expect(foreground.getIsAppForeground()).toBe(false)
@@ -47,7 +47,7 @@ describe('useAppForeground', () => {
 
   it('registers the Tauri listener before querying and lets an early event win', async () => {
     vi.resetModules()
-    vi.doMock('../useTransport', () => ({ isTauri: () => true }))
+    vi.doMock('../app/useTransport', () => ({ isTauri: () => true }))
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
     vi.spyOn(document, 'hasFocus').mockReturnValue(false)
     let resolveInitialFocus!: (value: boolean) => void
@@ -69,7 +69,7 @@ describe('useAppForeground', () => {
     }
     vi.doMock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => appWindow }))
 
-    const foreground = await import('../useAppForeground')
+    const foreground = await import('../app/useAppForeground')
     await vi.waitFor(() => expect(appWindow.isFocused).toHaveBeenCalledTimes(1))
     expect(callOrder).toEqual(['listener', 'query'])
 
@@ -88,7 +88,7 @@ describe('useAppForeground', () => {
 
   it('uses the focused visible WebView when the initial Tauri query reports false', async () => {
     vi.resetModules()
-    vi.doMock('../useTransport', () => ({ isTauri: () => true }))
+    vi.doMock('../app/useTransport', () => ({ isTauri: () => true }))
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
     const appWindow = {
@@ -97,7 +97,7 @@ describe('useAppForeground', () => {
     }
     vi.doMock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => appWindow }))
 
-    const foreground = await import('../useAppForeground')
+    const foreground = await import('../app/useAppForeground')
     await vi.waitFor(() => expect(appWindow.isFocused).toHaveBeenCalledTimes(1))
 
     expect(foreground.getIsAppForeground()).toBe(true)

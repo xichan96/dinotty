@@ -10,22 +10,22 @@ const mocks = vi.hoisted(() => ({
   invalidatePluginPreview: vi.fn(),
 }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiActivatePane: vi.fn(),
   apiCloseTab: mocks.apiCloseTab,
   apiCreateTab: vi.fn(),
   apiCreateSshTab: vi.fn(),
 }))
-vi.mock('../composables/useTemplateApi', () => ({ apiApplyTemplate: mocks.apiApplyTemplate }))
-vi.mock('../composables/useTerminal', () => ({ isKbTypingLocked: () => false }))
-vi.mock('../composables/useFileWorkspaceState', () => ({
+vi.mock('../composables/workspace/useTemplateApi', () => ({ apiApplyTemplate: mocks.apiApplyTemplate }))
+vi.mock('../composables/terminal/useTerminal', () => ({ isKbTypingLocked: () => false }))
+vi.mock('../composables/workspace/useFileWorkspaceState', () => ({
   clearFileWorkspaceState: mocks.clearFileWorkspaceState,
 }))
-vi.mock('../composables/useTabPreview', () => ({
+vi.mock('../composables/workspace/useTabPreview', () => ({
   invalidatePluginPreview: mocks.invalidatePluginPreview,
 }))
 
-import { useTabLifecycle } from '../composables/useTabLifecycle'
+import { useTabLifecycle } from '../composables/layout/useTabLifecycle'
 
 function terminalTab(tabId: string, paneId: string): Tab {
   return {

@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import OpenInterfacesSection from '../components/settings/OpenInterfacesSection.vue'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 
 // The open-interfaces group is a settings + testing panel in the General tab:
 // toggles for Open API / MCP, a /api/input test form, and Agent API guidance.

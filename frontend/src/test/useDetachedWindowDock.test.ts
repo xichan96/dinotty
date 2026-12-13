@@ -3,19 +3,19 @@ import type { WindowRect } from '../utils/windowDock'
 import {
   DETACHED_DOCK_TARGET_EVENT,
   DETACHED_DOCK_TARGET_REQUEST_EVENT,
-} from '../composables/detachedWindowBridge'
+} from '../composables/layout/detachedWindowBridge'
 
 const mocks = vi.hoisted(() => ({
   tauri: true,
   invoke: vi.fn(async () => undefined),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.tauri,
   tauriInvoke: mocks.invoke,
 }))
 
-import { useDetachedWindowDock } from '../composables/useDetachedWindowDock'
+import { useDetachedWindowDock } from '../composables/layout/useDetachedWindowDock'
 
 interface FakeWindow {
   label: string

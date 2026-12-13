@@ -44,12 +44,35 @@ macOS 产物已通过 Apple Developer ID 签名并完成公证，首次打开无
 
 ### Windows
 
-下载 NSIS 安装包（`Dinotty_<version>_x64-setup.exe`）双击安装，或使用 portable 版本（`Dinotty_<version>_x64-portable.exe`）免安装直接运行。
+下载 NSIS 安装包（`Dinotty_<version>_x64-setup.exe`）双击安装，或使用 portable 版本（`Dinotty_<version>_x64-portable.exe`）免安装直接运行。portable 版本是单文件，不含 `dinotty` CLI；需要 CLI 请使用 NSIS 安装包。
 
 ```powershell
 # Portable 启动示例
 .\Dinotty_<version>_x64-portable.exe
 ```
+
+## 命令行客户端
+
+桌面安装包内置 `dinotty` CLI（它只调用运行中实例的 HTTP API）：
+
+| 安装包 | CLI 位置 |
+| --- | --- |
+| macOS `.dmg` | `/Applications/Dinotty.app/Contents/MacOS/dinotty` |
+| Windows NSIS | `%LOCALAPPDATA%\Dinotty\dinotty.exe`（与主程序同目录） |
+| Linux `.deb` | `/usr/bin/dinotty`（已在 PATH 中） |
+| Linux `.AppImage` | 在 AppImage 内部；需要 PATH 命令时请用 `.deb` 或从源码构建 |
+
+macOS 和 Windows 不会自动把 CLI 加入 PATH。可以直接用完整路径，或链接/复制到 PATH 中的目录：
+
+```bash
+# macOS（可选）
+sudo ln -sf /Applications/Dinotty.app/Contents/MacOS/dinotty /usr/local/bin/dinotty
+```
+
+Windows 可把 `%LOCALAPPDATA%\Dinotty` 加入用户 PATH。
+
+CLI 使用与界面相同的 token；`sessions`、`screen`、`input send`、`wait` 还需要在
+**设置 → Open API** 中开启。详见 [CLI 参考](../dinotty-cli.md)。
 
 ## 服务端 deb（Linux）
 

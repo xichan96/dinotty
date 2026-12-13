@@ -4,7 +4,7 @@ import KeyboardTab from '../components/settings/KeyboardTab.vue'
 
 const apiMocks = vi.hoisted(() => ({ authFetch: vi.fn() }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: apiMocks.authFetch,
   getApiBase: vi.fn(async () => ''),
@@ -17,13 +17,13 @@ import {
   loadSettings,
   saveSettings,
   settings,
-} from '../composables/useSettings'
+} from '../composables/settings/useSettings'
 import {
   getEffectiveSuperviseReload,
   reloadOverrides,
   resetOverride,
   setOverride,
-} from '../composables/useDeviceSuperviseReload'
+} from '../composables/app/useDeviceSuperviseReload'
 
 const KEY = 'dinotty_device_supervise_reload_v1'
 

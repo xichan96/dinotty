@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
-import { useFileWatch, type FileWatchOptions } from '../composables/useFileWatch'
+import { useFileWatch, type FileWatchOptions } from '../composables/workspace/useFileWatch'
 
 // Mock WebSocket - must be defined before tests run
 const mockInstances: any[] = []
@@ -27,7 +27,7 @@ class MockWebSocket {
 }
 
 // Mock apiBase module
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: vi.fn().mockResolvedValue('http://localhost:8999'),
   apiUrl: (path: string) => `http://localhost:8999${path}`,
   authFetch: vi.fn(),

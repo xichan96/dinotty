@@ -130,7 +130,7 @@ vi.mock('../components/workspace/gitDecorations', () => ({
   createDiffWidget: vi.fn(),
   findChangeAtLine: vi.fn(),
 }))
-vi.mock('../composables/useSettings', () => ({ onThemeChange: () => () => {} }))
+vi.mock('../composables/settings/useSettings', () => ({ onThemeChange: () => () => {} }))
 vi.mock('../lsp/client', () => ({ ensureLsp: mocks.ensureLsp }))
 vi.mock('../lsp/editorOpener', () => ({ ensureEditorOpener: vi.fn() }))
 

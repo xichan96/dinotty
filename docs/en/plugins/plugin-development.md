@@ -150,7 +150,7 @@ curl.exe -X POST http://127.0.0.1:8999/api/plugins/dev-link `
 | `name` | string | ✅ | Display name |
 | `version` | string | ✅ | Semantic version (e.g. `1.0.0`) |
 | `description` | string | ❌ | Short description shown in the plugin list |
-| `icon` | string | ❌ | Icon identifier (e.g. `braces`, `repeat`, `terminal`) |
+| `icon` | string | ❌ | Icon identifier (`terminal`, `braces`, `repeat`, `keyboard`, ...). Unknown values fall back to the plugin initial. |
 | `entry` | string | ❌ | JS entry file path relative to the plugin root. Defaults to `./main.js` |
 | `styles` | string | ❌ | CSS file path relative to the plugin root |
 | `bin` | object | ❌ | CLI binary config, see [Invoking CLI Tools](#invoking-cli-tools) |

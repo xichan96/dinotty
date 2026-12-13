@@ -27,6 +27,8 @@ pub struct VirtualScreen {
     pub(crate) sync_events: Vec<SyncEvent>,
     // OSC 9/777/BEL notification detection
     pub(crate) osc_actions: Vec<OscAction>,
+    // Replies to terminal queries (DSR/CPR) that go back to the PTY input
+    pub(crate) terminal_replies: Vec<Vec<u8>>,
     pub(crate) private_modes: PrivateModes,
 }
 
@@ -48,6 +50,7 @@ impl VirtualScreen {
             last_output_time: None,
             sync_events: Vec::new(),
             osc_actions: Vec::new(),
+            terminal_replies: Vec::new(),
             private_modes: PrivateModes::default(),
         }
     }
@@ -65,6 +68,11 @@ impl VirtualScreen {
     /// Drain all pending OSC notification actions (OSC 9/777/BEL).
     pub fn drain_osc_actions(&mut self) -> Vec<OscAction> {
         std::mem::take(&mut self.osc_actions)
+    }
+
+    /// Drain replies owed to the PTY for terminal queries (DSR/CPR).
+    pub fn drain_terminal_replies(&mut self) -> Vec<Vec<u8>> {
+        std::mem::take(&mut self.terminal_replies)
     }
 
     /// Get the collected stdout from the current/last command
@@ -194,6 +202,7 @@ impl VirtualScreen {
             command_results: &mut self.command_results,
             sync_events: &mut self.sync_events,
             osc_actions: &mut self.osc_actions,
+            terminal_replies: &mut self.terminal_replies,
             private_modes: &mut self.private_modes,
         };
 
@@ -217,6 +226,7 @@ impl VirtualScreen {
                         command_results: &mut self.command_results,
                         sync_events: &mut self.sync_events,
                         osc_actions: &mut self.osc_actions,
+                        terminal_replies: &mut self.terminal_replies,
                         private_modes: &mut self.private_modes,
                     };
                 } else if !enter && performer.using_alternate {
@@ -233,6 +243,7 @@ impl VirtualScreen {
                         command_results: &mut self.command_results,
                         sync_events: &mut self.sync_events,
                         osc_actions: &mut self.osc_actions,
+                        terminal_replies: &mut self.terminal_replies,
                         private_modes: &mut self.private_modes,
                     };
                     if let Some(ref s) = saved {

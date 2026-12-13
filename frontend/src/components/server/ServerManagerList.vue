@@ -82,8 +82,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ArrowDown, ArrowUp, GripVertical, Plus } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
-import { draftWillHaveToken, type RemoteServerDraft } from '../../composables/useRemoteServerAdmin'
+import { useI18n } from '../../composables/settings/useI18n'
+import { draftWillHaveToken, type RemoteServerDraft } from '../../composables/remote/useRemoteServerAdmin'
 
 const props = defineProps<{
   drafts: RemoteServerDraft[]

@@ -1,10 +1,11 @@
+// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import PluginsTab from '../components/settings/PluginsTab.vue'
 import { usePluginOverlaysStore } from '../stores/pluginOverlays'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 
 const transportMocks = vi.hoisted(() => ({
   isTauri: vi.fn(),
@@ -20,18 +21,18 @@ const pluginMocks = vi.hoisted(() => ({
   loadedPlugins: new Map<string, any>(),
 }))
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   authFetch: vi.fn().mockResolvedValue(new Response(null, { status: 200 })),
   apiUrl: (path: string) => path,
   getApiBase: vi.fn().mockResolvedValue(''),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: transportMocks.isTauri,
   tauriInvoke: transportMocks.tauriInvoke,
 }))
 
-vi.mock('../composables/usePluginLoader', () => ({
+vi.mock('../composables/plugin/usePluginLoader', () => ({
   usePluginLoader: () => ({
     loadedPlugins: pluginMocks.loadedPlugins,
     loadAll: pluginMocks.loadAll,
@@ -39,7 +40,7 @@ vi.mock('../composables/usePluginLoader', () => ({
   }),
 }))
 
-vi.mock('../composables/useMarketplace', async () => {
+vi.mock('../composables/plugin/useMarketplace', async () => {
   const { ref } = await import('vue')
   return {
     useMarketplace: () => ({
@@ -103,6 +104,7 @@ describe('PluginsTab folder picker', () => {
     })
 
     await wrapper.findAll('.plugin-tab')[1].trigger('click')
+    await wrapper.get('[data-plugin-id="overlay-demo"]').trigger('click')
 
     const toggle = wrapper.get('.plugin-toggle-inline[title="overlay-demo:fab"]')
     expect(toggle.text()).toContain('Fab')
@@ -127,11 +129,12 @@ describe('PluginsTab folder picker', () => {
     })
   }
 
-  async function mountInstalled() {
+  async function mountInstalled(selectId?: string) {
     const wrapper = mount(PluginsTab, {
       global: { stubs: { ConfirmModal: true } },
     })
     await wrapper.findAll('.plugin-tab')[1].trigger('click')
+    if (selectId) await wrapper.get(`[data-plugin-id="${selectId}"]`).trigger('click')
     return wrapper
   }
 
@@ -143,16 +146,14 @@ describe('PluginsTab folder picker', () => {
       exports: {},
       isDevLink: false,
     })
-    const wrapper = await mountInstalled()
+    const wrapper = await mountInstalled('overlay-demo')
     expect(wrapper.find('.plugin-open-mode-select').exists()).toBe(false)
     wrapper.unmount()
   })
 
   it('persists a floating open mode to the pref on change', async () => {
     seedComponentPlugin('json-formatter', 'JSON Formatter')
-    const wrapper = await mountInstalled()
-
-    await wrapper.get('.plugin-settings-btn').trigger('click')
+    const wrapper = await mountInstalled('json-formatter')
     const select = wrapper.get('.plugin-open-mode-select')
     await select.setValue('floating')
     expect(settings.plugin_prefs?.open_modes?.['json-formatter']).toBe('floating')
@@ -164,8 +165,7 @@ describe('PluginsTab folder picker', () => {
 
   it('offers a pane option in the open-mode select', async () => {
     seedComponentPlugin('json-formatter', 'JSON Formatter')
-    const wrapper = await mountInstalled()
-    await wrapper.get('.plugin-settings-btn').trigger('click')
+    const wrapper = await mountInstalled('json-formatter')
     const paneOption = wrapper
       .get('.plugin-open-mode-select')
       .findAll('option')
@@ -176,9 +176,7 @@ describe('PluginsTab folder picker', () => {
 
   it('persists a pane open mode to the pref on change', async () => {
     seedComponentPlugin('json-formatter', 'JSON Formatter')
-    const wrapper = await mountInstalled()
-
-    await wrapper.get('.plugin-settings-btn').trigger('click')
+    const wrapper = await mountInstalled('json-formatter')
     const select = wrapper.get('.plugin-open-mode-select')
     await select.setValue('pane')
     expect(settings.plugin_prefs?.open_modes?.['json-formatter']).toBe('pane')
@@ -196,8 +194,7 @@ describe('PluginsTab folder picker', () => {
       show_incompatible: false,
       open_modes: { 'json-formatter': 'pane' },
     }
-    const wrapper = await mountInstalled()
-    await wrapper.get('.plugin-settings-btn').trigger('click')
+    const wrapper = await mountInstalled('json-formatter')
     const select = wrapper.get('.plugin-open-mode-select')
     expect((select.element as HTMLSelectElement).value).toBe('pane')
     wrapper.unmount()
@@ -211,8 +208,7 @@ describe('PluginsTab folder picker', () => {
       show_incompatible: false,
       open_modes: { 'json-formatter': 'floating' },
     }
-    const wrapper = await mountInstalled()
-    await wrapper.get('.plugin-settings-btn').trigger('click')
+    const wrapper = await mountInstalled('json-formatter')
     const select = wrapper.get('.plugin-open-mode-select')
     expect((select.element as HTMLSelectElement).value).toBe('floating')
     wrapper.unmount()
@@ -220,8 +216,7 @@ describe('PluginsTab folder picker', () => {
 
   it('reveals and persists a floating-window opacity slider when open mode is floating', async () => {
     seedComponentPlugin('json-formatter', 'JSON Formatter')
-    const wrapper = await mountInstalled()
-    await wrapper.get('.plugin-settings-btn').trigger('click')
+    const wrapper = await mountInstalled('json-formatter')
 
     // Default open mode (tab): the opacity slider stays hidden.
     expect(wrapper.find('.plugin-float-opacity-row').exists()).toBe(false)
@@ -244,27 +239,52 @@ describe('PluginsTab folder picker', () => {
     wrapper.unmount()
   })
 
-  it('reveals the toolbar/open-mode prefs below the actions via the 偏好 button for component plugins', async () => {
+  it('shows preferences in the detail for component plugins', async () => {
     seedComponentPlugin('json-formatter', 'JSON Formatter')
-    const wrapper = await mountInstalled()
+    const wrapper = await mountInstalled('json-formatter')
 
-    // Default collapsed: no prefs panel, no open-mode select in the DOM.
-    expect(wrapper.find('.plugin-prefs-panel').exists()).toBe(false)
-    expect(wrapper.find('.plugin-open-mode-select').exists()).toBe(false)
-
-    await wrapper.get('.plugin-settings-btn').trigger('click')
     const panel = wrapper.get('.plugin-prefs-panel')
     expect(panel.find('.plugin-open-mode-select').exists()).toBe(true)
     expect(panel.find('input[type="checkbox"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
 
-    // Panel sits below the actions row.
-    const actions = wrapper.get('.plugin-card-actions')
-    expect(actions.element.compareDocumentPosition(panel.element)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
-    )
+  it('renders a known manifest icon and falls back to the plugin initial', async () => {
+    pluginMocks.loadedPlugins.set('json-formatter', {
+      id: 'json-formatter',
+      manifest: {
+        name: 'JSON Formatter',
+        version: '1.0.0',
+        description: 'd',
+        icon: 'braces',
+        permissions: [],
+      },
+      state: 'active',
+      exports: { component: defineComponent({ render: () => null }) },
+      isDevLink: false,
+    })
+    pluginMocks.loadedPlugins.set('overlay-demo', {
+      id: 'overlay-demo',
+      manifest: {
+        name: 'Overlay Demo',
+        version: '0.1.0',
+        description: 'd',
+        icon: 'not-a-real-icon',
+        permissions: [],
+      },
+      state: 'active',
+      exports: {},
+      isDevLink: false,
+    })
 
-    await wrapper.get('.plugin-settings-btn').trigger('click')
-    expect(wrapper.find('.plugin-prefs-panel').exists()).toBe(false)
+    const wrapper = await mountInstalled('json-formatter')
+    expect(wrapper.find('.plugin-list-icon svg').exists()).toBe(true)
+    expect(wrapper.find('.plugin-detail-icon svg').exists()).toBe(true)
+
+    await wrapper.get('[data-plugin-id="overlay-demo"]').trigger('click')
+    expect(wrapper.get('[data-plugin-id="overlay-demo"] .plugin-list-icon').text()).toBe('O')
+    expect(wrapper.get('.plugin-detail-icon').text()).toBe('O')
+    expect(wrapper.find('.plugin-detail-icon svg').exists()).toBe(false)
     wrapper.unmount()
   })
 })

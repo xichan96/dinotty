@@ -150,7 +150,7 @@ curl.exe -X POST http://127.0.0.1:8999/api/plugins/dev-link `
 | `name` | string | ✅ | 插件显示名称 |
 | `version` | string | ✅ | 语义化版本号（如 `1.0.0`） |
 | `description` | string | ❌ | 简短描述，显示在插件列表中 |
-| `icon` | string | ❌ | 图标标识符（如 `braces`、`repeat`、`terminal`） |
+| `icon` | string | ❌ | 图标标识符（`terminal`、`braces`、`repeat`、`keyboard` 等）；未知值回退为插件首字母。 |
 | `entry` | string | ❌ | JS 入口文件路径，相对于插件根目录。默认 `./main.js` |
 | `styles` | string | ❌ | CSS 文件路径，相对于插件根目录 |
 | `bin` | object | ❌ | CLI 二进制配置，详见[调用 CLI 工具](#调用-cli-工具) |

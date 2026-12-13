@@ -20,7 +20,7 @@
  *    is sent, and a client can post without ever running any of this.
  */
 
-import type { ThemeColors } from '../composables/useDeviceThemeSelection'
+import type { ThemeColors } from '../composables/ui/useDeviceThemeSelection'
 
 /**
  * Mirrors `MAX_ID_LEN` in `src/settings/themes.rs`.

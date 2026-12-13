@@ -5,7 +5,7 @@ import {
   initHostKeyboardProviders,
   BUILTIN_KEYBOARD_ID,
   SYSTEM_KEYBOARD_ID,
-} from '../useKeyboardProviders'
+} from '../keyboard/useKeyboardProviders'
 
 // Contract tests for the host invariants in keyboard-plugin-design.md §二:
 // the registry defaults to the bundled builtin keyboard and never lets an

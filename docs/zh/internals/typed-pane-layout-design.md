@@ -43,8 +43,8 @@
 | REST 上行 | `src/tabs/types.rs:19-21` | `UpdateLayoutRequest.layout: Value` |
 | REST 下行 | `src/tabs/service.rs:12-17`、`:127-130` | `CreateTabOutcome.layout: Value`、`SplitPaneOutcome.layout: Value` |
 | 前端类型 | `frontend/src/types/pane.ts:5-38` | `PaneKind` / `LeafPane` / `SplitPane` / `PaneLayout` |
-| 前端 REST 镜像 | `frontend/src/composables/useTabApi.ts:7,15,21,28` | 8 处 `layout: any` |
-| 前端设备缓存 | `frontend/src/composables/useTabPersistence.ts:47` | `localStorage["dinotty_tabs"] = { tabs, activeIdx }` |
+| 前端 REST 镜像 | `frontend/src/composables/layout/useTabApi.ts:7,15,21,28` | 8 处 `layout: any` |
+| 前端设备缓存 | `frontend/src/composables/layout/useTabPersistence.ts:47` | `localStorage["dinotty_tabs"] = { tabs, activeIdx }` |
 
 后端共 161 处 `serde_json::Value`，其中布局相关集中在上述 8 个模块。所有写入点都**不做 schema 校验**：`PUT /api/tabs/:tab_id/layout`（`src/tabs/handlers/panes.rs:492-518`）与 `SyncClientMsg::UpdateLayout`（`src/ws/sync.rs:530-550`）把客户端 JSON 原样存入并广播。
 
@@ -645,7 +645,7 @@ Err(e) => {
 | `connection_id` 永远写 `None`，SSH tab 会被当成本地 tab 恢复 | `snapshot.rs:187`、`restore.rs:28-29` | C2 后续小 PR（行为修复） |
 | 重命名标题不持久化 | `manager.rs:441-451`、`snapshot.rs:182-191` | 同上 |
 | `broadcast_mode`、`custom_title` 字段存在但永不写入 | `snapshot.rs:60-63`、`:190-191` | 明确为前端状态，或删除字段（需版本） |
-| 前端 `SETTINGS_SCHEMA_VERSION = 14` 与 Rust 16 漂移 | `frontend/src/composables/useSettings.ts:16`、`src/settings/types/mod.rs:23` | D1 生成类型的旁证；单独修 |
+| 前端 `SETTINGS_SCHEMA_VERSION = 14` 与 Rust 16 漂移 | `frontend/src/composables/settings/useSettings.ts:16`、`src/settings/types/mod.rs:23` | D1 生成类型的旁证；单独修 |
 
 这些修复会改变持久化行为，不应混在“只换类型”的迁移 PR 里。
 
@@ -868,8 +868,8 @@ fn insert_matches_legacy_json_shape() {
 | F | `src/ws/types.rs:63`、`:77` 上行布局为 `Value` |
 | G | `src/tabs/types.rs:19-26` `UpdateLayoutRequest`；`src/tabs/service.rs:12-17,127-130` 输出 `Value` |
 | H | `frontend/src/types/pane.ts:5-38` 唯一类型定义；`:88-196` 迁移；`:343-373` 归一化 |
-| I | `frontend/src/composables/useTabPersistence.ts:24-47` 设备缓存字段与 key |
-| J | `frontend/src/composables/useSyncWebSocket.ts:375-397` 重连拓扑规则 |
+| I | `frontend/src/composables/layout/useTabPersistence.ts:24-47` 设备缓存字段与 key |
+| J | `frontend/src/composables/sync/useSyncWebSocket.ts:375-397` 重连拓扑规则 |
 | K | `src/settings/io.rs:102-199` 版本迁移模板；`src/settings/tests/migrations.rs:5-28` 迁移测试模板 |
 | L | `src/templates/handlers.rs:74-140`、`src/templates/apply.rs` 模板写入额外 leaf 字段 |
 | M | `src/session/layout_tests.rs:5-35` 布局测试样本辅助函数 |

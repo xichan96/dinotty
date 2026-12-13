@@ -5,7 +5,7 @@ import {
   resolveTheme,
   type SavedTheme,
   type Selection,
-} from '../composables/useDeviceThemeSelection'
+} from '../composables/ui/useDeviceThemeSelection'
 
 const ANSI_KEYS = [
   '--color-black',

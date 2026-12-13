@@ -1,4 +1,4 @@
-import { authFetch, apiUrl } from '../composables/apiBase'
+import { authFetch, apiUrl } from '../composables/shared/apiBase'
 import type { Workspace } from '../types/workspace'
 
 async function ensureOk(res: Response) {

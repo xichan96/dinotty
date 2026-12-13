@@ -21,7 +21,7 @@ vi.mock('motion-v', () => ({
 }))
 
 import TabOverview from '../components/overview/TabOverview.vue'
-import type { TabCard } from '../composables/useTabPreview'
+import type { TabCard } from '../composables/workspace/useTabPreview'
 
 function makeCard(overrides: Partial<TabCard> = {}): TabCard {
   return {

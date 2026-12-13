@@ -41,7 +41,7 @@ import {
   pctChartOptions,
   autoChartOptions,
   gpuColors,
-} from '../../composables/useChartOptions'
+} from '../../composables/ui/useChartOptions'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler)
 

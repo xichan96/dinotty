@@ -98,8 +98,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { AlertTriangle, Check, ChevronDown, LoaderCircle, RefreshCw } from 'lucide-vue-next'
-import { apiUrl, authFetch, getApiBase } from '../../composables/apiBase'
-import { useI18n } from '../../composables/useI18n'
+import { apiUrl, authFetch, getApiBase } from '../../composables/shared/apiBase'
+import { useI18n } from '../../composables/settings/useI18n'
 
 interface DetectedShell {
   kind: string

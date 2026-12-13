@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { setPendingFileReveal, takePendingFileReveal } from '../composables/pendingFileReveal'
+import { setPendingFileReveal, takePendingFileReveal } from '../composables/workspace/pendingFileReveal'
 
 describe('pendingFileReveal', () => {
   it('returns the stashed target exactly once', () => {

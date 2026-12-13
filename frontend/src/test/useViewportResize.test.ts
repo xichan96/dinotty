@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useViewportResize, type ViewportResizeState } from '../composables/useViewportResize'
+import { useViewportResize, type ViewportResizeState } from '../composables/layout/useViewportResize'
 import type { Tab } from '../types/pane'
 
 class FakeVisualViewport extends EventTarget {
@@ -284,8 +284,8 @@ describe('useViewportResize system keyboard lifecycle', () => {
 
   it('anchors the focused builtin keyboard with a pan-compensated inline bottom', () => {
     const css = readFileSync(join(process.cwd(), 'src/styles/mobile-keyboard.css'), 'utf8')
-    const component = readFileSync(
-      join(process.cwd(), 'src/components/keyboard/MobileKeyboard.vue'),
+    const viewport = readFileSync(
+      join(process.cwd(), 'src/components/keyboard/useMobileKeyboardViewport.ts'),
       'utf8'
     )
 
@@ -294,7 +294,7 @@ describe('useViewportResize system keyboard lifecycle', () => {
     // input behind the system keyboard on iPhone (#258 regression).
     expect(css).toMatch(/#mobile-kb\s*\{[^}]*bottom:\s*0\s*;/s)
     expect(css).not.toMatch(/#mobile-kb\s*\{[^}]*bottom:\s*var\(--sys-kb-height/s)
-    expect(component).toContain('barRef.value.style.bottom =')
-    expect(component).toContain('info.baseline - (info.offsetTop + vh)')
+    expect(viewport).toContain('barRef.value.style.bottom =')
+    expect(viewport).toContain('info.baseline - (info.offsetTop + vh)')
   })
 })

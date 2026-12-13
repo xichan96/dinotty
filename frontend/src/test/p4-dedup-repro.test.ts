@@ -6,7 +6,7 @@
 // from a real user holding/repeating a key.
 
 import { describe, it, expect } from 'vitest'
-import { isDuplicateOnData, DEDUP_WINDOW_MS } from '../composables/useTerminal'
+import { isDuplicateOnData, DEDUP_WINDOW_MS } from '../composables/terminal/useTerminal'
 
 describe('P4 repro: 2ms dedup drops fast identical repeats', () => {
   it('DEDUP_WINDOW_MS is 2 (the over-eager value)', () => {

@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import type { LoadedPlugin } from '../composables/usePluginLoader'
+import type { LoadedPlugin } from '../composables/plugin/usePluginLoader'
 import type { PaneLayout, Tab, TerminalTab } from '../types/pane'
 
 const mocks = vi.hoisted(() => ({
   apiCreatePluginTab: vi.fn(),
 }))
 
-vi.mock('../composables/useTabApi', () => ({
+vi.mock('../composables/layout/useTabApi', () => ({
   apiCreatePluginTab: mocks.apiCreatePluginTab,
 }))
 
-import { usePluginLauncher } from '../composables/usePluginLauncher'
+import { usePluginLauncher } from '../composables/plugin/usePluginLauncher'
 
 function leaf(paneId: string): PaneLayout {
   return { type: 'leaf', paneId, title: paneId, ratio: 1, zoomed: false }

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { settings, applyCurrentTheme, getCurrentXtermTheme } from '../composables/useSettings'
-import { setThemeSelection, clearThemeSelection } from '../composables/useDeviceThemeSelection'
+import { settings, applyCurrentTheme, getCurrentXtermTheme } from '../composables/settings/useSettings'
+import { setThemeSelection, clearThemeSelection } from '../composables/ui/useDeviceThemeSelection'
 
 // happy-dom's localStorage is shadowed by Node's native (throwing) localStorage in
 // this env; install a working in-memory Storage so setThemeSelection's persist path

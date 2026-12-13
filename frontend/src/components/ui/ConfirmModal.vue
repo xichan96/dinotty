@@ -29,7 +29,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { settings } from '../../composables/useSettings'
+import { settings } from '../../composables/settings/useSettings'
 import BaseDialog from './BaseDialog.vue'
 
 const props = withDefaults(

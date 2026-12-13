@@ -3,7 +3,7 @@ import {
   computeWheelPlan,
   type TrackingWheelState,
   type WheelPlanInput,
-} from '../composables/computeWheelPlan'
+} from '../composables/shared/computeWheelPlan'
 
 function input(overrides: Partial<WheelPlanInput> = {}): WheelPlanInput {
   return {

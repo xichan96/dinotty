@@ -1,4 +1,4 @@
-import { authFetch, apiUrl } from '../composables/apiBase'
+import { authFetch, apiUrl } from '../composables/shared/apiBase'
 
 function copyViaRange(text: string): void {
   const priorSelection = window.getSelection()

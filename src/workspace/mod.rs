@@ -7,6 +7,7 @@
 mod git;
 mod git_changes;
 mod handlers;
+mod mutations;
 mod preview_ws;
 mod remote;
 mod router;
@@ -37,6 +38,7 @@ pub use handlers::{
     workspace_search,
 };
 pub use preview_ws::serve_preview_asset;
+pub(crate) use types::WorkspaceUploadResponse;
 pub use types::{
     CreateEntryBody, CreateEntryQuery, DirEntry, ListResponse, MetaResponse, MoveBody,
     OkRelResponse, PanePathQuery, PaneQuery, PreviewTokenBody, PreviewTokenResponse, PutFileBody,

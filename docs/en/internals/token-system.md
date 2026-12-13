@@ -105,7 +105,9 @@ GET /api/tokens
 Authorization: Bearer <global-token>
 ```
 
-Returns info for all tokens (raw token values are not included).
+Returns info for all tokens (raw token values are not included). The `token_hash`
+stored on disk stays on the server: no token API response, whether list, detail,
+create or update, carries it.
 
 ### View Token Details
 

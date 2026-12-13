@@ -7,22 +7,22 @@ import { nextTick } from 'vue'
 // -> useHistory -> useSyncWebSocket forms a circular import; useHistory calls
 // onSuggestions at module scope, so the real useSyncWebSocket is in a temporal
 // dead zone by the time it is reached. Stub the module to break the cycle.
-vi.mock('../composables/useSyncWebSocket', () => ({
+vi.mock('../composables/sync/useSyncWebSocket', () => ({
   onEvent: () => () => {},
   getClientId: () => null,
   onSuggestions: () => () => {},
 }))
 
-vi.mock('../composables/useSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../composables/useSettings')>()
+vi.mock('../composables/settings/useSettings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/settings/useSettings')>()
   return { ...actual, saveSettings: vi.fn() }
 })
 
 import PluginFloatWindowHost from '../components/plugin/PluginFloatWindowHost.vue'
 import PluginFloatWindow from '../components/plugin/PluginFloatWindow.vue'
-import { loadedPlugins } from '../composables/usePluginLoader'
+import { loadedPlugins } from '../composables/plugin/usePluginLoader'
 import { usePluginFloatWindowsStore } from '../stores/pluginFloatWindows'
-import type { LoadedPlugin } from '../composables/usePluginLoader'
+import type { LoadedPlugin } from '../composables/plugin/usePluginLoader'
 
 const fakeApi = { open: () => {} }
 

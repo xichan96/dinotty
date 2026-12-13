@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest'
 
 const source = readFileSync(join(process.cwd(), 'src/App.vue'), 'utf8')
 const keyboardSource = readFileSync(
-  join(process.cwd(), 'src/composables/useKeyboardHostState.ts'),
+  join(process.cwd(), 'src/composables/keyboard/useKeyboardHostState.ts'),
   'utf8'
 )
 

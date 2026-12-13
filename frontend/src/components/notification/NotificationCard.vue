@@ -26,7 +26,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { X } from 'lucide-vue-next'
-import type { NotificationType } from '../../composables/useNotification'
+import type { NotificationType } from '../../composables/notification/useNotification'
 
 const props = defineProps<{
   type: NotificationType

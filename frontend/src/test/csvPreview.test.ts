@@ -1,9 +1,10 @@
+// @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CsvPreview from '../components/workspace/CsvPreview.vue'
 import FilePreviewContent from '../components/workspace/FilePreviewContent.vue'
 import { detectCsvDelimiter, isCsvPreviewFile, parseCsvText } from '../utils/csvPreview'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 
 // This suite asserts Chinese UI strings; pin the locale explicitly since the
 // default is now 'auto' (which jsdom resolves to English).

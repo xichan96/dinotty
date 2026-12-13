@@ -121,15 +121,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronDown, Columns2, X } from 'lucide-vue-next'
-import { useI18n } from '../../composables/useI18n'
-import { useTabBufferStore } from '../../composables/useTabBufferStore'
+import { useI18n } from '../../composables/settings/useI18n'
+import { useTabBufferStore } from '../../composables/layout/useTabBufferStore'
 import {
   beginTabDrag,
   endTabDrag,
   getTabDrag,
   isTabDragEvent,
   TAB_DRAG_MIME,
-} from '../../composables/useEditorTabDrag'
+} from '../../composables/workspace/useEditorTabDrag'
 import type { EditorTab } from '../../types/editorTabs'
 import FileGlyph from './FileGlyph.vue'
 import EditorTabContextMenu, { type TabMenuCommand } from './EditorTabContextMenu.vue'

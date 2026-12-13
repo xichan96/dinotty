@@ -21,7 +21,7 @@ function tauriInvoker() {
 
 async function load() {
   vi.resetModules()
-  return import('../composables/apiBase')
+  return import('../composables/shared/apiBase')
 }
 
 /** Did the recorded `tauri_fetch` call carry the CSRF header? */

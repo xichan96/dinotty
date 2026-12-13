@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   observeSwipePanelHeightTargets,
   resolveSwipePanelHeight,
-} from '../composables/useSwipePanel'
+} from '../composables/layout/useSwipePanel'
 
 describe('swipe panel height', () => {
   it('uses the active panel height instead of reserving the taller panel', () => {

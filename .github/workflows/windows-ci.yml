@@ -178,6 +178,13 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm run build
 
+      # `tauri.conf.json` ships the CLI as a bundle sidecar, and `tauri-build`
+      # fails to compile while `src-tauri/binaries/dinotty-<triple>.exe` is
+      # missing. The full suite never bundles; a debug build is enough.
+      - name: Stage the CLI sidecar
+        if: steps.scope.outputs.run_heavy == 'true'
+        run: node scripts/build-cli-sidecar.mjs --debug
+
       - name: Check Rust formatting
         if: steps.scope.outputs.run_heavy == 'true'
         run: cargo fmt --check

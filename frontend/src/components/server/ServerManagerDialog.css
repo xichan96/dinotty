@@ -1,0 +1,476 @@
+/* Not scoped: these style the BaseDialog root (via `dialogClass`) and its
+   teleported contents. Every class is `srv-mgr-`-prefixed, so there is nothing
+   here that could reach another component. */
+.srv-mgr-dialog .dialog-body {
+  padding: 0;
+}
+/* The sheet needs its own limits: `--xl`'s `max-width: 94vw` would otherwise
+   beat the variant's `width: 100%` and leave the sheet wider than the
+   backdrop's inset, and a phone has more vertical room to give. The visual
+   viewport inset lifts the sheet above the soft keyboard so the sticky save
+   bar stays reachable. */
+.srv-mgr-dialog.dialog--bottom-sheet {
+  max-width: none;
+  max-height: calc(88vh - var(--srv-kb-inset, 0px));
+  transform: translateY(calc(-1 * var(--srv-kb-inset, 0px)));
+}
+
+.srv-mgr-back {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -8px;
+  border-radius: 10px;
+  color: var(--fg);
+  -webkit-tap-highlight-color: transparent;
+}
+.srv-mgr-back:active {
+  background: var(--bg-hover);
+}
+
+.srv-mgr-head-action {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: 10px;
+  color: var(--text-muted, #888);
+  font: inherit;
+  font-size: 13px;
+  -webkit-tap-highlight-color: transparent;
+}
+.srv-mgr-head-action:active {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.srv-mgr-head-action.strong {
+  color: var(--fg-bright);
+  font-weight: 600;
+}
+
+.srv-mgr-mobile {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.srv-mgr-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.srv-mgr-body {
+  flex: 1;
+  min-height: 280px;
+  display: flex;
+}
+
+.srv-mgr-put-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--color-red, #dc2626) 12%, transparent);
+  color: var(--color-red, #dc2626);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* ── List ─────────────────────────────────────────────────────── */
+
+.srv-mgr-list {
+  width: 180px;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  overflow: hidden;
+}
+.srv-mgr-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 0;
+}
+.srv-mgr-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.srv-mgr-row:hover {
+  background: var(--bg-hover);
+}
+.srv-mgr-row.selected {
+  background: var(--bg-surface-hover);
+  border-left-color: var(--accent);
+}
+.srv-mgr-row--local {
+  cursor: default;
+  color: var(--text-muted, #888);
+}
+.srv-mgr-row.dragging {
+  opacity: 0.5;
+}
+.srv-mgr-row.drag-over-top {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.srv-mgr-row.drag-over-bottom {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.srv-mgr-grip {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--text-muted, #888);
+  cursor: grab;
+}
+.srv-mgr-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.srv-mgr-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.srv-mgr-row-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--text-muted, #888);
+}
+.srv-mgr-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted, #888);
+}
+.srv-mgr-dot.on {
+  background: var(--accent);
+}
+.srv-mgr-dot.idle {
+  background: var(--text-muted, #888);
+}
+.srv-mgr-dot.warn {
+  background: #d97706;
+}
+.srv-mgr-tag {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--text-muted, #888);
+}
+.srv-mgr-tag.warn {
+  border-color: #d97706;
+  color: #d97706;
+}
+.srv-mgr-empty {
+  margin: 0;
+  padding: 12px;
+  font-size: 12px;
+  color: var(--text-muted, #888);
+}
+.srv-mgr-list-actions {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--border);
+}
+.srv-mgr-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.srv-mgr-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.srv-mgr-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.srv-mgr-add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ── Form ─────────────────────────────────────────────────────── */
+
+.srv-mgr-form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+  overflow-y: auto;
+}
+.srv-mgr-form-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted, #888);
+}
+.srv-mgr-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.srv-mgr-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted, #888);
+}
+.srv-mgr-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.srv-mgr-input--mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+.srv-mgr-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.srv-mgr-input:disabled {
+  opacity: 0.5;
+}
+.srv-mgr-badge {
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--text-muted, #888);
+}
+.srv-mgr-badge.warn {
+  border-color: #d97706;
+  color: #d97706;
+}
+.srv-mgr-token-row {
+  display: flex;
+  gap: 6px;
+}
+.srv-mgr-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.srv-mgr-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.srv-mgr-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.srv-mgr-btn--danger {
+  color: var(--color-red, #dc2626);
+}
+.srv-mgr-btn--danger:hover:not(:disabled) {
+  border-color: var(--color-red, #dc2626);
+  color: var(--color-red, #dc2626);
+}
+.srv-mgr-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #d97706;
+}
+.srv-mgr-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-muted, #888);
+}
+.srv-mgr-test {
+  display: flex;
+  gap: 8px;
+}
+.srv-mgr-test .srv-mgr-btn--test {
+  flex: 1;
+}
+
+.srv-mgr-danger {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.srv-mgr-danger-title {
+  color: var(--text-muted, #888);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.srv-mgr-btn--delete {
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  border-color: color-mix(in srgb, var(--color-red, #dc2626) 55%, transparent);
+  color: var(--color-red, #dc2626);
+}
+.srv-mgr-result {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.srv-mgr-result.ok {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.srv-mgr-result.bad {
+  border-color: var(--color-red, #dc2626);
+}
+.srv-mgr-result-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.srv-mgr-result-line.ok {
+  color: var(--accent);
+}
+.srv-mgr-result-line.bad {
+  color: var(--color-red, #dc2626);
+}
+.srv-mgr-result-line.warn {
+  color: #d97706;
+}
+.srv-mgr-result-line.muted {
+  color: var(--text-muted, #888);
+}
+.srv-mgr-spin {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--text-muted, #888);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: srv-mgr-spin 0.6s linear infinite;
+}
+@keyframes srv-mgr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Mobile ───────────────────────────────────────────────────── */
+
+@media (max-width: 600px) {
+  .srv-mgr-dialog .dialog-header {
+    gap: 4px;
+    padding: 8px 8px 0 12px;
+  }
+  .srv-mgr-dialog .dialog-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .srv-mgr-dialog .dialog-footer {
+    padding-top: 8px;
+  }
+  .srv-mgr-dialog .dialog-footer .dialog-btn {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  /* The desktop split view is not used here, but keep it sane if a caller
+     forces it at this width. */
+  .srv-mgr-body {
+    flex-direction: column;
+  }
+  .srv-mgr-list {
+    width: 100%;
+    min-width: 0;
+    max-height: 38%;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .srv-mgr-row {
+    min-height: 48px;
+  }
+  /* 16px keeps iOS Safari from zooming the page when a field focuses. */
+  .srv-mgr-input,
+  .srv-mgr-input--mono {
+    height: 44px;
+    font-size: 16px;
+  }
+  .srv-mgr-btn {
+    height: 44px;
+  }
+}

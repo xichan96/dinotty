@@ -5,12 +5,12 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   isTauri: () => mocks.desktop,
   tauriInvoke: mocks.invoke,
 }))
 
-import { useAutostart, type AutostartStatus } from '../composables/useAutostart'
+import { useAutostart, type AutostartStatus } from '../composables/ui/useAutostart'
 
 function status(overrides: Partial<AutostartStatus> = {}): AutostartStatus {
   return {

@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import FileSearchPanel from '../components/workspace/FileSearchPanel.vue'
-import { authFetch } from '../composables/apiBase'
-import type { WorkspaceSearchMatch } from '../composables/useWorkspaceSearch'
+import { authFetch } from '../composables/shared/apiBase'
+import type { WorkspaceSearchMatch } from '../composables/workspace/useWorkspaceSearch'
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   getApiBase: vi.fn().mockResolvedValue(''),
   apiUrl: (path: string) => path,
   authFetch: vi.fn(),

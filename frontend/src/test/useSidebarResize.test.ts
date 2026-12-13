@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { useSidebarResize } from '../composables/useSidebarResize'
-import { SIDEBAR_WIDTH_DEFAULT } from '../composables/useTabPlacement'
+import { useSidebarResize } from '../composables/layout/useSidebarResize'
+import { SIDEBAR_WIDTH_DEFAULT } from '../composables/layout/useTabPlacement'
 
 function mountBar(left: number, right: number): HTMLElement {
   document.body.innerHTML = '<div id="tab-bar"><div id="resizer"></div></div>'

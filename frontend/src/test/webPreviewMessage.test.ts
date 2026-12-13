@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('../composables/useDevTools', async () => {
+vi.mock('../composables/system/useDevTools', async () => {
   const { ref, computed } = await import('vue')
   return {
     useDevTools: () => ({

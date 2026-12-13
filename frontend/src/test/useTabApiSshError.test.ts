@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const authFetch = vi.fn()
 
-vi.mock('../composables/apiBase', () => ({
+vi.mock('../composables/shared/apiBase', () => ({
   apiUrl: (path: string) => path,
   authFetch: (...args: unknown[]) => authFetch(...args),
 }))
 
-import { apiCreateSshQuickTab, type SshConnectRequest } from '../composables/useTabApi'
+import { apiCreateSshQuickTab, type SshConnectRequest } from '../composables/layout/useTabApi'
 
 const request: SshConnectRequest = {
   host: 'example.internal',

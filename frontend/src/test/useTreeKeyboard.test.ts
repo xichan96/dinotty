@@ -4,7 +4,7 @@ import {
   resolveTreeKey,
   type TreeKeyInput,
   type TreeRowInfo,
-} from '../composables/useTreeKeyboard'
+} from '../composables/keyboard/useTreeKeyboard'
 
 // Flattened DOM order of an expanded `src/`:
 //   src/

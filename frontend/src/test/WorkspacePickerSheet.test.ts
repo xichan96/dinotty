@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { Workspace } from '../types/workspace'
 
 const confirmMock = vi.hoisted(() => vi.fn())
-vi.mock('../composables/useConfirm', () => ({ uiConfirm: confirmMock }))
+vi.mock('../composables/ui/useConfirm', () => ({ uiConfirm: confirmMock }))
 
 // BaseDialog teleports to <body>, which would put the sheet content outside the
 // wrapper in these focused tests. The dialog behaviour itself is covered by
@@ -29,7 +29,7 @@ vi.mock('../components/WorkspaceBadge.vue', () => ({
 }))
 
 // Predictable labels so assertions do not depend on the active UI locale.
-vi.mock('../composables/useI18n', () => ({
+vi.mock('../composables/settings/useI18n', () => ({
   useI18n: () => ({
     t: (key: string, params?: Record<string, string | number>) =>
       params?.count === undefined ? key : `${key}:${params.count}`,
@@ -37,7 +37,7 @@ vi.mock('../composables/useI18n', () => ({
 }))
 
 import WorkspacePickerSheet from '../components/overview/WorkspacePickerSheet.vue'
-import { DEFAULT_WORKSPACE_ID } from '../composables/useWorkspaces'
+import { DEFAULT_WORKSPACE_ID } from '../composables/workspace/useWorkspaces'
 
 const workspaces: Workspace[] = [
   { id: 'default', name: 'Default', path: '~', order: 0 },

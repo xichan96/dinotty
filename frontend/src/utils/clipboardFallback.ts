@@ -2,7 +2,7 @@
 // then the browser API, then the Dinotty host endpoint (for Linux browsers
 // where readText is unavailable or denied).
 import { readText as readTauriClipboard } from '@tauri-apps/plugin-clipboard-manager'
-import { isTauri } from '../composables/useTransport'
+import { isTauri } from '../composables/app/useTransport'
 import { readHostClipboard } from './clipboard'
 
 export type ClipboardSource = 'tauri' | 'browser' | 'host'

@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import * as monaco from 'monaco-editor'
-import { onThemeChange } from '../../composables/useSettings'
+import { onThemeChange } from '../../composables/settings/useSettings'
 import { registerLanguageCompletions } from './languageCompletions'
 import { initBuiltInDiagnostics } from './languageDiagnostics'
 import { useSyntaxCheck } from './useSyntaxCheck'
@@ -25,7 +25,7 @@ import {
   unregisterEditor,
   registerEditorContext,
   unregisterEditorContext,
-} from '../../composables/useEditorRegistry'
+} from '../../composables/workspace/useEditorRegistry'
 import { acquireModel, releaseModel } from '../../lsp/modelRegistry'
 import { ensureLsp } from '../../lsp/client'
 import { ensureEditorOpener } from '../../lsp/editorOpener'

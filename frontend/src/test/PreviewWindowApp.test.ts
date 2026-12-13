@@ -1,8 +1,9 @@
+// @vitest-environment jsdom
 /* eslint-disable vue/one-component-per-file -- test-only stubs */
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import type { PreviewWindowDockOptions } from '../composables/usePreviewWindowDock'
+import type { PreviewWindowDockOptions } from '../composables/workspace/usePreviewWindowDock'
 
 /**
  * The native preview window is a standalone view of one built-in preview.
@@ -26,16 +27,16 @@ const mocks = vi.hoisted(() => ({
 
 let handlers: Map<string, NavigateHandler>
 
-vi.mock('../composables/windowSessionProbe', () => ({
+vi.mock('../composables/sync/windowSessionProbe', () => ({
   probeWindowSession: mocks.probe,
 }))
 
-vi.mock('../composables/useTransport', () => ({
+vi.mock('../composables/app/useTransport', () => ({
   tauriInvoke: mocks.tauriInvoke,
   isTauri: () => true,
 }))
 
-vi.mock('../composables/usePreviewWindowDock', () => ({
+vi.mock('../composables/workspace/usePreviewWindowDock', () => ({
   usePreviewWindowDock: mocks.usePreviewWindowDock,
 }))
 
@@ -43,11 +44,11 @@ vi.mock('../stores/settingsStore', () => ({
   useSettingsStore: () => ({ load: vi.fn(async () => {}), applyTheme: vi.fn() }),
 }))
 
-vi.mock('../composables/useThemePacks', () => ({
+vi.mock('../composables/settings/useThemePacks', () => ({
   loadThemePacks: vi.fn(),
 }))
 
-vi.mock('../composables/useDeviceThemeSelection', () => ({
+vi.mock('../composables/ui/useDeviceThemeSelection', () => ({
   effectiveTheme: ref('dark'),
 }))
 

@@ -57,6 +57,14 @@ impl AuditLogger {
         let _ = self.tx.send(entry);
     }
 
+    /// Test-only logger whose receiver is already gone: `record` succeeds as a
+    /// no-op and never touches the config directory.
+    #[cfg(test)]
+    pub(crate) fn detached() -> Self {
+        let (tx, _rx) = mpsc::unbounded_channel();
+        Self { tx }
+    }
+
     /// Helper to create and log an entry.
     pub fn record(&self, token_id: &str, action: &str, resource: &str, details: serde_json::Value) {
         self.log(AuditEntry {

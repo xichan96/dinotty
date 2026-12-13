@@ -53,10 +53,10 @@
 <script setup lang="ts">
 import { ref, computed, onErrorCaptured } from 'vue'
 import { HOST_PLUGIN_VIEWS } from '../../utils/hostPluginViews'
-import { useI18n } from '../../composables/useI18n'
-import { saveSettings } from '../../composables/useSettings'
+import { useI18n } from '../../composables/settings/useI18n'
+import { saveSettings } from '../../composables/settings/useSettings'
 import { usePluginOverlaysStore, type RegisteredOverlay } from '../../stores/pluginOverlays'
-import type { LoadedPlugin, PluginContext } from '../../composables/usePluginLoader'
+import type { LoadedPlugin, PluginContext } from '../../composables/plugin/usePluginLoader'
 
 const props = withDefaults(
   defineProps<{

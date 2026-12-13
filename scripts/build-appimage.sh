@@ -140,6 +140,11 @@ step "Building frontend"
     pnpm build
 )
 
+# This script disables Tauri's beforeBuildCommand below, so stage the CLI
+# sidecar explicitly before `tauri build`.
+step "Building CLI sidecar"
+node "$repo_root/scripts/build-cli-sidecar.mjs"
+
 temp_dir="$(mktemp -d "${TMPDIR:-/tmp}/dinotty-appimage.XXXXXX")"
 trap cleanup EXIT
 temporary_tauri_config="$temp_dir/tauri-config.json"

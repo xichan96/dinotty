@@ -3,7 +3,7 @@ import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import SearchBar from '../components/terminal/SearchBar.vue'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 
 type ResultsListener = (event: { resultIndex: number; resultCount: number }) => void
 

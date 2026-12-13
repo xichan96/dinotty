@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { settings } from '../composables/useSettings'
+import { settings } from '../composables/settings/useSettings'
 import type { OverlayContribution } from '../../../plugin-api/index'
 
 export const MAX_OVERLAY_FAILURES = 5

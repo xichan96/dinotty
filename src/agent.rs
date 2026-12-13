@@ -7,6 +7,7 @@
     clippy::must_use_candidate,
     clippy::manual_let_else
 )]
+use crate::agent_authz::{authorize_ws_run, event_visible_to_token, ws_error_frame};
 use crate::audit::AuditState;
 use crate::error::AppError;
 use crate::session::SessionManager;
@@ -602,52 +603,6 @@ pub async fn events_ws_handler(
     ws.on_upgrade(move |socket| handle_agent_ws(socket, state, token_info)).into_response()
 }
 
-/// Only events the token could otherwise read (via `terminal:read` pane scopes
-/// or `workspace:read` path scopes) are forwarded. Events without a pane or
-/// path subject — auth codes, login failures, plugin events — stay with the
-/// global token and session-cookie clients.
-fn event_visible_to_token(event: &crate::events::BusEvent, token: &TokenInfo) -> bool {
-    use crate::events::BusEvent;
-    if token.is_global {
-        return true;
-    }
-    match event {
-        BusEvent::CommandFinished { pane_id, .. }
-        | BusEvent::SessionCreated { pane_id, .. }
-        | BusEvent::SessionClosed { pane_id, .. }
-        | BusEvent::Notify { pane_id, .. }
-        | BusEvent::TabCreated { pane_id, .. } => token.check_scope("terminal:read", pane_id),
-        BusEvent::FileChanged { path, .. } => {
-            let path = std::path::Path::new(path);
-            let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-            token.check_path_scope("workspace:read", &canonical)
-        }
-        BusEvent::TabClosed { .. }
-        | BusEvent::VerificationCode { .. }
-        | BusEvent::VerificationCodeConsumed { .. }
-        | BusEvent::AuthLoginFailed { .. }
-        | BusEvent::Custom { .. }
-        | BusEvent::ProcessExited { .. }
-        | BusEvent::PluginChanged { .. } => false,
-    }
-}
-
-/// The WebSocket `run` message executes in a pane just like
-/// `POST /api/sessions/:pane_id/run`, so it needs the same capability and
-/// `terminal:write` pane scope.
-fn authorize_ws_run(token_info: &TokenInfo, pane_id: &str) -> Result<(), (&'static str, String)> {
-    if !token_info.has_capability("terminal:write") {
-        return Err(("CAPABILITY_DENIED", "Token lacks terminal:write capability".into()));
-    }
-    if !token_info.check_scope("terminal:write", pane_id) {
-        return Err((
-            "SCOPE_DENIED",
-            format!("Token terminal:write scope does not include pane {pane_id}"),
-        ));
-    }
-    Ok(())
-}
-
 #[expect(clippy::expect_used, reason = "serializing an agent event is infallible")]
 async fn handle_agent_ws(socket: WebSocket, state: AgentState, token_info: TokenInfo) {
     let (ws_tx, mut ws_rx) = socket.split();
@@ -739,7 +694,8 @@ async fn handle_agent_ws(socket: WebSocket, state: AgentState, token_info: Token
                                 let pane_id = if let Some(p) = resolve_pane_id(None, &st.manager) {
                                     p
                                 } else {
-                                    let err = serde_json::json!({"type": "error", "id": id_clone, "error": {"code": "NOT_FOUND", "message": "No active session"}});
+                                    let err =
+                                        ws_error_frame(&id_clone, "NOT_FOUND", "No active session");
                                     let _ = ws_out.send(Message::Text(err.to_string()));
                                     running.write().await.remove(&id_clone);
                                     return;
@@ -747,11 +703,7 @@ async fn handle_agent_ws(socket: WebSocket, state: AgentState, token_info: Token
 
                                 if let Err((code, message)) = authorize_ws_run(&run_token, &pane_id)
                                 {
-                                    let err = serde_json::json!({
-                                        "type": "error",
-                                        "id": id_clone,
-                                        "error": {"code": code, "message": message},
-                                    });
+                                    let err = ws_error_frame(&id_clone, code, &message);
                                     let _ = ws_out.send(Message::Text(err.to_string()));
                                     running.write().await.remove(&id_clone);
                                     return;
@@ -829,10 +781,8 @@ fn error_response_with_headers(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        authorize_ws_run, error_response, error_response_with_headers, event_visible_to_token,
-        strip_ansi,
-    };
+    use super::{error_response, error_response_with_headers, strip_ansi};
+    use crate::agent_authz::{authorize_ws_run, event_visible_to_token};
     use crate::events::BusEvent;
     use crate::token::TokenInfo;
     use std::collections::{HashMap, HashSet};

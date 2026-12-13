@@ -16,6 +16,7 @@
 )]
 
 pub mod agent;
+mod agent_authz;
 pub mod api;
 pub mod attention;
 pub mod audit;

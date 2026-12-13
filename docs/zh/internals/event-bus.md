@@ -152,7 +152,7 @@ tokio::spawn(async move {
 
 ### WebSocket 事件流
 
-连接 `WS /ws/events` 后自动接收所有事件：
+连接 `WS /ws/events` 后自动接收当前凭据可见的事件。session cookie / 全局 token 会收到全部事件；agent token 只收到 `terminal:read` scope 覆盖的 pane 事件，以及 `workspace:read` 路径 scope 覆盖的 `FileChanged`。没有 pane/路径主体的事件（验证码、登录失败、插件事件、`TabClosed`）不会推送给 agent token。
 
 ```json
 {

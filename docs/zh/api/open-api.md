@@ -81,6 +81,8 @@ Open API 走双轨鉴权：
 
 `run` / `send` / `read` / `WS /ws/events` 同时接受三种凭据；`sessions` / `screen` / `scrollback` / `input` / `resize` 仅接受 session cookie 或全局 token（无 capability 校验）。
 
+agent token 连接 `WS /ws/events` 时，只会收到 pane 或路径落在其 `terminal:read` / `workspace:read` scope 内的事件；没有 pane/路径主体的事件（验证码、登录失败、插件事件、tab 关闭）只推送给 session cookie 和全局 token。
+
 ### Agent Token
 
 通过 `/api/tokens` 创建的细粒度 token，支持权限控制：
@@ -368,6 +370,8 @@ resize 会触发 TIOCSWINSZ，shell 内运行的程序会收到 `SIGWINCH`。
 
 鉴权：Bearer header 或 `?token=<agent_token>` query param（浏览器 WS 客户端无法设 header 时用 query param）。Session cookie 路径不支持（WS 路由在 outer auth 豁免列表里）。
 
+agent token 的事件推送按 scope 过滤：pane 事件（`command_finished`、`session_created`、`session_closed`、`notification_received`、`tab_created`）要求 `terminal:read` 覆盖事件的 `pane_id`；`file_changed` 要求 `workspace:read` 覆盖其路径。`run` 消息要求 `terminal:write`，并与 `POST /api/sessions/:pane_id/run` 一样执行 pane scope 校验。
+
 ### 客户端消息格式
 
 **执行命令：**
@@ -485,7 +489,8 @@ Windows 下 `command` 字段会发送到当前 pane 的实际 shell；PowerShell
 | `POST /api/sessions/:pane_id/run` | `terminal:write` |
 | `POST /api/sessions/:pane_id/send` | `terminal:write` |
 | `GET /api/sessions/:pane_id/read` | `terminal:read` |
-| `WS /ws/events` | 无（订阅只读） |
+| `WS /ws/events`（`run` 消息） | `terminal:write` |
+| `WS /ws/events`（事件流） | `terminal:read` / `workspace:read` scope 决定可收到哪些事件 |
 
 ---
 

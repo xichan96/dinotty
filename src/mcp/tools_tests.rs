@@ -185,6 +185,56 @@ async fn file_tools_respect_path_scope() {
 }
 
 #[tokio::test]
+async fn git_tools_require_workspace_read_scope() {
+    // Hold the env lock for the same reason as the file-tool test: parallel
+    // tests mutate HOME, which sandbox_path depends on.
+    let _env = crate::test_support::EnvGuard::new(&["HOME"]);
+    let sandbox = HomeSandbox::new("git-tools");
+    let server = make_server();
+    let inside = sandbox.root.join("inside/f.txt");
+    let outside = sandbox.root.join("outside/f.txt");
+
+    // A terminal-only token gets neither repository metadata nor diffs.
+    let token = scoped_token("terminal:read", vec![]);
+    let denied = call_tool(&server, "git_status", serde_json::json!({}), &token).await;
+    assert_eq!(denied.unwrap_err(), "Token lacks workspace:read capability");
+    let denied = call_tool(
+        &server,
+        "git_diff",
+        serde_json::json!({"path": inside.to_string_lossy()}),
+        &token,
+    )
+    .await;
+    assert!(
+        denied.unwrap_err().contains("scope does not include"),
+        "terminal-only token must not read diffs"
+    );
+
+    // A workspace:read token scoped elsewhere is denied both the server-cwd
+    // status and diffs of out-of-scope files.
+    let token = scoped_token(
+        "workspace:read",
+        vec![sandbox.root.join("inside").to_string_lossy().into_owned()],
+    );
+    let denied = call_tool(&server, "git_status", serde_json::json!({}), &token).await;
+    assert!(
+        denied.unwrap_err().contains("scope does not include"),
+        "git_status must respect the workspace scope of the server cwd"
+    );
+    let denied = call_tool(
+        &server,
+        "git_diff",
+        serde_json::json!({"path": outside.to_string_lossy()}),
+        &token,
+    )
+    .await;
+    assert!(
+        denied.unwrap_err().contains("scope does not include"),
+        "git_diff must not skip the scope check on sandboxed paths"
+    );
+}
+
+#[tokio::test]
 async fn handle_request_passes_token_info_to_tools() {
     let server = make_server();
     let token = scoped_token("terminal:read", vec!["pane-1".into()]);
@@ -229,7 +279,10 @@ async fn tab_create_denied_without_capability() {
 async fn tab_create_validation_rejects_bad_argv_and_cwd() {
     // All denials fire in validation, before any shell probe or PTY spawn.
     let server = make_server();
-    let token = scoped_token("terminal:create", vec![]);
+    // Pass the argv capability gate (covered separately) so the validation
+    // errors below are reachable.
+    let mut token = scoped_token("terminal:create", vec![]);
+    token.capabilities.insert("terminal:write".into());
 
     let denied = call_tool(&server, "tab_create", serde_json::json!({"argv": []}), &token).await;
     assert_eq!(denied.unwrap_err(), "Invalid request: argv must be a non-empty array");
@@ -249,6 +302,38 @@ async fn tab_create_validation_rejects_bad_argv_and_cwd() {
     let denied =
         call_tool(&server, "tab_create", serde_json::json!({"argv": "not-an-array"}), &token).await;
     assert_eq!(denied.unwrap_err(), "argv must be an array of strings");
+}
+
+#[tokio::test]
+async fn tab_create_argv_requires_unscoped_terminal_write() {
+    let server = make_server();
+
+    // terminal:create alone opens a shell; it must not run an arbitrary command.
+    let create_only = scoped_token("terminal:create", vec![]);
+    let denied = call_tool(
+        &server,
+        "tab_create",
+        serde_json::json!({"argv": ["/bin/echo", "hi"]}),
+        &create_only,
+    )
+    .await;
+    assert_eq!(denied.unwrap_err(), "Token lacks terminal:write capability");
+
+    // A scoped terminal:write grant cannot cover the not-yet-created pane.
+    let mut scoped_write = scoped_token("terminal:create", vec![]);
+    scoped_write.capabilities.insert("terminal:write".into());
+    scoped_write.scopes.insert("terminal:write".into(), vec!["pane-1".into()]);
+    let denied = call_tool(
+        &server,
+        "tab_create",
+        serde_json::json!({"argv": ["/bin/echo", "hi"]}),
+        &scoped_write,
+    )
+    .await;
+    assert_eq!(
+        denied.unwrap_err(),
+        "Token terminal:write scope cannot cover a new pane; argv is not allowed"
+    );
 }
 
 #[tokio::test]
@@ -308,6 +393,71 @@ async fn handle_request_gates_terminal_create() {
         "unexpected error message: {}",
         error.message
     );
+}
+
+async fn read_resource_request(
+    server: &McpServer,
+    uri: &str,
+    token: &TokenInfo,
+) -> crate::mcp::server::JsonRpcResponse {
+    let request = JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(serde_json::json!(1)),
+        method: "resources/read".into(),
+        params: Some(serde_json::json!({"uri": uri})),
+    };
+    handle_request(server, request, token).await.expect("response")
+}
+
+#[tokio::test]
+async fn resources_read_requires_terminal_read_capability() {
+    let server = make_server();
+    // workspace:read alone must not expose terminal panes.
+    let token = scoped_token("workspace:read", vec![]);
+
+    let response = read_resource_request(&server, "terminal://pane-1/screen", &token).await;
+    assert!(response.result.is_none());
+    let error = response.error.expect("capability gate must reject resources/read");
+    assert!(
+        error.message.contains("Token lacks terminal:read capability"),
+        "unexpected error message: {}",
+        error.message
+    );
+}
+
+#[tokio::test]
+async fn resources_read_enforces_pane_scope() {
+    let server = make_server();
+    let token = scoped_token("terminal:read", vec!["pane-1".into()]);
+
+    let allowed = read_resource_request(&server, "terminal://pane-1/screen", &token).await;
+    assert!(allowed.error.is_none(), "in-scope read should succeed: {:?}", allowed.error);
+    let allowed = read_resource_request(&server, "terminal://pane-1/scrollback", &token).await;
+    assert!(allowed.error.is_none(), "in-scope read should succeed: {:?}", allowed.error);
+
+    for uri in ["terminal://pane-2/screen", "terminal://pane-2/scrollback"] {
+        let response = read_resource_request(&server, uri, &token).await;
+        assert!(response.result.is_none(), "{uri} must not return out-of-scope content");
+        let error = response.error.expect("scope gate must reject out-of-scope read");
+        assert!(
+            error.message.contains("does not include pane pane-2"),
+            "unexpected error message for {uri}: {}",
+            error.message
+        );
+    }
+}
+
+#[tokio::test]
+async fn resources_sessions_are_filtered_by_scope() {
+    let server = make_server();
+    let token = scoped_token("terminal:read", vec!["pane-1".into()]);
+
+    let response = read_resource_request(&server, "terminal://sessions", &token).await;
+    let result = response.result.expect("sessions read should succeed");
+    let text = result["contents"][0]["text"].as_str().expect("text content");
+    let sessions: Vec<serde_json::Value> = serde_json::from_str(text).expect("sessions json");
+    let pane_ids: Vec<&str> = sessions.iter().filter_map(|s| s["pane_id"].as_str()).collect();
+    assert_eq!(pane_ids, vec!["pane-1"], "only in-scope panes should be listed");
 }
 
 fn viewer_server(root: &std::path::Path) -> (McpServer, Arc<SessionManager>) {

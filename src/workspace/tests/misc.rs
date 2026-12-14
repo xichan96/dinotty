@@ -1,5 +1,6 @@
 //! Remaining workspace handler seams: cwd, preview tokens, listing and search.
 
+use super::super::preview_ws::serve_preview_asset;
 use super::super::{
     workspace_cwd, workspace_list, workspace_preview_token, workspace_search, PaneQuery,
     PreviewTokenBody, WorkspaceListQuery, WorkspaceSearchBody,
@@ -124,6 +125,43 @@ async fn preview_token_rejects_ssh_sessions() {
     let response = preview_token(manager, "index.html").await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     assert_eq!(response_json(response).await["error"]["code"], "unsupported_for_ssh");
+}
+
+#[tokio::test]
+async fn preview_token_widens_one_directory_up_for_assets_only() {
+    // A page in `docs/prototype/` links `../assets/app.css`. The token covers
+    // `docs/` (the parent), so the `../` stays inside it, while a file at the
+    // workspace root stays out of reach.
+    //
+    // The parent is only widened far enough for assets: a sibling of the
+    // document's directory that is *not* a renderable asset (here `notes.md`)
+    // stays unreachable, and the document's own directory keeps its old reach.
+    let tmp = TempDir::new().unwrap();
+    let proto = tmp.path().join("docs").join("prototype");
+    let assets = tmp.path().join("docs").join("assets");
+    fs::create_dir_all(&proto).unwrap();
+    fs::create_dir_all(&assets).unwrap();
+    fs::write(proto.join("index.html"), "<link href=\"../assets/app.css\">").unwrap();
+    fs::write(proto.join("table.csv"), "a,b\n1,2\n").unwrap();
+    fs::write(assets.join("app.css"), "body{color:red}").unwrap();
+    fs::write(tmp.path().join("docs").join("notes.md"), "private notes").unwrap();
+    fs::write(tmp.path().join("secret.txt"), "top secret").unwrap();
+
+    let response = preview_token(manager_with(tmp.path()), "docs/prototype/index.html").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = response_json(response).await;
+    assert_eq!(json["base_path"].as_str(), Some("prototype"));
+    let token = json["token"].as_str().unwrap().to_string();
+
+    let serve =
+        |path: &str| serve_preview_asset(axum::extract::Path((token.clone(), path.to_string())));
+
+    assert_eq!(serve("assets/app.css").await.status(), StatusCode::OK);
+    // The document's own directory is unchanged: any file there still loads.
+    assert_eq!(serve("prototype/table.csv").await.status(), StatusCode::OK);
+    // The widening above it is assets-only, not a second directory.
+    assert_eq!(serve("notes.md").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(serve("secret.txt").await.status(), StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

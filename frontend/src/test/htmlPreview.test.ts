@@ -10,6 +10,17 @@ import {
 } from '../utils/htmlPreview'
 import FilePreviewContent from '../components/workspace/FilePreviewContent.vue'
 
+// MonacoEditor is a defineAsyncComponent: mocking the module keeps its monaco
+// graph from loading while the test environment is torn down.
+vi.mock('../components/workspace/MonacoEditor.vue', () => ({
+  __esModule: true,
+  default: {
+    name: 'MonacoEditor',
+    props: ['modelValue', 'language', 'readonly', 'filePath', 'paneId', 'leafId'],
+    template: '<div class="monaco-stub"></div>',
+  },
+}))
+
 // The host page mints the preview token through `authFetch`; unit tests must not
 // touch the network, so the mock decides whether a token exists.
 const authFetchMock = vi.hoisted(() => vi.fn())

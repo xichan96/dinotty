@@ -19,7 +19,6 @@
           :animate="{ opacity: 1, transition: { duration: 0.12 } }"
           :exit="{ opacity: 0, transition: { duration: 0.08 } }"
           @click="$emit('activate', card.paneId)"
-          @mouseenter="focusedIndex = i"
           @contextmenu.prevent="openCardCtx($event, card)"
         >
           <div class="mc-card-header">
@@ -76,7 +75,6 @@
           role="button"
           :aria-label="t('keybinding.newTab')"
           @click="$emit('new-tab')"
-          @mouseenter="focusedIndex = cards.length"
         >
           <div class="mc-card-header"></div>
           <div class="mc-card-preview">
@@ -119,7 +117,6 @@
           :animate="{ opacity: 1, transition: { duration: 0.12 } }"
           :exit="{ opacity: 0, transition: { duration: 0.08 } }"
           @click="$emit('activate', card.paneId)"
-          @mouseenter="focusedIndex = i"
         >
           <div class="mc-card-header">
             <span class="mc-card-index">{{ card.index }}</span>
@@ -170,7 +167,6 @@
           role="button"
           :aria-label="t('keybinding.newTab')"
           @click="$emit('new-tab')"
-          @mouseenter="focusedIndex = cards.length"
         >
           <div class="mc-card-header"></div>
           <div class="mc-card-preview">

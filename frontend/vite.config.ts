@@ -48,15 +48,13 @@ export default defineConfig({
         preview: fileURLToPath(new URL('./preview.html', import.meta.url)),
       },
       output: {
-        manualChunks: {
-          xterm: [
-            '@xterm/xterm',
-            '@xterm/addon-fit',
-            '@xterm/addon-unicode11',
-            '@xterm/addon-webgl',
-          ],
-          chart: ['chart.js', 'vue-chartjs'],
-          marked: ['marked', 'dompurify'],
+        // Rolldown (Vite 8) only accepts the function form of manualChunks.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('@xterm')) return 'xterm'
+          if (id.includes('chart.js') || id.includes('vue-chartjs')) return 'chart'
+          if (id.includes('/marked') || id.includes('dompurify')) return 'marked'
+          return undefined
         },
       },
     },

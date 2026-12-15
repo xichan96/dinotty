@@ -12,6 +12,17 @@ vi.mock('../composables/workspace/mermaidPreview', () => ({
 
 import FilePreviewContent from '../components/workspace/FilePreviewContent.vue'
 
+// MonacoEditor is a defineAsyncComponent: mocking the module keeps its monaco
+// graph from loading while the test environment is torn down.
+vi.mock('../components/workspace/MonacoEditor.vue', () => ({
+  __esModule: true,
+  default: {
+    name: 'MonacoEditor',
+    props: ['modelValue', 'language', 'readonly', 'filePath', 'paneId', 'leafId'],
+    template: '<div class="monaco-stub"></div>',
+  },
+}))
+
 const PLACEHOLDER_HTML =
   '<div class="md-mermaid" data-mermaid><pre class="md-mermaid-src">erDiagram</pre><div class="md-mermaid-canvas"></div></div>'
 

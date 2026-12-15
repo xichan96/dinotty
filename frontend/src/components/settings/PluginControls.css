@@ -1,0 +1,98 @@
+/* Shared control primitives for the plugin settings UI.
+ *
+ * Loaded unscoped from PluginsTab.vue: the master-detail split renders a child
+ * component (PluginListPane) whose internals cannot be reached by the parent's
+ * scoped styles, yet both components use these same controls. Keep the
+ * `plugin-` prefix so these rules cannot collide globally. */
+
+.plugin-toggle-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--fg-muted);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.plugin-toggle-inline input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+.plugin-action-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg-muted);
+  font-size: 12px;
+  cursor: pointer;
+  border: none;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.plugin-action-btn:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.plugin-action-btn.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.plugin-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.plugin-badge.category {
+  color: var(--fg-muted);
+  background: var(--bg-hover);
+}
+.plugin-badge.incompatible {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+}
+.plugin-badge.installed {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 15%, transparent);
+}
+.plugin-badge.update {
+  color: var(--fg-muted);
+  background: var(--bg-hover);
+}
+.plugin-badge.error {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+}
+.plugin-badge.dev {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 15%, transparent);
+}
+.plugin-error-msg {
+  margin: 8px 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+.plugin-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--text-muted);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: plugin-spin 0.6s linear infinite;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.plugin-install-btn .plugin-spinner {
+  border-color: var(--fg-muted);
+  border-top-color: transparent;
+}
+@keyframes plugin-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

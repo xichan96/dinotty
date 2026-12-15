@@ -124,7 +124,7 @@ Agent Token 需要相应 capability：
 
 Agent Token 的 scope 同样生效（详见 [Token 系统](/zh/internals/token-system)）：`terminal:read` / `terminal:write` 的 scope 限制可访问的 pane（`terminal_list` 会过滤 scope 外的 pane），`workspace:read` / `workspace:write` 的 scope 限制可访问的目录（按目录前缀匹配）。`git_status` 作用于进程工作目录，不受 workspace scope 限制。
 
-`terminal:create` 的 scope 限制可分裂的源 pane：`pane_split` 要求源 pane 在 scope 内（未配置 scope 的 token 视为不限制）。`tab_create` 只做 capability 门控——新 tab 的 pane id 在创建前不存在，无法预先写入 scope；scoped token 建完 tab 后，需把返回的 `pane_id` 加入 `terminal:read` / `terminal:write` scope 才能对新 pane 读写。
+`terminal:create` 的 scope 限制可分裂的源 pane：`pane_split` 要求源 pane 在 scope 内（未配置 scope 的 token 视为不限制）。`tab_create` 做 capability 门控——新 tab 的 pane id 在创建前不存在，无法预先写入 scope；scoped token 建完 tab 后，需把返回的 `pane_id` 加入 `terminal:read` / `terminal:write` scope 才能对新 pane 读写。传入 `argv` 等于执行命令，因此额外要求不带 scope 限制的 `terminal:write`（新 pane 无法预先纳入 scope）。
 
 ---
 

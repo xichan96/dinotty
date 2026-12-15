@@ -95,9 +95,16 @@ pub async fn run_stdio(base_url: &str, token: &str) {
     }
 }
 
+/// One connected SSE stream, tagged with the token that opened it so a
+/// response is only pushed to clients of the same token.
+struct SseClient {
+    token_id: String,
+    tx: mpsc::UnboundedSender<String>,
+}
+
 /// Shared SSE state for all connected clients.
 pub struct SseState {
-    clients: RwLock<Vec<mpsc::UnboundedSender<String>>>,
+    clients: RwLock<Vec<SseClient>>,
 }
 
 impl Default for SseState {
@@ -110,6 +117,27 @@ impl SseState {
     #[must_use]
     pub fn new() -> Self {
         Self { clients: RwLock::new(Vec::new()) }
+    }
+
+    async fn add_client(&self, token_id: String, tx: mpsc::UnboundedSender<String>) {
+        let mut clients = self.clients.write().await;
+        clients.push(SseClient { token_id, tx });
+    }
+
+    /// Push `payload` to the streams opened with the same token. Responses for
+    /// another token must never reach this client: agent tokens can differ in
+    /// capability and pane scope, and MCP results carry terminal output.
+    async fn broadcast_to_token(&self, token_id: &str, payload: &str) {
+        let mut clients = self.clients.write().await;
+        clients.retain(|client| {
+            if client.tx.is_closed() {
+                return false;
+            }
+            if client.token_id == token_id {
+                let _ = client.tx.send(payload.to_string());
+            }
+            true
+        });
     }
 }
 
@@ -135,6 +163,7 @@ pub async fn mcp_sse_handler(
     State(_server): State<McpState>,
     State(sse_state): State<Arc<SseState>>,
     State(settings): State<SettingsState>,
+    axum::Extension(token_info): axum::Extension<crate::token::TokenInfo>,
 ) -> Response {
     if !settings.read().await.mcp.http_enabled {
         return (StatusCode::NOT_FOUND, "mcp http disabled").into_response();
@@ -147,11 +176,8 @@ pub async fn mcp_sse_handler(
         r#"{"jsonrpc":"2.0","method":"endpoint","params":{"uri":"/mcp/message"}}"#.to_string(),
     );
 
-    // Register this client
-    {
-        let mut clients = sse_state.clients.write().await;
-        clients.push(tx);
-    }
+    // Register this client for its own token only.
+    sse_state.add_client(token_info.token_id.clone(), tx).await;
 
     let stream = MpscReceiverStream { rx };
     Sse::new(stream).keep_alive(KeepAlive::default()).into_response()
@@ -165,9 +191,13 @@ pub async fn mcp_message_handler(
     axum::Extension(token_info): axum::Extension<crate::token::TokenInfo>,
     Json(request): Json<JsonRpcRequest>,
 ) -> impl IntoResponse {
-    let settings = settings.read().await;
-    // HTTP and stdio clients both POST here; stdio is off by default.
-    if !(settings.mcp.http_enabled || settings.mcp.stdio_enabled) {
+    // Drop the settings guard before dispatching: a long-running tool call
+    // must not hold the read lock and block settings updates.
+    let enabled = {
+        let settings = settings.read().await;
+        settings.mcp.http_enabled || settings.mcp.stdio_enabled
+    };
+    if !enabled {
         return (StatusCode::NOT_FOUND, "mcp disabled").into_response();
     }
 
@@ -176,12 +206,36 @@ pub async fn mcp_message_handler(
     if let Some(resp) = response {
         let json = serde_json::to_string(&resp).unwrap_or_default();
 
-        // Broadcast response to all SSE clients, removing disconnected ones
-        let mut clients = sse_state.clients.write().await;
-        clients.retain(|tx| tx.send(json.clone()).is_ok());
+        // Push the response only to SSE streams opened with the same token.
+        sse_state.broadcast_to_token(&token_info.token_id, &json).await;
 
         (StatusCode::OK, Json(resp)).into_response()
     } else {
         StatusCode::OK.into_response()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SseState;
+    use tokio::sync::mpsc;
+
+    #[tokio::test]
+    async fn sse_responses_stay_with_the_tokens_that_opened_the_stream() {
+        let state = SseState::new();
+        let (tx_a, mut rx_a) = mpsc::unbounded_channel();
+        let (tx_b, mut rx_b) = mpsc::unbounded_channel();
+        state.add_client("token-a".into(), tx_a).await;
+        state.add_client("token-b".into(), tx_b).await;
+
+        state.broadcast_to_token("token-a", r#"{"text":"pane-2 scrollback"}"#).await;
+
+        assert_eq!(rx_a.recv().await.unwrap(), r#"{"text":"pane-2 scrollback"}"#);
+        assert!(matches!(rx_b.try_recv(), Err(mpsc::error::TryRecvError::Empty)));
+
+        // A closed stream is pruned even when another token broadcasts.
+        drop(rx_a);
+        state.broadcast_to_token("token-b", "{}").await;
+        assert_eq!(state.clients.read().await.len(), 1);
     }
 }

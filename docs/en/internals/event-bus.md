@@ -152,7 +152,7 @@ tokio::spawn(async move {
 
 ### WebSocket event stream
 
-After connecting to `WS /ws/events`, all events are delivered automatically:
+After connecting to `WS /ws/events`, events visible to the caller's token are delivered automatically. Session-cookie and global-token clients receive every event; agent tokens only receive pane events covered by their `terminal:read` scope and `FileChanged` events covered by their `workspace:read` path scope. Events without a pane or path subject (verification codes, login failures, plugin events, `TabClosed`) are not delivered to agent tokens.
 
 ```json
 {

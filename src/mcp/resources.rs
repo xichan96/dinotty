@@ -10,6 +10,7 @@ use serde_json::Value;
 use std::sync::Arc;
 
 use crate::session::SessionManager;
+use crate::token::TokenInfo;
 
 pub struct McpResources {
     manager: Arc<SessionManager>,
@@ -67,12 +68,13 @@ impl McpResources {
         ]
     }
 
-    pub fn read_resource(&self, uri: &str) -> Result<String, String> {
+    pub fn read_resource(&self, uri: &str, token_info: &TokenInfo) -> Result<String, String> {
         if uri == "terminal://sessions" {
             let sessions: Vec<Value> = self
                 .manager
                 .session_entries()
                 .into_iter()
+                .filter(|(pane_id, _)| token_info.check_scope("terminal:read", pane_id))
                 .map(|(pane_id, session)| {
                     let (cols, rows) =
                         *session.size.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -90,6 +92,11 @@ impl McpResources {
         // Match terminal://{pane_id}/screen
         if let Some(rest) = uri.strip_prefix("terminal://") {
             if let Some(pane_id) = rest.strip_suffix("/screen") {
+                if !token_info.check_scope("terminal:read", pane_id) {
+                    return Err(format!(
+                        "Token terminal:read scope does not include pane {pane_id}"
+                    ));
+                }
                 let session = self
                     .manager
                     .session(pane_id)
@@ -99,6 +106,11 @@ impl McpResources {
                 return Ok(screen.snapshot_plain());
             }
             if let Some(pane_id) = rest.strip_suffix("/scrollback") {
+                if !token_info.check_scope("terminal:read", pane_id) {
+                    return Err(format!(
+                        "Token terminal:read scope does not include pane {pane_id}"
+                    ));
+                }
                 let session = self
                     .manager
                     .session(pane_id)

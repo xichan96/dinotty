@@ -7,6 +7,7 @@
     clippy::must_use_candidate,
     clippy::manual_let_else
 )]
+use crate::agent_authz::{authorize_ws_run, event_visible_to_token, ws_error_frame};
 use crate::audit::AuditState;
 use crate::error::AppError;
 use crate::session::SessionManager;
@@ -587,6 +588,7 @@ pub async fn events_ws_handler(
     ws: WebSocketUpgrade,
     State(state): State<AgentState>,
     State(settings): State<SettingsState>,
+    axum::Extension(token_info): axum::Extension<TokenInfo>,
     ConnectInfo(addr): ConnectInfo<std::net::SocketAddr>,
     headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
@@ -598,11 +600,11 @@ pub async fn events_ws_handler(
     if !crate::auth::check_ws_origin(&headers, &allowed_origins, real_ip, &trusted_proxies) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    ws.on_upgrade(move |socket| handle_agent_ws(socket, state)).into_response()
+    ws.on_upgrade(move |socket| handle_agent_ws(socket, state, token_info)).into_response()
 }
 
 #[expect(clippy::expect_used, reason = "serializing an agent event is infallible")]
-async fn handle_agent_ws(socket: WebSocket, state: AgentState) {
+async fn handle_agent_ws(socket: WebSocket, state: AgentState, token_info: TokenInfo) {
     let (ws_tx, mut ws_rx) = socket.split();
     let (ws_out_tx, mut ws_out_rx) = mpsc::unbounded_channel::<Message>();
 
@@ -634,8 +636,12 @@ async fn handle_agent_ws(socket: WebSocket, state: AgentState) {
 
     // Event forwarding task
     let evt_ws_out = ws_out_tx.clone();
+    let evt_token = token_info.clone();
     let evt_task = tokio::spawn(async move {
         while let Ok(event) = event_rx.recv().await {
+            if !event_visible_to_token(&event, &evt_token) {
+                continue;
+            }
             let msg = serde_json::json!({
                 "type": "event",
                 "event": event,
@@ -680,6 +686,7 @@ async fn handle_agent_ws(socket: WebSocket, state: AgentState) {
                             let st = state.clone();
                             let running = running_commands.clone();
                             let id_clone = id.clone();
+                            let run_token = token_info.clone();
 
                             tokio::spawn(async move {
                                 running.write().await.insert(id_clone.clone(), true);
@@ -687,11 +694,20 @@ async fn handle_agent_ws(socket: WebSocket, state: AgentState) {
                                 let pane_id = if let Some(p) = resolve_pane_id(None, &st.manager) {
                                     p
                                 } else {
-                                    let err = serde_json::json!({"type": "error", "id": id_clone, "error": {"code": "NOT_FOUND", "message": "No active session"}});
+                                    let err =
+                                        ws_error_frame(&id_clone, "NOT_FOUND", "No active session");
                                     let _ = ws_out.send(Message::Text(err.to_string()));
                                     running.write().await.remove(&id_clone);
                                     return;
                                 };
+
+                                if let Err((code, message)) = authorize_ws_run(&run_token, &pane_id)
+                                {
+                                    let err = ws_error_frame(&id_clone, code, &message);
+                                    let _ = ws_out.send(Message::Text(err.to_string()));
+                                    running.write().await.remove(&id_clone);
+                                    return;
+                                }
 
                                 match execute_command(&st, &pane_id, &command, timeout).await {
                                     Ok(resp) => {
@@ -766,6 +782,140 @@ fn error_response_with_headers(
 #[cfg(test)]
 mod tests {
     use super::{error_response, error_response_with_headers, strip_ansi};
+    use crate::agent_authz::{authorize_ws_run, event_visible_to_token};
+    use crate::events::BusEvent;
+    use crate::token::TokenInfo;
+    use std::collections::{HashMap, HashSet};
+
+    fn scoped_token(cap: &str, scopes: Vec<(&str, Vec<&str>)>) -> TokenInfo {
+        TokenInfo {
+            token_id: "test".into(),
+            is_global: false,
+            capabilities: HashSet::from([cap.to_string()]),
+            scopes: scopes
+                .into_iter()
+                .map(|(name, entries)| {
+                    (name.to_string(), entries.into_iter().map(str::to_string).collect())
+                })
+                .collect::<HashMap<_, _>>(),
+        }
+    }
+
+    fn command_finished(pane_id: &str) -> BusEvent {
+        BusEvent::CommandFinished {
+            pane_id: pane_id.into(),
+            command: "true".into(),
+            exit_code: 0,
+            duration_ms: 1,
+            stdout: "sensitive output".into(),
+            method: "shell_integration".into(),
+        }
+    }
+
+    #[test]
+    fn pane_events_follow_terminal_read_scope() {
+        let token = scoped_token("terminal:read", vec![("terminal:read", vec!["pane-1"])]);
+
+        assert!(event_visible_to_token(&command_finished("pane-1"), &token));
+        assert!(!event_visible_to_token(&command_finished("pane-2"), &token));
+        assert!(event_visible_to_token(
+            &BusEvent::SessionCreated { pane_id: "pane-1".into(), shell_type: "zsh".into() },
+            &token
+        ));
+        assert!(!event_visible_to_token(
+            &BusEvent::SessionClosed { pane_id: "pane-2".into(), exit_code: None },
+            &token
+        ));
+        assert!(event_visible_to_token(
+            &BusEvent::TabCreated { tab_id: "tab-1".into(), pane_id: "pane-1".into() },
+            &token
+        ));
+        assert!(!event_visible_to_token(
+            &BusEvent::Notify {
+                pane_id: "pane-2".into(),
+                title: None,
+                body: "other pane".into(),
+                notification_type: "notify".into(),
+                severity: "info".into(),
+                occurred_at: 1,
+            },
+            &token
+        ));
+    }
+
+    #[test]
+    fn unscoped_events_stay_with_global_tokens() {
+        let global = TokenInfo::global();
+        let agent = scoped_token("terminal:read", vec![]);
+        let events = [
+            BusEvent::TabClosed { tab_id: "tab-1".into() },
+            BusEvent::VerificationCode {
+                request_id: "req".into(),
+                code: "123456".into(),
+                occurred_at: 1,
+            },
+            BusEvent::VerificationCodeConsumed {
+                request_id: "req".into(),
+                ip: "127.0.0.1".into(),
+                user_agent: None,
+                occurred_at: 1,
+            },
+            BusEvent::AuthLoginFailed {
+                ip: "127.0.0.1".into(),
+                reason: "bad token".into(),
+                attempt_count: 1,
+                locked_until: None,
+            },
+            BusEvent::Custom {
+                plugin_id: "plugin".into(),
+                event_name: "custom".into(),
+                data: serde_json::json!({"secret": 1}),
+            },
+            BusEvent::ProcessExited { plugin_id: "plugin".into(), pid: 1, exit_code: Some(0) },
+            BusEvent::PluginChanged { plugin_id: "plugin".into(), change: "installed".into() },
+        ];
+
+        for event in events {
+            assert!(event_visible_to_token(&event, &global), "global token must see {event:?}");
+            assert!(!event_visible_to_token(&event, &agent), "agent token must not see {event:?}");
+        }
+    }
+
+    #[test]
+    fn file_events_follow_workspace_scope() {
+        let cwd = std::env::current_dir().unwrap().canonicalize().unwrap();
+        let inside = cwd.join("Cargo.toml");
+        assert!(inside.exists(), "test expects to run inside the crate root");
+        let token =
+            scoped_token("workspace:read", vec![("workspace:read", vec![cwd.to_str().unwrap()])]);
+
+        assert!(event_visible_to_token(
+            &BusEvent::FileChanged {
+                path: inside.to_string_lossy().into(),
+                change_type: "changed".into(),
+            },
+            &token
+        ));
+        assert!(!event_visible_to_token(
+            &BusEvent::FileChanged {
+                path: "/definitely/outside/the/scope/file".into(),
+                change_type: "changed".into(),
+            },
+            &token
+        ));
+    }
+
+    #[test]
+    fn ws_run_requires_write_capability_and_pane_scope() {
+        let read_only = scoped_token("terminal:read", vec![]);
+        assert_eq!(authorize_ws_run(&read_only, "pane-1").unwrap_err().0, "CAPABILITY_DENIED");
+
+        let scoped = scoped_token("terminal:write", vec![("terminal:write", vec!["pane-1"])]);
+        assert!(authorize_ws_run(&scoped, "pane-1").is_ok());
+        assert_eq!(authorize_ws_run(&scoped, "pane-2").unwrap_err().0, "SCOPE_DENIED");
+
+        assert!(authorize_ws_run(&TokenInfo::global(), "pane-2").is_ok());
+    }
 
     #[tokio::test]
     async fn a_rate_limit_keeps_its_retry_after_under_the_envelope() {

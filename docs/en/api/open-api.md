@@ -81,6 +81,8 @@ The Open API uses dual-track auth:
 
 `run` / `send` / `read` / `WS /ws/events` accept all three credentials; `sessions` / `screen` / `scrollback` / `input` / `resize` only accept session cookie or global token (no capability check).
 
+Agent tokens on `WS /ws/events` only receive events whose pane or path falls inside their `terminal:read` / `workspace:read` scopes. Events without a scope subject (verification codes, login failures, plugin events, tab-close) are delivered to session-cookie and global-token clients only.
+
 ### Agent Token
 
 Fine-grained token created via `/api/tokens` with per-permission scoping:
@@ -368,6 +370,8 @@ Connect: `ws://localhost:8999/ws/events`
 
 Auth: Bearer header or `?token=<agent_token>` query param (use query param when browser WS clients can't set headers). Session cookie path is not supported (WS route is in the outer auth exempt list).
 
+With an agent token, event delivery is scope-filtered: pane events (`command_finished`, `session_created`, `session_closed`, `notification_received`, `tab_created`) require `terminal:read` on the event's `pane_id`; `file_changed` requires `workspace:read` on its path. The `run` message requires `terminal:write` plus the same pane scope as `POST /api/sessions/:pane_id/run`.
+
 ### Client message format
 
 **Execute command:**
@@ -485,7 +489,8 @@ Only the agent token path requires capability checks; session cookie / global to
 | `POST /api/sessions/:pane_id/run` | `terminal:write` |
 | `POST /api/sessions/:pane_id/send` | `terminal:write` |
 | `GET /api/sessions/:pane_id/read` | `terminal:read` |
-| `WS /ws/events` | none (subscribe-only) |
+| `WS /ws/events` (`run` message) | `terminal:write` |
+| `WS /ws/events` (event stream) | `terminal:read` / `workspace:read` scopes filter delivered events |
 
 ---
 

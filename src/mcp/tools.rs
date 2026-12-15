@@ -232,7 +232,7 @@ impl McpTools {
             "file_write" => self.tool_file_write(args, token_info),
             "file_list" => self.tool_file_list(args, token_info),
             "file_viewer_open" => self.tool_file_viewer_open(args, token_info),
-            "git_status" => self.tool_git_status(args),
+            "git_status" => self.tool_git_status(token_info),
             "git_diff" => self.tool_git_diff(args, token_info),
             _ => Err(format!("Unknown tool: {name}")),
         }
@@ -416,6 +416,21 @@ impl McpTools {
             Some(_) => return Err("argv must be an array of strings".into()),
         };
 
+        // `argv` runs an arbitrary command, which is terminal-write authority.
+        // A new pane id cannot be pre-scoped, so only an unrestricted
+        // terminal:write grant may supply it.
+        if argv_opt.as_ref().is_some_and(|argv| !argv.is_empty()) {
+            if !token_info.has_capability("terminal:write") {
+                return Err("Token lacks terminal:write capability".into());
+            }
+            if token_info.scopes.contains_key("terminal:write") {
+                return Err(
+                    "Token terminal:write scope cannot cover a new pane; argv is not allowed"
+                        .into(),
+                );
+            }
+        }
+
         let req =
             crate::tabs::CreateTabRequest { cwd, source_pane_id: None, argv: argv_opt, title };
         match crate::tabs::service::create_tab(
@@ -577,7 +592,23 @@ impl McpTools {
         .to_string())
     }
 
-    fn tool_git_status(&self, _args: Value) -> Result<String, String> {
+    fn tool_git_status(&self, token_info: &TokenInfo) -> Result<String, String> {
+        if !token_info.is_global {
+            if !token_info.has_capability("workspace:read") {
+                return Err("Token lacks workspace:read capability".into());
+            }
+            // `git status` runs in the server working directory; require that
+            // directory to sit inside the token's workspace:read scope.
+            if let Ok(cwd) = std::env::current_dir() {
+                let cwd = cwd.canonicalize().unwrap_or(cwd);
+                if !token_info.check_path_scope("workspace:read", &cwd) {
+                    return Err(format!(
+                        "Token workspace:read scope does not include {}",
+                        cwd.display()
+                    ));
+                }
+            }
+        }
         let mut command = std::process::Command::new("git");
         let output = command
             .no_window()
@@ -589,7 +620,11 @@ impl McpTools {
 
     fn tool_git_diff(&self, args: Value, token_info: &TokenInfo) -> Result<String, String> {
         let path = args.get("path").and_then(|v| v.as_str()).ok_or("Missing path")?;
-        if let Ok(resolved) = sandbox_path(path) {
+        if !token_info.is_global {
+            // Unlike the old check, a sandbox failure must deny the request:
+            // skipping the scope check on an unresolvable path let callers
+            // diff outside their workspace.
+            let resolved = sandbox_path(path)?;
             if !token_info.check_path_scope("workspace:read", &resolved) {
                 return Err(format!(
                     "Token workspace:read scope does not include {}",

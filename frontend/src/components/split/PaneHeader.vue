@@ -7,6 +7,7 @@
     ]"
     @mousedown.prevent="onMouseDown"
     @touchstart.prevent="onTouchStart"
+    @contextmenu.prevent.stop="onContextMenu"
   >
     <button
       v-if="allowClose"
@@ -21,14 +22,29 @@
     </button>
     <span class="pane-header-title">{{ title }}</span>
   </div>
+  <ContextMenu
+    :visible="menu.visible"
+    :x="menu.x"
+    :y="menu.y"
+    :items="menuItems"
+    @close="closeMenu"
+  />
 </template>
 
 <script setup lang="ts">
-import { ref, onBeforeUnmount } from 'vue'
-import { X } from 'lucide-vue-next'
+import { computed, ref, onBeforeUnmount } from 'vue'
+import { Copy, X } from 'lucide-vue-next'
+import { useToast } from 'vue-toastification'
 import type { DropPosition } from '../../types/pane'
-import { usePaneDrag, type DropZone, type DropTargetKind } from '../../composables/layout/paneDragContext'
+import {
+  usePaneDrag,
+  type DropZone,
+  type DropTargetKind,
+} from '../../composables/layout/paneDragContext'
 import { useI18n } from '../../composables/settings/useI18n'
+import { copyToClipboard } from '../../utils/clipboard'
+import { resolveResponsiveToastPosition } from '../../utils/toastPosition'
+import ContextMenu, { type ContextMenuItem } from '../ui/ContextMenu.vue'
 
 const props = defineProps<{
   paneId: string
@@ -55,8 +71,30 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const toast = useToast()
 
 const drag = usePaneDrag()
+
+const menu = ref({ visible: false, x: 0, y: 0 })
+
+const menuItems = computed<ContextMenuItem[]>(() => [
+  {
+    label: t('overview.copyPaneId'),
+    icon: Copy,
+    action: () => {
+      void copyToClipboard(props.paneId)
+      toast.success(t('overview.paneIdCopied'), { position: resolveResponsiveToastPosition() })
+    },
+  },
+])
+
+function onContextMenu(e: MouseEvent) {
+  menu.value = { visible: true, x: e.clientX, y: e.clientY }
+}
+
+function closeMenu() {
+  menu.value.visible = false
+}
 
 const isDragging = ref(false)
 

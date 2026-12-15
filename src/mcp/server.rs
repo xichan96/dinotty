@@ -122,7 +122,9 @@ pub async fn handle_request(
             handle_tools_call(server, request.id.clone(), request.params, token_info).await
         }
         "resources/list" => handle_resources_list(server, request.id.clone()).await,
-        "resources/read" => handle_resources_read(server, request.id.clone(), request.params).await,
+        "resources/read" => {
+            handle_resources_read(server, request.id.clone(), request.params, token_info).await
+        }
         "resources/subscribe" => {
             JsonRpcResponse::success(request.id.clone(), serde_json::json!({}))
         }
@@ -228,6 +230,7 @@ async fn handle_resources_read(
     server: &McpServer,
     id: Option<Value>,
     params: Option<Value>,
+    token_info: &crate::token::TokenInfo,
 ) -> JsonRpcResponse {
     let params = match params {
         Some(p) => p,
@@ -239,7 +242,15 @@ async fn handle_resources_read(
         None => return JsonRpcResponse::error(id, INVALID_PARAMS, "Missing resource URI".into()),
     };
 
-    match server.resources.read_resource(uri) {
+    if !token_info.has_capability("terminal:read") {
+        return JsonRpcResponse::error(
+            id,
+            INTERNAL_ERROR,
+            "Token lacks terminal:read capability".into(),
+        );
+    }
+
+    match server.resources.read_resource(uri, token_info) {
         Ok(content) => JsonRpcResponse::success(
             id,
             serde_json::json!({

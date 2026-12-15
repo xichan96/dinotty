@@ -46,7 +46,7 @@ pub struct ResolveAbsResponse {
     pub abs: String,
 }
 
-/// Which file's directory the HTML preview wants to read through `/preview-ws`.
+/// Which HTML file the preview wants to read workspace assets for.
 #[derive(Deserialize)]
 pub struct PreviewTokenBody {
     pub pane_id: String,
@@ -58,6 +58,11 @@ pub struct PreviewTokenBody {
 #[derive(Serialize)]
 pub struct PreviewTokenResponse {
     pub token: String,
+    /// Directory holding the file, relative to the token's scope, in
+    /// forward-slash form. The client puts it into the `<base href>` path so a
+    /// `../assets/x.css` reference stays under the token instead of dropping it
+    /// from the URL.
+    pub base_path: String,
 }
 
 #[cfg_attr(feature = "typegen", derive(ts_rs::TS))]

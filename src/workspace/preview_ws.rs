@@ -11,10 +11,18 @@
 //! Widening the sandbox would hand workspace HTML the app's origin and with it
 //! the user's authenticated API access, which is exactly what the sandbox is
 //! there to prevent. Instead the host page — which *is* authenticated — mints a
-//! short-lived token scoped to the HTML file's directory, and injects a
-//! `<base href="/preview-ws/<token>/">` into the framed document. Every relative
-//! URL inside the frame then resolves here, where the token in the path
-//! authenticates the request and the path is confined to the minted directory.
+//! short-lived token scoped to the document's parent directory, and injects a
+//! `<base href="/preview-ws/<token>/<document-dir>/">` into the framed document.
+//! The document's directory stays in the base path so `../assets/x.css` walks
+//! to a sibling inside the token instead of popping it off the URL. The path is
+//! still confined to the minted directory.
+//!
+//! The width above the document's own directory exists only so `../assets/...`
+//! resolves, so it is limited to files that look like static assets
+//! ([`ASSET_EXTENSIONS`]): a page may load `../assets/app.css` and
+//! `../img/logo.png`, but not read `../notes.md` or `../.env` just because they
+//! sit next door. Inside the document's directory nothing is
+//! filtered — that is the same reach the pre-widening token already granted.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -32,10 +40,30 @@ use axum::{
 /// short enough that a token copied out of the DOM does not stay live forever.
 pub const PREVIEW_TOKEN_TTL: Duration = Duration::from_secs(7200);
 
+/// Extensions the widening above the document's directory may serve. `../assets/`
+/// holds stylesheets, scripts, fonts and images; a `.md`, a `.csv` or an
+/// extensionless `.env` next door is not part of rendering the page.
+const ASSET_EXTENSIONS: &[&str] = &[
+    "avif", "bmp", "css", "eot", "gif", "ico", "jpeg", "jpg", "js", "json", "map", "m4a", "mjs",
+    "mp3", "mp4", "ogg", "otf", "png", "svg", "ttf", "wasm", "wav", "webm", "webp", "woff",
+    "woff2",
+];
+
 struct Scope {
     /// Canonical directory the token may read, and nothing outside it.
     root: PathBuf,
+    /// The previewed document's own directory. Everything below it is served as
+    /// before; only the extra width above it is limited to static assets.
+    own_dir: PathBuf,
     expires: Instant,
+}
+
+/// Only files that look like renderable assets; extensionless names (`.env`) and
+/// text documents (`.md`, `.csv`, `.log`) are not.
+fn is_static_asset(path: &Path) -> bool {
+    path.extension()
+        .and_then(std::ffi::OsStr::to_str)
+        .is_some_and(|ext| ASSET_EXTENSIONS.iter().any(|asset| ext.eq_ignore_ascii_case(asset)))
 }
 
 static SCOPES: LazyLock<Mutex<HashMap<String, Scope>>> =
@@ -47,25 +75,33 @@ fn scopes() -> MutexGuard<'static, HashMap<String, Scope>> {
     SCOPES.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Mint a token that lets a sandboxed preview frame read `dir` and below.
+/// Mint a token that lets a sandboxed preview frame read `scope` and below,
+/// with the area above `own_dir` limited to static assets.
 ///
-/// `dir` must already be canonical and confined to the workspace by the caller.
+/// Both paths must already be canonical and confined to the workspace by the
+/// caller.
 #[must_use]
-pub fn mint(dir: &Path) -> String {
+pub fn mint(scope: &Path, own_dir: &Path) -> String {
     let token = format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());
     let now = Instant::now();
     let mut scopes = scopes();
-    scopes.retain(|_, scope| scope.expires > now);
-    scopes
-        .insert(token.clone(), Scope { root: dir.to_path_buf(), expires: now + PREVIEW_TOKEN_TTL });
+    scopes.retain(|_, entry| entry.expires > now);
+    scopes.insert(
+        token.clone(),
+        Scope {
+            root: scope.to_path_buf(),
+            own_dir: own_dir.to_path_buf(),
+            expires: now + PREVIEW_TOKEN_TTL,
+        },
+    );
     token
 }
 
-fn root_for(token: &str) -> Option<PathBuf> {
+fn scope_for(token: &str) -> Option<(PathBuf, PathBuf)> {
     let now = Instant::now();
     let mut scopes = scopes();
-    scopes.retain(|_, scope| scope.expires > now);
-    scopes.get(token).map(|scope| scope.root.clone())
+    scopes.retain(|_, entry| entry.expires > now);
+    scopes.get(token).map(|scope| (scope.root.clone(), scope.own_dir.clone()))
 }
 
 /// Map a request path onto a file inside `root`, rejecting anything that
@@ -90,10 +126,11 @@ fn not_found() -> Response {
 /// Responses are `no-cache` (the editor buffer can change the same URL) and
 /// explicitly `Access-Control-Allow-Origin: *` so an `<iframe>` page that uses
 /// `fetch()` on its own assets is not blocked by CORS; there are no credentials
-/// involved, and the scope is one directory of read-only files.
+/// involved, and the scope is one directory of read-only files plus the
+/// document's parent, where only static assets are served.
 #[allow(clippy::unused_async)]
 pub async fn serve_preview_asset(UrlPath((token, rest)): UrlPath<(String, String)>) -> Response {
-    let Some(root) = root_for(&token) else {
+    let Some((root, own_dir)) = scope_for(&token) else {
         return not_found();
     };
     // axum hands over the wildcard as matched; a file whose name contains a
@@ -109,6 +146,11 @@ pub async fn serve_preview_asset(UrlPath((token, rest)): UrlPath<(String, String
         }
         None => return not_found(),
     };
+    // Above the document's own directory the token exists only so `../assets`
+    // resolves; keep that width to renderable assets instead of every sibling.
+    if !target.starts_with(&own_dir) && !is_static_asset(&target) {
+        return not_found();
+    }
 
     let Ok(bytes) = tokio::fs::read(&target).await else {
         return not_found();
@@ -192,16 +234,26 @@ mod tests {
     fn tokens_are_scoped_and_expire() {
         let dir = temp_dir_with(&[("a.css", "x")]);
         let root = dir.path().canonicalize().unwrap();
-        let token = mint(&root);
-        assert_eq!(root_for(&token), Some(root));
-        assert_eq!(root_for("not-a-token"), None);
+        let token = mint(&root, &root);
+        assert_eq!(scope_for(&token), Some((root.clone(), root)));
+        assert_eq!(scope_for("not-a-token"), None);
         {
             let mut scopes = scopes();
             if let Some(scope) = scopes.get_mut(&token) {
                 scope.expires = Instant::now().checked_sub(Duration::from_secs(1)).unwrap();
             }
         }
-        assert_eq!(root_for(&token), None, "expired tokens stop resolving");
+        assert_eq!(scope_for(&token), None, "expired tokens stop resolving");
+    }
+
+    #[test]
+    fn only_static_assets_pass_the_widened_scope() {
+        assert!(is_static_asset(Path::new("docs/assets/app.CSS")));
+        assert!(is_static_asset(Path::new("docs/img/logo.png")));
+        assert!(is_static_asset(Path::new("docs/data.json")));
+        assert!(!is_static_asset(Path::new("docs/notes.md")));
+        assert!(!is_static_asset(Path::new("docs/page.html")));
+        assert!(!is_static_asset(Path::new("docs/.env")));
     }
 
     #[test]

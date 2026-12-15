@@ -124,7 +124,7 @@ Agent Tokens require the matching capability:
 
 Agent Token scopes are also enforced (see the [Token System](/en/internals/token-system) doc): `terminal:read` / `terminal:write` scopes restrict the accessible panes (`terminal_list` filters out panes outside the scope), and `workspace:read` / `workspace:write` scopes restrict the accessible directories (directory-prefix matching). `git_status` operates on the process working directory and is not restricted by workspace scopes.
 
-A `terminal:create` scope restricts which panes may be used as the split source: `pane_split` requires the source pane to be in scope (tokens without a scope entry are unrestricted). `tab_create` is capability-gated only — a new tab's pane id does not exist before creation and cannot be pre-scoped; after `tab_create`, a scoped token must add the returned `pane_id` to its `terminal:read` / `terminal:write` scopes before the new pane can be read or written.
+A `terminal:create` scope restricts which panes may be used as the split source: `pane_split` requires the source pane to be in scope (tokens without a scope entry are unrestricted). `tab_create` is capability-gated — a new tab's pane id does not exist before creation and cannot be pre-scoped; after `tab_create`, a scoped token must add the returned `pane_id` to its `terminal:read` / `terminal:write` scopes before the new pane can be read or written. Supplying `argv` runs a command and therefore additionally requires `terminal:write` with no scope restriction (a new pane cannot be pre-scoped).
 
 ---
 

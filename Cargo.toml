@@ -42,7 +42,7 @@ vte = "0.13"
 axum-extra = { version = "0.9", features = ["multipart", "cookie"] }
 notify = "6"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
-dirs = "5"
+dirs = "7"
 dunce = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "gzip", "brotli", "blocking", "json"] }
 tokio-tungstenite = "0.30"

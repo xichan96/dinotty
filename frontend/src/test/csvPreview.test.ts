@@ -3,6 +3,17 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CsvPreview from '../components/workspace/CsvPreview.vue'
 import FilePreviewContent from '../components/workspace/FilePreviewContent.vue'
+
+// MonacoEditor is a defineAsyncComponent: mocking the module keeps its monaco
+// graph from loading while the test environment is torn down.
+vi.mock('../components/workspace/MonacoEditor.vue', () => ({
+  __esModule: true,
+  default: {
+    name: 'MonacoEditor',
+    props: ['modelValue', 'language', 'readonly', 'filePath', 'paneId', 'leafId'],
+    template: '<div class="monaco-stub"></div>',
+  },
+}))
 import { detectCsvDelimiter, isCsvPreviewFile, parseCsvText } from '../utils/csvPreview'
 import { settings } from '../composables/settings/useSettings'
 

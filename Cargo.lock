@@ -1409,7 +1409,7 @@ dependencies = [
 
 [[package]]
 name = "dinotty-cli"
-version = "0.33.1"
+version = "0.33.2"
 dependencies = [
  "dirs",
  "reqwest 0.12.28",
@@ -1420,7 +1420,7 @@ dependencies = [
 
 [[package]]
 name = "dinotty-desktop"
-version = "0.33.1"
+version = "0.33.2"
 dependencies = [
  "axum 0.7.9",
  "base64 0.22.1",
@@ -1459,7 +1459,7 @@ dependencies = [
 
 [[package]]
 name = "dinotty-server"
-version = "0.33.1"
+version = "0.33.2"
 dependencies = [
  "arboard",
  "axum 0.7.9",

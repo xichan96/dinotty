@@ -44,8 +44,8 @@ export function useGeneralSecuritySettings(deps: GeneralSecurityDeps) {
     newIp.value = ''
   }
 
-  function removeIp(idx: number) {
-    settings.ip_whitelist.splice(idx, 1)
+  function removeIp(idx: number | string) {
+    settings.ip_whitelist.splice(Number(idx), 1)
   }
 
   const hasCodeSubscriber = ref(true)

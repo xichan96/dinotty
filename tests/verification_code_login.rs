@@ -24,13 +24,34 @@ type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 struct ServerGuard {
     child: std::process::Child,
+    /// Instance directories the server creates for this test's suffix. They are
+    /// removed after the child exits, so repeated runs don't pile up
+    /// `dinotty-*` directories in the user's config and home directories.
+    owned_dirs: Vec<std::path::PathBuf>,
 }
 
 impl Drop for ServerGuard {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+        for dir in &self.owned_dirs {
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
+}
+
+/// The directories a server with `suffix` uses: `config_dir()/dinotty<suffix>`
+/// for settings and logs, and `~/.dinotty<suffix>` for plugins.
+fn instance_dirs(suffix: &str) -> Vec<std::path::PathBuf> {
+    let name = format!("dinotty{suffix}");
+    let mut dirs = Vec::new();
+    if let Some(config) = dirs::config_dir() {
+        dirs.push(config.join(&name));
+    }
+    if let Some(home) = dirs::home_dir() {
+        dirs.push(home.join(format!(".{name}")));
+    }
+    dirs
 }
 
 static SUFFIX_COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -71,7 +92,7 @@ fn spawn_server(token: &str, suffix: &str) -> TestResult<(ServerGuard, String)> 
 
     let child = cmd.spawn()?;
     let base = format!("http://127.0.0.1:{port}");
-    Ok((ServerGuard { child }, base))
+    Ok((ServerGuard { child, owned_dirs: instance_dirs(suffix) }, base))
 }
 
 async fn wait_until_ready(client: &reqwest::Client, base: &str) -> TestResult {

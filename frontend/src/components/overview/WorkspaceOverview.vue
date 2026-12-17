@@ -386,18 +386,21 @@ watch(
   { immediate: true }
 )
 
-// Update cards when tabs change while open (debounced)
+// Update cards when tabs change while open (debounced).
+//
+// Watch the tab ids, not just the count: a `tab_list` resync (reconnect) can
+// replace the whole tab set with the same number of tabs but new paneIds.
+// Cards are looked up in the live `session.tabs` by paneId, so a stale
+// snapshot would drop every card while the workspace counts stay correct.
+const tabIdSignature = computed(() => session.tabs.map((tab) => tab.paneId).join('\u0000'))
 let tabChangeTimer = 0
-watch(
-  () => session.tabs.length,
-  () => {
-    if (!props.visible) return
-    clearTimeout(tabChangeTimer)
-    tabChangeTimer = window.setTimeout(() => {
-      allCards.value = tabPreview.captureAll(session.tabs, props.termRefs)
-    }, 100)
-  }
-)
+watch(tabIdSignature, () => {
+  if (!props.visible) return
+  clearTimeout(tabChangeTimer)
+  tabChangeTimer = window.setTimeout(() => {
+    allCards.value = tabPreview.captureAll(session.tabs, props.termRefs)
+  }, 100)
+})
 
 // Detaching unmounts the pane (nothing to capture) and reattaching remounts it.
 // Re-snapshot on that transition so the placeholder appears/disappears without

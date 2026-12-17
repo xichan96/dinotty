@@ -120,4 +120,46 @@ describe('WorkspaceOverview - card snapshot stays in sync with tabs', () => {
     expect(wrapper.find('.mc-ws-count').text()).toBe('2')
     expect(wrapper.findAll('.mc-card-title').map((el) => el.text())).toEqual(['new-1', 'new-2'])
   })
+
+  it('renders cards for tabs with non-terminal panes registered in termRefs', async () => {
+    const session = useSessionStore()
+    const tab = terminalTab('tab-files', '/alpha/a')
+    tab.layout = {
+      type: 'split',
+      id: 'split-1',
+      direction: 'horizontal',
+      ratios: [0.5, 0.5],
+      children: [
+        { type: 'leaf', paneId: 'term-1', title: 'term-1', ratio: 0.5, zoomed: false },
+        {
+          type: 'leaf',
+          kind: 'files',
+          paneId: 'files-1',
+          title: 'files',
+          ratio: 0.5,
+          zoomed: false,
+          path: '/alpha',
+        },
+      ],
+    }
+    tab.activePaneId = 'files-1'
+    session.setTabs([tab])
+
+    const wrapper = mount(WorkspaceOverview, {
+      props: {
+        visible: true,
+        activePaneId: 'tab-files',
+        // PaneContent registers every leaf kind into termRefs; only terminal
+        // panes expose getTerminal().
+        termRefs: { 'files-1': { paneId: 'files-1' } },
+        indicators: {},
+      } as any,
+      attachTo: document.body,
+    })
+    await wait(20)
+    await nextTick()
+
+    expect(wrapper.find('.mc-ws-count').text()).toBe('1')
+    expect(wrapper.findAll('.mc-card-title').map((el) => el.text())).toEqual(['files'])
+  })
 })

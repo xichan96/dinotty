@@ -155,6 +155,15 @@ function captureCanvasPreview(terminal: TerminalInstance): string | null {
   }
 }
 
+/**
+ * Terminal leaves are registered in `termRefs` by every PaneContent kind
+ * (terminal, files, web), so a non-terminal ref has no `getTerminal()`.
+ */
+function terminalFromRef(ref: unknown): TerminalInstance | null {
+  const candidate = ref as { getTerminal?: () => TerminalInstance | null } | null | undefined
+  return typeof candidate?.getTerminal === 'function' ? candidate.getTerminal() : null
+}
+
 function capturePreview(terminal: TerminalInstance | null): {
   image: string | null
   html: string
@@ -171,8 +180,7 @@ function capturePaneNode(
   termRefs: Record<string, InstanceType<typeof TerminalPane>>
 ): PanePreviewNode {
   if (node.type === 'leaf') {
-    const termRef = termRefs[node.paneId]
-    const terminal = termRef?.getTerminal()
+    const terminal = terminalFromRef(termRefs[node.paneId])
     return {
       html: terminal ? captureColoredHtml(terminal) : '',
       direction: 'horizontal',
@@ -200,8 +208,7 @@ function capturePaneLayout(
   const leaves = getAllLeaves(layout)
   if (leaves.length <= 1) {
     // Single pane — return plain HTML string (no split layout needed)
-    const termRef = termRefs[leaves[0]?.paneId]
-    const terminal = termRef?.getTerminal()
+    const terminal = terminalFromRef(leaves[0] ? termRefs[leaves[0].paneId] : undefined)
     return terminal ? captureColoredHtml(terminal) : ''
   }
   return capturePaneNode(layout, termRefs)
@@ -386,8 +393,7 @@ export function useTabPreview() {
       // Terminal tab
       const leaves = getAllLeaves(tab.layout)
       const activeLeaf = findLeaf(tab.layout, tab.activePaneId) ?? leaves[0]
-      const activeTermRef = termRefs[activeLeaf.paneId]
-      const activeTerminal = activeTermRef?.getTerminal()
+      const activeTerminal = terminalFromRef(termRefs[activeLeaf.paneId])
       const image =
         activeTerminal && ENABLE_CANVAS_PREVIEW ? captureCanvasPreview(activeTerminal) : null
       const htmlContent = capturePaneLayout(tab.layout, termRefs)

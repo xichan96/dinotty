@@ -32,6 +32,7 @@ const zhSidebar = [
           { text: '广播模式', link: '/zh/guide/broadcast' },
           { text: '命令收藏', link: '/zh/guide/command-favorites' },
           { text: '网页预览', link: '/zh/guide/web-preview' },
+          { text: '内联图片（iTerm2 协议）', link: '/zh/guide/inline-images' },
           { text: '移动键盘与快捷键', link: '/zh/guide/mobile-keyboard' },
           { text: '系统监控', link: '/zh/guide/system-monitor' },
           { text: '外观主题', link: '/zh/guide/appearance' }
@@ -107,6 +108,7 @@ const enSidebar = [
           { text: 'Broadcast Mode', link: '/en/guide/broadcast' },
           { text: 'Command Favorites', link: '/en/guide/command-favorites' },
           { text: 'Web Preview', link: '/en/guide/web-preview' },
+          { text: 'Inline Images (iTerm2)', link: '/en/guide/inline-images' },
           { text: 'Mobile Keyboard & Shortcuts', link: '/en/guide/mobile-keyboard' },
           { text: 'System Monitor', link: '/en/guide/system-monitor' },
           { text: 'Appearance & Themes', link: '/en/guide/appearance' }

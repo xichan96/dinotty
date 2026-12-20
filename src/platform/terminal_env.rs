@@ -20,6 +20,12 @@ pub fn configure_terminal_environment(cmd: &mut CommandBuilder) {
     cmd.env("COLORTERM", "truecolor");
     cmd.env("TERM_PROGRAM", "dinotty");
     cmd.env("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION"));
+    // Inline image support advertised to TUI applications (iTerm2 OSC 1337).
+    // DINOTTY_IMAGE_PROTOCOL is Dinotty's explicit capability signal;
+    // LC_TERMINAL is the iTerm2 convention that existing tools (chafa, viu,
+    // ...) already probe for iTerm2 inline image support.
+    cmd.env("DINOTTY_IMAGE_PROTOCOL", "iterm2");
+    cmd.env("LC_TERMINAL", "iTerm2");
 
     // Native Windows shells manage their own locale configuration. WSL is
     // launched by a native Windows process too, so its distribution remains

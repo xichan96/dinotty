@@ -3,7 +3,9 @@ import { record, recorderState } from './debugRecorderState'
 /** WebGL / socket fault-injection helpers exposed from the debug panel. */
 
 export function webglCanvasCount(): number {
-  return document.querySelectorAll('.xterm canvas').length
+  // The image addon adds an overlay canvas (`.xterm-image-layer`) per terminal
+  // that has shown inline images; only the renderer canvases are WebGL.
+  return document.querySelectorAll('.xterm canvas:not(.xterm-image-layer)').length
 }
 
 export function loseAllWebglContexts(): number {

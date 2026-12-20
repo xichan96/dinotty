@@ -3,6 +3,7 @@ import type { Terminal as XTerm } from '@xterm/xterm'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { SearchAddon } from '@xterm/addon-search'
+import { ImageAddon } from '@xterm/addon-image'
 import { isWebglDisabled, recordEvent } from '../debug/useDebugRecorder'
 import { copyToClipboard } from '../../utils/clipboard'
 
@@ -48,6 +49,18 @@ export function installTerminalAddons(xterm: XTerm): { searchAddon: SearchAddon 
       recordEvent('gl-fail')
     }
   }
+
+  // Inline images via iTerm2 IIP (OSC 1337). Advertised to child processes as
+  // DINOTTY_IMAGE_PROTOCOL=iterm2 and LC_TERMINAL=iTerm2. Loaded after WebGL
+  // so its overlay canvas sits above the active renderer; sixel stays off to
+  // limit parser surface. Size reports (CSI 14/16/18 t) stay on so programs
+  // can query pixel/cell metrics when laying out images.
+  const imageAddon = new ImageAddon({
+    iipSupport: true,
+    sixelSupport: false,
+    enableSizeReports: true,
+  })
+  xterm.loadAddon(imageAddon)
 
   const searchAddon = new SearchAddon()
   xterm.loadAddon(searchAddon)

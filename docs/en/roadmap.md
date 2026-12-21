@@ -62,6 +62,7 @@ Add screenshots to docs; build the project website.
 - Fix for last terminal line being obscured
 - Restore last session on startup (session.json snapshot persistence)
 - Shell discovery, WSL selection
+- iTerm2 inline image protocol (OSC 1337) for terminal image tools such as `chafa` / `viu` / `timg`
 
 ### Split Panes & Broadcast
 

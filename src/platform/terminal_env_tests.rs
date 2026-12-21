@@ -93,6 +93,8 @@ fn terminal_metadata_is_applied_to_the_child_environment() {
     assert_eq!(cmd.get_env("COLORTERM").unwrap(), "truecolor");
     assert_eq!(cmd.get_env("TERM_PROGRAM").unwrap(), "dinotty");
     assert_eq!(cmd.get_env("TERM_PROGRAM_VERSION").unwrap(), env!("CARGO_PKG_VERSION"));
+    assert_eq!(cmd.get_env("DINOTTY_IMAGE_PROTOCOL").unwrap(), "iterm2");
+    assert_eq!(cmd.get_env("LC_TERMINAL").unwrap(), "iTerm2");
 
     #[cfg(not(windows))]
     assert_eq!(cmd.get_env("LANG").unwrap(), default_utf8_locale());

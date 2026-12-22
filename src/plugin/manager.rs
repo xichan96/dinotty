@@ -38,7 +38,7 @@ fn installed_version_not_older(installed: &str, seed: &str) -> bool {
 /// (keyboard-plugin-design.md 风险表). The seed mechanism (compiled into the
 /// binary) is the only sanctioned writer; a future signed marketplace source
 /// becomes the sanctioned update channel.
-pub(crate) const RESERVED_PLUGIN_IDS: &[&str] = &["builtin-keyboard"];
+pub(crate) const RESERVED_PLUGIN_IDS: &[&str] = &["builtin-keyboard", "agent-workflow-sequence"];
 
 fn reject_reserved_plugin_id(id: &str) -> Result<(), String> {
     if RESERVED_PLUGIN_IDS.contains(&id) {

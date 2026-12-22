@@ -164,6 +164,11 @@ export interface PluginContext {
     emit(eventName: string, data: unknown, opts?: { target_plugin_id?: string }): void
   }
 
+  workflow: {
+    getRun(runId: string): Promise<any>
+    focusPane(runId: string, paneId: string): Promise<void>
+  }
+
   workspace: {
     readDir(path: string): Promise<{
       path: string

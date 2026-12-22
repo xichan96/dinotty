@@ -22,7 +22,7 @@ build = "build.rs"
 repository.workspace = true
 
 [dependencies]
-axum = { version = "0.7", features = ["ws", "macros"] }
+axum = { version = "0.8", features = ["ws", "macros"] }
 tokio = { version = "1", features = ["full"] }
 tower-http = { version = "0.5", features = ["fs", "cors", "compression-gzip", "compression-br"] }
 serde = { version = "1", features = ["derive"] }

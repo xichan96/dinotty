@@ -169,6 +169,80 @@ pub(super) fn command_from_positionals(
             "unknown skill command: {}\nRun `dinotty skill --help` for usage.",
             positionals[1..].join(" ")
         ))),
+        [group, action, rest @ ..] if group == "workflow" && action == "attach" => {
+            command_options.reject_unless("workflow attach", &["--agent"])?;
+            if rest.len() > 1 {
+                return Err(CliError::usage("workflow attach accepts at most one pane id"));
+            }
+            let pane_id = rest
+                .first()
+                .cloned()
+                .or_else(|| options.pane.clone())
+                .ok_or_else(|| missing("pane id (or set --pane / DINOTTY_PANE_ID)"))?;
+            if command_options.agents.len() > 1 {
+                return Err(CliError::usage("workflow attach accepts at most one --agent"));
+            }
+            Ok(Command::WorkflowAttach { pane_id, agent: command_options.agents.first().cloned() })
+        }
+        [group, action, sub, rest @ ..]
+            if group == "workflow" && action == "worker" && sub == "add" =>
+        {
+            command_options
+                .reject_unless("workflow worker add", &["--title", "--agent", "--cwd"])?;
+            let run_id = rest.first().ok_or_else(|| missing("run id"))?;
+            if rest.len() > 1 {
+                return Err(CliError::usage("workflow worker add accepts exactly one run id"));
+            }
+            let title = command_options
+                .title
+                .clone()
+                .filter(|title| !title.trim().is_empty())
+                .ok_or_else(|| missing("--title <title>"))?;
+            if command_options.agents.len() > 1 {
+                return Err(CliError::usage("workflow worker add accepts at most one --agent"));
+            }
+            Ok(Command::WorkflowWorkerAdd {
+                run_id: run_id.clone(),
+                title,
+                agent: command_options.agents.first().cloned(),
+                cwd: command_options.cwd.clone().map(PathBuf::from),
+            })
+        }
+        [group, action, sub, rest @ ..]
+            if group == "workflow" && action == "seq" && sub == "add" =>
+        {
+            command_options
+                .reject_unless("workflow seq add", &["--from", "--to", "--kind", "--text"])?;
+            let run_id = rest.first().ok_or_else(|| missing("run id"))?;
+            if rest.len() > 1 {
+                return Err(CliError::usage("workflow seq add accepts exactly one run id"));
+            }
+            let from = command_options
+                .from
+                .clone()
+                .filter(|value| !value.trim().is_empty())
+                .ok_or_else(|| missing("--from <actor>"))?;
+            let to = command_options
+                .to
+                .clone()
+                .filter(|value| !value.trim().is_empty())
+                .ok_or_else(|| missing("--to <actor>"))?;
+            let kind = command_options
+                .kind
+                .clone()
+                .filter(|value| !value.trim().is_empty())
+                .ok_or_else(|| missing("--kind <kind>"))?;
+            let text = command_options
+                .text
+                .clone()
+                .filter(|value| !value.trim().is_empty())
+                .ok_or_else(|| missing("--text <text>"))?;
+            Ok(Command::WorkflowSeqAdd { run_id: run_id.clone(), from, to, kind, text })
+        }
+        [group, rest @ ..] if group == "workflow" => Err(CliError::usage(format!(
+            "unknown workflow command: {}\nRun `dinotty workflow --help` for usage.",
+            positionals[1..].join(" ")
+        ))),
         [group, rest @ ..] if group == "wait" => {
             if command_options.cwd.is_some()
                 || command_options.title.is_some()
@@ -327,6 +401,7 @@ pub(super) fn command_from_positionals(
                     | "settings"
                     | "notify"
                     | "skill"
+                    | "workflow"
             ) =>
         {
             Err(CliError::usage(format!(

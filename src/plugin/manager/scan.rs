@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -149,35 +149,47 @@ impl PluginManager {
         }
     }
 
-    /// Ensure the bundled seed plugin (builtin-keyboard) is installed and up to
-    /// date. No-op when no seed directory is embedded (dev checkout without a
-    /// built seed) or when the installed version is not older than the seed.
+    /// Ensure every bundled seed plugin under `seed/<plugin-id>/` is installed
+    /// and up to date. No-op when no seed directory is embedded (dev checkout
+    /// without built seeds) or when the installed version is not older.
     ///
     /// # Errors
-    /// Returns `Err` if the seed directory is invalid or cannot be installed.
+    /// Returns `Err` if a seed directory is invalid or cannot be installed.
     pub async fn ensure_seed(&self) -> Result<(), String> {
         std::fs::create_dir_all(&self.plugin_dir).map_err(|e| e.to_string())?;
-        let tmp = self.staging_dir("seed-")?;
-        let staged = tmp.path();
 
-        let mut found = false;
+        let mut plugins: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for file in crate::seed::SeedAssets::iter() {
-            let Some(rest) = file.strip_prefix("builtin-keyboard/") else {
+            let file = file.as_ref();
+            let Some((plugin_id, rest)) = file.split_once('/') else {
                 continue;
             };
-            found = true;
-            let path = staged.join(rest);
-            if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            if plugin_id.starts_with('.') || rest.is_empty() {
+                continue;
             }
-            let content = crate::seed::SeedAssets::get(&file)
-                .ok_or_else(|| format!("failed to read embedded seed file: {file}"))?;
-            std::fs::write(&path, content.data).map_err(|e| e.to_string())?;
+            plugins.entry(plugin_id.to_string()).or_default().push(file.to_string());
         }
-        if !found {
-            return Ok(());
+
+        for (plugin_id, files) in plugins {
+            let tmp = self.staging_dir("seed-")?;
+            let staged = tmp.path();
+            for file in files {
+                let rest = file.split_once('/').map_or("", |(_, rest)| rest);
+                let path = staged.join(rest);
+                if let Some(parent) = path.parent() {
+                    std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                }
+                let content = crate::seed::SeedAssets::get(&file)
+                    .ok_or_else(|| format!("failed to read embedded seed file: {file}"))?;
+                std::fs::write(&path, content.data).map_err(|e| e.to_string())?;
+            }
+            if staged.join("plugin.json").is_file() {
+                self.install_seed_staged(staged)
+                    .await
+                    .map_err(|error| format!("seed plugin {plugin_id}: {error}"))?;
+            }
         }
-        self.install_seed_staged(staged).await
+        Ok(())
     }
 
     /// Test helper: stage the contents of `src` and install it as the seed.

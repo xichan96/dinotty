@@ -1,0 +1,160 @@
+.plugin-host-agent-workflow-sequence .wf-root {
+  height: 100%;
+  min-height: 0;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: var(--bg-main, #1e1e1e);
+  color: var(--text-color, #cccccc);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  box-sizing: border-box;
+}
+
+.plugin-host-agent-workflow-sequence .wf-state {
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted, #858585);
+  font-size: 12px;
+  display: flex;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.plugin-host-agent-workflow-sequence .wf-error {
+  color: var(--danger, #f44747);
+}
+
+.plugin-host-agent-workflow-sequence .wf-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.plugin-host-agent-workflow-sequence .wf-title {
+  color: var(--fg-bright, #d0d0d0);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.plugin-host-agent-workflow-sequence .wf-sub,
+.plugin-host-agent-workflow-sequence .wf-hint {
+  color: var(--fg-dim, #6f6f6f);
+  font-size: 11px;
+}
+
+.plugin-host-agent-workflow-sequence .wf-scroll {
+  flex: 1;
+  min-height: 120px;
+  overflow: auto;
+  border: 1px solid var(--divider, #2d2d2d);
+  border-radius: 4px;
+  background: var(--bg-surface, #252526);
+  padding: 2px;
+}
+
+.plugin-host-agent-workflow-sequence .wf-svg {
+  display: block;
+  width: 100%;
+  min-width: 500px;
+  height: auto;
+}
+
+.plugin-host-agent-workflow-sequence .wf-box {
+  fill: var(--bg, #1e1e1e);
+  stroke: var(--border, #3c3c3c);
+  transition: stroke 0.12s, fill 0.12s;
+}
+
+.plugin-host-agent-workflow-sequence .wf-actor-group:hover .wf-box {
+  stroke: var(--border-hover, #555555);
+}
+
+.plugin-host-agent-workflow-sequence .wf-actor-group.selected .wf-box {
+  fill: #2a2d2e;
+  stroke: var(--fg-muted, #858585);
+}
+
+.plugin-host-agent-workflow-sequence .wf-lifeline {
+  stroke: var(--border, #3c3c3c);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.plugin-host-agent-workflow-sequence .wf-arrow {
+  stroke-width: 1.4;
+  fill: none;
+}
+
+.plugin-host-agent-workflow-sequence .wf-arrow.default {
+  stroke: var(--fg-muted, #858585);
+}
+
+.plugin-host-agent-workflow-sequence .wf-arrow.user {
+  stroke: #6796e6;
+}
+
+.plugin-host-agent-workflow-sequence .wf-arrow.warn {
+  stroke: var(--warning, #d7a34a);
+}
+
+.plugin-host-agent-workflow-sequence .wf-arrow.ok,
+.plugin-host-agent-workflow-sequence .wf-arrow.report {
+  stroke: var(--success, #49cc90);
+}
+
+.plugin-host-agent-workflow-sequence .wf-actor {
+  fill: var(--fg-bright, #d0d0d0);
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.plugin-host-agent-workflow-sequence .wf-actor-sub,
+.plugin-host-agent-workflow-sequence .wf-time {
+  fill: var(--fg-muted, #858585);
+  font-family: var(--font-mono, monospace);
+  font-size: 9px;
+  pointer-events: none;
+}
+
+.plugin-host-agent-workflow-sequence .wf-label {
+  fill: var(--fg, #cccccc);
+  font-size: 10.5px;
+  pointer-events: none;
+}
+
+.plugin-host-agent-workflow-sequence .wf-label.user {
+  fill: #9dbcff;
+}
+
+.plugin-host-agent-workflow-sequence .wf-label.warn {
+  fill: var(--warning, #d7a34a);
+}
+
+.plugin-host-agent-workflow-sequence .wf-label.ok,
+.plugin-host-agent-workflow-sequence .wf-label.report {
+  fill: var(--success, #49cc90);
+}
+
+.plugin-host-agent-workflow-sequence .wf-msg {
+  cursor: pointer;
+}
+
+.plugin-host-agent-workflow-sequence .wf-msg:hover .wf-arrow {
+  stroke-width: 2.2;
+}
+
+.plugin-host-agent-workflow-sequence .wf-msg.active .wf-arrow {
+  stroke-width: 2.6;
+}
+
+.plugin-host-agent-workflow-sequence .wf-detail {
+  min-height: 18px;
+  color: var(--fg-muted, #858585);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}

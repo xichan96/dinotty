@@ -75,7 +75,7 @@ pub async fn create_plugin_pane(
     Json(req): Json<CreatePluginPaneRequest>,
 ) -> impl IntoResponse {
     let new_pane_id = uuid::Uuid::new_v4().to_string();
-    let new_leaf = serde_json::json!({
+    let mut new_leaf = serde_json::json!({
         "type": "leaf",
         "kind": "plugin",
         "paneId": new_pane_id,
@@ -84,6 +84,9 @@ pub async fn create_plugin_pane(
         "zoomed": false,
         "pluginId": req.plugin_id.clone(),
     });
+    if let Some(options) = req.plugin_options {
+        new_leaf["plugin_options"] = options;
+    }
 
     match insert_non_terminal_pane(
         &manager,

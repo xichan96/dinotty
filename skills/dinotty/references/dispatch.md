@@ -34,6 +34,29 @@ scripts.
 process exits only when something happens, so your session stays idle between
 events. Treat each wait as one-shot: after handling a wake, start a new one.
 
+## 0. Plan and confirm before dispatching
+
+You are the manager (the current conversation agent). Do not create worktrees,
+tabs, or workers until the user confirms the plan:
+
+- Present: task split, worker count, **worker agent(s)**, and repo/cwd.
+- **Worker agent selection**: the default is the agent used in this
+  conversation. To offer alternatives, run `dinotty skill status --json` and
+  list only installed agents (Claude Code, Codex, opencode, etc.); the user may
+  choose default or any installed agent, and may override it per worker.
+- **Worktree ownership**: follow the user's preference. If the user prefers
+  workers to create their own worktrees, put that instruction in each worker's
+  brief and skip step 1; otherwise keep the Manager-created worktrees below.
+- **Approval boundary**: the user approves the manager only. Handle worker
+  approval prompts yourself under §7; escalate only questions that need the
+  owner.
+- If the installed `dinotty` supports `workflow` commands (`dinotty workflow
+  --help`), after confirmation call `dinotty workflow attach --pane
+  "$DINOTTY_PANE_ID" --agent <claude|codex|opencode>` and record key events
+  with `dinotty workflow seq add`; use `dinotty workflow worker add <run_id>
+  --title <title> --agent <id|default>` to create each worker when available.
+  Otherwise continue with the `tabs create` flow below.
+
 ## 1. Create one worktree per task
 
 ```bash

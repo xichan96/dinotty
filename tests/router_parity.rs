@@ -37,6 +37,7 @@ const SHARED_BUILDERS: &[(&str, &str)] = &[
     ("workspace", "src/workspace/router.rs"),
     ("settings", "src/settings/router.rs"),
     ("templates", "src/templates/router.rs"),
+    ("workflow", "src/workflow/router.rs"),
     ("openapi", "src/openapi.rs"),
     ("plugin", "src/plugin/router.rs"),
     ("proxy", "src/proxy/router.rs"),

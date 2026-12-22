@@ -180,6 +180,9 @@ pub struct CreatePluginPaneRequest {
     pub plugin_id: String,
     pub target_pane_id: String,
     pub direction: String,
+    /// Optional plugin-specific leaf options (exposed to the plugin UI).
+    #[serde(default)]
+    pub plugin_options: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize)]

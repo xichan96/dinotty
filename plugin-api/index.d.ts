@@ -86,6 +86,43 @@ export interface OverlayContribution {
  */
 export type PluginLocale = 'en' | 'zh' | (string & {})
 
+export interface WorkflowManagerRef {
+  pane_id: string
+  tab_id: string
+  agent: string
+}
+
+export interface WorkflowWorkerRef {
+  id: string
+  title: string
+  pane_id: string
+  tab_id: string
+  agent: string
+  state?: string
+  brief?: string
+}
+
+export interface WorkflowSequenceEvent {
+  seq: number
+  from: string
+  to: string
+  kind: string
+  text: string
+  at: string
+}
+
+export interface WorkflowRun {
+  version?: number
+  run_id: string
+  status: string
+  repo?: string
+  created_at?: string
+  updated_at?: string
+  manager: WorkflowManagerRef
+  workers: WorkflowWorkerRef[]
+  sequence: WorkflowSequenceEvent[]
+}
+
 export interface PluginContext {
   // Vue 响应式 API
   reactive: <T extends object>(target: T) => UnwrapRef<T>
@@ -190,6 +227,16 @@ export interface PluginContext {
       data: unknown,
       opts?: { target_plugin_id?: string },
     ): void
+  }
+
+  /**
+   * Read-only workflow run access + tab focus for workflow views.
+   * Runs are created by `/dinotty` skill via `dinotty workflow attach`.
+   */
+  workflow: {
+    getRun(runId: string): Promise<WorkflowRun>
+    /** Focus the tab containing `paneId` (manager or worker). */
+    focusPane(runId: string, paneId: string): Promise<void>
   }
 
   /**

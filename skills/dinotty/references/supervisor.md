@@ -30,6 +30,25 @@ cadence, a CI queue, and cross-hour fallback.
   tabs, removing worktrees/local branches, stopping watchers) is manager work
   and is allowed.
 
+## Plan and confirm before starting
+
+Before creating worker tabs or worktrees, confirm the plan with the user:
+
+- Present: task split, worker count, **worker agent(s)**, worktree/branch
+  ownership, and merge/CI cadence.
+- **Worker agent selection**: the default is the agent used in this
+  conversation. Run `dinotty skill status --json` to list agents installed on
+  this machine (Claude Code, Codex, opencode, etc.); let the user choose the
+  default or any installed agent, optionally per worker.
+- **Approval boundary**: the user approves the manager only. Handle worker
+  approval prompts yourself; escalate only decisions that need the owner.
+- If the installed `dinotty` supports `workflow` commands (`dinotty workflow
+  --help`), after confirmation call `dinotty workflow attach --pane
+  "$DINOTTY_PANE_ID" --agent <claude|codex|opencode>` and record key events
+  with `dinotty workflow seq add`; use `dinotty workflow worker add <run_id>
+  --title <title> [--agent <id|default>]` when available. Otherwise continue
+  with the normal `tabs create` flow.
+
 ## 0. Locate the target
 
 ```bash

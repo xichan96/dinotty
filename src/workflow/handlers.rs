@@ -1,0 +1,426 @@
+//! HTTP handlers for workflow attach / run / sequence / worker / focus actions.
+
+use std::sync::{Arc, OnceLock};
+
+use axum::{
+    extract::{Path, State},
+    response::IntoResponse,
+    Json,
+};
+use serde_json::{json, Value};
+
+use crate::context::SessionCtx;
+use crate::error::AppError;
+use crate::platform::shell_probe::ShellProbeService;
+use crate::session::{self, SessionManager, SyncMsg, WireLayout};
+use crate::tabs::service;
+use crate::tabs::CreateTabRequest;
+
+use super::store::WorkflowStore;
+use super::types::{
+    plugin_options, AttachRequest, AttachResponse, ManagerRef, RunActionRequest,
+    SequenceAddRequest, SequenceAddResponse, SequenceEvent, WorkerAddRequest, WorkerAddResponse,
+    WorkerRef, WorkflowRun,
+};
+
+pub const SEQUENCE_PLUGIN_ID: &str = "agent-workflow-sequence";
+
+fn workflow_lock() -> &'static tokio::sync::Mutex<()> {
+    static LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+}
+
+fn now() -> String {
+    crate::util::chrono_now()
+}
+
+fn broadcast_run_updated(manager: &SessionManager, run_id: &str) {
+    manager.broadcast_sync(&SyncMsg::Event {
+        source_pane_id: None,
+        plugin_id: None,
+        target_plugin_id: None,
+        event_name: "workflow.updated".into(),
+        data: json!({ "run_id": run_id }),
+    });
+}
+
+/// Find an existing sequence plugin leaf inside `tab_id`; returns its pane id.
+fn find_sequence_pane(manager: &SessionManager, tab_id: &str, run_id: &str) -> Option<String> {
+    let tab = manager.tab_layout_entry(tab_id)?;
+    let layout = tab.layout_json()?;
+    let mut stack = vec![layout];
+    while let Some(node) = stack.pop() {
+        if let Some(children) = node.get("children").and_then(Value::as_array) {
+            stack.extend(children.iter().cloned());
+            continue;
+        }
+        if node.get("kind").and_then(Value::as_str) != Some("plugin") {
+            continue;
+        }
+        if node.get("pluginId").and_then(Value::as_str) != Some(SEQUENCE_PLUGIN_ID) {
+            continue;
+        }
+        let matches_run = node
+            .get("plugin_options")
+            .and_then(|opts| opts.get("run_id"))
+            .and_then(Value::as_str)
+            .is_none_or(|id| id == run_id);
+        if matches_run {
+            if let Some(pane_id) = node.get("paneId").and_then(Value::as_str) {
+                return Some(pane_id.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn activate_pane_in_tab(
+    manager: &SessionManager,
+    tab_id: &str,
+    pane_id: &str,
+) -> Result<(), AppError> {
+    let Some(tab) = manager.tab_layout_entry(tab_id) else {
+        return Err(AppError::not_found("tab_not_found", "tab not found"));
+    };
+    let layout = tab.layout_json().unwrap_or(Value::Null);
+    let leaves = session::collect_leaf_pane_ids(&layout);
+    if !leaves.contains(&pane_id.to_string()) {
+        return Err(AppError::not_found("pane_not_found", "pane not found in tab"));
+    }
+    manager.update_layout(
+        tab_id.to_string(),
+        json!({ "layout": layout, "active_pane_id": pane_id }),
+        Some(pane_id.to_string()),
+    );
+    manager.broadcast_sync(&SyncMsg::TabActivated { pane_id: pane_id.to_string() });
+    Ok(())
+}
+
+/// Insert the sequence plugin pane to the right of the manager pane, or focus
+/// it when this tab already has one.
+fn attach_sequence_pane(
+    manager: &SessionManager,
+    tab_id: &str,
+    manager_pane_id: &str,
+    run_id: &str,
+) -> Result<String, AppError> {
+    if let Some(existing) = find_sequence_pane(manager, tab_id, run_id) {
+        activate_pane_in_tab(manager, tab_id, &existing)?;
+        return Ok(existing);
+    }
+    let Some(tab) = manager.tab_layout_entry(tab_id) else {
+        return Err(AppError::not_found("tab_not_found", "tab not found"));
+    };
+    let Some(layout) = tab.layout_json() else {
+        return Err(AppError::internal("tab_has_no_layout", "tab has no layout"));
+    };
+    let leaves = session::collect_leaf_pane_ids(&layout);
+    if !leaves.contains(&manager_pane_id.to_string()) {
+        return Err(AppError::not_found("pane_not_found", "manager pane not found in tab"));
+    }
+
+    let new_pane_id = uuid::Uuid::new_v4().to_string();
+    let new_leaf = json!({
+        "type": "leaf",
+        "kind": "plugin",
+        "paneId": new_pane_id,
+        "title": "时序图",
+        "ratio": 1,
+        "zoomed": false,
+        "pluginId": SEQUENCE_PLUGIN_ID,
+        "plugin_options": plugin_options(run_id, manager_pane_id),
+    });
+    let Some(new_layout) =
+        session::insert_subtree_into_layout(&layout, manager_pane_id, "horizontal", new_leaf)
+    else {
+        return Err(AppError::internal("layout_update_failed", "failed to insert plugin pane"));
+    };
+    manager.insert_tab(
+        tab_id.to_string(),
+        json!({
+            "layout": new_layout.clone(),
+            "active_pane_id": new_pane_id.clone(),
+        }),
+    );
+    manager.broadcast_sync(&SyncMsg::LayoutUpdated {
+        pane_id: tab_id.to_string(),
+        layout: WireLayout::from_value(new_layout),
+        active_pane_id: new_pane_id.clone(),
+    });
+    Ok(new_pane_id)
+}
+
+/// `POST /api/workflows/attach`
+#[allow(clippy::too_many_lines)]
+pub async fn attach(
+    State(manager): State<Arc<SessionManager>>,
+    Json(req): Json<AttachRequest>,
+) -> impl IntoResponse {
+    if req.pane_id.trim().is_empty() {
+        return AppError::bad_request("pane_id_required", "pane_id must not be empty")
+            .into_response();
+    }
+    let Some(tab_id) = manager.tab_for_pane(&req.pane_id) else {
+        return AppError::not_found("pane_not_found", "pane is not part of an open tab")
+            .into_response();
+    };
+
+    let _guard = workflow_lock().lock().await;
+    let store = WorkflowStore::new();
+    let pane_id = req.pane_id.clone();
+    let mut run = if let Some(existing) = store.find_by_manager_pane(&pane_id) {
+        existing
+    } else {
+        let repo = req.repo.clone().or_else(|| {
+            manager
+                .session_for_attach(&pane_id)
+                .and_then(|session| session.host_cwd())
+                .map(|cwd| cwd.to_string_lossy().into_owned())
+        });
+        let ts = now();
+        WorkflowRun {
+            version: 1,
+            run_id: format!("run-{}", uuid::Uuid::new_v4()),
+            status: "discussing".into(),
+            repo,
+            created_at: ts.clone(),
+            updated_at: ts,
+            manager: ManagerRef {
+                pane_id: pane_id.clone(),
+                tab_id: tab_id.clone(),
+                agent: req.agent.clone().unwrap_or_else(|| "unknown".into()),
+            },
+            workers: Vec::new(),
+            sequence: Vec::new(),
+        }
+    };
+
+    if run.manager.tab_id != tab_id {
+        run.manager.tab_id.clone_from(&tab_id);
+    }
+    if let Some(agent) = req.agent.as_ref().filter(|a| !a.trim().is_empty()) {
+        run.manager.agent.clone_from(agent);
+    }
+
+    let plugin_pane_id = match attach_sequence_pane(&manager, &tab_id, &pane_id, &run.run_id) {
+        Ok(id) => id,
+        Err(error) => return error.into_response(),
+    };
+    run.updated_at = now();
+    if let Err(error) = store.save(&run) {
+        return AppError::internal("workflow_save_failed", error).into_response();
+    }
+    broadcast_run_updated(&manager, &run.run_id);
+    Json(AttachResponse { run, tab_id, plugin_pane_id }).into_response()
+}
+
+/// `GET /api/workflows/runs/:id`
+#[allow(clippy::unused_async)]
+pub async fn get_run(Path(run_id): Path<String>) -> impl IntoResponse {
+    let store = WorkflowStore::new();
+    match store.load(&run_id) {
+        Ok(Some(run)) => Json(run).into_response(),
+        Ok(None) => AppError::not_found("run_not_found", "workflow run not found").into_response(),
+        Err(error) => AppError::internal("workflow_load_failed", error).into_response(),
+    }
+}
+
+/// `POST /api/workflows/runs/:id/sequence`
+pub async fn sequence_add(
+    State(manager): State<Arc<SessionManager>>,
+    Path(run_id): Path<String>,
+    Json(req): Json<SequenceAddRequest>,
+) -> impl IntoResponse {
+    if req.from.trim().is_empty()
+        || req.to.trim().is_empty()
+        || req.kind.trim().is_empty()
+        || req.text.trim().is_empty()
+    {
+        return AppError::bad_request(
+            "sequence_fields_required",
+            "from, to, kind and text must not be empty",
+        )
+        .into_response();
+    }
+    let _guard = workflow_lock().lock().await;
+    let store = WorkflowStore::new();
+    let mut run = match store.load(&run_id) {
+        Ok(Some(run)) => run,
+        Ok(None) => {
+            return AppError::not_found("run_not_found", "workflow run not found").into_response();
+        }
+        Err(error) => {
+            return AppError::internal("workflow_load_failed", error).into_response();
+        }
+    };
+    let seq = run.sequence.iter().map(|event| event.seq).max().unwrap_or(0) + 1;
+    let ts = now();
+    let event = SequenceEvent {
+        seq,
+        from: req.from.trim().to_string(),
+        to: req.to.trim().to_string(),
+        kind: req.kind.trim().to_string(),
+        text: req.text.trim().to_string(),
+        at: req.at.unwrap_or_else(|| ts.clone()),
+    };
+    run.sequence.push(event.clone());
+    run.updated_at = ts;
+    if let Err(error) = store.save(&run) {
+        return AppError::internal("workflow_save_failed", error).into_response();
+    }
+    broadcast_run_updated(&manager, &run_id);
+    Json(SequenceAddResponse { event }).into_response()
+}
+
+fn agent_argv(agent: &str) -> Option<Vec<String>> {
+    match agent {
+        "claude" => Some(vec!["claude".into()]),
+        "codex" => Some(vec!["codex".into()]),
+        "opencode" => Some(vec!["opencode".into()]),
+        _ => None,
+    }
+}
+
+/// `POST /api/workflows/runs/:id/workers`
+pub async fn worker_add(
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
+    State(shell_probe): State<Arc<ShellProbeService>>,
+    Path(run_id): Path<String>,
+    Json(req): Json<WorkerAddRequest>,
+) -> impl IntoResponse {
+    let title = req.title.trim().to_string();
+    if title.is_empty() {
+        return AppError::bad_request("title_required", "title must not be empty").into_response();
+    }
+    let _guard = workflow_lock().lock().await;
+    let store = WorkflowStore::new();
+    let mut run = match store.load(&run_id) {
+        Ok(Some(run)) => run,
+        Ok(None) => {
+            return AppError::not_found("run_not_found", "workflow run not found").into_response();
+        }
+        Err(error) => {
+            return AppError::internal("workflow_load_failed", error).into_response();
+        }
+    };
+
+    let requested = req.agent.as_deref().unwrap_or("default").trim();
+    let agent = if requested.is_empty() || requested == "default" {
+        run.manager.agent.clone()
+    } else {
+        requested.to_string()
+    };
+    if agent.is_empty() || agent == "unknown" {
+        return AppError::bad_request(
+            "agent_required",
+            "manager agent is unknown; pass --agent <claude|codex|opencode> or attach with --agent",
+        )
+        .into_response();
+    }
+    let argv = match req.argv.filter(|argv| !argv.is_empty()) {
+        Some(argv) => argv,
+        None => match agent_argv(&agent) {
+            Some(argv) => argv,
+            None => {
+                return AppError::bad_request(
+                    "unknown_agent",
+                    format!("unsupported agent '{agent}' (expected claude, codex or opencode)"),
+                )
+                .into_response();
+            }
+        },
+    };
+
+    let create_req = CreateTabRequest {
+        cwd: req.cwd.clone().or_else(|| run.repo.clone()),
+        source_pane_id: None,
+        argv: Some(argv),
+        title: Some(title.clone()),
+    };
+    let outcome = match service::create_tab(&manager, &settings, &shell_probe, create_req).await {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            return match error {
+                service::CreateTabError::Validation(message) => {
+                    AppError::bad_request("invalid_tab_request", message).into_response()
+                }
+                service::CreateTabError::ShellResolve(error) => {
+                    AppError::conflict(error.code, error.detail).into_response()
+                }
+                service::CreateTabError::PtyCreate(message) => {
+                    AppError::internal("pty_create_failed", message).into_response()
+                }
+                service::CreateTabError::SessionDiedEarly { argv_command } => {
+                    let message = if argv_command {
+                        "agent command exited before tab creation completed"
+                    } else {
+                        "session closed before tab creation completed"
+                    };
+                    AppError::internal("session_died_early", message).into_response()
+                }
+            };
+        }
+    };
+
+    let worker_id = format!("w{}", run.workers.len() + 1);
+    let worker = WorkerRef {
+        id: worker_id.clone(),
+        title,
+        pane_id: outcome.pane_id,
+        tab_id: outcome.tab_id,
+        agent,
+        state: "working".into(),
+        brief: req
+            .brief
+            .or_else(|| Some(format!(".claude/artifacts/dinotty-runs/{run_id}/{worker_id}.md"))),
+    };
+    run.workers.push(worker.clone());
+    if run.status == "discussing" {
+        run.status = "running".into();
+    }
+    run.updated_at = now();
+    if let Err(error) = store.save(&run) {
+        return AppError::internal("workflow_save_failed", error).into_response();
+    }
+    broadcast_run_updated(&manager, &run_id);
+    Json(WorkerAddResponse { worker, run }).into_response()
+}
+
+/// `POST /api/workflows/runs/:id/actions`
+pub async fn run_action(
+    State(manager): State<Arc<SessionManager>>,
+    Path(run_id): Path<String>,
+    Json(req): Json<RunActionRequest>,
+) -> impl IntoResponse {
+    let store = WorkflowStore::new();
+    match store.load(&run_id) {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            return AppError::not_found("run_not_found", "workflow run not found").into_response();
+        }
+        Err(error) => {
+            return AppError::internal("workflow_load_failed", error).into_response();
+        }
+    }
+    match req.action_type.as_str() {
+        "focus-pane" => {
+            let Some(pane_id) = req.pane_id.filter(|id| !id.trim().is_empty()) else {
+                return AppError::bad_request("pane_id_required", "pane_id is required")
+                    .into_response();
+            };
+            let Some(tab_id) = manager.tab_for_pane(&pane_id) else {
+                return AppError::not_found("pane_not_found", "pane is not part of an open tab")
+                    .into_response();
+            };
+            match activate_pane_in_tab(&manager, &tab_id, &pane_id) {
+                Ok(()) => Json(crate::api::types::OkResponse { ok: true }).into_response(),
+                Err(error) => error.into_response(),
+            }
+        }
+        other => AppError::bad_request(
+            "unknown_action",
+            format!("unsupported workflow action '{other}'"),
+        )
+        .into_response(),
+    }
+}

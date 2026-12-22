@@ -1102,6 +1102,66 @@ paths:
       responses:
         "200": { description: OK }
         "4XX": { description: Error response }
+  /api/workflows/attach:
+    post:
+      operationId: post_api_workflows_attach
+      summary: "POST /api/workflows/attach"
+      description: Attach a workflow run to a manager pane and insert or focus the sequence-diagram plugin pane.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workflows/runs/{id}:
+    get:
+      operationId: get_api_workflows_runs_id
+      summary: "GET /api/workflows/runs/{id}"
+      description: Fetch a workflow run manifest including workers and sequence events.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workflows/runs/{id}/sequence:
+    post:
+      operationId: post_api_workflows_runs_id_sequence
+      summary: "POST /api/workflows/runs/{id}/sequence"
+      description: Append a collaboration sequence event recorded by the manager agent.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workflows/runs/{id}/workers:
+    post:
+      operationId: post_api_workflows_runs_id_workers
+      summary: "POST /api/workflows/runs/{id}/workers"
+      description: Create a worker tab and register it in the workflow run.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
+  /api/workflows/runs/{id}/actions:
+    post:
+      operationId: post_api_workflows_runs_id_actions
+      summary: "POST /api/workflows/runs/{id}/actions"
+      description: Run a workflow action such as focusing the tab for a pane.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
   /api/themes:
     get:
       operationId: get_api_themes

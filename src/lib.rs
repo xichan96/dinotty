@@ -48,6 +48,7 @@ pub mod token;
 pub mod update_check;
 pub mod util;
 pub mod vt_screen;
+pub mod workflow;
 pub mod workspace;
 pub mod workspace_mgmt;
 pub mod ws;

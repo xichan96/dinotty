@@ -1,0 +1,1620 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>Dinotty · 第一幕 · 为什么不是 SSH</title>
+<style>
+  :root {
+    --bg: #f6f6f2;
+    --ink: #14161a;
+    --ink-2: #3f434c;
+    --muted: #767b86;
+    --faint: #a9adb5;
+    --line: #dedfd9;
+    --line-strong: #cfd1c9;
+    --card: #ffffff;
+    --green: #0e9f6e;
+    --green-soft: rgba(14, 159, 110, 0.1);
+    --red: #d24b40;
+    --red-soft: rgba(210, 75, 64, 0.09);
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+      "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(1100px 540px at 50% -14%, #ffffff 0%, rgba(255, 255, 255, 0) 64%),
+      radial-gradient(780px 420px at 92% 112%, rgba(14, 159, 110, 0.05), transparent 62%);
+  }
+
+  button { font: inherit; color: inherit; }
+  ::selection { background: rgba(14, 159, 110, 0.18); }
+
+  .deck {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    padding: clamp(18px, 2.8vw, 38px) clamp(22px, 4vw, 64px) clamp(14px, 2.2vw, 28px);
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    min-height: 28px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+  }
+
+  .brand strong {
+    color: var(--ink);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    background: var(--ink);
+  }
+
+  .mark::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #5fe3ae;
+    box-shadow: 0 0 0 2px rgba(95, 227, 174, 0.16);
+  }
+
+  .rule {
+    width: 1px;
+    height: 12px;
+    margin: 0 4px;
+    background: var(--line-strong);
+  }
+
+  .hint {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+
+  kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border: 1px solid var(--line);
+    border-bottom-color: var(--line-strong);
+    border-radius: 5px;
+    background: #fff;
+    color: var(--ink-2);
+    font-family: var(--mono);
+    font-size: 11px;
+    box-shadow: 0 1px 0 rgba(20, 22, 26, 0.04);
+  }
+
+  .hint span { margin: 0 2px; }
+
+  /* ---------- narration ---------- */
+  .copy {
+    flex: none;
+    position: relative;
+    margin-top: clamp(18px, 4.2vh, 44px);
+    min-height: clamp(150px, 21vh, 205px);
+    max-width: 1180px;
+  }
+
+  .eyebrow {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .headline {
+    margin: 12px 0 0;
+    max-width: 24em;
+    font-size: clamp(26px, 3.15vw, 50px);
+    font-weight: 600;
+    line-height: 1.24;
+    letter-spacing: -0.018em;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+
+  .sub {
+    margin: 13px 0 0;
+    max-width: 40em;
+    font-size: clamp(14px, 1.18vw, 19px);
+    line-height: 1.65;
+    letter-spacing: 0.005em;
+    color: var(--muted);
+  }
+
+  .copy.enter .eyebrow,
+  .copy.enter .headline,
+  .copy.enter .sub {
+    animation: copyIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .copy.enter .headline { animation-delay: 0.04s; }
+  .copy.enter .sub { animation-delay: 0.08s; }
+
+  @keyframes copyIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* ---------- stage ---------- */
+  .stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin-top: clamp(10px, 1.8vh, 22px);
+  }
+
+  .scene {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(10px);
+    transition:
+      opacity 0.45s ease,
+      transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0.45s;
+  }
+
+  .scene.is-active {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+
+  .panel {
+    width: 100%;
+    max-width: 1040px;
+    padding: clamp(18px, 2.1vw, 30px);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: linear-gradient(180deg, #ffffff 0%, #fdfdfb 100%);
+    box-shadow:
+      0 30px 70px -48px rgba(20, 22, 26, 0.4),
+      0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .head-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .tag {
+    padding: 3px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+
+  .live {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--green);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 4px var(--green-soft);
+    animation: breathe 2s ease-in-out infinite;
+  }
+
+  @keyframes breathe {
+    0%, 100% { box-shadow: 0 0 0 3px var(--green-soft); }
+    50% { box-shadow: 0 0 0 6px rgba(14, 159, 110, 0.06); }
+  }
+
+  /* ---------- scene A : SSH ---------- */
+  .ssh-panel { max-width: 980px; }
+
+  .ssh-diagram {
+    display: grid;
+    grid-template-columns: minmax(150px, 1fr) minmax(140px, 1.15fr) minmax(230px, 1.25fr);
+    align-items: center;
+    gap: clamp(4px, 1.2vw, 14px);
+    padding: clamp(26px, 5.2vh, 54px) 0 clamp(20px, 3.2vh, 34px);
+  }
+
+  .node {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 9px;
+    min-height: 108px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #fff;
+    transition: opacity 0.4s, border-color 0.4s, background 0.4s;
+  }
+
+  .node-icon {
+    width: 20px;
+    height: 20px;
+    color: var(--ink-2);
+  }
+
+  .node-name {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .node-sub {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+    color: var(--faint);
+  }
+
+  .host-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .proc {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fbfbf8;
+    transition: border-color 0.4s, background 0.4s;
+  }
+
+  .proc-dot {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 3px var(--green-soft);
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+
+  .proc-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .proc-text strong {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .proc-text span {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    transition: color 0.3s;
+  }
+
+  .proc-wave {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 16px;
+    margin-left: auto;
+  }
+
+  .proc-wave i {
+    width: 2px;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--green);
+    opacity: 0.45;
+    transform-origin: bottom;
+    animation: wave 1.4s ease-in-out infinite;
+  }
+
+  .proc-wave i:nth-child(1) { animation-delay: -0.2s; }
+  .proc-wave i:nth-child(2) { animation-delay: -0.55s; }
+  .proc-wave i:nth-child(3) { animation-delay: -0.85s; }
+  .proc-wave i:nth-child(4) { animation-delay: -0.35s; }
+
+  .link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 48px;
+    min-width: 0;
+    padding: 0 2px;
+  }
+
+  .link .line {
+    flex: 1;
+    height: 2px;
+    border-radius: 2px;
+    background-image: linear-gradient(90deg, var(--line-strong) 50%, transparent 50%);
+    background-size: 12px 2px;
+    background-repeat: repeat-x;
+    animation: flow 1.1s linear infinite;
+    transition:
+      transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.35s,
+      background-image 0.35s;
+  }
+
+  .link .l { transform-origin: left center; margin-right: 8px; }
+  .link .r { transform-origin: right center; margin-left: 8px; }
+
+  @keyframes flow {
+    to { background-position: 12px 0; }
+  }
+
+  .link .chip {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 5px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    white-space: nowrap;
+    transition: border-color 0.35s, background 0.35s, color 0.35s;
+  }
+
+  .scene-a[data-state="tied"] .link .chip {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .scene-a[data-state="tied"] .link .line {
+    background-image: linear-gradient(90deg, var(--ink-2) 50%, transparent 50%);
+    animation-duration: 0.8s;
+  }
+
+  .scene-a[data-state="dead"] .link .chip {
+    border-color: #ecc6c1;
+    background: #fff;
+    color: var(--red);
+  }
+
+  .scene-a[data-state="dead"] .link .line {
+    background-image: linear-gradient(90deg, var(--line-strong) 50%, transparent 50%);
+    opacity: 0.45;
+    animation: none;
+  }
+
+  .scene-a[data-state="dead"] .link .l { transform: scaleX(0.18); }
+  .scene-a[data-state="dead"] .link .r { transform: scaleX(0.18); }
+
+  .scene-a[data-state="dead"] .client { opacity: 0.55; }
+
+  .scene-a[data-state="dead"] .proc {
+    border-color: #efd3cf;
+    background: #fdf6f5;
+  }
+
+  .scene-a[data-state="dead"] .proc-dot {
+    background: var(--red);
+    box-shadow: 0 0 0 3px var(--red-soft);
+  }
+
+  .scene-a[data-state="dead"] .proc-text span { color: var(--red); }
+
+  .scene-a[data-state="dead"] .proc-wave i {
+    background: var(--red);
+    opacity: 0.3;
+    animation: none;
+    transform: scaleY(0.3);
+  }
+
+  .scene-a[data-state="dead"] .host { animation: nudge 0.35s ease; }
+
+  @keyframes nudge {
+    0%, 100% { transform: none; }
+    25% { transform: translateX(-2px); }
+    75% { transform: translateX(2px); }
+  }
+
+  .ssh-note {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    transition: color 0.3s;
+  }
+
+  .ssh-note::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    transition: background 0.3s;
+  }
+
+  .scene-a[data-state="tied"] .ssh-note::before { background: var(--ink); }
+  .scene-a[data-state="dead"] .ssh-note { color: var(--red); }
+  .scene-a[data-state="dead"] .ssh-note::before { background: var(--red); }
+
+  /* ---------- scene B : timeline ---------- */
+  .timeline-panel { max-width: 840px; }
+
+  .timeline {
+    position: relative;
+    display: grid;
+    margin: 0;
+    padding: 18px 2px 2px;
+    list-style: none;
+  }
+
+  .timeline li {
+    display: grid;
+    grid-template-columns: 72px 22px 1fr auto;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 0;
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  .scene-b.is-active .timeline li {
+    animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    animation-delay: calc(0.12s + var(--i) * 0.07s);
+  }
+
+  @keyframes rise {
+    to { opacity: 1; transform: none; }
+  }
+
+  .timeline time {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.03em;
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tl-rail {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-self: stretch;
+  }
+
+  .tl-rail::before {
+    content: "";
+    position: absolute;
+    top: -13px;
+    bottom: -13px;
+    width: 1px;
+    background: var(--line);
+  }
+
+  .timeline li:first-child .tl-rail::before { top: 50%; }
+  .timeline li:last-child .tl-rail::before { bottom: 50%; }
+
+  .tl-rail i {
+    position: relative;
+    z-index: 1;
+    margin: auto;
+    width: 7px;
+    height: 7px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  .timeline li.now .tl-rail i {
+    border-color: var(--green);
+    background: var(--green);
+    box-shadow: 0 0 0 4px var(--green-soft);
+  }
+
+  .tl-text {
+    font-size: 15px;
+    color: var(--ink-2);
+    letter-spacing: 0.005em;
+  }
+
+  .timeline li.now .tl-text {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .tl-tag {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    color: var(--faint);
+  }
+
+  .timeline li.now .tl-tag { color: var(--green); }
+
+  /* ---------- scene C : client / server ---------- */
+  .cs-panel { max-width: 1080px; }
+
+  .cs-diagram {
+    display: grid;
+    grid-template-columns: minmax(160px, 205px) minmax(50px, 1fr) minmax(300px, 420px);
+    align-items: center;
+    padding: clamp(24px, 4.6vh, 48px) 0 clamp(8px, 1.5vh, 14px);
+  }
+
+  .clients,
+  .wires {
+    display: grid;
+    grid-template-rows: repeat(3, 64px);
+    gap: 18px;
+  }
+
+  .client-chip {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    height: 64px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    transition:
+      opacity 0.35s,
+      border-color 0.35s,
+      box-shadow 0.35s,
+      background 0.35s;
+  }
+
+  .cc-icon {
+    display: inline-flex;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--ink-2);
+  }
+
+  .cc-icon svg { width: 20px; height: 20px; }
+
+  .cc-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .cc-body strong {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .cc-body small {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    color: var(--faint);
+  }
+
+  .cc-state {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    color: var(--faint);
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    transition: color 0.3s;
+  }
+
+  .cc-state i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--line-strong);
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+
+  .client-chip.is-off { opacity: 0.5; }
+
+  .client-chip.is-active {
+    border-color: rgba(14, 159, 110, 0.5);
+    background: linear-gradient(180deg, #ffffff, #f6fdf9);
+    box-shadow: 0 10px 26px -20px rgba(14, 159, 110, 0.55);
+  }
+
+  .client-chip.is-active .cc-state { color: var(--green); }
+
+  .client-chip.is-active .cc-state i {
+    background: var(--green);
+    box-shadow: 0 0 0 3px var(--green-soft);
+  }
+
+  .wire {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+  }
+
+  .wire::before {
+    content: "";
+    width: 100%;
+    height: 2px;
+    background-image: linear-gradient(90deg, var(--line-strong) 50%, transparent 50%);
+    background-size: 12px 2px;
+    background-repeat: repeat-x;
+    opacity: 0.6;
+    transition: opacity 0.3s, background-image 0.3s;
+  }
+
+  .wire::after {
+    content: "";
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    transform: translateY(-50%);
+    opacity: 0;
+    box-shadow: 0 0 0 4px var(--green-soft);
+    transition: opacity 0.3s;
+  }
+
+  .wire.is-active::before {
+    background-image: linear-gradient(90deg, var(--green) 50%, transparent 50%);
+    animation: flow 1s linear infinite;
+    opacity: 1;
+  }
+
+  .wire.is-active::after { opacity: 1; }
+
+  .server {
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 20px 44px -36px rgba(20, 22, 26, 0.35);
+  }
+
+  .server-top {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+
+  .server-icon {
+    display: inline-flex;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--ink-2);
+  }
+
+  .server-icon svg { width: 20px; height: 20px; }
+
+  .server-name {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .server-name strong {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .server-name small {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    color: var(--faint);
+  }
+
+  .conn-count {
+    margin-left: auto;
+    padding: 3px 8px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fbfbf8;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    transition: color 0.3s, border-color 0.3s, background 0.3s;
+  }
+
+  .conn-count.is-zero {
+    border-color: var(--line-strong);
+    background: #f4f4ef;
+    color: var(--ink-2);
+  }
+
+  .agent-card {
+    margin-top: 14px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fcfcfa;
+  }
+
+  .agent-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .agent-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 3px var(--green-soft);
+    animation: breathe 2.4s ease-in-out infinite;
+  }
+
+  .agent-head strong {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .agent-badge {
+    margin-left: auto;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--green-soft);
+    color: var(--green);
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+  }
+
+  .agent-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .agent-meta strong {
+    color: var(--ink-2);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .agent-wave {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 30px;
+    margin-top: 12px;
+  }
+
+  .agent-wave i {
+    flex: 1;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--green);
+    opacity: 0.18;
+    transform-origin: bottom;
+    animation: wave 1.8s ease-in-out infinite;
+    animation-delay: calc(var(--n) * -0.13s);
+  }
+
+  @keyframes wave {
+    0%, 100% { transform: scaleY(0.18); opacity: 0.16; }
+    50% { transform: scaleY(1); opacity: 0.55; }
+  }
+
+  .server-note {
+    margin: 12px 0 0;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.03em;
+    color: var(--faint);
+    text-align: center;
+  }
+
+  /* ---------- scene D : stat ---------- */
+  .stat {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    align-items: center;
+    gap: clamp(24px, 5vw, 72px);
+    width: 100%;
+    max-width: 1000px;
+    padding: clamp(10px, 4vh, 40px) clamp(8px, 2vw, 24px);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .stat-kicker {
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .stat-figure {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    line-height: 0.9;
+  }
+
+  .stat-figure .num {
+    font-size: clamp(72px, 11vw, 150px);
+    font-weight: 650;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-xi {
+    font-size: clamp(22px, 3vw, 40px);
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+
+  .stat-unit {
+    margin-top: 14px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .stat-right { display: grid; }
+
+  .stat-row {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    align-items: baseline;
+    gap: 20px;
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .stat-row:first-child { border-top: 0; }
+
+  .stat-row strong {
+    font-size: clamp(15px, 1.5vw, 20px);
+    font-weight: 600;
+  }
+
+  .stat-row span {
+    color: var(--muted);
+    font-size: clamp(13px, 1.15vw, 16px);
+    line-height: 1.5;
+  }
+
+  /* ---------- footer ---------- */
+  .bottom {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-top: clamp(10px, 1.6vh, 20px);
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .progress {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dot {
+    width: 18px;
+    height: 3px;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: var(--line-strong);
+    cursor: pointer;
+    transition: width 0.3s, background 0.3s;
+  }
+
+  .dot:hover { background: var(--faint); }
+  .dot.is-done { background: var(--ink-2); }
+  .dot.is-active { width: 34px; background: var(--ink); }
+
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .navbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, opacity 0.2s;
+  }
+
+  .navbtn:hover { background: #f2f2ed; border-color: var(--line-strong); }
+  .navbtn:disabled { opacity: 0.3; cursor: default; }
+
+  .counter {
+    min-width: 64px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .counter .cur { color: var(--ink); }
+  .slash { margin: 0 4px; color: var(--faint); }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 980px) {
+    .cs-diagram {
+      grid-template-columns: 150px 40px minmax(280px, 1fr);
+    }
+
+    .clients,
+    .wires {
+      grid-template-rows: repeat(3, 58px);
+      gap: 14px;
+    }
+
+    .client-chip { height: 58px; }
+    .cc-state { display: none; }
+    .stat { grid-template-columns: 1fr; gap: 8px; }
+    .stat-right { grid-template-columns: 1fr 1fr; }
+  }
+
+  @media (max-width: 760px) {
+    .hint { display: none; }
+
+    .ssh-diagram {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .link { height: 36px; }
+    .node { min-height: 0; }
+
+    .cs-diagram {
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .wires { display: none; }
+    .clients { grid-template-rows: none; grid-auto-rows: 56px; }
+    .client-chip { height: 56px; }
+    .stat-right { grid-template-columns: 1fr; }
+    .timeline li { grid-template-columns: 60px 18px 1fr; }
+    .tl-tag { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="deck">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <strong>Dinotty</strong>
+      <span class="rule" aria-hidden="true"></span>
+      <span>第一幕 · 为什么不是 SSH</span>
+    </div>
+    <div class="hint" aria-hidden="true">
+      <kbd>←</kbd><kbd>→</kbd><span>切换</span>
+      <kbd>空格</kbd><span>继续</span>
+      <kbd>F</kbd><span>全屏</span>
+    </div>
+  </header>
+
+  <section class="copy" aria-live="polite">
+    <p class="eyebrow" id="eyebrow">第一幕 · 起点</p>
+    <h1 class="headline" id="headline">我在外面，也想用 Claude Code。</h1>
+    <p class="sub" id="sub">四月开始。试了市面上的终端——用起来都不差。</p>
+  </section>
+
+  <section class="stage" aria-label="演示区域">
+
+    <!-- Scene A: SSH -->
+    <div class="scene scene-a is-active" data-scene="a" data-state="connected">
+      <div class="panel ssh-panel">
+        <div class="panel-head">
+          <div class="head-left">
+            <span class="panel-title">SSH 会话</span>
+            <span class="tag">大多数终端</span>
+          </div>
+        </div>
+
+        <div class="ssh-diagram">
+          <div class="node client">
+            <svg class="node-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="5" width="16" height="10.5" rx="1.5"></rect>
+              <path d="M2.5 19h19"></path>
+            </svg>
+            <div class="node-name">你的电脑</div>
+            <div class="node-sub" data-client-sub>终端窗口 · 已连接</div>
+          </div>
+
+          <div class="link" aria-hidden="true">
+            <span class="line l"></span>
+            <span class="chip" data-link-chip>SSH 连接</span>
+            <span class="line r"></span>
+          </div>
+
+          <div class="node host">
+            <div class="host-head">
+              <svg class="node-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3.5" y="4" width="17" height="6.8" rx="1.5"></rect>
+                <rect x="3.5" y="13.2" width="17" height="6.8" rx="1.5"></rect>
+                <path d="M7 7.4h.01M7 16.6h.01"></path>
+              </svg>
+              <div>
+                <div class="node-name">远程服务器</div>
+                <div class="node-sub">SSH 主机</div>
+              </div>
+            </div>
+            <div class="proc">
+              <span class="proc-dot"></span>
+              <div class="proc-text">
+                <strong>Agent 进程</strong>
+                <span data-proc-state>运行中</span>
+              </div>
+              <span class="proc-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </div>
+          </div>
+        </div>
+
+        <p class="ssh-note" data-note>终端窗口通过 SSH 连到远程主机</p>
+      </div>
+    </div>
+
+    <!-- Scene B: long-running task -->
+    <div class="scene scene-b" data-scene="b">
+      <div class="panel timeline-panel">
+        <div class="panel-head">
+          <div class="head-left">
+            <span class="panel-title">一个长任务</span>
+            <span class="tag">无人值守</span>
+          </div>
+          <div class="live"><span class="live-dot"></span>仍在运行</div>
+        </div>
+
+        <ol class="timeline">
+          <li style="--i: 0">
+            <time>21:40</time>
+            <span class="tl-rail"><i></i></span>
+            <span class="tl-text">梳理问题，写下路线图</span>
+            <span class="tl-tag">PLAN</span>
+          </li>
+          <li style="--i: 1">
+            <time>23:05</time>
+            <span class="tl-rail"><i></i></span>
+            <span class="tl-text">调整架构分层</span>
+            <span class="tl-tag">EDIT</span>
+          </li>
+          <li style="--i: 2">
+            <time>01:18</time>
+            <span class="tl-rail"><i></i></span>
+            <span class="tl-text">跑完整测试</span>
+            <span class="tl-tag">TEST</span>
+          </li>
+          <li style="--i: 3">
+            <time>02:46</time>
+            <span class="tl-rail"><i></i></span>
+            <span class="tl-text">提交，触发 CI</span>
+            <span class="tl-tag">COMMIT</span>
+          </li>
+          <li style="--i: 4">
+            <time>05:30</time>
+            <span class="tl-rail"><i></i></span>
+            <span class="tl-text">继续下一轮迭代</span>
+            <span class="tl-tag">LOOP</span>
+          </li>
+          <li class="now" style="--i: 5">
+            <time>现在</time>
+            <span class="tl-rail"><i></i></span>
+            <span class="tl-text">仍在运行，没人看着</span>
+            <span class="tl-tag">RUNNING</span>
+          </li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- Scene C: client / server -->
+    <div class="scene scene-c" data-scene="c">
+      <div class="panel cs-panel">
+        <div class="panel-head">
+          <div class="head-left">
+            <span class="panel-title">Dinotty</span>
+            <span class="tag">客户端 / 服务端</span>
+          </div>
+          <div class="live"><span class="live-dot"></span>服务端常驻</div>
+        </div>
+
+        <div class="cs-diagram">
+          <div class="clients">
+            <div class="client-chip is-active" data-c="0">
+              <span class="cc-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="4" y="5" width="16" height="10.5" rx="1.5"></rect>
+                  <path d="M2.5 19h19"></path>
+                </svg>
+              </span>
+              <span class="cc-body"><strong>笔记本</strong><small>窗口</small></span>
+              <span class="cc-state"><i></i>已连接</span>
+            </div>
+            <div class="client-chip is-off" data-c="1">
+              <span class="cc-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="7" y="2.8" width="10" height="18.4" rx="2.2"></rect>
+                  <path d="M10.8 18.4h2.4"></path>
+                </svg>
+              </span>
+              <span class="cc-body"><strong>手机</strong><small>窗口</small></span>
+              <span class="cc-state"><i></i>未连接</span>
+            </div>
+            <div class="client-chip is-off" data-c="2">
+              <span class="cc-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3.2" y="7" width="17.6" height="10" rx="2"></rect>
+                  <circle cx="17.4" cy="12" r="0.9" fill="currentColor" stroke="none"></circle>
+                  <path d="M7 12h.01"></path>
+                </svg>
+              </span>
+              <span class="cc-body"><strong>Mac mini</strong><small>窗口</small></span>
+              <span class="cc-state"><i></i>未连接</span>
+            </div>
+          </div>
+
+          <div class="wires" aria-hidden="true">
+            <div class="wire is-active" data-w="0"></div>
+            <div class="wire" data-w="1"></div>
+            <div class="wire" data-w="2"></div>
+          </div>
+
+          <div class="server">
+            <div class="server-top">
+              <span class="server-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3.5" y="4" width="17" height="6.8" rx="1.5"></rect>
+                  <rect x="3.5" y="13.2" width="17" height="6.8" rx="1.5"></rect>
+                  <path d="M7 7.4h.01M7 16.6h.01"></path>
+                </svg>
+              </span>
+              <span class="server-name"><strong>服务端</strong><small>一直活着</small></span>
+              <span class="conn-count" data-conn>窗口 1</span>
+            </div>
+
+            <div class="agent-card">
+              <div class="agent-head">
+                <span class="agent-dot"></span>
+                <strong>Agent 进程</strong>
+                <span class="agent-badge">运行中</span>
+              </div>
+              <div class="agent-meta">
+                <span>已持续</span>
+                <strong>2 天 14 小时</strong>
+              </div>
+              <div class="agent-wave" id="agentWave" aria-hidden="true"></div>
+            </div>
+
+            <p class="server-note">关掉窗口，不会结束进程</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scene D: usage -->
+    <div class="scene scene-d" data-scene="d">
+      <div class="stat">
+        <div class="stat-left">
+          <div class="stat-kicker">真实用量</div>
+          <div class="stat-figure">
+            <span class="num" id="statNum">300</span>
+            <span class="stat-xi">亿</span>
+          </div>
+          <div class="stat-unit">token / 月</div>
+        </div>
+        <div class="stat-right">
+          <div class="stat-row"><strong>半年</strong><span>几乎每天都在用</span></div>
+          <div class="stat-row"><strong>上班 · 下班</strong><span>都是同一套工作流</span></div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <footer class="bottom">
+    <div class="progress" id="progress" aria-label="章节进度"></div>
+    <div class="nav">
+      <button class="navbtn" id="prev" type="button" aria-label="上一步">←</button>
+      <span class="counter"><span class="cur" id="cur">01</span><span class="slash">/</span>07</span>
+      <button class="navbtn" id="next" type="button" aria-label="下一步">→</button>
+    </div>
+  </footer>
+
+</main>
+
+<script>
+  const STEPS = [
+    {
+      scene: "a",
+      ssh: "connected",
+      eyebrow: "第一幕 · 起点",
+      headline: "我在外面，也想用 Claude Code。",
+      sub: "四月开始。试了市面上的终端——用起来都不差。"
+    },
+    {
+      scene: "a",
+      ssh: "tied",
+      eyebrow: "第一幕 · 问题",
+      headline: "问题是，它们大多还是 SSH 那一套。",
+      sub: "SSH 假设你会一直在线上。会话，就挂在这条连接上。"
+    },
+    {
+      scene: "a",
+      ssh: "dead",
+      eyebrow: "第一幕 · 问题",
+      headline: "你关了，或者网一断，进程就跟着结束。",
+      sub: "Agent 被塞进一个「一断线就死」的壳里，只能停在你眼前。"
+    },
+    {
+      scene: "b",
+      eyebrow: "第一幕 · 现实",
+      headline: "可 Agent 根本不是这么工作的。",
+      sub: "它会自己跑几个小时：思考、改代码、跑测试。"
+    },
+    {
+      scene: "c",
+      cs: "single",
+      eyebrow: "第一幕 · 选择",
+      headline: "服务端一直活着，客户端只是一个窗口。",
+      sub: "第一天起，我就没打算做 SSH 客户端——这是传统的 CS 架构。"
+    },
+    {
+      scene: "c",
+      cs: "cycle",
+      eyebrow: "第一幕 · 选择",
+      headline: "所以，随时来，随时走。",
+      sub: "手机、电脑、Mac mini——连上、关掉，进程都还在。"
+    },
+    {
+      scene: "d",
+      eyebrow: "第一幕 · 半年",
+      headline: "我不是在尝鲜。",
+      sub: "半年迭代，几乎每天都在用——上班靠它，下班也靠它。"
+    }
+  ];
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  const deck = $(".deck");
+  const copy = $(".copy");
+  const eyebrowEl = $("#eyebrow");
+  const headlineEl = $("#headline");
+  const subEl = $("#sub");
+  const progressEl = $("#progress");
+  const curEl = $("#cur");
+  const prevBtn = $("#prev");
+  const nextBtn = $("#next");
+  const sceneA = $(".scene-a");
+  const statNum = $("#statNum");
+
+  let index = 0;
+  let cycleTimer = null;
+
+  /* progress dots */
+  STEPS.forEach((_, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "dot";
+    b.setAttribute("aria-label", `第 ${i + 1} 步`);
+    b.addEventListener("click", () => go(i));
+    progressEl.appendChild(b);
+  });
+  const dots = $$(".dot", progressEl);
+
+  /* activity bars */
+  const agentWave = $("#agentWave");
+  if (agentWave) {
+    agentWave.innerHTML = Array.from(
+      { length: 18 },
+      (_, i) => `<i style="--n:${i}"></i>`
+    ).join("");
+  }
+
+  const SSH_COPY = {
+    connected: {
+      chip: "SSH 连接",
+      note: "终端窗口通过 SSH 连到远程主机",
+      proc: "运行中",
+      client: "终端窗口 · 已连接"
+    },
+    tied: {
+      chip: "会话 = 连接",
+      note: "会话绑定在这条连接上",
+      proc: "运行中",
+      client: "终端窗口 · 已连接"
+    },
+    dead: {
+      chip: "连接断开",
+      note: "窗口关闭 / 网络中断 → 进程结束",
+      proc: "已结束",
+      client: "终端窗口 · 已关闭"
+    }
+  };
+
+  function renderCopy(step) {
+    eyebrowEl.textContent = step.eyebrow;
+    headlineEl.textContent = step.headline;
+    subEl.textContent = step.sub;
+    copy.classList.remove("enter");
+    void copy.offsetWidth;
+    copy.classList.add("enter");
+  }
+
+  function setScene(name) {
+    $$(".scene").forEach((el) => {
+      el.classList.toggle("is-active", el.dataset.scene === name);
+    });
+  }
+
+  function setSshState(state) {
+    sceneA.dataset.state = state;
+    const c = SSH_COPY[state];
+    $("[data-link-chip]").textContent = c.chip;
+    $("[data-note]").textContent = c.note;
+    $("[data-proc-state]").textContent = c.proc;
+    $("[data-client-sub]").textContent = c.client;
+  }
+
+  function setClients(active) {
+    $$(".client-chip").forEach((chip) => {
+      const on = Number(chip.dataset.c) === active;
+      chip.classList.toggle("is-active", on);
+      chip.classList.toggle("is-off", !on);
+      chip.querySelector(".cc-state").innerHTML =
+        `<i></i>${on ? "已连接" : "未连接"}`;
+    });
+
+    $$(".wire").forEach((wire) => {
+      wire.classList.toggle("is-active", Number(wire.dataset.w) === active);
+    });
+
+    const conn = $("[data-conn]");
+    conn.textContent = active === -1 ? "窗口 0" : "窗口 1";
+    conn.classList.toggle("is-zero", active === -1);
+  }
+
+  function stopCycle() {
+    if (cycleTimer) {
+      clearInterval(cycleTimer);
+      cycleTimer = null;
+    }
+  }
+
+  function startCycle() {
+    stopCycle();
+    const seq = [0, -1, 1, -1, 2, -1];
+    let p = 0;
+    const tick = () => {
+      setClients(seq[p % seq.length]);
+      p += 1;
+    };
+    tick();
+    cycleTimer = setInterval(tick, 1800);
+  }
+
+  function countUp() {
+    const target = 300;
+    const duration = 900;
+    const start = performance.now();
+
+    const frame = (now) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      statNum.textContent = Math.round(target * eased);
+      if (p < 1) requestAnimationFrame(frame);
+    };
+
+    statNum.textContent = "0";
+    requestAnimationFrame(frame);
+  }
+
+  function render() {
+    const step = STEPS[index];
+
+    renderCopy(step);
+    setScene(step.scene);
+
+    if (step.scene === "a") setSshState(step.ssh);
+
+    stopCycle();
+    if (step.scene === "c") {
+      if (step.cs === "cycle") startCycle();
+      else setClients(0);
+    }
+
+    if (step.scene === "d") countUp();
+
+    dots.forEach((dot, i) => {
+      dot.classList.toggle("is-active", i === index);
+      dot.classList.toggle("is-done", i < index);
+    });
+
+    curEl.textContent = String(index + 1).padStart(2, "0");
+    prevBtn.disabled = index === 0;
+    nextBtn.disabled = index === STEPS.length - 1;
+    deck.dataset.step = String(index + 1);
+  }
+
+  function go(target) {
+    index = Math.max(0, Math.min(STEPS.length - 1, target));
+    render();
+  }
+
+  prevBtn.addEventListener("click", () => go(index - 1));
+  nextBtn.addEventListener("click", () => go(index + 1));
+
+  const initialStep = Number(new URLSearchParams(location.search).get("step"));
+  if (Number.isInteger(initialStep) && initialStep >= 1 && initialStep <= STEPS.length) {
+    index = initialStep - 1;
+  }
+
+  window.addEventListener("keydown", (event) => {
+    const key = event.key;
+
+    if (key === "ArrowRight" || key === "ArrowDown" || key === "PageDown" || key === " ") {
+      event.preventDefault();
+      go(index + 1);
+    } else if (key === "ArrowLeft" || key === "ArrowUp" || key === "PageUp") {
+      event.preventDefault();
+      go(index - 1);
+    } else if (key === "Home") {
+      event.preventDefault();
+      go(0);
+    } else if (key === "End") {
+      event.preventDefault();
+      go(STEPS.length - 1);
+    } else if (/^[1-7]$/.test(key)) {
+      go(Number(key) - 1);
+    } else if (key.toLowerCase() === "f") {
+      if (document.fullscreenElement) document.exitFullscreen?.();
+      else document.documentElement.requestFullscreen?.();
+    }
+  });
+
+  render();
+</script>
+</body>
+</html>

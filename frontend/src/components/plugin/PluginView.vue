@@ -9,6 +9,7 @@
         :workspace-id="workspaceId"
         :is-visible="isVisible"
         :is-focused="isFocused"
+        :pane-options="paneOptions"
       />
       <component :is="hostView" v-else-if="plugin.state === 'active' && hostView && !hasError" />
       <div v-else-if="hasError" class="plugin-error">
@@ -66,10 +67,12 @@ const props = withDefaults(
     workspaceId: string | undefined
     isVisible: boolean
     isFocused: boolean
+    /** Plugin-specific leaf options from the pane layout (`plugin_options`). */
+    paneOptions?: Record<string, unknown>
     /** Render the overlay-management section (hidden inside floating windows). */
     showOverlays?: boolean
   }>(),
-  { showOverlays: true }
+  { showOverlays: true, paneOptions: () => ({}) }
 )
 
 const overlayStore = usePluginOverlaysStore()

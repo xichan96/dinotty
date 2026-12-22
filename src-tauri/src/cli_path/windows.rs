@@ -102,7 +102,7 @@ fn write_user_path(value: &str, value_kind: RegType) -> Result<(), InstallError>
         bytes.extend_from_slice(&unit.to_le_bytes());
     }
     bytes.extend_from_slice(&0u16.to_le_bytes());
-    key.set_raw_value(PATH_VALUE, &winreg::RegValue { bytes, vtype: value_kind })
+    key.set_raw_value(PATH_VALUE, &winreg::RegValue { bytes: bytes.into(), vtype: value_kind })
         .map_err(|error| InstallError::Failed(error.to_string()))
 }
 

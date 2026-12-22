@@ -1,4 +1,4 @@
-import { apiUrl, authFetch } from '../composables/shared/apiBase'
+import { apiUrl, authFetch } from './client'
 import { describeHttpError } from '../utils/httpError'
 
 /** Fetch a workflow run manifest (manager, workers, sequence). */

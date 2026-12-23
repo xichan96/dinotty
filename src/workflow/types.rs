@@ -12,6 +12,9 @@ pub struct ManagerRef {
     pub pane_id: String,
     pub tab_id: String,
     pub agent: String,
+    /// Computed on reads (not persisted): whether the manager tab is still open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_open: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +28,9 @@ pub struct WorkerRef {
     pub state: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief: Option<String>,
+    /// Computed on reads (not persisted): whether the worker tab is still open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_open: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,6 +59,25 @@ pub struct WorkflowRun {
     pub workers: Vec<WorkerRef>,
     #[serde(default)]
     pub sequence: Vec<SequenceEvent>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WorkflowRunSummary {
+    pub run_id: String,
+    pub title: String,
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub manager_agent: String,
+    pub worker_count: usize,
+    pub sequence_count: usize,
+}
+
+#[derive(Serialize)]
+pub struct WorkflowRunsResponse {
+    pub runs: Vec<WorkflowRunSummary>,
 }
 
 #[derive(Deserialize)]

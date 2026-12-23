@@ -90,6 +90,7 @@ export interface WorkflowManagerRef {
   pane_id: string
   tab_id: string
   agent: string
+  tab_open?: boolean
 }
 
 export interface WorkflowWorkerRef {
@@ -100,6 +101,7 @@ export interface WorkflowWorkerRef {
   agent: string
   state?: string
   brief?: string
+  tab_open?: boolean
 }
 
 export interface WorkflowSequenceEvent {
@@ -109,6 +111,18 @@ export interface WorkflowSequenceEvent {
   kind: string
   text: string
   at: string
+}
+
+export interface WorkflowRunSummary {
+  run_id: string
+  title: string
+  status: string
+  repo?: string
+  created_at: string
+  updated_at: string
+  manager_agent: string
+  worker_count: number
+  sequence_count: number
 }
 
 export interface WorkflowRun {
@@ -234,9 +248,12 @@ export interface PluginContext {
    * Runs are created by `/dinotty` skill via `dinotty workflow attach`.
    */
   workflow: {
+    listRuns(): Promise<WorkflowRunSummary[]>
     getRun(runId: string): Promise<WorkflowRun>
     /** Focus the tab containing `paneId` (manager or worker). */
     focusPane(runId: string, paneId: string): Promise<void>
+    /** Re-open a closed agent tab for `paneId` (or focus it when still open). */
+    reopenPane(runId: string, paneId: string): Promise<void>
   }
 
   /**

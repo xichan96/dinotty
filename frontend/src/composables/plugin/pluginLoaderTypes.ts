@@ -165,8 +165,10 @@ export interface PluginContext {
   }
 
   workflow: {
+    listRuns(): Promise<any[]>
     getRun(runId: string): Promise<any>
     focusPane(runId: string, paneId: string): Promise<void>
+    reopenPane(runId: string, paneId: string): Promise<void>
   }
 
   workspace: {

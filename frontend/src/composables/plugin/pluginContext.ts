@@ -26,7 +26,12 @@ import {
   pluginWorkspaceWriteFile,
 } from '../../api/plugins'
 import { subscribe as eventSubscribe, emit as eventEmit } from '../app/useEventBridge'
-import { focusWorkflowPane, getWorkflowRun } from '../../api/workflows'
+import {
+  focusWorkflowPane,
+  getWorkflowRun,
+  listWorkflowRuns,
+  reopenWorkflowPane,
+} from '../../api/workflows'
 import type { SyncEvent } from '../../types/protocol'
 import { useI18n } from '../settings/useI18n'
 import { pluginCommands, pluginQuickPicks, pluginWatchSockets } from './pluginLoaderState'
@@ -317,9 +322,13 @@ export function createPluginContext(pluginId: string): PluginContext {
         eventEmit(name, data, { plugin_id: pluginId, ...opts }),
     },
     workflow: {
+      listRuns: () => listWorkflowRuns(),
       getRun: (runId: string) => getWorkflowRun(runId),
       focusPane: async (runId: string, paneId: string) => {
         await focusWorkflowPane(runId, paneId)
+      },
+      reopenPane: async (runId: string, paneId: string) => {
+        await reopenWorkflowPane(runId, paneId)
       },
     },
     assetUrl(relativePath: string): string {

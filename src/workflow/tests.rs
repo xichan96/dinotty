@@ -13,6 +13,7 @@ fn sample_run(run_id: &str, pane_id: &str, updated_at: &str) -> WorkflowRun {
             pane_id: pane_id.to_string(),
             tab_id: "tab-1".to_string(),
             agent: "claude".into(),
+            tab_open: None,
         },
         workers: Vec::new(),
         sequence: Vec::new(),

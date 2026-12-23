@@ -9,13 +9,15 @@ mod router;
 mod store;
 mod types;
 
-pub use handlers::{attach, get_run, run_action, sequence_add, worker_add, SEQUENCE_PLUGIN_ID};
+pub use handlers::{
+    attach, get_run, list_runs, run_action, sequence_add, worker_add, SEQUENCE_PLUGIN_ID,
+};
 pub use router::router;
 pub use store::WorkflowStore;
 pub use types::{
     plugin_options, AttachRequest, AttachResponse, ManagerRef, RunActionRequest,
     SequenceAddRequest, SequenceAddResponse, SequenceEvent, WorkerAddRequest, WorkerAddResponse,
-    WorkerRef, WorkflowRun,
+    WorkerRef, WorkflowRun, WorkflowRunSummary, WorkflowRunsResponse,
 };
 
 #[cfg(test)]

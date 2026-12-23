@@ -1110,6 +1110,14 @@ paths:
       responses:
         "200": { description: OK }
         "4XX": { description: Error response }
+  /api/workflows/runs:
+    get:
+      operationId: get_api_workflows_runs
+      summary: "GET /api/workflows/runs"
+      description: List workflow run summaries for the history view, newest first.
+      responses:
+        "200": { description: OK }
+        "4XX": { description: Error response }
   /api/workflows/runs/{id}:
     get:
       operationId: get_api_workflows_runs_id

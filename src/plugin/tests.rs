@@ -479,6 +479,23 @@ async fn seed_updates_an_older_installed_copy() {
     assert_eq!(installed_version(&manager, "builtin-keyboard").as_deref(), Some("1.0.0"));
 }
 
+/// A seed plugin renamed in a later release must not survive under its old id
+/// in existing installs (`ensure_seed` is the startup migration path).
+#[tokio::test]
+async fn seed_removes_retired_plugin_copy() {
+    let tmp = tempfile::tempdir().unwrap();
+    let manager = test_manager(tmp.path());
+    place_installed_plugin(&manager, "agent-workflow-sequence", "0.1.0", "old");
+    let data_dir = manager.data_dir.join("agent-workflow-sequence");
+    std::fs::create_dir_all(&data_dir).unwrap();
+
+    manager.ensure_seed().await.unwrap();
+
+    assert!(!manager.plugin_dir.join("agent-workflow-sequence").exists());
+    assert!(!data_dir.exists());
+    assert!(manager.registry.get("agent-workflow-sequence").is_none());
+}
+
 // ─── reserved plugin id guard ────────────────────────────────────────────────
 
 #[tokio::test]

@@ -12,6 +12,12 @@ use crate::session::SessionManager;
 
 use super::{installed_version_not_older, now_unix_seconds, PluginManager};
 
+/// Seed plugin ids that were renamed or removed in a later release. Older
+/// installs may still carry these under `~/.dinotty/plugins/<id>` (and its
+/// data dir); startup cleanup removes them so the plugin list never shows the
+/// stale identity next to the current seed plugin.
+const RETIRED_SEED_PLUGIN_IDS: &[&str] = &["agent-workflow-sequence"];
+
 #[cfg(test)]
 use crate::plugin::helpers::copy_plugin_dir;
 
@@ -157,6 +163,7 @@ impl PluginManager {
     /// Returns `Err` if a seed directory is invalid or cannot be installed.
     pub async fn ensure_seed(&self) -> Result<(), String> {
         std::fs::create_dir_all(&self.plugin_dir).map_err(|e| e.to_string())?;
+        self.remove_retired_seed_plugins().await;
 
         let mut plugins: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for file in crate::seed::SeedAssets::iter() {
@@ -190,6 +197,22 @@ impl PluginManager {
             }
         }
         Ok(())
+    }
+
+    async fn remove_retired_seed_plugins(&self) {
+        for id in RETIRED_SEED_PLUGIN_IDS {
+            let plugin_path = self.plugin_dir.join(id);
+            let data_path = self.data_dir.join(id);
+            if !platform_fs::path_exists_or_symlink(&plugin_path)
+                && !data_path.exists()
+                && !self.registry.contains_key(*id)
+            {
+                continue;
+            }
+            if let Err(error) = self.delete(id, false).await {
+                tracing::warn!(plugin_id = %id, %error, "failed to remove retired seed plugin");
+            }
+        }
     }
 
     /// Test helper: stage the contents of `src` and install it as the seed.

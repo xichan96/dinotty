@@ -1,0 +1,328 @@
+.plugin-host-sequence-diagram .wf-root {
+  height: 100%;
+  min-height: 0;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: var(--bg-main, #1e1e1e);
+  color: var(--text-color, #cccccc);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  box-sizing: border-box;
+}
+
+.plugin-host-sequence-diagram .wf-state {
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted, #858585);
+  font-size: 12px;
+  display: flex;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.plugin-host-sequence-diagram .wf-error {
+  color: var(--danger, #f44747);
+}
+
+.plugin-host-sequence-diagram .wf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.plugin-host-sequence-diagram .wf-head-left,
+.plugin-host-sequence-diagram .wf-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.plugin-host-sequence-diagram .wf-badge {
+  padding: 1px 6px;
+  border: 1px solid var(--warning, #d7a34a);
+  border-radius: 3px;
+  color: var(--warning, #d7a34a);
+  font-size: 10px;
+}
+
+.plugin-host-sequence-diagram .wf-btn {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border, #3c3c3c);
+  border-radius: 4px;
+  background: var(--bg-surface, #252526);
+  color: var(--fg, #cccccc);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.plugin-host-sequence-diagram .wf-btn:hover {
+  border-color: var(--border-hover, #555555);
+  color: var(--fg-bright, #d0d0d0);
+}
+
+.plugin-host-sequence-diagram .wf-btn.active {
+  border-color: var(--fg-muted, #858585);
+  background: #2a2d2e;
+}
+
+.plugin-host-sequence-diagram .wf-history {
+  border: 1px solid var(--border, #3c3c3c);
+  border-radius: 4px;
+  background: var(--bg-surface, #252526);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.plugin-host-sequence-diagram .wf-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 2px;
+}
+
+.plugin-host-sequence-diagram .wf-history-title {
+  color: var(--fg-bright, #d0d0d0);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.plugin-host-sequence-diagram .wf-history-state {
+  color: var(--fg-muted, #858585);
+  font-size: 11.5px;
+  padding: 8px 4px;
+}
+
+.plugin-host-sequence-diagram .wf-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.plugin-host-sequence-diagram .wf-history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fg, #cccccc);
+  cursor: pointer;
+}
+
+.plugin-host-sequence-diagram .wf-history-item:hover {
+  background: var(--bg-hover, #2a2a2c);
+}
+
+.plugin-host-sequence-diagram .wf-history-item.active {
+  background: #2a2d2e;
+  border-color: var(--border, #3c3c3c);
+}
+
+.plugin-host-sequence-diagram .wf-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.plugin-host-sequence-diagram .wf-history-name {
+  color: var(--fg-bright, #d0d0d0);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plugin-host-sequence-diagram .wf-history-status {
+  color: var(--fg-muted, #858585);
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.plugin-host-sequence-diagram .wf-history-status.wf-status-running,
+.plugin-host-sequence-diagram .wf-history-status.wf-status-discussing {
+  color: #6796e6;
+}
+
+.plugin-host-sequence-diagram .wf-history-status.wf-status-needs_attention {
+  color: var(--warning, #d7a34a);
+}
+
+.plugin-host-sequence-diagram .wf-history-status.wf-status-done {
+  color: var(--success, #49cc90);
+}
+
+.plugin-host-sequence-diagram .wf-history-status.wf-status-failed {
+  color: var(--danger, #f44747);
+}
+
+.plugin-host-sequence-diagram .wf-history-meta {
+  color: var(--fg-dim, #6f6f6f);
+  font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plugin-host-sequence-diagram .wf-grow {
+  flex: 1;
+  height: auto;
+  min-height: 80px;
+}
+
+.plugin-host-sequence-diagram .wf-title {
+  color: var(--fg-bright, #d0d0d0);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.plugin-host-sequence-diagram .wf-sub,
+.plugin-host-sequence-diagram .wf-hint {
+  color: var(--fg-dim, #6f6f6f);
+  font-size: 11px;
+}
+
+.plugin-host-sequence-diagram .wf-scroll {
+  flex: 1;
+  min-height: 120px;
+  overflow: auto;
+  border: 1px solid var(--divider, #2d2d2d);
+  border-radius: 4px;
+  background: var(--bg-surface, #252526);
+  padding: 2px;
+}
+
+.plugin-host-sequence-diagram .wf-svg {
+  display: block;
+  width: 100%;
+  min-width: 500px;
+  height: auto;
+}
+
+.plugin-host-sequence-diagram .wf-box {
+  fill: var(--bg, #1e1e1e);
+  stroke: var(--border, #3c3c3c);
+  transition: stroke 0.12s, fill 0.12s;
+}
+
+.plugin-host-sequence-diagram .wf-actor-group:hover .wf-box {
+  stroke: var(--border-hover, #555555);
+}
+
+.plugin-host-sequence-diagram .wf-actor-group.selected .wf-box {
+  fill: #2a2d2e;
+  stroke: var(--fg-muted, #858585);
+}
+
+.plugin-host-sequence-diagram .wf-actor-group.closed .wf-box {
+  fill: var(--bg-surface, #252526);
+  stroke: var(--border-hover, #555555);
+  stroke-dasharray: 4 3;
+}
+
+.plugin-host-sequence-diagram .wf-actor-group.closed .wf-actor {
+  fill: var(--fg-muted, #858585);
+}
+
+.plugin-host-sequence-diagram .wf-actor-group.closed .wf-actor-sub {
+  fill: var(--warning, #d7a34a);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: 9px;
+}
+
+.plugin-host-sequence-diagram .wf-lifeline {
+  stroke: var(--border, #3c3c3c);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.plugin-host-sequence-diagram .wf-arrow {
+  stroke-width: 1.4;
+  fill: none;
+}
+
+.plugin-host-sequence-diagram .wf-arrow.default {
+  stroke: var(--fg-muted, #858585);
+}
+
+.plugin-host-sequence-diagram .wf-arrow.user {
+  stroke: #6796e6;
+}
+
+.plugin-host-sequence-diagram .wf-arrow.warn {
+  stroke: var(--warning, #d7a34a);
+}
+
+.plugin-host-sequence-diagram .wf-arrow.ok,
+.plugin-host-sequence-diagram .wf-arrow.report {
+  stroke: var(--success, #49cc90);
+}
+
+.plugin-host-sequence-diagram .wf-actor {
+  fill: var(--fg-bright, #d0d0d0);
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.plugin-host-sequence-diagram .wf-actor-sub,
+.plugin-host-sequence-diagram .wf-time {
+  fill: var(--fg-muted, #858585);
+  font-family: var(--font-mono, monospace);
+  font-size: 9px;
+  pointer-events: none;
+}
+
+.plugin-host-sequence-diagram .wf-label {
+  fill: var(--fg, #cccccc);
+  font-size: 10.5px;
+  pointer-events: none;
+}
+
+.plugin-host-sequence-diagram .wf-label.user {
+  fill: #9dbcff;
+}
+
+.plugin-host-sequence-diagram .wf-label.warn {
+  fill: var(--warning, #d7a34a);
+}
+
+.plugin-host-sequence-diagram .wf-label.ok,
+.plugin-host-sequence-diagram .wf-label.report {
+  fill: var(--success, #49cc90);
+}
+
+.plugin-host-sequence-diagram .wf-msg {
+  cursor: pointer;
+}
+
+.plugin-host-sequence-diagram .wf-msg:hover .wf-arrow {
+  stroke-width: 2.2;
+}
+
+.plugin-host-sequence-diagram .wf-msg.active .wf-arrow {
+  stroke-width: 2.6;
+}
+
+.plugin-host-sequence-diagram .wf-detail {
+  min-height: 18px;
+  color: var(--fg-muted, #858585);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}

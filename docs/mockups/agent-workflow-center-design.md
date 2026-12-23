@@ -1,4 +1,4 @@
-# Agent 时序图插件设计（简化版）
+# 时序图插件设计（简化版）
 
 > 状态：Draft，2026-12-22
 > 原型：`docs/mockups/agent-workflow-center.html`
@@ -61,7 +61,7 @@ dinotty workflow attach --pane "$DINOTTY_PANE_ID"
 
 3. 核心：
    - 以当前 pane 作为 Manager，复用或创建 run manifest（`status: discussing | running`，记录 manager `pane_id` / `tab_id` / `agent`）；
-   - 若该 tab 已有 workflow 时序图插件 pane，则聚焦它；否则通过 `POST /api/tabs/:tab_id/pane/plugin` 在 Manager pane 右侧插入 `plugin_id=agent-workflow-sequence`，`plugin_options={ run_id, manager_pane_id }`；
+   - 若该 tab 已有 workflow 时序图插件 pane，则聚焦它；否则通过 `POST /api/tabs/:tab_id/pane/plugin` 在 Manager pane 右侧插入 `plugin_id=sequence-diagram`，`plugin_options={ run_id, manager_pane_id }`；
    - 广播 `workflow.updated`；
 4. 右侧插件 pane 渲染时序图；
 5. Manager 在关键节点追加时序事件：
@@ -102,7 +102,7 @@ dinotty workflow attach --pane "$DINOTTY_PANE_ID"
 
 ## 7. 与左侧终端的分屏关系
 
-- 直接复用 Dinotty 现有分屏：在当前 tab 的原有 terminal pane 右侧插入 `plugin(agent-workflow-sequence)`，左侧终端不改一行代码；
+- 直接复用 Dinotty 现有分屏：在当前 tab 的原有 terminal pane 右侧插入 `plugin(sequence-diagram)`，左侧终端不改一行代码；
 - 不做插件内嵌终端代理，也不做额外的 Manager 聊天/终端界面（避免 xterm 输入输出、resize、IME、重连双份维护）；
 - 竖屏：上下分屏（终端在上、时序图在下，可折叠/切换）；
 - 用户手动关闭时序图 pane 后，只在下次使用 `/dinotty` skill 时重新打开或按设置提示，不反复自动弹出。

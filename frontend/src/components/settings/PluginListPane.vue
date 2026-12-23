@@ -77,7 +77,6 @@
         :data-plugin-id="item.id"
         @click="$emit('select', item.id)"
       >
-        <PluginIcon class="plugin-list-icon" :icon="item.icon" :name="item.name" :size="30" />
         <span class="plugin-list-main">
           <span class="plugin-list-name">{{ item.name }}</span>
           <span class="plugin-list-meta">
@@ -109,7 +108,6 @@
 </template>
 
 <script setup lang="ts">
-import PluginIcon from '../plugin/PluginIcon.vue'
 import { useI18n } from '../../composables/settings/useI18n'
 import type { PluginListItem } from '../../composables/plugin/pluginCatalogTypes'
 

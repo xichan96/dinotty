@@ -67,12 +67,6 @@
           </button>
 
           <div class="plugin-detail-head">
-            <PluginIcon
-              class="plugin-detail-icon"
-              :icon="selectedPlugin.icon"
-              :name="selectedPlugin.name"
-              :size="48"
-            />
             <div class="plugin-detail-title">
               <div class="plugin-detail-name">
                 {{ selectedPlugin.name }}
@@ -307,7 +301,6 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import PluginIcon from '../plugin/PluginIcon.vue'
 import { localeIs, useI18n } from '../../composables/settings/useI18n'
 import { describeRequestError } from '../../utils/httpError'
 import { usePluginLoader } from '../../composables/plugin/usePluginLoader'

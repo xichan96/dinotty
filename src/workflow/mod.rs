@@ -10,7 +10,8 @@ mod store;
 mod types;
 
 pub use handlers::{
-    attach, get_run, list_runs, run_action, sequence_add, worker_add, SEQUENCE_PLUGIN_ID,
+    attach, delete_run, get_run, list_runs, run_action, sequence_add, worker_add,
+    SEQUENCE_PLUGIN_ID,
 };
 pub use router::router;
 pub use store::WorkflowStore;

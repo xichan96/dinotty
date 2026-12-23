@@ -4,6 +4,7 @@ use std::sync::{Arc, OnceLock};
 
 use axum::{
     extract::{Path, State},
+    http::StatusCode,
     response::IntoResponse,
     Json,
 };
@@ -12,6 +13,7 @@ use serde_json::{json, Value};
 use crate::context::SessionCtx;
 use crate::error::AppError;
 use crate::platform::shell_probe::ShellProbeService;
+use crate::pty::{self, LaunchCwd};
 use crate::session::{self, SessionManager, SyncMsg, WireLayout};
 use crate::tabs::service;
 use crate::tabs::CreateTabRequest;
@@ -34,12 +36,18 @@ fn now() -> String {
     crate::util::chrono_now()
 }
 
+/// A repeat attach in the same manager pane keeps an empty run only; once the
+/// run has any recorded activity a new attach starts a fresh run.
+pub(super) fn can_reuse_attached_run(run: &WorkflowRun) -> bool {
+    run.sequence.is_empty() && run.workers.is_empty()
+}
+
 /// Fill in the read-only `tab_open` flags from the live tab layouts.
 fn annotate_liveness(manager: &SessionManager, run: &mut WorkflowRun) {
     let open = |pane_id: &str| manager.tab_for_pane(pane_id).is_some();
     run.manager.tab_open = Some(open(&run.manager.pane_id));
     for worker in &mut run.workers {
-        worker.tab_open = Some(open(&worker.pane_id));
+        worker.tab_open = if worker.background { None } else { Some(open(&worker.pane_id)) };
     }
 }
 
@@ -54,7 +62,7 @@ fn broadcast_run_updated(manager: &SessionManager, run_id: &str) {
 }
 
 /// Find an existing sequence plugin leaf inside `tab_id`; returns its pane id.
-fn find_sequence_pane(manager: &SessionManager, tab_id: &str, run_id: &str) -> Option<String> {
+fn find_sequence_pane(manager: &SessionManager, tab_id: &str) -> Option<String> {
     let tab = manager.tab_layout_entry(tab_id)?;
     let layout = tab.layout_json()?;
     let mut stack = vec![layout];
@@ -69,18 +77,35 @@ fn find_sequence_pane(manager: &SessionManager, tab_id: &str, run_id: &str) -> O
         if node.get("pluginId").and_then(Value::as_str) != Some(SEQUENCE_PLUGIN_ID) {
             continue;
         }
-        let matches_run = node
-            .get("plugin_options")
-            .and_then(|opts| opts.get("run_id"))
-            .and_then(Value::as_str)
-            .is_none_or(|id| id == run_id);
-        if matches_run {
-            if let Some(pane_id) = node.get("paneId").and_then(Value::as_str) {
-                return Some(pane_id.to_string());
-            }
+        if let Some(pane_id) = node.get("paneId").and_then(Value::as_str) {
+            return Some(pane_id.to_string());
         }
     }
     None
+}
+
+/// Point an existing sequence plugin leaf at a newly created run.
+pub(super) fn set_sequence_pane_options(
+    layout: &mut Value,
+    pane_id: &str,
+    run_id: &str,
+    manager_pane_id: &str,
+) -> bool {
+    let Some(map) = layout.as_object_mut() else {
+        return false;
+    };
+    if let Some(children) = map.get_mut("children").and_then(Value::as_array_mut) {
+        return children
+            .iter_mut()
+            .any(|child| set_sequence_pane_options(child, pane_id, run_id, manager_pane_id));
+    }
+    let is_target = map.get("paneId").and_then(Value::as_str) == Some(pane_id)
+        && map.get("pluginId").and_then(Value::as_str) == Some(SEQUENCE_PLUGIN_ID);
+    if !is_target {
+        return false;
+    }
+    map.insert("plugin_options".into(), plugin_options(run_id, manager_pane_id));
+    true
 }
 
 fn activate_pane_in_tab(
@@ -113,7 +138,24 @@ fn attach_sequence_pane(
     manager_pane_id: &str,
     run_id: &str,
 ) -> Result<String, AppError> {
-    if let Some(existing) = find_sequence_pane(manager, tab_id, run_id) {
+    if let Some(existing) = find_sequence_pane(manager, tab_id) {
+        let mut layout = manager
+            .tab_layout_entry(tab_id)
+            .and_then(|tab| tab.layout_json())
+            .ok_or_else(|| AppError::internal("tab_has_no_layout", "tab has no layout"))?;
+        if set_sequence_pane_options(&mut layout, &existing, run_id, manager_pane_id) {
+            manager.update_layout(
+                tab_id.to_string(),
+                json!({ "layout": layout.clone(), "active_pane_id": existing }),
+                Some(existing.clone()),
+            );
+            manager.broadcast_sync(&SyncMsg::LayoutUpdated {
+                pane_id: tab_id.to_string(),
+                layout: WireLayout::from_value(layout),
+                active_pane_id: existing.clone(),
+            });
+            manager.broadcast_sync(&SyncMsg::TabActivated { pane_id: existing.clone() });
+        }
         activate_pane_in_tab(manager, tab_id, &existing)?;
         return Ok(existing);
     }
@@ -177,7 +219,11 @@ pub async fn attach(
     let _guard = workflow_lock().lock().await;
     let store = WorkflowStore::new();
     let pane_id = req.pane_id.clone();
-    let mut run = if let Some(existing) = store.find_by_manager_pane(&pane_id) {
+    // Reuse only a freshly attached, still-empty run so retries stay
+    // idempotent; a new `/dinotty` task in the same pane starts a new run.
+    let mut run = if let Some(existing) =
+        store.find_by_manager_pane(&pane_id).filter(can_reuse_attached_run)
+    {
         existing
     } else {
         let repo = req.repo.clone().or_else(|| {
@@ -281,6 +327,69 @@ pub async fn get_run(
         }
         Ok(None) => AppError::not_found("run_not_found", "workflow run not found").into_response(),
         Err(error) => AppError::internal("workflow_load_failed", error).into_response(),
+    }
+}
+
+/// Whether any open sequence-diagram pane currently displays `run_id`.
+pub(super) fn layout_references_run(layout: &Value, run_id: &str) -> bool {
+    if layout.get("pluginId").and_then(Value::as_str) == Some(SEQUENCE_PLUGIN_ID) {
+        let bound = layout
+            .get("plugin_options")
+            .and_then(|options| options.get("run_id"))
+            .and_then(Value::as_str);
+        if bound == Some(run_id) {
+            return true;
+        }
+    }
+    layout
+        .get("children")
+        .and_then(Value::as_array)
+        .is_some_and(|children| children.iter().any(|child| layout_references_run(child, run_id)))
+}
+
+fn run_is_open_in_sequence_pane(manager: &SessionManager, run_id: &str) -> bool {
+    let (tabs, _) = manager.tab_list();
+    tabs.iter()
+        .filter_map(|tab| tab.layout.as_ref())
+        .any(|layout| layout_references_run(&layout.to_value(), run_id))
+}
+
+/// `DELETE /api/workflows/runs/:id` — remove a historical run.
+pub async fn delete_run(
+    State(manager): State<Arc<SessionManager>>,
+    Path(run_id): Path<String>,
+) -> impl IntoResponse {
+    let _guard = workflow_lock().lock().await;
+    let store = WorkflowStore::new();
+    match store.load(&run_id) {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            return AppError::not_found("run_not_found", "workflow run not found").into_response();
+        }
+        Err(error) => {
+            return AppError::internal("workflow_load_failed", error).into_response();
+        }
+    }
+    if run_is_open_in_sequence_pane(&manager, &run_id) {
+        return AppError::conflict(
+            "run_in_use",
+            "workflow run is still open in a sequence diagram pane",
+        )
+        .into_response();
+    }
+    match store.delete(&run_id) {
+        Ok(true) => {
+            manager.broadcast_sync(&SyncMsg::Event {
+                source_pane_id: None,
+                plugin_id: None,
+                target_plugin_id: None,
+                event_name: "workflow.updated".into(),
+                data: json!({ "run_id": run_id, "deleted": true }),
+            });
+            StatusCode::NO_CONTENT.into_response()
+        }
+        Ok(false) => AppError::not_found("run_not_found", "workflow run not found").into_response(),
+        Err(error) => AppError::internal("workflow_delete_failed", error).into_response(),
     }
 }
 
@@ -412,28 +521,47 @@ pub async fn worker_add(
         },
     };
 
-    let create_req = CreateTabRequest {
-        cwd: req.cwd.clone().or_else(|| run.repo.clone()),
-        source_pane_id: None,
-        argv: Some(argv),
-        title: Some(title.clone()),
-    };
-    let outcome = match service::create_tab(&manager, &settings, &shell_probe, create_req).await {
-        Ok(outcome) => outcome,
-        Err(error) => return map_create_tab_error(error).into_response(),
+    let background = req.background.unwrap_or(false);
+    let cwd = req.cwd.clone().or_else(|| run.repo.clone());
+    let (pane_id, tab_id) = if background {
+        let pane_id = uuid::Uuid::new_v4().to_string();
+        let launch_cwd = match cwd {
+            Some(path) => Some(LaunchCwd::Host(std::path::PathBuf::from(path))),
+            None => settings.read().await.resolved_default_workspace_root().map(LaunchCwd::Host),
+        };
+        if let Err(error) =
+            pty::create_session(&manager, &pane_id, None, None, launch_cwd, Some(argv), None)
+        {
+            return AppError::internal("pty_create_failed", error).into_response();
+        }
+        (pane_id, String::new())
+    } else {
+        let create_req = CreateTabRequest {
+            cwd,
+            source_pane_id: None,
+            argv: Some(argv),
+            title: Some(title.clone()),
+        };
+        let outcome = match service::create_tab(&manager, &settings, &shell_probe, create_req).await
+        {
+            Ok(outcome) => outcome,
+            Err(error) => return map_create_tab_error(error).into_response(),
+        };
+        (outcome.pane_id, outcome.tab_id)
     };
 
     let worker_id = format!("w{}", run.workers.len() + 1);
     let worker = WorkerRef {
         id: worker_id.clone(),
         title,
-        pane_id: outcome.pane_id,
-        tab_id: outcome.tab_id,
+        pane_id,
+        tab_id,
         agent,
         state: "working".into(),
         brief: req
             .brief
             .or_else(|| Some(format!(".claude/artifacts/dinotty-runs/{run_id}/{worker_id}.md"))),
+        background,
         tab_open: None,
     };
     run.workers.push(worker.clone());
@@ -518,6 +646,13 @@ pub async fn run_action(
             let (actor_id, title, agent, is_manager) = if run.manager.pane_id == pane_id {
                 ("manager".to_string(), "Manager".to_string(), run.manager.agent.clone(), true)
             } else if let Some(worker) = run.workers.iter().find(|w| w.pane_id == pane_id) {
+                if worker.background {
+                    return AppError::bad_request(
+                        "background_worker",
+                        "background worker has no tab to reopen",
+                    )
+                    .into_response();
+                }
                 (worker.id.clone(), worker.title.clone(), worker.agent.clone(), false)
             } else {
                 return AppError::not_found("actor_not_found", "no workflow actor matches pane_id")

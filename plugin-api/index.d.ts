@@ -101,6 +101,7 @@ export interface WorkflowWorkerRef {
   agent: string
   state?: string
   brief?: string
+  background?: boolean
   tab_open?: boolean
 }
 
@@ -250,6 +251,8 @@ export interface PluginContext {
   workflow: {
     listRuns(): Promise<WorkflowRunSummary[]>
     getRun(runId: string): Promise<WorkflowRun>
+    /** Delete a historical run that is not currently shown in a sequence pane. */
+    deleteRun(runId: string): Promise<void>
     /** Focus the tab containing `paneId` (manager or worker). */
     focusPane(runId: string, paneId: string): Promise<void>
     /** Re-open a closed agent tab for `paneId` (or focus it when still open). */

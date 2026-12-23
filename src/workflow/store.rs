@@ -69,6 +69,21 @@ impl WorkflowStore {
         Self::atomic_write(&self.run_path(&run.run_id), &value)
     }
 
+    /// Delete a run manifest. `Ok(false)` when it does not exist.
+    ///
+    /// # Errors
+    /// Returns an error for an unsafe id or filesystem failure.
+    pub fn delete(&self, run_id: &str) -> Result<bool, String> {
+        if !Self::is_safe_run_id(run_id) {
+            return Err(format!("invalid run id: {run_id}"));
+        }
+        match std::fs::remove_file(self.run_path(run_id)) {
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
     /// Load a run. `Ok(None)` when the file does not exist.
     ///
     /// # Errors

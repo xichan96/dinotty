@@ -187,8 +187,10 @@ pub(super) fn command_from_positionals(
         [group, action, sub, rest @ ..]
             if group == "workflow" && action == "worker" && sub == "add" =>
         {
-            command_options
-                .reject_unless("workflow worker add", &["--title", "--agent", "--cwd"])?;
+            command_options.reject_unless(
+                "workflow worker add",
+                &["--title", "--agent", "--cwd", "--background"],
+            )?;
             let run_id = rest.first().ok_or_else(|| missing("run id"))?;
             if rest.len() > 1 {
                 return Err(CliError::usage("workflow worker add accepts exactly one run id"));
@@ -206,6 +208,7 @@ pub(super) fn command_from_positionals(
                 title,
                 agent: command_options.agents.first().cloned(),
                 cwd: command_options.cwd.clone().map(PathBuf::from),
+                background: command_options.background,
             })
         }
         [group, action, sub, rest @ ..]

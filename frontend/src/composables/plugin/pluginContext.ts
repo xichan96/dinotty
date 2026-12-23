@@ -27,6 +27,7 @@ import {
 } from '../../api/plugins'
 import { subscribe as eventSubscribe, emit as eventEmit } from '../app/useEventBridge'
 import {
+  deleteWorkflowRun,
   focusWorkflowPane,
   getWorkflowRun,
   listWorkflowRuns,
@@ -324,6 +325,9 @@ export function createPluginContext(pluginId: string): PluginContext {
     workflow: {
       listRuns: () => listWorkflowRuns(),
       getRun: (runId: string) => getWorkflowRun(runId),
+      deleteRun: async (runId: string) => {
+        await deleteWorkflowRun(runId)
+      },
       focusPane: async (runId: string, paneId: string) => {
         await focusWorkflowPane(runId, paneId)
       },

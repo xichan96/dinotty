@@ -111,7 +111,7 @@ dinotty workflow attach --pane "$DINOTTY_PANE_ID"
 
 1. `dinotty workflow attach --pane <pane_id>`（幂等）：创建/复用 run，插入或聚焦时序图 pane；
 2. `dinotty workflow seq add <run_id> --from <actor> --to <actor> --kind <kind> --text <text>`；
-3. `dinotty workflow worker add <run_id> --title <title> [--agent <profile|default>]`（Manager 讨论确认后调用；缺省 `default` 使用当前对话的 Manager agent；`<profile>` 来自本机已安装检测的 Claude Code / Codex / opencode / 自定义）；
+3. `dinotty workflow worker add <run_id> --title <title> [--agent <profile|default>] [--background]`（Manager 讨论确认后调用；默认新开 worker tab，`--background` 才以后台 PTY 方式运行；缺省 `default` 使用当前对话的 Manager agent；`<profile>` 来自本机已安装检测的 Claude Code / Codex / opencode / 自定义）；
 4. `POST /api/workflows/runs/:id/actions { type: "focus-pane", pane_id }`（调用 tabs activate）；
 5. 插件 pane 支持 `plugin_options` 传入 `run_id` / `manager_pane_id`，并能读取 run manifest / 订阅 `workflow.updated`；
 6. 插件权限：只读 run 状态 / 时序 + 触发 focus-pane；不需要终端写入或审批权限；

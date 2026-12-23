@@ -80,8 +80,9 @@ Rules:
   sequence-diagram pane; `<agent>` identifies the current manager agent and is
   the default worker agent. Use `dinotty workflow seq add ...` to record key
   events and `dinotty workflow worker add ... --agent <id|default>` after the
-  user confirms. If those commands are absent, continue with the normal `tabs`
-  flow.
+  user confirms (workers open a new tab by default; pass `--background` only
+  when the user explicitly asks for a headless worker). If those commands are
+  absent, continue with the normal `tabs` flow.
 - After confirmation, read the matching reference and execute.
 
 ## Pick a reference

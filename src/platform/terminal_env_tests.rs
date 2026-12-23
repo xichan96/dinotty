@@ -1,6 +1,6 @@
 use portable_pty::CommandBuilder;
 
-use super::{configure_terminal_environment, path_with_fallbacks};
+use super::{command_path_fallbacks, configure_terminal_environment, path_with_fallbacks};
 
 #[cfg(not(windows))]
 use super::{default_utf8_locale, locale_plan_for_platform, LocalePlan};
@@ -81,6 +81,14 @@ fn path_deduplication_preserves_order() {
         ),
         "/usr/bin:/opt/homebrew/bin::/usr/local/bin"
     );
+}
+
+#[test]
+fn command_path_fallbacks_include_npm_global_bin() {
+    let fallbacks = command_path_fallbacks("/home/tester");
+    assert!(fallbacks.iter().any(|entry| entry == "/home/tester/.npm-global/bin"));
+    assert!(fallbacks.iter().any(|entry| entry == "/home/tester/Library/pnpm"));
+    assert!(fallbacks.iter().any(|entry| entry == "/home/tester/.local/share/pnpm"));
 }
 
 #[test]

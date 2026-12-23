@@ -207,11 +207,3 @@ exit 0"#;
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
 }
-
-#[test]
-fn command_path_fallbacks_include_npm_global_bin() {
-    let fallbacks = super::command_path_fallbacks("/home/tester");
-    assert!(fallbacks.iter().any(|entry| entry == "/home/tester/.npm-global/bin"));
-    assert!(fallbacks.iter().any(|entry| entry == "/home/tester/Library/pnpm"));
-    assert!(fallbacks.iter().any(|entry| entry == "/home/tester/.local/share/pnpm"));
-}

@@ -127,6 +127,32 @@ pub fn path_with_fallbacks(path: &str, fallbacks: &[&str]) -> String {
     entries.join(":")
 }
 
+/// Fallback PATH entries appended after the inherited PATH. Includes common
+/// user-level npm/yarn/pnpm global bin directories so bare agent names resolve
+/// even when the server process inherited a minimal PATH.
+#[must_use]
+pub fn command_path_fallbacks(home: &str) -> Vec<String> {
+    let mut extras: Vec<String> = if cfg!(target_os = "macos") {
+        vec!["/opt/homebrew/bin".into(), "/usr/local/bin".into()]
+    } else {
+        vec!["/usr/local/bin".into()]
+    };
+    for relative in [
+        ".local/bin",
+        ".cargo/bin",
+        ".volta/bin",
+        ".bun/bin",
+        ".npm-global/bin",
+        ".npm/bin",
+        ".yarn/bin",
+        "Library/pnpm",
+        ".local/share/pnpm",
+    ] {
+        extras.push(format!("{home}/{relative}"));
+    }
+    extras
+}
+
 /// A GUI-launched macOS app has `LaunchServices`' minimal PATH. Cache the
 /// user's login-shell PATH exclusively for direct-argv tabs; interactive
 /// login shells keep the original environment and evaluate startup files once.

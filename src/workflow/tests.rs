@@ -1,7 +1,5 @@
-use super::handlers::{
-    agent_from_argv, can_reuse_attached_run, layout_references_run, resolve_worker_argv,
-    set_sequence_pane_options, unknown_actors, valid_actor_ids,
-};
+use super::actors::{agent_from_argv, resolve_worker_argv, unknown_actors, valid_actor_ids};
+use super::handlers::{can_reuse_attached_run, layout_references_run, set_sequence_pane_options};
 use super::store::WorkflowStore;
 use super::types::{plugin_options, ManagerRef, SequenceEvent, WorkflowRun};
 use serde_json::json;

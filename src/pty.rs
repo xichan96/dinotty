@@ -758,19 +758,8 @@ fn ensure_command_path(cmd: &mut CommandBuilder) {
         .or_else(|| cmd.get_env("PATH").map(|value| value.to_string_lossy().into_owned()))
         .unwrap_or_default();
     let home = shell::home_dir();
-    let home = home.to_string_lossy();
-    let user_bins = [
-        format!("{home}/.local/bin"),
-        format!("{home}/.cargo/bin"),
-        format!("{home}/.volta/bin"),
-        format!("{home}/.bun/bin"),
-    ];
-    let mut extras: Vec<&str> = if cfg!(target_os = "macos") {
-        vec!["/opt/homebrew/bin", "/usr/local/bin"]
-    } else {
-        vec!["/usr/local/bin"]
-    };
-    extras.extend(user_bins.iter().map(String::as_str));
+    let extras = crate::platform::terminal_env::command_path_fallbacks(&home.to_string_lossy());
+    let extras: Vec<&str> = extras.iter().map(String::as_str).collect();
     cmd.env("PATH", crate::platform::terminal_env::path_with_fallbacks(&current, &extras));
 }
 

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use crate::args::{Command, CommandOptions, GlobalOptions, WaitUntil};
+use crate::args::{Command, CommandOptions, GlobalOptions, WaitUntil, WorkflowWorkerAddArgs};
 use crate::error::CliError;
 
 fn env_assignments(raw: &[String]) -> Result<Vec<(String, String)>, CliError> {
@@ -192,8 +192,9 @@ pub(super) fn command_from_positionals(
                 &["--title", "--agent", "--cwd", "--background"],
             )?;
             let run_id = rest.first().ok_or_else(|| missing("run id"))?;
-            if rest.len() > 1 {
-                return Err(CliError::usage("workflow worker add accepts exactly one run id"));
+            let argv = rest.get(1..).unwrap_or(&[]).to_vec().into_boxed_slice();
+            if argv.first().is_some_and(|program| program.trim().is_empty()) {
+                return Err(CliError::usage("argv[0] must not be empty"));
             }
             let title = command_options
                 .title
@@ -203,13 +204,14 @@ pub(super) fn command_from_positionals(
             if command_options.agents.len() > 1 {
                 return Err(CliError::usage("workflow worker add accepts at most one --agent"));
             }
-            Ok(Command::WorkflowWorkerAdd {
+            Ok(Command::WorkflowWorkerAdd(Box::new(WorkflowWorkerAddArgs {
                 run_id: run_id.clone(),
                 title,
                 agent: command_options.agents.first().cloned(),
                 cwd: command_options.cwd.clone().map(PathBuf::from),
                 background: command_options.background,
-            })
+                argv,
+            })))
         }
         [group, action, sub, rest @ ..]
             if group == "workflow" && action == "seq" && sub == "add" =>

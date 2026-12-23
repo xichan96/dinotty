@@ -519,3 +519,64 @@ fn skill_validates_its_options() {
     assert!(parse_err(&["skill", "nope"]).contains("unknown skill command"));
     assert_eq!(parse_ok(&["skill", "install", "--help"]), Invocation::Help(HelpTopic::Skill));
 }
+
+#[test]
+fn parses_workflow_worker_add_with_explicit_argv() {
+    let Invocation::Run { command, .. } = parse_ok(&[
+        "workflow",
+        "worker",
+        "add",
+        "run-1",
+        "--title",
+        "agent-1",
+        "--agent",
+        "claude",
+        "--cwd",
+        "/tmp/work",
+        "--background",
+        "--",
+        "/Users/me/.npm-global/bin/claude",
+        "--permission-mode",
+        "acceptEdits",
+    ]) else {
+        panic!("expected a command");
+    };
+    assert_eq!(
+        command,
+        Command::WorkflowWorkerAdd(Box::new(WorkflowWorkerAddArgs {
+            run_id: "run-1".into(),
+            title: "agent-1".into(),
+            agent: Some("claude".into()),
+            cwd: Some(PathBuf::from("/tmp/work")),
+            background: true,
+            argv: vec![
+                "/Users/me/.npm-global/bin/claude".into(),
+                "--permission-mode".into(),
+                "acceptEdits".into(),
+            ]
+            .into_boxed_slice(),
+        }))
+    );
+}
+
+#[test]
+fn workflow_worker_add_without_argv_keeps_builtin_lookup() {
+    let Invocation::Run { command, .. } =
+        parse_ok(&["workflow", "worker", "add", "run-1", "--title", "agent-1"])
+    else {
+        panic!("expected a command");
+    };
+    assert_eq!(
+        command,
+        Command::WorkflowWorkerAdd(Box::new(WorkflowWorkerAddArgs {
+            run_id: "run-1".into(),
+            title: "agent-1".into(),
+            agent: None,
+            cwd: None,
+            background: false,
+            argv: Vec::new().into_boxed_slice(),
+        }))
+    );
+    assert!(parse_err(&["workflow", "worker", "add", "run-1", "--title", "a", "--", ""])
+        .contains("argv[0] must not be empty"));
+}

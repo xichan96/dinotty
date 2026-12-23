@@ -4,6 +4,7 @@
 //! events, and creates worker tabs. The minimal sequence-diagram plugin reads
 //! this manifest and focuses panes; run storage is file-backed per instance.
 
+mod actors;
 mod handlers;
 mod router;
 mod store;

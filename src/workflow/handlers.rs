@@ -18,6 +18,7 @@ use crate::session::{self, SessionManager, SyncMsg, WireLayout};
 use crate::tabs::service;
 use crate::tabs::CreateTabRequest;
 
+use super::actors::{agent_argv, resolve_worker_argv, unknown_actors, valid_actor_ids};
 use super::store::WorkflowStore;
 use super::types::{
     plugin_options, AttachRequest, AttachResponse, ManagerRef, RunActionRequest,
@@ -421,12 +422,32 @@ pub async fn sequence_add(
             return AppError::internal("workflow_load_failed", error).into_response();
         }
     };
+    let from = req.from.trim();
+    let to = req.to.trim();
+    let unknown = unknown_actors(&run, from, to);
+    if !unknown.is_empty() {
+        let valid = valid_actor_ids(&run);
+        return AppError::bad_request(
+            "unknown_actor",
+            format!(
+                "unknown actor {}; valid actors: {} (use `user`, `manager`, or a worker id returned by `workflow worker add`)",
+                unknown
+                    .iter()
+                    .map(|actor| format!("'{actor}'"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                valid.join(", ")
+            ),
+        )
+        .with_details(json!({ "unknown_actors": unknown, "valid_actors": valid }))
+        .into_response();
+    }
     let seq = run.sequence.iter().map(|event| event.seq).max().unwrap_or(0) + 1;
     let ts = now();
     let event = SequenceEvent {
         seq,
-        from: req.from.trim().to_string(),
-        to: req.to.trim().to_string(),
+        from: from.to_string(),
+        to: to.to_string(),
         kind: req.kind.trim().to_string(),
         text: req.text.trim().to_string(),
         at: req.at.unwrap_or_else(|| ts.clone()),
@@ -462,16 +483,8 @@ fn map_create_tab_error(error: service::CreateTabError) -> AppError {
     }
 }
 
-fn agent_argv(agent: &str) -> Option<Vec<String>> {
-    match agent {
-        "claude" => Some(vec!["claude".into()]),
-        "codex" => Some(vec!["codex".into()]),
-        "opencode" => Some(vec!["opencode".into()]),
-        _ => None,
-    }
-}
-
 /// `POST /api/workflows/runs/:id/workers`
+#[allow(clippy::too_many_lines)]
 pub async fn worker_add(
     State(SessionCtx { manager, settings }): State<SessionCtx>,
     State(shell_probe): State<Arc<ShellProbeService>>,
@@ -494,32 +507,11 @@ pub async fn worker_add(
         }
     };
 
-    let requested = req.agent.as_deref().unwrap_or("default").trim();
-    let agent = if requested.is_empty() || requested == "default" {
-        run.manager.agent.clone()
-    } else {
-        requested.to_string()
-    };
-    if agent.is_empty() || agent == "unknown" {
-        return AppError::bad_request(
-            "agent_required",
-            "manager agent is unknown; pass --agent <claude|codex|opencode> or attach with --agent",
-        )
-        .into_response();
-    }
-    let argv = match req.argv.filter(|argv| !argv.is_empty()) {
-        Some(argv) => argv,
-        None => match agent_argv(&agent) {
-            Some(argv) => argv,
-            None => {
-                return AppError::bad_request(
-                    "unknown_agent",
-                    format!("unsupported agent '{agent}' (expected claude, codex or opencode)"),
-                )
-                .into_response();
-            }
-        },
-    };
+    let (agent, argv) =
+        match resolve_worker_argv(req.argv, req.agent.as_deref(), &run.manager.agent) {
+            Ok(resolved) => resolved,
+            Err(error) => return error.into_response(),
+        };
 
     let background = req.background.unwrap_or(false);
     let cwd = req.cwd.clone().or_else(|| run.repo.clone());

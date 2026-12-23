@@ -20,6 +20,16 @@ pub struct GlobalOptions {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorkflowWorkerAddArgs {
+    pub run_id: String,
+    pub title: String,
+    pub agent: Option<String>,
+    pub cwd: Option<PathBuf>,
+    pub background: bool,
+    pub argv: Box<[String]>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
     ViewerOpen {
         file: PathBuf,
@@ -103,13 +113,7 @@ pub enum Command {
         pane_id: String,
         agent: Option<String>,
     },
-    WorkflowWorkerAdd {
-        run_id: String,
-        title: String,
-        agent: Option<String>,
-        cwd: Option<PathBuf>,
-        background: bool,
-    },
+    WorkflowWorkerAdd(Box<WorkflowWorkerAddArgs>),
     WorkflowSeqAdd {
         run_id: String,
         from: String,
@@ -657,15 +661,21 @@ pub const fn workflow_help() -> &'static str {
 Usage:
   dinotty [GLOBAL OPTIONS] workflow attach [<pane_id>] [--agent <id>]
   dinotty [GLOBAL OPTIONS] workflow worker add <run_id> --title <title>
-      [--agent <id|default>] [--cwd <dir>] [--background]
+      [--agent <id|default>] [--cwd <dir>] [--background] [-- <argv>...]
   dinotty [GLOBAL OPTIONS] workflow seq add <run_id> --from <actor> --to <actor>
       --kind <kind> --text <text>
 
 `workflow attach` attaches a run to the manager pane (default: --pane /
 DINOTTY_PANE_ID) and inserts or focuses the sequence-diagram plugin pane on its
-right. `worker add` opens a new worker tab (default agent: the manager agent);
-pass `--background` to run it without a tab. `seq add` appends a collaboration
-sequence event recorded by the manager.
+right. `worker add` opens a new worker tab (default agent: the manager agent)
+and registers it in the run; pass `--background` to run it without a tab.
+Without an explicit argv the server launches the bare agent command from its
+PATH; pass `-- <program> [args...]` (for example `-- /absolute/path/claude
+--permission-mode acceptEdits`) when the agent needs an absolute executable path
+or extra flags. Everything after `--` goes verbatim to the agent argv, so put
+`--json` and other global options before `--`. `seq add` appends a collaboration sequence event recorded by
+the manager; `--from`/`--to` must be `user`, `manager`, or a worker id returned
+by `worker add` (w1, w2, ...).
 "
 }
 

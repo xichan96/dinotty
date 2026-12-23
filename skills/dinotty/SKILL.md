@@ -78,11 +78,23 @@ Rules:
   --help` succeeds), call `dinotty workflow attach --pane "$DINOTTY_PANE_ID"
   --agent <claude|codex|opencode>` after confirmation to auto-open the
   sequence-diagram pane; `<agent>` identifies the current manager agent and is
-  the default worker agent. Use `dinotty workflow seq add ...` to record key
-  events and `dinotty workflow worker add ... --agent <id|default>` after the
-  user confirms (workers open a new tab by default; pass `--background` only
-  when the user explicitly asks for a headless worker). If those commands are
-  absent, continue with the normal `tabs` flow.
+  the default worker agent. **Create every parallel worker with `dinotty
+  --json workflow worker add <run_id> --title <title> [--agent <id|default>]
+  [--background]`, and record its returned `worker.id` (w1, w2, …).** Workers
+  open a new tab by default; pass `--background` only when the user explicitly
+  asks for a headless worker. Never create unregistered worker tabs with
+  `tabs create` in place of `worker add`: a failed `worker add` must be retried
+  with a corrected command or reported, not silently replaced. If the bare
+  agent command is not executable on the server (for example a stale
+  `/opt/homebrew/bin/claude` while the working binary lives in
+  `~/.npm-global/bin`), pass an explicit argv after `--`:
+  `dinotty --json workflow worker add <run_id> --title <title> --agent claude --
+  /absolute/path/to/claude [args...]`. When recording progress with `dinotty
+  workflow seq add <run_id> --from <actor> --to <actor> --kind <kind> --text
+  <text>`, `<actor>` MUST be `user`, `manager`, or a registered `worker.id`
+  returned by `worker add`; invented names such as `backend` or `ui` are
+  rejected with `unknown_actor`. Only when the `workflow` commands are absent
+  from the installed CLI should you continue with the normal `tabs` flow.
 - After confirmation, read the matching reference and execute.
 
 ## Pick a reference

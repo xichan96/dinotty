@@ -130,11 +130,25 @@ the server has no token or allows loopback access.
 | `settings patch <json\|->` | Merge-patch several settings | No |
 | `notify <body>` | Send an in-app notification | No |
 | `workflow attach [pane] [--agent <id>]` | Attach a workflow run to a manager pane and open/focus the sequence-diagram pane | No |
-| `workflow worker add <run_id> --title <title> [--agent <id|default>] [--background]` | Open a worker tab (or run with `--background`, no tab) and register it in the run | No |
+| `workflow worker add <run_id> --title <title> [--agent <id|default>] [--background] [-- <argv>...]` | Open a worker tab (or run with `--background`, no tab) and register it in the run | No |
 | `workflow seq add <run_id> --from <a> --to <b> --kind <k> --text <t>` | Append a collaboration sequence event | No |
 | `skill status` / `skill install` | Install the embedded Agent Skills package into local agent directories; no server needed | No |
 
 Run `dinotty <group> --help` for the full argument list of any command.
+
+### Workflow actors and worker argv
+
+- `workflow worker add` uses the built-in bare agent command (`claude`,
+  `codex`, `opencode`) unless an explicit argv is given after `--`. Pass
+  `-- /absolute/path/to/agent [args...]` when the server's PATH resolves to a
+  broken shim or misses the real binary (for example a working binary under
+  `~/.npm-global/bin`). Everything after `--` goes verbatim to the worker argv,
+  so put `--json` before `--`; `--json` returns the registered `worker.id`.
+- `workflow seq add --from/--to` accepts only `user`, `manager`, or a worker id
+  registered in the run (`w1`, `w2`, …). Unknown actors fail with
+  `unknown_actor`; the error lists the valid ids.
+- Create workers with `worker add` rather than `tabs create`: only registered
+  workers appear as sequence-diagram participants.
 
 ## Waiting for pane events
 

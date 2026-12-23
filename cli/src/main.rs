@@ -318,7 +318,7 @@ fn execute_server_command(options: &args::GlobalOptions, command: Command) -> Re
                 println!("{}", commands::workflow_attach_summary(&response));
             }
         }
-        Command::WorkflowWorkerAdd { run_id, title, agent, cwd } => {
+        Command::WorkflowWorkerAdd { run_id, title, agent, cwd, background } => {
             let http = api::HttpClient::connect(&config)?;
             let response = commands::workflow_worker_add(
                 &http,
@@ -326,6 +326,7 @@ fn execute_server_command(options: &args::GlobalOptions, command: Command) -> Re
                 &title,
                 agent.as_deref(),
                 cwd.as_deref(),
+                background,
             )?;
             if options.json {
                 commands::print_json(&response)?;

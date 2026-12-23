@@ -167,6 +167,7 @@ export interface PluginContext {
   workflow: {
     listRuns(): Promise<any[]>
     getRun(runId: string): Promise<any>
+    deleteRun(runId: string): Promise<void>
     focusPane(runId: string, paneId: string): Promise<void>
     reopenPane(runId: string, paneId: string): Promise<void>
   }

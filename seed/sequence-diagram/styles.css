@@ -110,9 +110,17 @@
   gap: 2px;
 }
 
+.plugin-host-sequence-diagram .wf-history-item-row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
 .plugin-host-sequence-diagram .wf-history-item {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-width: 0;
   gap: 2px;
   width: 100%;
   text-align: left;
@@ -122,6 +130,23 @@
   background: transparent;
   color: var(--fg, #cccccc);
   cursor: pointer;
+}
+
+.plugin-host-sequence-diagram .wf-history-delete {
+  flex-shrink: 0;
+  align-self: center;
+  padding: 3px 7px;
+  border: 1px solid var(--border, #3c3c3c);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fg-muted, #858585);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.plugin-host-sequence-diagram .wf-history-delete:hover {
+  color: var(--danger, #f44747);
+  border-color: var(--danger, #f44747);
 }
 
 .plugin-host-sequence-diagram .wf-history-item:hover {

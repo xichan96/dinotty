@@ -39,7 +39,8 @@ export function activate(ctx) {
     component: {
       props: ['api', 'paneId', 'workspaceId', 'isVisible', 'isFocused', 'paneOptions'],
       setup(props) {
-        const runId = props.paneOptions?.run_id || props.paneOptions?.runId || ''
+        const initialRunId = props.paneOptions?.run_id || props.paneOptions?.runId || ''
+        const currentRunId = ctx.ref(initialRunId)
         const run = ctx.ref(null)
         const loading = ctx.ref(true)
         const error = ctx.ref('')
@@ -49,12 +50,12 @@ export function activate(ctx) {
         const historyOpen = ctx.ref(false)
         const historyLoading = ctx.ref(false)
         const historyError = ctx.ref('')
-        const viewRunId = ctx.ref(runId)
+        const viewRunId = ctx.ref(initialRunId)
         let unsubscribe = null
         let unsubscribeTabClosed = null
         let unsubscribeTabCreated = null
 
-        async function load(targetId = viewRunId.value || runId) {
+        async function load(targetId = viewRunId.value || currentRunId.value) {
           if (!targetId) {
             run.value = null
             loading.value = false
@@ -100,9 +101,41 @@ export function activate(ctx) {
           void load(id)
         }
 
-        function backToCurrent() {
-          if (runId) selectRun(runId)
+        async function deleteRun(item) {
+          const ok = await ctx.ui.confirm(`删除历史时序图「${item.title || item.run_id}」？`)
+          if (!ok) return
+          try {
+            await ctx.workflow.deleteRun(item.run_id)
+            runs.value = runs.value.filter((r) => r.run_id !== item.run_id)
+            if (viewRunId.value === item.run_id) {
+              if (currentRunId.value) backToCurrent()
+              else {
+                viewRunId.value = ''
+                run.value = null
+              }
+            }
+          } catch (e) {
+            ctx.ui.notify(`删除失败：${e?.message || e}`, 'error', '时序图')
+          }
         }
+
+        function backToCurrent() {
+          if (currentRunId.value) selectRun(currentRunId.value)
+        }
+
+        ctx.watch(
+          () => props.paneOptions?.run_id || props.paneOptions?.runId || '',
+          (next) => {
+            if (!next || next === currentRunId.value) return
+            currentRunId.value = next
+            viewRunId.value = next
+            selectedActor.value = 'manager'
+            selectedMessage.value = null
+            loading.value = true
+            error.value = ''
+            void load(next)
+          }
+        )
 
         ctx.onMounted(() => {
           void load()
@@ -135,14 +168,15 @@ export function activate(ctx) {
               label: w.id,
               sub: agentLabel(w.agent),
               paneId: w.pane_id || null,
-              closed: w.tab_open === false,
+              background: !!w.background,
+              closed: !w.background && w.tab_open === false,
             })
           }
           return list
         }
 
         function activeRunId() {
-          return viewRunId.value || runId
+          return viewRunId.value || currentRunId.value
         }
 
         function focusActor(p) {
@@ -222,7 +256,7 @@ export function activate(ctx) {
                   onClick: () => {
                     selectedActor.value = p.id
                     selectedMessage.value = null
-                    if (p.id === 'user') return
+                    if (p.id === 'user' || p.background) return
                     if (p.closed) reopenActor(p)
                     else focusActor(p)
                   },
@@ -231,9 +265,11 @@ export function activate(ctx) {
                   h(
                     'title',
                     null,
-                    p.closed
-                      ? `${p.label} 的 tab 已关闭，点击重新打开`
-                      : `${p.label} · 点击跳转到对应 Agent tab`
+                    p.background
+                      ? `${p.label} · 后台运行`
+                      : p.closed
+                        ? `${p.label} 的 tab 已关闭，点击重新打开`
+                        : `${p.label} · 点击跳转到对应 Agent tab`
                   ),
                   h('rect', {
                     class: 'wf-box',
@@ -251,7 +287,11 @@ export function activate(ctx) {
                   h(
                     'text',
                     { class: 'wf-actor-sub', x: x.toFixed(1), y: 31, 'text-anchor': 'middle' },
-                    p.closed ? '已关闭 · 点击重开' : truncate(p.sub, 14)
+                    p.background
+                      ? `后台 · ${truncate(p.sub, 10)}`
+                      : p.closed
+                        ? '已关闭 · 点击重开'
+                        : truncate(p.sub, 14)
                   ),
                   h('line', {
                     class: 'wf-lifeline',
@@ -338,7 +378,7 @@ export function activate(ctx) {
 
         return () => {
           const r = run.value
-          const isHistory = viewRunId.value !== runId
+          const isHistory = viewRunId.value !== currentRunId.value
           const head = h('div', { class: 'wf-head' }, [
             h('div', { class: 'wf-head-left' }, [
               h('span', { class: 'wf-title' }, '协作时序'),
@@ -352,7 +392,7 @@ export function activate(ctx) {
               ),
             ].filter(Boolean)),
             h('div', { class: 'wf-head-actions' }, [
-              isHistory && runId
+              isHistory && currentRunId.value
                 ? h('button', { class: 'wf-btn', type: 'button', onClick: backToCurrent }, '返回当前')
                 : null,
               h(
@@ -391,28 +431,51 @@ export function activate(ctx) {
                           { class: 'wf-history-list' },
                           runs.value.map((item) =>
                             h(
-                              'button',
-                              {
-                                key: item.run_id,
-                                type: 'button',
-                                class: `wf-history-item${item.run_id === viewRunId.value ? ' active' : ''}`,
-                                onClick: () => selectRun(item.run_id),
-                              },
+                              'div',
+                              { key: item.run_id, class: 'wf-history-item-row' },
                               [
-                                h('div', { class: 'wf-history-row' }, [
-                                  h('span', { class: 'wf-history-name' }, item.title || item.run_id),
-                                  h(
-                                    'span',
-                                    { class: `wf-history-status wf-status-${item.status || 'unknown'}` },
-                                    item.status || 'unknown'
-                                  ),
-                                ]),
                                 h(
-                                  'div',
-                                  { class: 'wf-history-meta' },
-                                  `${agentLabel(item.manager_agent)} · ${item.worker_count} worker · ${item.sequence_count} 条消息 · ${formatTime(item.updated_at)}`
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    class: `wf-history-item${item.run_id === viewRunId.value ? ' active' : ''}`,
+                                    onClick: () => selectRun(item.run_id),
+                                  },
+                                  [
+                                    h('div', { class: 'wf-history-row' }, [
+                                      h(
+                                        'span',
+                                        { class: 'wf-history-name' },
+                                        item.title || item.run_id
+                                      ),
+                                      h(
+                                        'span',
+                                        {
+                                          class: `wf-history-status wf-status-${item.status || 'unknown'}`,
+                                        },
+                                        item.status || 'unknown'
+                                      ),
+                                    ]),
+                                    h(
+                                      'div',
+                                      { class: 'wf-history-meta' },
+                                      `${agentLabel(item.manager_agent)} · ${item.worker_count} worker · ${item.sequence_count} 条消息 · ${formatTime(item.updated_at)}`
+                                    ),
+                                  ]
                                 ),
-                              ]
+                                item.run_id !== currentRunId.value
+                                  ? h(
+                                      'button',
+                                      {
+                                        type: 'button',
+                                        class: 'wf-history-delete',
+                                        title: '删除历史时序图',
+                                        onClick: () => void deleteRun(item),
+                                      },
+                                      '删除'
+                                    )
+                                  : null,
+                              ].filter(Boolean)
                             )
                           )
                         ),
@@ -435,7 +498,7 @@ export function activate(ctx) {
           }
           if (!r) {
             const emptyText =
-              runId || runs.value.length
+              currentRunId.value || runs.value.length
                 ? '请选择要查看的任务'
                 : '使用 /dinotty skill 后会自动生成时序图'
             return h('div', { class: 'wf-root' }, [

@@ -54,8 +54,10 @@ tabs, or workers until the user confirms the plan:
   --help`), after confirmation call `dinotty workflow attach --pane
   "$DINOTTY_PANE_ID" --agent <claude|codex|opencode>` and record key events
   with `dinotty workflow seq add`; use `dinotty workflow worker add <run_id>
-  --title <title> --agent <id|default>` to create each worker when available.
-  Otherwise continue with the `tabs create` flow below.
+  --title <title> --agent <id|default>` to create each worker when available
+  (workers open a new tab by default; pass `--background` only when the user
+  explicitly asks for a headless worker). Otherwise continue with the `tabs
+  create` flow below.
 
 ## 1. Create one worktree per task
 

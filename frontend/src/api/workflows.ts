@@ -20,6 +20,16 @@ export async function getWorkflowRun(runId: string): Promise<any> {
   return res.json()
 }
 
+/** Delete a historical workflow run (not currently bound to a sequence pane). */
+export async function deleteWorkflowRun(runId: string): Promise<void> {
+  const res = await authFetch(apiUrl(`/api/workflows/runs/${encodeURIComponent(runId)}`), {
+    method: 'DELETE',
+  })
+  if (!res.ok) {
+    throw new Error(await describeHttpError(res, 'Unable to delete workflow run'))
+  }
+}
+
 /** Focus the tab holding `paneId` through the workflow run action. */
 export async function focusWorkflowPane(runId: string, paneId: string): Promise<void> {
   const res = await authFetch(apiUrl(`/api/workflows/runs/${encodeURIComponent(runId)}/actions`), {

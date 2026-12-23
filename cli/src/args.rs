@@ -108,6 +108,7 @@ pub enum Command {
         title: String,
         agent: Option<String>,
         cwd: Option<PathBuf>,
+        background: bool,
     },
     WorkflowSeqAdd {
         run_id: String,
@@ -160,6 +161,7 @@ pub struct CommandOptions {
     pub agents: Vec<String>,
     pub dir: Option<String>,
     pub force: bool,
+    pub background: bool,
     pub from: Option<String>,
     pub to: Option<String>,
     pub kind: Option<String>,
@@ -187,6 +189,7 @@ impl CommandOptions {
             ("--agent", !self.agents.is_empty()),
             ("--dir", self.dir.is_some()),
             ("--force", self.force),
+            ("--background", self.background),
             ("--from", self.from.is_some()),
             ("--to", self.to.is_some()),
             ("--kind", self.kind.is_some()),
@@ -244,6 +247,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
             "--ansi" => options.ansi = true,
             "--reveal" => command_options.reveal = true,
             "--force" => command_options.force = true,
+            "--background" => command_options.background = true,
             "--url" | "--pane" | "--token" | "--cwd" | "--title" | "--env" | "--direction"
             | "--until" | "--timeout" | "--interval" | "--idle-for" | "--type" | "--agent"
             | "--dir" | "--from" | "--to" | "--kind" | "--text" => {
@@ -653,14 +657,15 @@ pub const fn workflow_help() -> &'static str {
 Usage:
   dinotty [GLOBAL OPTIONS] workflow attach [<pane_id>] [--agent <id>]
   dinotty [GLOBAL OPTIONS] workflow worker add <run_id> --title <title>
-      [--agent <id|default>] [--cwd <dir>]
+      [--agent <id|default>] [--cwd <dir>] [--background]
   dinotty [GLOBAL OPTIONS] workflow seq add <run_id> --from <actor> --to <actor>
       --kind <kind> --text <text>
 
 `workflow attach` attaches a run to the manager pane (default: --pane /
 DINOTTY_PANE_ID) and inserts or focuses the sequence-diagram plugin pane on its
-right. `worker add` opens a new worker tab (default agent: the manager agent).
-`seq add` appends a collaboration sequence event recorded by the manager.
+right. `worker add` opens a new worker tab (default agent: the manager agent);
+pass `--background` to run it without a tab. `seq add` appends a collaboration
+sequence event recorded by the manager.
 "
 }
 

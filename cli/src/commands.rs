@@ -655,6 +655,7 @@ pub fn workflow_worker_add(
     title: &str,
     agent: Option<&str>,
     cwd: Option<&std::path::Path>,
+    background: bool,
 ) -> Result<Value, CliError> {
     let mut body = serde_json::json!({ "title": title });
     if let Some(agent) = agent {
@@ -662,6 +663,9 @@ pub fn workflow_worker_add(
     }
     if let Some(cwd) = cwd {
         body["cwd"] = Value::String(cwd.to_string_lossy().into_owned());
+    }
+    if background {
+        body["background"] = Value::Bool(true);
     }
     http.post(&format!("/api/workflows/runs/{}/workers", encode_component(run_id)), &body)
 }

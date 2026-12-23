@@ -1131,6 +1131,18 @@ paths:
       responses:
         "200": { description: OK }
         "4XX": { description: Error response }
+    delete:
+      operationId: delete_api_workflows_runs_id
+      summary: "DELETE /api/workflows/runs/{id}"
+      description: Delete a historical workflow run that is not open in a sequence diagram pane.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: No Content }
+        "4XX": { description: Error response }
   /api/workflows/runs/{id}/sequence:
     post:
       operationId: post_api_workflows_runs_id_sequence
@@ -1148,7 +1160,7 @@ paths:
     post:
       operationId: post_api_workflows_runs_id_workers
       summary: "POST /api/workflows/runs/{id}/workers"
-      description: Create a worker tab and register it in the workflow run.
+      description: Create a worker tab and register it in the workflow run; pass background=true to run it without a tab.
       parameters:
         - name: id
           in: path

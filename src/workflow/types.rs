@@ -28,6 +28,9 @@ pub struct WorkerRef {
     pub state: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief: Option<String>,
+    /// Background workers run as a headless PTY session without a tab.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub background: bool,
     /// Computed on reads (not persisted): whether the worker tab is still open.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tab_open: Option<bool>,
@@ -101,6 +104,9 @@ pub struct WorkerAddRequest {
     /// Optional explicit argv; overrides the built-in agent command lookup.
     #[serde(default)]
     pub argv: Option<Vec<String>>,
+    /// Run without opening a tab. Defaults to false (workers open a tab).
+    #[serde(default)]
+    pub background: Option<bool>,
 }
 
 #[derive(Deserialize)]

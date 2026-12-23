@@ -45,10 +45,16 @@ Before creating worker tabs or worktrees, confirm the plan with the user:
 - If the installed `dinotty` supports `workflow` commands (`dinotty workflow
   --help`), after confirmation call `dinotty workflow attach --pane
   "$DINOTTY_PANE_ID" --agent <claude|codex|opencode>` and record key events
-  with `dinotty workflow seq add`; use `dinotty workflow worker add <run_id>
-  --title <title> [--agent <id|default>]` when available (workers open a new
-  tab by default; pass `--background` only when the user explicitly asks for
-  a headless worker). Otherwise continue with the normal `tabs create` flow.
+  with `dinotty workflow seq add`. Create each worker with `dinotty --json
+  workflow worker add <run_id> --title <title> [--agent <id|default>]
+  [--background]` (workers open a new tab by default; pass `--background` only
+  when the user explicitly asks for a headless worker) and use only `user`,
+  `manager`, or the returned `worker.id` values in `seq add`
+  `--from`/`--to`. If the agent command is not executable from the server
+  PATH, pass an explicit argv after `--` (`-- /absolute/path/to/agent [args...]`);
+  if `worker add` fails, report and retry instead of silently opening an
+  unregistered `tabs create` tab. Only use the normal `tabs create` flow when
+  the `workflow` commands are not installed.
 
 ## 0. Locate the target
 

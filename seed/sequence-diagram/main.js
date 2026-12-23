@@ -172,6 +172,24 @@ export function activate(ctx) {
               closed: !w.background && w.tab_open === false,
             })
           }
+          // Older runs may still reference actors that were never registered as
+          // workers. Show them as extra participants instead of collapsing
+          // every unknown id onto the 'user' column.
+          const known = new Set(list.map((p) => p.id))
+          for (const m of r.sequence || []) {
+            for (const id of [m.from, m.to]) {
+              if (typeof id !== 'string' || !id || known.has(id)) continue
+              known.add(id)
+              list.push({
+                id,
+                label: id,
+                sub: '未注册',
+                paneId: null,
+                closed: false,
+                unknown: true,
+              })
+            }
+          }
           return list
         }
 
@@ -265,11 +283,13 @@ export function activate(ctx) {
                   h(
                     'title',
                     null,
-                    p.background
-                      ? `${p.label} · 后台运行`
-                      : p.closed
-                        ? `${p.label} 的 tab 已关闭，点击重新打开`
-                        : `${p.label} · 点击跳转到对应 Agent tab`
+                    p.unknown
+                      ? `${p.label} · 未注册的参与者（没有对应的 Agent tab）`
+                      : p.background
+                        ? `${p.label} · 后台运行`
+                        : p.closed
+                          ? `${p.label} 的 tab 已关闭，点击重新打开`
+                          : `${p.label} · 点击跳转到对应 Agent tab`
                   ),
                   h('rect', {
                     class: 'wf-box',

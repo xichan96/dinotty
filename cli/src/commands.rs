@@ -649,6 +649,7 @@ pub fn workflow_attach(
 ///
 /// # Errors
 /// Returns API/connection errors.
+#[allow(clippy::too_many_arguments)]
 pub fn workflow_worker_add(
     http: &HttpClient,
     run_id: &str,
@@ -656,6 +657,7 @@ pub fn workflow_worker_add(
     agent: Option<&str>,
     cwd: Option<&std::path::Path>,
     background: bool,
+    argv: &[String],
 ) -> Result<Value, CliError> {
     let mut body = serde_json::json!({ "title": title });
     if let Some(agent) = agent {
@@ -666,6 +668,9 @@ pub fn workflow_worker_add(
     }
     if background {
         body["background"] = Value::Bool(true);
+    }
+    if !argv.is_empty() {
+        body["argv"] = Value::Array(argv.iter().cloned().map(Value::String).collect());
     }
     http.post(&format!("/api/workflows/runs/{}/workers", encode_component(run_id)), &body)
 }

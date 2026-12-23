@@ -53,11 +53,21 @@ tabs, or workers until the user confirms the plan:
 - If the installed `dinotty` supports `workflow` commands (`dinotty workflow
   --help`), after confirmation call `dinotty workflow attach --pane
   "$DINOTTY_PANE_ID" --agent <claude|codex|opencode>` and record key events
-  with `dinotty workflow seq add`; use `dinotty workflow worker add <run_id>
-  --title <title> --agent <id|default>` to create each worker when available
-  (workers open a new tab by default; pass `--background` only when the user
-  explicitly asks for a headless worker). Otherwise continue with the `tabs
-  create` flow below.
+  with `dinotty workflow seq add`. **Create every worker with `dinotty --json
+  workflow worker add <run_id> --title <title> [--agent <id|default>]
+  [--background]`** (workers open a new tab by default; pass `--background`
+  only when the user explicitly asks for a headless worker) and capture each
+  response's `worker.id` (`w1`, `w2`, …). Use only `user`, `manager`, or those
+  worker ids as `--from`/`--to` actors in `seq add`; the server rejects other
+  names with `unknown_actor`. If the server cannot execute the bare agent
+  command (wrong `/opt/homebrew/bin` shim, binary under `~/.npm-global/bin` not
+  on the server PATH), pass an explicit argv after `--`, for example
+  `dinotty --json workflow worker add <run_id> --title <title> --agent claude --
+  /absolute/path/to/claude --permission-mode acceptEdits "<brief>"`. If `worker
+  add` still fails, report the error and retry with a corrected argv; do not
+  silently fall back to unregistered `tabs create` (a tab opened that way is
+  invisible to the sequence diagram). Only use the `tabs create` flow below
+  when the `workflow` commands are not installed.
 
 ## 1. Create one worktree per task
 

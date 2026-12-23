@@ -758,20 +758,34 @@ fn ensure_command_path(cmd: &mut CommandBuilder) {
         .or_else(|| cmd.get_env("PATH").map(|value| value.to_string_lossy().into_owned()))
         .unwrap_or_default();
     let home = shell::home_dir();
-    let home = home.to_string_lossy();
-    let user_bins = [
-        format!("{home}/.local/bin"),
-        format!("{home}/.cargo/bin"),
-        format!("{home}/.volta/bin"),
-        format!("{home}/.bun/bin"),
-    ];
-    let mut extras: Vec<&str> = if cfg!(target_os = "macos") {
-        vec!["/opt/homebrew/bin", "/usr/local/bin"]
-    } else {
-        vec!["/usr/local/bin"]
-    };
-    extras.extend(user_bins.iter().map(String::as_str));
+    let extras = command_path_fallbacks(&home.to_string_lossy());
+    let extras: Vec<&str> = extras.iter().map(String::as_str).collect();
     cmd.env("PATH", crate::platform::terminal_env::path_with_fallbacks(&current, &extras));
+}
+
+/// Fallback PATH entries appended after the inherited PATH. Includes common
+/// user-level npm/yarn/pnpm global bin directories so bare agent names resolve
+/// even when the server process inherited a minimal PATH.
+fn command_path_fallbacks(home: &str) -> Vec<String> {
+    let mut extras: Vec<String> = if cfg!(target_os = "macos") {
+        vec!["/opt/homebrew/bin".into(), "/usr/local/bin".into()]
+    } else {
+        vec!["/usr/local/bin".into()]
+    };
+    for relative in [
+        ".local/bin",
+        ".cargo/bin",
+        ".volta/bin",
+        ".bun/bin",
+        ".npm-global/bin",
+        ".npm/bin",
+        ".yarn/bin",
+        "Library/pnpm",
+        ".local/share/pnpm",
+    ] {
+        extras.push(format!("{home}/{relative}"));
+    }
+    extras
 }
 
 #[must_use]

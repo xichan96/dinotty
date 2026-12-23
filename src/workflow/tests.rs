@@ -1,4 +1,7 @@
-use super::handlers::{can_reuse_attached_run, layout_references_run, set_sequence_pane_options};
+use super::handlers::{
+    agent_from_argv, can_reuse_attached_run, layout_references_run, resolve_worker_argv,
+    set_sequence_pane_options, unknown_actors, valid_actor_ids,
+};
 use super::store::WorkflowStore;
 use super::types::{plugin_options, ManagerRef, SequenceEvent, WorkflowRun};
 use serde_json::json;
@@ -136,4 +139,62 @@ fn sequence_pane_options_are_rebound_in_nested_layout() {
     assert_eq!(layout["children"][1]["plugin_options"]["run_id"], "run-new");
     assert_eq!(layout["children"][1]["plugin_options"]["manager_pane_id"], "pane-mgr");
     assert!(!set_sequence_pane_options(&mut layout, "missing", "run-new", "pane-mgr"));
+}
+
+#[test]
+fn sequence_actors_are_limited_to_user_manager_and_workers() {
+    let mut run = sample_run("run-a", "pane-1", "2026-12-22T09:00:00Z");
+    assert_eq!(unknown_actors(&run, "user", "manager"), Vec::<String>::new());
+    assert_eq!(unknown_actors(&run, "manager", "w1"), vec!["w1"]);
+
+    let mut worker = super::types::WorkerRef {
+        id: "w1".into(),
+        title: "agent-1".into(),
+        pane_id: "pane-w1".into(),
+        tab_id: "tab-w1".into(),
+        agent: "claude".into(),
+        state: "working".into(),
+        brief: None,
+        background: false,
+        tab_open: None,
+    };
+    run.workers.push(worker.clone());
+    assert_eq!(unknown_actors(&run, "manager", "w1"), Vec::<String>::new());
+    assert_eq!(unknown_actors(&run, "backend", "ui"), vec!["backend", "ui"]);
+    assert_eq!(valid_actor_ids(&run), vec!["user", "manager", "w1"]);
+
+    worker.id = "w2".into();
+    run.workers.push(worker);
+    assert_eq!(unknown_actors(&run, "w2", "w1"), Vec::<String>::new());
+}
+
+#[test]
+fn agent_from_explicit_argv_uses_program_stem() {
+    assert_eq!(agent_from_argv(&["/Users/me/.npm-global/bin/claude".into()]), "claude");
+    assert_eq!(agent_from_argv(&["C:\\Tools\\codex.exe".into()]), "codex");
+    assert_eq!(agent_from_argv(&["".into()]), "custom");
+}
+
+#[test]
+fn worker_argv_resolution_prefers_explicit_argv_and_derives_agent() {
+    let argv = vec!["/Users/me/.npm-global/bin/claude".into(), "--model".into(), "x".into()];
+    let (agent, resolved) = resolve_worker_argv(Some(argv.clone()), None, "unknown").unwrap();
+    assert_eq!(agent, "claude");
+    assert_eq!(resolved, argv);
+
+    let (agent, resolved) = resolve_worker_argv(None, Some("codex"), "claude").unwrap();
+    assert_eq!(agent, "codex");
+    assert_eq!(resolved, vec!["codex"]);
+}
+
+#[test]
+fn worker_argv_resolution_reports_missing_agent_and_bad_argv() {
+    let error = resolve_worker_argv(None, None, "unknown").unwrap_err();
+    assert_eq!(error.code(), "agent_required");
+
+    let error = resolve_worker_argv(None, Some("custom"), "claude").unwrap_err();
+    assert_eq!(error.code(), "unknown_agent");
+
+    let error = resolve_worker_argv(Some(vec![" ".into()]), Some("claude"), "claude").unwrap_err();
+    assert_eq!(error.code(), "argv_required");
 }

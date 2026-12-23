@@ -421,12 +421,32 @@ pub async fn sequence_add(
             return AppError::internal("workflow_load_failed", error).into_response();
         }
     };
+    let from = req.from.trim();
+    let to = req.to.trim();
+    let unknown = unknown_actors(&run, from, to);
+    if !unknown.is_empty() {
+        let valid = valid_actor_ids(&run);
+        return AppError::bad_request(
+            "unknown_actor",
+            format!(
+                "unknown actor {}; valid actors: {} (use `user`, `manager`, or a worker id returned by `workflow worker add`)",
+                unknown
+                    .iter()
+                    .map(|actor| format!("'{actor}'"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                valid.join(", ")
+            ),
+        )
+        .with_details(json!({ "unknown_actors": unknown, "valid_actors": valid }))
+        .into_response();
+    }
     let seq = run.sequence.iter().map(|event| event.seq).max().unwrap_or(0) + 1;
     let ts = now();
     let event = SequenceEvent {
         seq,
-        from: req.from.trim().to_string(),
-        to: req.to.trim().to_string(),
+        from: from.to_string(),
+        to: to.to_string(),
         kind: req.kind.trim().to_string(),
         text: req.text.trim().to_string(),
         at: req.at.unwrap_or_else(|| ts.clone()),
@@ -471,7 +491,83 @@ fn agent_argv(agent: &str) -> Option<Vec<String>> {
     }
 }
 
+/// Derive a display agent name from an explicit argv program when the manager
+/// agent is unknown (for example a worker launched with an absolute path).
+pub(super) fn agent_from_argv(argv: &[String]) -> String {
+    let file_name = argv[0].rsplit(['/', '\\']).next().unwrap_or("");
+    let stem = std::path::Path::new(file_name)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or(file_name)
+        .trim();
+    if stem.is_empty() {
+        "custom".into()
+    } else {
+        stem.to_string()
+    }
+}
+
+pub(super) fn is_known_actor(run: &WorkflowRun, actor: &str) -> bool {
+    actor == "user" || actor == "manager" || run.workers.iter().any(|w| w.id == actor)
+}
+
+pub(super) fn unknown_actors(run: &WorkflowRun, from: &str, to: &str) -> Vec<String> {
+    let mut unknown = Vec::new();
+    for actor in [from, to] {
+        if !is_known_actor(run, actor) && !unknown.iter().any(|seen| seen == actor) {
+            unknown.push(actor.to_string());
+        }
+    }
+    unknown
+}
+
+pub(super) fn valid_actor_ids(run: &WorkflowRun) -> Vec<String> {
+    let mut actors = vec!["user".to_string(), "manager".to_string()];
+    actors.extend(run.workers.iter().map(|worker| worker.id.clone()));
+    actors
+}
+
+/// Resolve the worker agent name and launch argv from an optional explicit
+/// argv and the requested/manager agent.
+pub(super) fn resolve_worker_argv(
+    explicit: Option<Vec<String>>,
+    requested_agent: Option<&str>,
+    manager_agent: &str,
+) -> Result<(String, Vec<String>), AppError> {
+    let requested = requested_agent.unwrap_or("default").trim();
+    let mut agent = if requested.is_empty() || requested == "default" {
+        manager_agent.to_string()
+    } else {
+        requested.to_string()
+    };
+    if let Some(argv) = explicit.filter(|argv| !argv.is_empty()) {
+        if argv[0].trim().is_empty() {
+            return Err(AppError::bad_request("argv_required", "argv[0] must not be empty"));
+        }
+        if agent.is_empty() || agent == "unknown" {
+            agent = agent_from_argv(&argv);
+        }
+        return Ok((agent, argv));
+    }
+    if agent.is_empty() || agent == "unknown" {
+        return Err(AppError::bad_request(
+            "agent_required",
+            "manager agent is unknown; pass --agent <claude|codex|opencode>, attach with --agent, or pass an explicit argv (-- /path/to/agent ...)",
+        ));
+    }
+    let argv = agent_argv(&agent).ok_or_else(|| {
+        AppError::bad_request(
+            "unknown_agent",
+            format!(
+                "unsupported agent '{agent}' (expected claude, codex or opencode; pass an explicit argv with `-- <program> [args...]` for a custom agent)"
+            ),
+        )
+    })?;
+    Ok((agent, argv))
+}
+
 /// `POST /api/workflows/runs/:id/workers`
+#[allow(clippy::too_many_lines)]
 pub async fn worker_add(
     State(SessionCtx { manager, settings }): State<SessionCtx>,
     State(shell_probe): State<Arc<ShellProbeService>>,
@@ -494,32 +590,11 @@ pub async fn worker_add(
         }
     };
 
-    let requested = req.agent.as_deref().unwrap_or("default").trim();
-    let agent = if requested.is_empty() || requested == "default" {
-        run.manager.agent.clone()
-    } else {
-        requested.to_string()
-    };
-    if agent.is_empty() || agent == "unknown" {
-        return AppError::bad_request(
-            "agent_required",
-            "manager agent is unknown; pass --agent <claude|codex|opencode> or attach with --agent",
-        )
-        .into_response();
-    }
-    let argv = match req.argv.filter(|argv| !argv.is_empty()) {
-        Some(argv) => argv,
-        None => match agent_argv(&agent) {
-            Some(argv) => argv,
-            None => {
-                return AppError::bad_request(
-                    "unknown_agent",
-                    format!("unsupported agent '{agent}' (expected claude, codex or opencode)"),
-                )
-                .into_response();
-            }
-        },
-    };
+    let (agent, argv) =
+        match resolve_worker_argv(req.argv, req.agent.as_deref(), &run.manager.agent) {
+            Ok(resolved) => resolved,
+            Err(error) => return error.into_response(),
+        };
 
     let background = req.background.unwrap_or(false);
     let cwd = req.cwd.clone().or_else(|| run.repo.clone());

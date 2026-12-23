@@ -1147,7 +1147,7 @@ paths:
     post:
       operationId: post_api_workflows_runs_id_sequence
       summary: "POST /api/workflows/runs/{id}/sequence"
-      description: Append a collaboration sequence event recorded by the manager agent.
+      description: Append a collaboration sequence event recorded by the manager agent. `from` and `to` must be `user`, `manager`, or a registered worker id (unknown actors fail with `unknown_actor`).
       parameters:
         - name: id
           in: path
@@ -1160,7 +1160,7 @@ paths:
     post:
       operationId: post_api_workflows_runs_id_workers
       summary: "POST /api/workflows/runs/{id}/workers"
-      description: Create a worker tab and register it in the workflow run; pass background=true to run it without a tab.
+      description: Create a worker tab and register it in the workflow run; pass background=true to run it without a tab, and argv to override the built-in bare agent command with an explicit program and arguments.
       parameters:
         - name: id
           in: path

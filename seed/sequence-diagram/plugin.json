@@ -1,0 +1,12 @@
+{
+  "id": "sequence-diagram",
+  "name": "时序图",
+  "version": "0.1.6",
+  "description": "Sequence diagram for /dinotty workflow runs; click a participant to focus its agent tab",
+  "description_zh": "显示 /dinotty 工作流的协作时序图；点击顶部参与者节点跳转到对应 Agent tab",
+  "category": "system",
+  "showInToolbar": false,
+  "icon": "git-branch",
+  "entry": "./main.js",
+  "styles": "./styles.css"
+}

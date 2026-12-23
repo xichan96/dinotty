@@ -629,6 +629,92 @@ pub fn screen_output(value: &Value) -> String {
     value.get("content").and_then(Value::as_str).unwrap_or("").to_string()
 }
 
+/// `POST /api/workflows/attach`.
+///
+/// # Errors
+/// Returns API/connection errors.
+pub fn workflow_attach(
+    http: &HttpClient,
+    pane_id: &str,
+    agent: Option<&str>,
+) -> Result<Value, CliError> {
+    let mut body = serde_json::json!({ "pane_id": pane_id });
+    if let Some(agent) = agent {
+        body["agent"] = Value::String(agent.to_string());
+    }
+    http.post("/api/workflows/attach", &body)
+}
+
+/// `POST /api/workflows/runs/:id/workers`.
+///
+/// # Errors
+/// Returns API/connection errors.
+pub fn workflow_worker_add(
+    http: &HttpClient,
+    run_id: &str,
+    title: &str,
+    agent: Option<&str>,
+    cwd: Option<&std::path::Path>,
+    background: bool,
+) -> Result<Value, CliError> {
+    let mut body = serde_json::json!({ "title": title });
+    if let Some(agent) = agent {
+        body["agent"] = Value::String(agent.to_string());
+    }
+    if let Some(cwd) = cwd {
+        body["cwd"] = Value::String(cwd.to_string_lossy().into_owned());
+    }
+    if background {
+        body["background"] = Value::Bool(true);
+    }
+    http.post(&format!("/api/workflows/runs/{}/workers", encode_component(run_id)), &body)
+}
+
+/// `POST /api/workflows/runs/:id/sequence`.
+///
+/// # Errors
+/// Returns API/connection errors.
+pub fn workflow_seq_add(
+    http: &HttpClient,
+    run_id: &str,
+    from: &str,
+    to: &str,
+    kind: &str,
+    text: &str,
+) -> Result<Value, CliError> {
+    http.post(
+        &format!("/api/workflows/runs/{}/sequence", encode_component(run_id)),
+        &serde_json::json!({ "from": from, "to": to, "kind": kind, "text": text }),
+    )
+}
+
+#[must_use]
+pub fn workflow_attach_summary(value: &Value) -> String {
+    let run = value.get("run");
+    let run_id =
+        run.and_then(|run| run.get("run_id")).and_then(Value::as_str).unwrap_or("<unknown>");
+    let tab_id = value.get("tab_id").and_then(Value::as_str).unwrap_or("<unknown>");
+    let plugin_pane = value.get("plugin_pane_id").and_then(Value::as_str).unwrap_or("<unknown>");
+    format!("Attached workflow {run_id}\ntab_id: {tab_id}\nplugin_pane_id: {plugin_pane}")
+}
+
+#[must_use]
+pub fn workflow_worker_summary(value: &Value) -> String {
+    let worker = value.get("worker");
+    let id = worker.and_then(|w| w.get("id")).and_then(Value::as_str).unwrap_or("<unknown>");
+    let title = worker.and_then(|w| w.get("title")).and_then(Value::as_str).unwrap_or("");
+    let pane = worker.and_then(|w| w.get("pane_id")).and_then(Value::as_str).unwrap_or("<unknown>");
+    let agent = worker.and_then(|w| w.get("agent")).and_then(Value::as_str).unwrap_or("");
+    format!("Created worker {id} ({agent}) \"{title}\"\npane_id: {pane}")
+}
+
+#[must_use]
+pub fn workflow_seq_summary(value: &Value) -> String {
+    let event = value.get("event");
+    let seq = event.and_then(|e| e.get("seq")).and_then(Value::as_u64).unwrap_or(0);
+    format!("Recorded sequence event #{seq}.")
+}
+
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod tests;

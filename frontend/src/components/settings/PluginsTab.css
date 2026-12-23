@@ -454,20 +454,6 @@
   align-items: flex-start;
   gap: 14px;
 }
-.plugin-detail-icon {
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 11px;
-  font-size: 18px;
-  font-weight: 700;
-  color: #dbe7ff;
-  background: linear-gradient(140deg, #2f4a78, #233049);
-  border: 1px solid color-mix(in srgb, var(--accent), transparent 65%);
-}
 .plugin-detail-title {
   flex: 1;
   min-width: 0;

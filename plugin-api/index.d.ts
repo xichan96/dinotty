@@ -86,6 +86,58 @@ export interface OverlayContribution {
  */
 export type PluginLocale = 'en' | 'zh' | (string & {})
 
+export interface WorkflowManagerRef {
+  pane_id: string
+  tab_id: string
+  agent: string
+  tab_open?: boolean
+}
+
+export interface WorkflowWorkerRef {
+  id: string
+  title: string
+  pane_id: string
+  tab_id: string
+  agent: string
+  state?: string
+  brief?: string
+  background?: boolean
+  tab_open?: boolean
+}
+
+export interface WorkflowSequenceEvent {
+  seq: number
+  from: string
+  to: string
+  kind: string
+  text: string
+  at: string
+}
+
+export interface WorkflowRunSummary {
+  run_id: string
+  title: string
+  status: string
+  repo?: string
+  created_at: string
+  updated_at: string
+  manager_agent: string
+  worker_count: number
+  sequence_count: number
+}
+
+export interface WorkflowRun {
+  version?: number
+  run_id: string
+  status: string
+  repo?: string
+  created_at?: string
+  updated_at?: string
+  manager: WorkflowManagerRef
+  workers: WorkflowWorkerRef[]
+  sequence: WorkflowSequenceEvent[]
+}
+
 export interface PluginContext {
   // Vue 响应式 API
   reactive: <T extends object>(target: T) => UnwrapRef<T>
@@ -190,6 +242,21 @@ export interface PluginContext {
       data: unknown,
       opts?: { target_plugin_id?: string },
     ): void
+  }
+
+  /**
+   * Read-only workflow run access + tab focus for workflow views.
+   * Runs are created by `/dinotty` skill via `dinotty workflow attach`.
+   */
+  workflow: {
+    listRuns(): Promise<WorkflowRunSummary[]>
+    getRun(runId: string): Promise<WorkflowRun>
+    /** Delete a historical run that is not currently shown in a sequence pane. */
+    deleteRun(runId: string): Promise<void>
+    /** Focus the tab containing `paneId` (manager or worker). */
+    focusPane(runId: string, paneId: string): Promise<void>
+    /** Re-open a closed agent tab for `paneId` (or focus it when still open). */
+    reopenPane(runId: string, paneId: string): Promise<void>
   }
 
   /**

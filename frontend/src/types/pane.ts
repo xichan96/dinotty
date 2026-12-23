@@ -15,6 +15,8 @@ export type LeafPane = Omit<WireLeafPane, 'kind'> & {
   type: 'leaf'
   /** Defaults to `terminal` when absent (legacy layouts). */
   kind?: PaneKind | string
+  /** Plugin-specific leaf options (e.g. workflow run context). */
+  plugin_options?: Record<string, unknown>
 }
 
 /**

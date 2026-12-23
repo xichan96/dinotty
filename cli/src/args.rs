@@ -99,6 +99,24 @@ pub enum Command {
         dir: Option<PathBuf>,
         force: bool,
     },
+    WorkflowAttach {
+        pane_id: String,
+        agent: Option<String>,
+    },
+    WorkflowWorkerAdd {
+        run_id: String,
+        title: String,
+        agent: Option<String>,
+        cwd: Option<PathBuf>,
+        background: bool,
+    },
+    WorkflowSeqAdd {
+        run_id: String,
+        from: String,
+        to: String,
+        kind: String,
+        text: String,
+    },
 }
 
 /// Pane conditions understood by `dinotty wait`.
@@ -122,6 +140,7 @@ pub enum HelpTopic {
     Settings,
     Notify,
     Skill,
+    Workflow,
 }
 
 /// Command-specific options. The global parser recognises them anywhere so
@@ -142,6 +161,11 @@ pub struct CommandOptions {
     pub agents: Vec<String>,
     pub dir: Option<String>,
     pub force: bool,
+    pub background: bool,
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub kind: Option<String>,
+    pub text: Option<String>,
 }
 
 impl CommandOptions {
@@ -165,6 +189,11 @@ impl CommandOptions {
             ("--agent", !self.agents.is_empty()),
             ("--dir", self.dir.is_some()),
             ("--force", self.force),
+            ("--background", self.background),
+            ("--from", self.from.is_some()),
+            ("--to", self.to.is_some()),
+            ("--kind", self.kind.is_some()),
+            ("--text", self.text.is_some()),
         ] {
             if present && !allowed.contains(&name) {
                 unused.push(name);
@@ -190,6 +219,10 @@ pub enum Invocation {
 /// # Errors
 /// Returns a usage error for unknown options, missing option values, and
 /// commands that do not match the documented shapes.
+#[expect(
+    clippy::too_many_lines,
+    reason = "single pass over CLI tokens; splitting the option table would obscure precedence"
+)]
 pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
     let mut options = GlobalOptions::default();
     let mut command_options = CommandOptions::default();
@@ -214,9 +247,10 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
             "--ansi" => options.ansi = true,
             "--reveal" => command_options.reveal = true,
             "--force" => command_options.force = true,
+            "--background" => command_options.background = true,
             "--url" | "--pane" | "--token" | "--cwd" | "--title" | "--env" | "--direction"
             | "--until" | "--timeout" | "--interval" | "--idle-for" | "--type" | "--agent"
-            | "--dir" => {
+            | "--dir" | "--from" | "--to" | "--kind" | "--text" => {
                 let value = args
                     .get(index + 1)
                     .ok_or_else(|| CliError::usage(format!("{arg} requires a value")))?;
@@ -269,6 +303,18 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
             other if other.starts_with("--dir=") => {
                 command_options.dir = Some(strip_option_value("--dir", other)?.to_string());
             }
+            other if other.starts_with("--from=") => {
+                command_options.from = Some(strip_option_value("--from", other)?.to_string());
+            }
+            other if other.starts_with("--to=") => {
+                command_options.to = Some(strip_option_value("--to", other)?.to_string());
+            }
+            other if other.starts_with("--kind=") => {
+                command_options.kind = Some(strip_option_value("--kind", other)?.to_string());
+            }
+            other if other.starts_with("--text=") => {
+                command_options.text = Some(strip_option_value("--text", other)?.to_string());
+            }
             other if other.starts_with('-') && other != "-" => {
                 return Err(CliError::usage(format!(
                     "unknown option: {other}\nRun `dinotty --help` for usage."
@@ -314,6 +360,10 @@ fn set_option(
         "--type" => command_options.notify_type = Some(value),
         "--agent" => command_options.agents.push(value),
         "--dir" => command_options.dir = Some(value),
+        "--from" => command_options.from = Some(value),
+        "--to" => command_options.to = Some(value),
+        "--kind" => command_options.kind = Some(value),
+        "--text" => command_options.text = Some(value),
         _ => return Err(CliError::usage(format!("unknown option: {name}"))),
     }
     Ok(())
@@ -340,6 +390,7 @@ fn help_topic(positionals: &[String]) -> HelpTopic {
         Some("settings") => HelpTopic::Settings,
         Some("notify") => HelpTopic::Notify,
         Some("skill") => HelpTopic::Skill,
+        Some("workflow") => HelpTopic::Workflow,
         _ => HelpTopic::General,
     }
 }
@@ -364,6 +415,8 @@ Commands:
   settings get|set|patch        Read or change Dinotty server settings
   notify <body>                 Send an in-app notification
   skill status|install          Install the Agent Skills package for local agents
+  workflow attach|worker add|seq add
+                                Attach a workflow run and record sequence events
 
 Wait options:
   --until approval|change|idle  Condition to wait for (repeatable, OR semantics)
@@ -594,6 +647,25 @@ Agents:
 non-standard locations) and cannot be combined with --agent. Locally modified
 files are left untouched unless --force is passed. `status` lists every known
 target; --json prints the machine-readable report.
+"
+}
+
+#[must_use]
+pub const fn workflow_help() -> &'static str {
+    "dinotty workflow - workflow runs and sequence events
+
+Usage:
+  dinotty [GLOBAL OPTIONS] workflow attach [<pane_id>] [--agent <id>]
+  dinotty [GLOBAL OPTIONS] workflow worker add <run_id> --title <title>
+      [--agent <id|default>] [--cwd <dir>] [--background]
+  dinotty [GLOBAL OPTIONS] workflow seq add <run_id> --from <actor> --to <actor>
+      --kind <kind> --text <text>
+
+`workflow attach` attaches a run to the manager pane (default: --pane /
+DINOTTY_PANE_ID) and inserts or focuses the sequence-diagram plugin pane on its
+right. `worker add` opens a new worker tab (default agent: the manager agent);
+pass `--background` to run it without a tab. `seq add` appends a collaboration
+sequence event recorded by the manager.
 "
 }
 

@@ -22,6 +22,7 @@ use dinotty_server::tabs;
 use dinotty_server::templates;
 use dinotty_server::token;
 use dinotty_server::update_check;
+use dinotty_server::workflow;
 use dinotty_server::workspace;
 use dinotty_server::workspace_mgmt;
 use dinotty_server::ws;
@@ -58,6 +59,8 @@ pub fn build_router(state: AppState) -> Router {
         .merge(clipboard::router())
         // Layout templates (single source of truth in `templates::router`).
         .merge(templates::router())
+        // Workflow runs, sequence events and worker tabs.
+        .merge(workflow::router())
         // Workspace files, uploads, git and search (single source of truth in
         // `workspace::router`).
         .merge(workspace::router())

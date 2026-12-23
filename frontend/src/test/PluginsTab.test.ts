@@ -249,7 +249,7 @@ describe('PluginsTab folder picker', () => {
     wrapper.unmount()
   })
 
-  it('renders a known manifest icon and falls back to the plugin initial', async () => {
+  it('does not render plugin icons in the list or detail', async () => {
     pluginMocks.loadedPlugins.set('json-formatter', {
       id: 'json-formatter',
       manifest: {
@@ -278,13 +278,12 @@ describe('PluginsTab folder picker', () => {
     })
 
     const wrapper = await mountInstalled('json-formatter')
-    expect(wrapper.find('.plugin-list-icon svg').exists()).toBe(true)
-    expect(wrapper.find('.plugin-detail-icon svg').exists()).toBe(true)
+    expect(wrapper.find('.plugin-list-icon').exists()).toBe(false)
+    expect(wrapper.find('.plugin-detail-icon').exists()).toBe(false)
 
     await wrapper.get('[data-plugin-id="overlay-demo"]').trigger('click')
-    expect(wrapper.get('[data-plugin-id="overlay-demo"] .plugin-list-icon').text()).toBe('O')
-    expect(wrapper.get('.plugin-detail-icon').text()).toBe('O')
-    expect(wrapper.find('.plugin-detail-icon svg').exists()).toBe(false)
+    expect(wrapper.find('.plugin-list-icon').exists()).toBe(false)
+    expect(wrapper.find('.plugin-detail-icon').exists()).toBe(false)
     wrapper.unmount()
   })
 })

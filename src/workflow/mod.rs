@@ -1,0 +1,25 @@
+//! Workflow runs and their collaboration sequence.
+//!
+//! The `/dinotty` skill attaches a run to a manager pane, records sequence
+//! events, and creates worker tabs. The minimal sequence-diagram plugin reads
+//! this manifest and focuses panes; run storage is file-backed per instance.
+
+mod handlers;
+mod router;
+mod store;
+mod types;
+
+pub use handlers::{
+    attach, delete_run, get_run, list_runs, run_action, sequence_add, worker_add,
+    SEQUENCE_PLUGIN_ID,
+};
+pub use router::router;
+pub use store::WorkflowStore;
+pub use types::{
+    plugin_options, AttachRequest, AttachResponse, ManagerRef, RunActionRequest,
+    SequenceAddRequest, SequenceAddResponse, SequenceEvent, WorkerAddRequest, WorkerAddResponse,
+    WorkerRef, WorkflowRun, WorkflowRunSummary, WorkflowRunsResponse,
+};
+
+#[cfg(test)]
+mod tests;

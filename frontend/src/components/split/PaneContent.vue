@@ -29,6 +29,7 @@
     :workspace-id="workspaceId"
     :is-visible="isVisible"
     :is-focused="isFocused"
+    :pane-options="paneOptions"
   />
   <!-- Host-owned system pages (e.g. the plugin market) have no installed
        plugin behind them, so there is no LoadedPlugin to hand to PluginView. -->
@@ -121,6 +122,7 @@ const api = computed(() =>
   props.leaf.pluginId ? getPluginContext(props.leaf.pluginId) : undefined
 )
 const workspaceId = computed(() => props.workspaceId ?? workspaceIdFromPaneId(props.leaf.paneId))
+const paneOptions = computed(() => props.leaf.plugin_options)
 </script>
 
 <style scoped>

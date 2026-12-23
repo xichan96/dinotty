@@ -43,6 +43,48 @@ The core table below is a map, not the full contract.
   cannot change them. Only the server-side `notification.*` config is
   writable through `settings`.
 
+## Mode selection and confirmation
+
+You are the manager for this workflow: the agent the user is already talking to.
+Before mutating anything, infer the workflow mode from the conversation so far
+(a finished design, task list, follow-up plan, etc.):
+
+| Mode | Use when | Read |
+|---|---|---|
+| single task | one focused task to do directly | `references/tabs.md`, `references/sessions.md` |
+| parallel dispatch | multiple independent tasks; N workers | `references/dispatch.md` |
+| long-run supervision | a long-running agent with PR/CI follow-up | `references/supervisor.md` |
+| view file | show HTML/Markdown/PDF/images to the user | `references/viewer.md` |
+
+Rules:
+
+- If the conversation already implies a mode, do not ask a menu. State the
+  inferred mode in one line and present a short execution plan.
+- If there is no useful context or the intent is ambiguous, ask one concise
+  question with at most four numbered options in the user's language.
+- **Confirm before creating tabs, worktrees, or worker agents** unless the user
+  explicitly told you to proceed without confirmation in this session.
+- The confirmation plan must include: mode, task split, worker count,
+  **worker agent(s)**, and cwd.
+- **Worker agent selection**: default is the agent used in this conversation
+  (you). Before planning, list agents installed on this machine with
+  `dinotty skill status --json` (for example Claude Code, Codex, opencode) and
+  offer them; the user may choose default or any installed agent, optionally
+  per worker. Do not assume an agent is installed when detection says it is not.
+- **Approval boundary**: the user approves the manager only. Handle worker
+  approval prompts yourself per the matching reference; escalate to the user
+  only when a decision needs the owner.
+- If the installed `dinotty` supports `workflow` commands (`dinotty workflow
+  --help` succeeds), call `dinotty workflow attach --pane "$DINOTTY_PANE_ID"
+  --agent <claude|codex|opencode>` after confirmation to auto-open the
+  sequence-diagram pane; `<agent>` identifies the current manager agent and is
+  the default worker agent. Use `dinotty workflow seq add ...` to record key
+  events and `dinotty workflow worker add ... --agent <id|default>` after the
+  user confirms (workers open a new tab by default; pass `--background` only
+  when the user explicitly asks for a headless worker). If those commands are
+  absent, continue with the normal `tabs` flow.
+- After confirmation, read the matching reference and execute.
+
 ## Pick a reference
 
 | Task | Read |

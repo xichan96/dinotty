@@ -129,6 +129,9 @@ the server has no token or allows loopback access.
 | `settings set <path> <value>` | Change one setting | No |
 | `settings patch <json\|->` | Merge-patch several settings | No |
 | `notify <body>` | Send an in-app notification | No |
+| `workflow attach [pane] [--agent <id>]` | Attach a workflow run to a manager pane and open/focus the sequence-diagram pane | No |
+| `workflow worker add <run_id> --title <title> [--agent <id|default>] [--background]` | Open a worker tab (or run with `--background`, no tab) and register it in the run | No |
+| `workflow seq add <run_id> --from <a> --to <b> --kind <k> --text <t>` | Append a collaboration sequence event | No |
 | `skill status` / `skill install` | Install the embedded Agent Skills package into local agent directories; no server needed | No |
 
 Run `dinotty <group> --help` for the full argument list of any command.

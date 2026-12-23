@@ -309,6 +309,40 @@ fn execute_server_command(options: &args::GlobalOptions, command: Command) -> Re
                 println!("Patched settings.");
             }
         }
+        Command::WorkflowAttach { pane_id, agent } => {
+            let http = api::HttpClient::connect(&config)?;
+            let response = commands::workflow_attach(&http, &pane_id, agent.as_deref())?;
+            if options.json {
+                commands::print_json(&response)?;
+            } else {
+                println!("{}", commands::workflow_attach_summary(&response));
+            }
+        }
+        Command::WorkflowWorkerAdd { run_id, title, agent, cwd, background } => {
+            let http = api::HttpClient::connect(&config)?;
+            let response = commands::workflow_worker_add(
+                &http,
+                &run_id,
+                &title,
+                agent.as_deref(),
+                cwd.as_deref(),
+                background,
+            )?;
+            if options.json {
+                commands::print_json(&response)?;
+            } else {
+                println!("{}", commands::workflow_worker_summary(&response));
+            }
+        }
+        Command::WorkflowSeqAdd { run_id, from, to, kind, text } => {
+            let http = api::HttpClient::connect(&config)?;
+            let response = commands::workflow_seq_add(&http, &run_id, &from, &to, &kind, &text)?;
+            if options.json {
+                commands::print_json(&response)?;
+            } else {
+                println!("{}", commands::workflow_seq_summary(&response));
+            }
+        }
         Command::Notify { body, title, notification_type, pane_id } => {
             let http = api::HttpClient::connect(&config)?;
             let payload = settings::notify_payload(
@@ -352,5 +386,6 @@ const fn help_text(topic: HelpTopic) -> &'static str {
         HelpTopic::Settings => args::settings_help(),
         HelpTopic::Notify => args::notify_help(),
         HelpTopic::Skill => args::skill_help(),
+        HelpTopic::Workflow => args::workflow_help(),
     }
 }

@@ -36,6 +36,7 @@ const ROUTE_SOURCES: &[&str] = &[
     "src/workspace/router.rs",
     "src/settings/router.rs",
     "src/templates/router.rs",
+    "src/workflow/router.rs",
     "src/openapi.rs",
     "src/plugin/router.rs",
     "src/proxy/router.rs",

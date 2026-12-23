@@ -158,20 +158,6 @@
 .plugin-list-item.incompatible {
   opacity: 0.65;
 }
-.plugin-list-icon {
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 7px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #dbe7ff;
-  background: linear-gradient(140deg, #2f4a78, #233049);
-  border: 1px solid color-mix(in srgb, var(--accent), transparent 65%);
-}
 .plugin-list-main {
   flex: 1;
   min-width: 0;

@@ -7,7 +7,7 @@ use dinotty_server::{
     api::{clipboard, request_trace, shells},
     audit, auth, context, events, health, history, lsp, mcp, mission_control, monitor,
     notification, openapi, plugin, proxy, session, settings, tabs, templates, token, update_check,
-    workspace, workspace_mgmt, ws,
+    workflow, workspace, workspace_mgmt, ws,
 };
 
 use axum::{
@@ -541,6 +541,8 @@ async fn main() {
             .merge(clipboard::router())
             // Layout templates (single source of truth in `templates::router`).
             .merge(templates::router())
+            // Workflow runs, sequence events and worker tabs.
+            .merge(workflow::router())
             // Workspace files, uploads, git and search (single source of truth
             // in `workspace::router`).
             .merge(workspace::router())

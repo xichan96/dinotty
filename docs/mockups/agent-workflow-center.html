@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinotty · 时序图插件原型</title>
+<style>
+  /* Tokens mirror frontend/src/styles/base.css */
+  :root {
+    color-scheme: dark;
+    --page: #161616;
+    --bg: #1e1e1e;
+    --bg-surface: #252526;
+    --bg-input: #2a2a2c;
+    --bg-hover: #2a2a2c;
+    --border: #3c3c3c;
+    --border-hover: #555555;
+    --divider: #2d2d2d;
+    --fg: #cccccc;
+    --fg-bright: #d0d0d0;
+    --fg-muted: #858585;
+    --fg-dim: #6f6f6f;
+    --accent: #8a8a8a;
+    --accent-hover: #9e9e9e;
+    --success: #49cc90;
+    --danger: #f44747;
+    --warning: #d7a34a;
+    --magenta: #c586c0;
+    --blue: #6796e6;
+    --tab-bg: #181818;
+    --tab-active-bg: #1e1e1e;
+    --tab-text: #858585;
+    --tab-active-text: #d0d0d0;
+    --radius: 4px;
+    --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    background: var(--page);
+    color: var(--fg);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    line-height: 1.5;
+    padding: 30px 24px 60px;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: none; background: none; }
+  code { font-family: var(--font-mono); }
+  .page { max-width: 1280px; margin: 0 auto; }
+  .eyebrow { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .14em; color: var(--fg-muted); text-transform: uppercase; margin-bottom: 8px; }
+  h1 { font-size: 22px; font-weight: 600; color: var(--fg-bright); letter-spacing: -.01em; }
+  .lede { color: var(--fg-muted); font-size: 13px; margin-top: 6px; max-width: 900px; }
+  .lede code { color: var(--fg); font-size: 12px; }
+  .top-controls { display: flex; justify-content: flex-end; margin: 14px 0; }
+  .device-switch { display: flex; gap: 4px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 2px; }
+  .device-switch button { border: 1px solid transparent; color: var(--fg-muted); font-size: 11.5px; padding: 4px 9px; border-radius: 3px; }
+  .device-switch button:hover { color: var(--fg); }
+  .device-switch button.active { background: #2a2d2e; border-color: var(--fg-muted); color: var(--fg-bright); }
+
+  .window { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg); box-shadow: 0 14px 40px rgba(0,0,0,.35); }
+  .titlebar { display: flex; align-items: stretch; height: 36px; background: var(--tab-bg); border-bottom: 1px solid var(--border); padding-left: 10px; }
+  .traffic { display: flex; align-items: center; gap: 6px; margin-right: 10px; }
+  .traffic span { width: 10px; height: 10px; border-radius: 50%; display: block; }
+  .traffic span:nth-child(1) { background: #f44747; }
+  .traffic span:nth-child(2) { background: #d7a34a; }
+  .traffic span:nth-child(3) { background: #49cc90; }
+  .tabs { display: flex; align-items: stretch; flex: 1; min-width: 0; }
+  .tab { display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12.5px; color: var(--tab-text); white-space: nowrap; border-right: 1px solid var(--divider); }
+  .tab .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fg-dim); }
+  .tab.active { background: var(--tab-active-bg); color: var(--tab-active-text); }
+  .tab.active .dot { background: var(--success); }
+  .tab.term { color: var(--fg-muted); }
+  .titlebar-right { display: flex; align-items: center; gap: 8px; padding-right: 10px; color: var(--fg-dim); font-size: 11px; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 6px;
+    border-radius: 3px; font-size: 11px; border: 1px solid var(--border); color: var(--fg-muted); white-space: nowrap;
+  }
+  .tag .tdot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .tag.done { color: var(--success); border-color: rgba(73,204,144,.45); }
+  .tag.working { color: var(--blue); border-color: rgba(103,150,230,.4); }
+  .tag.needs_attention { color: var(--warning); border-color: rgba(215,163,74,.5); }
+  .hint { color: var(--fg-dim); font-size: 11px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border); background: transparent; color: var(--fg); font-size: 12px; }
+  .btn:hover { background: var(--bg-hover); border-color: var(--border-hover); color: var(--fg-bright); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-hover); }
+
+  /* split workspace */
+  .split-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); min-height: 650px; }
+  .term-pane { display: flex; flex-direction: column; background: #1a1a1c; border-right: 1px solid var(--border); min-width: 0; }
+  .term-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 11px; border-bottom: 1px solid var(--divider); font-size: 12px; }
+  .term-title { color: var(--fg-bright); font-weight: 500; }
+  .term-body { flex: 1; padding: 12px; overflow: auto; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.7; display: flex; flex-direction: column; gap: 7px; white-space: pre-wrap; }
+  .term-line { color: var(--fg); }
+  .term-line.user { color: var(--fg-bright); }
+  .term-line.manager { color: #b7ceff; }
+  .term-line.alert { color: var(--warning); }
+  .term-line.sys { color: var(--fg-dim); }
+  .term-line .tm { color: var(--fg-dim); font-size: 10px; }
+  .term-input-row { display: flex; align-items: center; gap: 6px; padding: 9px 10px; border-top: 1px solid var(--border); background: var(--bg); }
+  .term-prompt { color: var(--fg-muted); font-family: var(--font-mono); }
+  .term-input-row input { flex: 1; height: 30px; border: 1px solid var(--border); background: var(--bg-input); border-radius: var(--radius); padding: 0 9px; font-family: var(--font-mono); font-size: 12px; outline: none; min-width: 0; }
+  .term-input-row input:focus { border-color: var(--fg-muted); }
+
+  .seq-pane { padding: 14px; background: var(--bg); min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .seq-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .seq-title { font-size: 13px; font-weight: 600; color: var(--fg-bright); }
+  .seq-scroll { overflow-x: auto; border: 1px solid var(--divider); border-radius: var(--radius); background: var(--bg-surface); padding: 4px 2px; }
+  .seq-svg { display: block; width: 100%; min-width: 520px; height: auto; }
+  .seq-svg .seq-box { fill: var(--bg); stroke: var(--border); cursor: pointer; transition: stroke .12s, fill .12s; }
+  .seq-svg .seq-actor-group:hover .seq-box { stroke: var(--border-hover); }
+  .seq-svg .seq-actor-group.selected .seq-box { fill: #2a2d2e; stroke: var(--fg-muted); }
+  .seq-svg .lifeline { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; }
+  .seq-svg .seq-arrow { stroke-width: 1.4; fill: none; }
+  .seq-svg .seq-arrow.default { stroke: var(--fg-muted); }
+  .seq-svg .seq-arrow.user { stroke: var(--blue); }
+  .seq-svg .seq-arrow.warn { stroke: var(--warning); }
+  .seq-svg .seq-arrow.ok, .seq-svg .seq-arrow.report { stroke: var(--success); }
+  .seq-svg .seq-actor { fill: var(--fg-bright); font-size: 11px; font-weight: 600; font-family: var(--font-ui); pointer-events: none; }
+  .seq-svg .seq-actor-sub { fill: var(--fg-muted); font-size: 9px; font-family: var(--font-mono); pointer-events: none; }
+  .seq-svg .seq-label { fill: var(--fg); font-size: 10.5px; font-family: var(--font-ui); }
+  .seq-svg .seq-label.user { fill: #9dbcff; }
+  .seq-svg .seq-label.warn { fill: var(--warning); }
+  .seq-svg .seq-label.ok, .seq-svg .seq-label.report { fill: var(--success); }
+  .seq-svg .seq-time { fill: var(--fg-dim); font-size: 9px; font-family: var(--font-mono); }
+  .seq-svg .seq-msg { cursor: pointer; }
+  .seq-svg .seq-msg:hover .seq-arrow { stroke-width: 2.2; }
+  .seq-svg .seq-msg.active .seq-arrow { stroke-width: 2.6; }
+  .seq-detail { min-height: 20px; font-size: 11.5px; color: var(--fg-muted); }
+  .seq-detail b { color: var(--fg); font-weight: 500; }
+  .seq-hint { color: var(--fg-dim); font-size: 11px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 12px);
+    background: var(--bg-surface); border: 1px solid var(--border); color: var(--fg-bright);
+    padding: 8px 13px; border-radius: var(--radius); font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    opacity: 0; pointer-events: none; transition: .18s; z-index: 50; max-width: min(620px, 90vw);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .proto-footer { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 12px; color: var(--fg-dim); font-size: 11px; }
+  .proto-footer code { color: var(--fg-muted); }
+
+  /* portrait */
+  body.portrait .window { width: min(390px, 100%); max-width: 390px; margin: 0 auto; border-radius: 14px; border: 6px solid #2c2c2e; }
+  body.portrait .traffic, body.portrait .titlebar-right { display: none; }
+  body.portrait .tabs { overflow: hidden; }
+  body.portrait .tab { max-width: 180px; padding: 0 10px; border-right: none; }
+  body.portrait .split-workspace { grid-template-columns: 1fr; min-height: 0; }
+  body.portrait .term-pane { border-right: none; border-bottom: 1px solid var(--border); min-height: 300px; max-height: 46vh; }
+  body.portrait .seq-pane { padding: 10px; }
+  body.portrait .seq-svg { min-width: 500px; }
+  body.portrait .term-input-row { flex-wrap: wrap; }
+  body.portrait .term-input-row input { flex-basis: 180px; }
+  body.portrait .top-controls { justify-content: center; }
+
+  @media (max-width: 680px) {
+    body { padding: 16px 10px 40px; }
+  }
+</style>
+</head>
+<body class="portrait">
+<div class="page">
+  <header>
+    <div class="eyebrow">Dinotty · Plugin Prototype</div>
+    <h1>时序图插件</h1>
+    <p class="lede">
+      使用时 <code>/dinotty</code> skill 后自动在现有终端右侧插入时序图 pane。左侧就是普通的 Dinotty 终端（无需额外开发）；
+      插件只显示时序图：点击最上方参与者节点跳转到对应 Agent 的 tab，讨论与审批照常在左侧终端里进行。
+    </p>
+    <div class="top-controls">
+      <div class="device-switch" role="group" aria-label="预览尺寸">
+        <button data-device="desktop">桌面宽屏</button>
+        <button data-device="portrait" class="active">竖屏预览</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="window">
+    <div class="titlebar">
+      <div class="traffic"><span></span><span></span><span></span></div>
+      <div class="tabs">
+        <div class="tab active"><span class="dot"></span>✳ 并行处理两个问题</div>
+      </div>
+      <div class="titlebar-right"><span>dinotty</span></div>
+    </div>
+
+    <div class="split-workspace">
+      <div class="term-pane">
+        <div class="term-body" id="termBody"></div>
+        <div class="term-input-row">
+          <span class="term-prompt">❯</span>
+          <input id="termInput" placeholder="回复 Manager，例如：允许 / 拒绝，或补充要求">
+          <button class="btn primary" id="sendBtn">发送</button>
+        </div>
+      </div>
+
+      <div class="seq-pane">
+        <div class="seq-head">
+          <span class="seq-title">协作时序</span>
+          <span class="hint">由 Manager 实时记录 · 点击顶部节点跳转 tab</span>
+        </div>
+        <div class="seq-scroll">
+          <svg class="seq-svg" id="seqSvg" role="img" aria-label="Agent 协作时序图"></svg>
+        </div>
+        <div class="seq-detail" id="seqDetail">点击最上方参与者节点可跳转到对应 Agent 的 tab；点击消息可查看完整内容。</div>
+        <div class="seq-hint">
+          时序由 <code>dinotty workflow seq add</code> 自动写入；蓝色 = 你发给 Manager，黄色 = 审批，绿色 = 完成汇报；竖屏可左右滑动查看。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="proto-footer">
+    <span>原型：左侧就是普通的 Dinotty 终端（你原本运行 agent 的那个 terminal pane），不额外加 Manager 标题/卡片/聊天 UI。</span>
+    <span>插件只在右侧 pane 渲染时序图并支持顶部节点跳转对应 Agent tab；由 /dinotty skill 自动插入右侧 pane。</span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const agents = {
+    claude: { label: 'Claude Code' },
+    codex: { label: 'Codex' },
+    opencode: { label: 'opencode' },
+    custom: { label: '自定义命令' },
+  };
+
+  const run = {
+    id: 'run-20261222-01',
+    manager: { pane: 'pane-mgr', agent: 'claude', state: 'working' },
+    workers: [
+      { id: 'w1', title: '修复 TUI 行间距', pane: 'pane-w1', agent: 'claude', state: 'working' },
+      { id: 'w2', title: '补 iTerm2 图片测试', pane: 'pane-w2', agent: 'codex', state: 'needs_approval' },
+    ],
+    attention: {
+      id: 'attn-1', worker: 'w2',
+      summary: 'worker-2 申请运行 pnpm --dir frontend test，是否允许？',
+    },
+    sequence: [
+      { from: 'user', to: 'manager', kind: 'user', text: '并行处理两件事（初始想法）', time: '09:28' },
+      { from: 'manager', to: 'user', kind: 'message', text: '建议拆成 2 个任务：修复 TUI 行间距、补 iTerm2 图片测试。Worker 默认用当前对话的 Claude Code；本机也已检测到 Codex / opencode，可指定给某个 worker。可以开始吗？', time: '09:29' },
+      { from: 'user', to: 'manager', kind: 'user', text: '可以，按这个来', time: '09:30' },
+      { from: 'manager', to: 'user', kind: 'ok', text: '好的，创建 2 个 worker 并派发任务', time: '09:30' },
+      { from: 'manager', to: 'w1', kind: 'dispatch', text: '派发：修复 TUI 行间距', time: '09:31' },
+      { from: 'manager', to: 'w2', kind: 'dispatch', text: '派发：补 iTerm2 图片测试', time: '09:31' },
+      { from: 'w2', to: 'manager', kind: 'approval', text: '请求审批：pnpm --dir frontend test', time: '09:41' },
+      { from: 'manager', to: 'user', kind: 'attention', text: 'Manager 请求确认：允许 worker-2 运行测试？', time: '09:41' },
+    ],
+  };
+
+  let selectedActor = 'manager';
+  let selectedMessage = null;
+
+  const $ = (sel) => document.querySelector(sel);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+  const truncate = (s, n) => (String(s).length > n ? String(s).slice(0, n - 1) + '…' : String(s));
+
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+  function nowHM() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function participantList() {
+    return [
+      { id: 'user', label: '你', sub: '用户' },
+      { id: 'manager', label: 'Manager', sub: agents[run.manager.agent].label },
+      ...run.workers.map((w) => ({ id: w.id, label: w.id, sub: agents[w.agent].label })),
+    ];
+  }
+
+  function renderTerminal() {
+    const conv = run.sequence.filter((m) =>
+      (m.from === 'user' || m.from === 'manager') && (m.to === 'user' || m.to === 'manager')
+    );
+    const lines = ['<div class="term-line sys">[dinotty] /dinotty skill 已使用：右侧自动打开时序图 pane。</div>'];
+    conv.forEach((m) => {
+      if (m.from === 'user') {
+        lines.push(`<div class="term-line user">❯ ${esc(m.text)} <span class="tm">${esc(m.time || '')}</span></div>`);
+      } else {
+        lines.push(`<div class="term-line manager">● Manager: ${esc(m.text)} <span class="tm">${esc(m.time || '')}</span></div>`);
+      }
+    });
+    if (run.attention) {
+      lines.push(`<div class="term-line alert">● Manager: ${esc(run.attention.summary)}（回复「允许」或「拒绝」）</div>`);
+    }
+    const body = $('#termBody');
+    body.innerHTML = lines.join('');
+    body.scrollTop = body.scrollHeight;
+  }
+
+  function renderSequence() {
+    const participants = participantList();
+    const W = 640, left = 58, right = 582;
+    const n = participants.length;
+    const xOf = (id) => {
+      const idx = participants.findIndex((p) => p.id === id);
+      const safe = idx < 0 ? 0 : idx;
+      return n <= 1 ? left : left + (right - left) * safe / (n - 1);
+    };
+    const msgs = run.sequence;
+    const startY = 66, rowH = 42;
+    const H = startY + msgs.length * rowH + 14;
+    const boxW = Math.min(108, Math.max(72, (right - left) / Math.max(1, n - 1) - 12));
+
+    const boxes = participants.map((p) => {
+      const x = xOf(p.id);
+      return `
+        <g class="seq-actor-group ${p.id === selectedActor ? 'selected' : ''}" data-actor="${esc(p.id)}">
+          <title>${esc(p.label)} · ${esc(p.sub)} — 点击跳转到对应 Agent tab</title>
+          <rect class="seq-box" x="${(x - boxW / 2).toFixed(1)}" y="4" width="${boxW}" height="38" rx="4"/>
+          <text class="seq-actor" x="${x.toFixed(1)}" y="18" text-anchor="middle">${esc(p.label)}</text>
+          <text class="seq-actor-sub" x="${x.toFixed(1)}" y="31" text-anchor="middle">${esc(truncate(p.sub, 14))}</text>
+          <line class="lifeline" x1="${x.toFixed(1)}" y1="42" x2="${x.toFixed(1)}" y2="${H - 8}"/>
+        </g>`;
+    }).join('');
+
+    const rows = msgs.map((m, idx) => {
+      const y = startY + idx * rowH;
+      const x1 = xOf(m.from);
+      const x2 = xOf(m.to);
+      const mid = (x1 + x2) / 2;
+      const kind = ['user', 'warn', 'ok', 'report'].includes(m.kind) ? m.kind : 'default';
+      const maxChars = Math.max(5, Math.floor(Math.abs(x2 - x1) / 11));
+      const label = truncate(m.text, maxChars);
+      const active = selectedMessage &&
+        selectedMessage.from === m.from && selectedMessage.to === m.to &&
+        selectedMessage.text === m.text && selectedMessage.time === (m.time || '');
+      const hitX = Math.max(0, Math.min(x1, x2) - 10);
+      const hitW = Math.min(W, Math.abs(x2 - x1) + 20);
+      return `
+        <g class="seq-msg ${active ? 'active' : ''}" data-seq-from="${esc(m.from)}" data-seq-to="${esc(m.to)}" data-seq-text="${esc(m.text)}" data-seq-time="${esc(m.time || '')}">
+          <title>${esc(m.text)}${m.time ? ' · ' + esc(m.time) : ''} — 点击查看</title>
+          <rect x="${hitX.toFixed(1)}" y="${y - 18}" width="${hitW.toFixed(1)}" height="32" fill="transparent"/>
+          <line class="seq-arrow ${kind}" x1="${x1.toFixed(1)}" y1="${y}" x2="${x2.toFixed(1)}" y2="${y}" marker-end="url(#seq-arrow-${kind})"/>
+          <text class="seq-label ${kind}" x="${mid.toFixed(1)}" y="${y - 7}" text-anchor="middle">${esc(label)}</text>
+          <text class="seq-time" x="${mid.toFixed(1)}" y="${y + 13}" text-anchor="middle">${esc(m.time || '')}</text>
+        </g>`;
+    }).join('');
+
+    const markerColors = { default: '#858585', user: '#6796e6', warn: '#d7a34a', ok: '#49cc90', report: '#49cc90' };
+    const markers = Object.entries(markerColors).map(([k, color]) =>
+      `<marker id="seq-arrow-${k}" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="${color}"/></marker>`
+    ).join('');
+
+    const svg = $('#seqSvg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = `<defs>${markers}</defs>${boxes}${rows}`;
+
+    const detail = $('#seqDetail');
+    if (selectedMessage) {
+      detail.innerHTML = `选中消息：<b>${esc(selectedMessage.text)}</b>（${esc(selectedMessage.from)} → ${esc(selectedMessage.to)}${selectedMessage.time ? ' · ' + esc(selectedMessage.time) : ''}）`;
+    } else {
+      detail.textContent = '点击最上方参与者节点可跳转到对应 Agent 的 tab；点击消息可查看完整内容。';
+    }
+  }
+
+  function renderAll() {
+    renderTerminal();
+    renderSequence();
+  }
+
+  function sendMessage() {
+    const input = $('#termInput');
+    const text = (input.value || '').trim();
+    if (!text) { toast('请输入要发给 Manager 的消息'); return; }
+    input.value = '';
+    const t = nowHM();
+
+    if (run.attention && /(拒绝|不允许|不行|no|deny)/i.test(text)) {
+      run.sequence.push({ from: 'user', to: 'manager', kind: 'user', text, time: t });
+      run.sequence.push({ from: 'manager', to: 'w2', kind: 'warn', text: '已拒绝，请说明下一步', time: t });
+      run.attention = null;
+      const worker = run.workers.find((w) => w.id === 'w2');
+      if (worker) worker.state = 'working';
+      renderAll();
+      toast('已回复 Manager：拒绝；由 Manager 通知 worker-2（原型）');
+      return;
+    }
+
+    if (run.attention && /(允许|可以|同意|批准|yes|allow|ok)/i.test(text)) {
+      run.sequence.push({ from: 'user', to: 'manager', kind: 'user', text, time: t });
+      run.sequence.push({ from: 'manager', to: 'w2', kind: 'ok', text: '转达放行，继续执行', time: t });
+      run.attention = null;
+      const worker = run.workers.find((w) => w.id === 'w2');
+      if (worker) worker.state = 'working';
+      renderAll();
+      toast('已回复 Manager：允许；由 Manager 转达 worker-2（原型）');
+      return;
+    }
+
+    run.sequence.push({ from: 'user', to: 'manager', kind: 'user', text, time: t });
+    run.sequence.push({ from: 'manager', to: 'user', kind: 'message', text: '收到，我会按你的补充继续处理。', time: t });
+    renderAll();
+    toast('已发送给 Manager（原型）');
+  }
+
+  document.addEventListener('click', (ev) => {
+    const actorEl = ev.target.closest('[data-actor]');
+    if (actorEl) {
+      const actorId = actorEl.getAttribute('data-actor');
+      selectedActor = actorId;
+      selectedMessage = null;
+      if (actorId === 'manager') {
+        toast('跳转到 Manager 的 tab（原型）');
+      } else if (actorId !== 'user') {
+        const w = run.workers.find((x) => x.id === actorId);
+        toast(`跳转到 ${actorId}${w ? ' · ' + w.title : ''} 的 tab（原型）`);
+      }
+      renderSequence();
+      return;
+    }
+
+    const msgEl = ev.target.closest('.seq-msg');
+    if (msgEl) {
+      selectedMessage = {
+        from: msgEl.getAttribute('data-seq-from'),
+        to: msgEl.getAttribute('data-seq-to'),
+        text: msgEl.getAttribute('data-seq-text') || '',
+        time: msgEl.getAttribute('data-seq-time') || '',
+      };
+      selectedActor = selectedMessage.to === 'user' ? selectedMessage.from : selectedMessage.to;
+      renderSequence();
+    }
+  });
+
+  $('#sendBtn').addEventListener('click', sendMessage);
+  $('#termInput').addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      sendMessage();
+    }
+  });
+
+  document.querySelectorAll('.device-switch button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const portrait = btn.dataset.device === 'portrait';
+      document.body.classList.toggle('portrait', portrait);
+      document.querySelectorAll('.device-switch button').forEach((b) => b.classList.toggle('active', b === btn));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

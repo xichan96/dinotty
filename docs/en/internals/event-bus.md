@@ -120,6 +120,30 @@ Fired when the file watcher detects a change. `path` uses the server platform's 
 }
 ```
 
+### PaneAttention / PaneChanged
+
+Emitted by the server-side screen sampler (at most one snapshot every 250ms per
+pane). `PaneAttention` fires on the `Clear → NeedsAttention` edge (approval
+prompt or queued-message editor) and re-arms after the screen clears;
+`PaneChanged` fires when the visible screen content changes (not forwarded to
+webhooks).
+
+```json
+{"event": "pane_attention", "data": {"pane_id": "pane-abc", "kind": "approval", "marker": "to proceed?", "occurred_at": 1700000000000}}
+{"event": "pane_changed", "data": {"pane_id": "pane-abc", "occurred_at": 1700000000000}}
+```
+
+### WorkerSignal
+
+Emitted when a worker reports `done`/`blocked`/`failed`/`question`/`working`
+through the reserved OSC `dinotty:worker` payload or `POST /api/signal`. Bypasses
+notification settings; carries the workflow `run_id`/`worker_id`/`seq` when the
+pane matches a registered worker.
+
+```json
+{"event": "worker_signal", "data": {"pane_id": "pane-abc", "kind": "done", "text": "summary", "run_id": "run-1", "worker_id": "w1", "seq": 3, "occurred_at": 1700000000000}}
+```
+
 ### Custom
 
 Custom plugin events.

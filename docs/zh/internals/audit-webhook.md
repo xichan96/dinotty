@@ -202,7 +202,12 @@ def verify_signature(payload: bytes, signature: str, secret: str) -> bool:
 | `tab_created` | 标签页创建 |
 | `tab_closed` | 标签页关闭 |
 | `file_changed` | 文件变更 |
+| `notify` | 通知被接受 |
+| `pane_attention` | pane 进入需要关注状态（审批提示或排队消息编辑） |
+| `worker_signal` | worker 上报 done/blocked/failed/question/working |
 | `custom` | 自定义事件 |
+
+`pane_changed`（`dinotty wait` 使用的屏幕变化信号）不会转发给 webhook（即使订阅 `*`）。
 
 ### 错误处理
 

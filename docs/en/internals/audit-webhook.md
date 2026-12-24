@@ -202,7 +202,13 @@ The `events` array supports:
 | `tab_created` | A tab was created |
 | `tab_closed` | A tab was closed |
 | `file_changed` | A file changed |
+| `notify` | A notification was accepted |
+| `pane_attention` | A pane entered an attention state (approval prompt or queued-message editor) |
+| `worker_signal` | A worker reported done/blocked/failed/question/working |
 | `custom` | Custom event |
+
+`pane_changed` (the high-frequency screen-change signal used by `dinotty wait`)
+is never forwarded to webhooks, even with `"*"`.
 
 ### Error Handling
 

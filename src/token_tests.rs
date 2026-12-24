@@ -359,3 +359,85 @@ fn test_corrupt_token_file_is_ignored_instead_of_panicking() {
     let mgr = TokenManager::new(Arc::new(RwLock::new("g".into())));
     assert!(mgr.list().is_empty());
 }
+
+mod sessions_middleware_local_access {
+    use super::*;
+    use axum::{
+        body::Body,
+        extract::ConnectInfo,
+        http::{Request, StatusCode},
+        middleware,
+        routing::get,
+        Router,
+    };
+    use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+    use tower::ServiceExt;
+
+    fn app(local_access: bool) -> Router {
+        let token_manager = Arc::new(TokenManager::new(Arc::new(RwLock::new(String::new()))));
+        let state = SessionsAuthState {
+            global_token: Arc::new(RwLock::new(String::new())),
+            tokens: token_manager,
+            sessions: Arc::new(crate::auth::session::SessionStore::new(30)),
+            local_access,
+        };
+        Router::new()
+            .route("/ws/events", get(|| async { "ok" }))
+            .layer(middleware::from_fn_with_state(state, sessions_token_middleware))
+    }
+
+    fn ws_request(peer: IpAddr, origin: Option<&str>) -> Request<Body> {
+        let mut builder = Request::builder()
+            .uri("/ws/events")
+            .header("host", "127.0.0.1:8999")
+            .header("upgrade", "websocket")
+            .header("connection", "Upgrade");
+        if let Some(origin) = origin {
+            builder = builder.header("origin", origin);
+        }
+        let mut request = builder.body(Body::empty()).unwrap();
+        request
+            .extensions_mut()
+            .insert(ConnectInfo(SocketAddr::new(peer, 50_000)));
+        request
+    }
+
+    #[tokio::test]
+    async fn local_access_allows_loopback_ws_without_a_token() {
+        let response = app(true)
+            .oneshot(ws_request(IpAddr::V4(Ipv4Addr::LOCALHOST), None))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn local_access_rejects_cross_site_browser_ws_without_a_token() {
+        let response = app(true)
+            .oneshot(ws_request(
+                IpAddr::V4(Ipv4Addr::LOCALHOST),
+                Some("https://evil.example"),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn local_access_still_rejects_remote_ws_without_a_token() {
+        let response = app(true)
+            .oneshot(ws_request("203.0.113.9".parse().unwrap(), None))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn non_local_mode_requires_a_token_for_loopback_ws() {
+        let response = app(false)
+            .oneshot(ws_request(IpAddr::V4(Ipv4Addr::LOCALHOST), None))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+}

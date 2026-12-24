@@ -68,6 +68,7 @@ impl FromRef<AppState> for token::SessionsAuthState {
             global_token: state.auth_token.clone(),
             tokens: state.tokens.clone(),
             sessions: state.sessions.clone(),
+            local_access: state.local_access,
         }
     }
 }

@@ -61,6 +61,7 @@ impl SessionManager {
     /// has been registered (via `register_notifier`). No-op otherwise (e.g. in unit tests that
     /// construct a bare `SessionManager`).
     pub(crate) fn pane_closed_notify(&self, pane_id: &str) {
+        self.forget_pane_watch(pane_id);
         if let Some(notifier) = self.notifier.get() {
             notifier.pane_closed(pane_id);
         }

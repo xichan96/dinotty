@@ -600,11 +600,22 @@ pub async fn events_ws_handler(
     if !crate::auth::check_ws_origin(&headers, &allowed_origins, real_ip, &trusted_proxies) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    ws.on_upgrade(move |socket| handle_agent_ws(socket, state, token_info)).into_response()
+    // Subscribe before upgrading: the broadcast receiver buffers events from
+    // this point, so events emitted between the 101 response and the task
+    // starting (including while a waiter runs its startup reconciliation) are
+    // not lost.
+    let event_rx = state.manager.event_bus.subscribe();
+    ws.on_upgrade(move |socket| handle_agent_ws(socket, state, token_info, event_rx))
+        .into_response()
 }
 
 #[expect(clippy::expect_used, reason = "serializing an agent event is infallible")]
-async fn handle_agent_ws(socket: WebSocket, state: AgentState, token_info: TokenInfo) {
+async fn handle_agent_ws(
+    socket: WebSocket,
+    state: AgentState,
+    token_info: TokenInfo,
+    mut event_rx: tokio::sync::broadcast::Receiver<crate::events::BusEvent>,
+) {
     let (ws_tx, mut ws_rx) = socket.split();
     let (ws_out_tx, mut ws_out_rx) = mpsc::unbounded_channel::<Message>();
 
@@ -631,10 +642,7 @@ async fn handle_agent_ws(socket: WebSocket, state: AgentState, token_info: Token
         }
     });
 
-    // Subscribe to event bus
-    let mut event_rx = state.manager.event_bus.subscribe();
-
-    // Event forwarding task
+    // Event forwarding task (the receiver was subscribed before the upgrade).
     let evt_ws_out = ws_out_tx.clone();
     let evt_token = token_info.clone();
     let evt_task = tokio::spawn(async move {
@@ -844,6 +852,32 @@ mod tests {
                 severity: "info".into(),
                 occurred_at: 1,
             },
+            &token
+        ));
+        assert!(event_visible_to_token(
+            &BusEvent::PaneAttention {
+                pane_id: "pane-1".into(),
+                kind: "approval".into(),
+                marker: "to proceed?".into(),
+                occurred_at: 1,
+            },
+            &token
+        ));
+        assert!(!event_visible_to_token(
+            &BusEvent::PaneAttention {
+                pane_id: "pane-2".into(),
+                kind: "approval".into(),
+                marker: "to proceed?".into(),
+                occurred_at: 1,
+            },
+            &token
+        ));
+        assert!(event_visible_to_token(
+            &BusEvent::PaneChanged { pane_id: "pane-1".into(), occurred_at: 1 },
+            &token
+        ));
+        assert!(!event_visible_to_token(
+            &BusEvent::PaneChanged { pane_id: "pane-2".into(), occurred_at: 1 },
             &token
         ));
     }

@@ -13,6 +13,7 @@
 //! Extracted from this file as the C1/C5 split so no single module owns both
 //! the coordination lock and every composite mutation.
 
+mod attention;
 mod lock_order;
 mod notify;
 mod sessions;
@@ -30,6 +31,8 @@ use super::layout_registry::LayoutRegistry;
 use super::snapshot_debouncer::SnapshotDebouncer;
 use super::sync_fanout::SyncFanout;
 use super::SessionRegistry;
+
+pub use attention::AttentionPaneSnapshot;
 
 pub(crate) use lock_order::lifecycle_is_held;
 use lock_order::LifecycleMutex;
@@ -66,6 +69,8 @@ pub struct SessionManager {
     /// Snapshot debounce plumbing (signal channel + the receiver handed to the
     /// background task). Layout-changing methods schedule through this.
     snapshot: SnapshotDebouncer,
+    /// Per-pane throttled screen sampling for `PaneAttention` / `PaneChanged`.
+    attention: attention::AttentionWatch,
 }
 
 impl Default for SessionManager {
@@ -90,6 +95,7 @@ impl SessionManager {
             notify_port: AtomicU16::new(0),
             notifier: std::sync::OnceLock::new(),
             snapshot: SnapshotDebouncer::new(),
+            attention: attention::AttentionWatch::default(),
         }
     }
 }

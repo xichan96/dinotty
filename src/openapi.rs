@@ -29,6 +29,7 @@ where
         .route("/api/sessions/:pane_id/scrollback", get(get_scrollback))
         .route("/api/sessions/:pane_id/input", post(session_input))
         .route("/api/sessions/:pane_id/resize", post(session_resize))
+        .route("/api/attention", get(get_attention))
 }
 
 async fn check_open_api(settings: &SettingsState) -> Result<(), AppError> {
@@ -130,6 +131,25 @@ pub async fn list_sessions(
     let active_pane_id =
         manager.active_pane_id.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     Json(OpenApiSessionsResponse { sessions, active_pane_id }).into_response()
+}
+
+// ─── GET /api/attention ───
+
+/// Panes whose sampled screen currently needs attention. `dinotty wait` calls
+/// this once at startup (and after reconnecting) so an edge that fired before
+/// the WebSocket subscribed is not lost.
+#[derive(serde::Serialize)]
+pub struct AttentionResponse {
+    pub panes: Vec<crate::session::AttentionPaneSnapshot>,
+}
+
+pub async fn get_attention(
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
+) -> impl IntoResponse {
+    if let Err(e) = check_open_api(&settings).await {
+        return e.into_response();
+    }
+    Json(AttentionResponse { panes: manager.attention_snapshot() }).into_response()
 }
 
 // ─── GET /api/sessions/:pane_id/screen ───
@@ -312,5 +332,40 @@ mod tests {
         assert_eq!(tab_of(&body, "pane-1"), "tab-1");
         assert_eq!(tab_of(&body, "pane-2"), "tab-1");
         assert_eq!(tab_of(&body, "loose"), serde_json::Value::Null);
+    }
+
+    #[tokio::test]
+    async fn attention_lists_panes_needing_attention_and_checks_open_api() {
+        let manager = Arc::new(SessionManager::new());
+        let session = crate::session::test_support::stub_session();
+        session.screen.lock().unwrap().feed(b"Do you want to proceed?");
+        manager.insert_session_for_test("pane-1", session);
+        manager.sample_pane_attention("pane-1");
+
+        let enabled = Arc::new(tokio::sync::RwLock::new({
+            let mut config = Settings::default();
+            config.open_api.enabled = true;
+            config
+        }));
+        let response = get_attention(State(crate::context::SessionCtx {
+            manager: Arc::clone(&manager),
+            settings: enabled,
+        }))
+        .await
+        .into_response();
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.expect("body");
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["panes"][0]["pane_id"], "pane-1");
+        assert_eq!(body["panes"][0]["kind"], "approval");
+
+        let disabled = Arc::new(tokio::sync::RwLock::new(Settings::default()));
+        let response = get_attention(State(crate::context::SessionCtx {
+            manager,
+            settings: disabled,
+        }))
+        .await
+        .into_response();
+        assert_eq!(response.status(), axum::http::StatusCode::FORBIDDEN);
     }
 }

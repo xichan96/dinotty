@@ -543,6 +543,8 @@ pub fn create_session(
                             if !osc_actions.is_empty() {
                                 reader_manager.dispatch_osc_actions(&reader_pane, osc_actions);
                             }
+                            // Throttled screen sampling (screen lock released).
+                            reader_manager.observe_pane_screen(&reader_pane);
                             for reply in replies {
                                 let _ = reply_tx.send(reply);
                             }

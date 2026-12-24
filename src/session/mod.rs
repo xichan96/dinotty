@@ -12,6 +12,7 @@ mod pane_layout;
 mod registry;
 mod resize;
 mod restore;
+pub mod screen_classify;
 mod snapshot;
 mod snapshot_debouncer;
 mod snapshot_replay;
@@ -26,7 +27,7 @@ pub use layout::{
     insert_pane_into_layout, insert_pane_into_layout_with_info, insert_subtree_into_layout,
     remove_pane_from_layout,
 };
-pub use manager::SessionManager;
+pub use manager::{AttentionPaneSnapshot, SessionManager};
 pub use pane_layout::{
     InsertSide, LayoutError, LeafPane, PaneKind, PaneLayout, SplitDirection, SplitPane,
     StoredTabLayout, WireLayout,

@@ -101,20 +101,8 @@ impl WebhookDispatcher {
 
     /// Dispatch an event to all matching webhooks.
     pub fn dispatch(&self, event: &BusEvent) {
-        let event_name = match event {
-            BusEvent::CommandFinished { .. } => "command_finished",
-            BusEvent::SessionCreated { .. } => "session_created",
-            BusEvent::SessionClosed { .. } => "session_closed",
-            BusEvent::TabCreated { .. } => "tab_created",
-            BusEvent::TabClosed { .. } => "tab_closed",
-            BusEvent::FileChanged { .. } => "file_changed",
-            BusEvent::Custom { .. } => "custom",
-            BusEvent::AuthLoginFailed { .. } => "auth_login_failed",
-            BusEvent::VerificationCode { .. } => "auth_verification_code",
-            BusEvent::VerificationCodeConsumed { .. } => "auth_verification_code_consumed",
-            BusEvent::Notify { .. } => "notify",
-            BusEvent::ProcessExited { .. } => "process_exited",
-            BusEvent::PluginChanged { .. } => "plugin_changed",
+        let Some(event_name) = webhook_event_name(event) else {
+            return;
         };
 
         for config in &self.configs {
@@ -175,7 +163,7 @@ impl WebhookDispatcher {
             loop {
                 match crate::events::recv_event(&mut rx).await {
                     crate::events::BusRecv::Event(event) => dispatcher.dispatch(&event),
-                    crate::events::BusRecv::Lagged(_) => continue,
+                    crate::events::BusRecv::Lagged(_) => {}
                     crate::events::BusRecv::Closed => break,
                 }
             }
@@ -183,9 +171,60 @@ impl WebhookDispatcher {
     }
 }
 
+/// Webhook event name for a bus event, or `None` for events that must never be
+/// forwarded. `PaneChanged` is a high-frequency sampling signal for waiters, so
+/// it is skipped explicitly (including for `*` subscribers).
+fn webhook_event_name(event: &BusEvent) -> Option<&'static str> {
+    Some(match event {
+        BusEvent::CommandFinished { .. } => "command_finished",
+        BusEvent::SessionCreated { .. } => "session_created",
+        BusEvent::SessionClosed { .. } => "session_closed",
+        BusEvent::TabCreated { .. } => "tab_created",
+        BusEvent::TabClosed { .. } => "tab_closed",
+        BusEvent::FileChanged { .. } => "file_changed",
+        BusEvent::Custom { .. } => "custom",
+        BusEvent::AuthLoginFailed { .. } => "auth_login_failed",
+        BusEvent::VerificationCode { .. } => "auth_verification_code",
+        BusEvent::VerificationCodeConsumed { .. } => "auth_verification_code_consumed",
+        BusEvent::Notify { .. } => "notify",
+        BusEvent::PaneAttention { .. } => "pane_attention",
+        BusEvent::PaneChanged { .. } => return None,
+        BusEvent::ProcessExited { .. } => "process_exited",
+        BusEvent::PluginChanged { .. } => "plugin_changed",
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pane_changed_is_never_forwarded_to_webhooks() {
+        assert_eq!(
+            webhook_event_name(&BusEvent::PaneChanged { pane_id: "p1".into(), occurred_at: 1 }),
+            None
+        );
+        assert_eq!(
+            webhook_event_name(&BusEvent::PaneAttention {
+                pane_id: "p1".into(),
+                kind: "approval".into(),
+                marker: "to proceed?".into(),
+                occurred_at: 1,
+            }),
+            Some("pane_attention")
+        );
+        assert_eq!(
+            webhook_event_name(&BusEvent::Notify {
+                pane_id: "p1".into(),
+                title: None,
+                body: "b".into(),
+                notification_type: "info".into(),
+                severity: "info".into(),
+                occurred_at: 1,
+            }),
+            Some("notify")
+        );
+    }
 
     #[test]
     fn test_webhook_config_deserialize() {

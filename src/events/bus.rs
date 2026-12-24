@@ -66,6 +66,21 @@ pub enum BusEvent {
         severity: String,
         occurred_at: u64,
     },
+    /// A pane's visible screen entered a state that needs attention (approval
+    /// prompt or queued-message editor). Emitted on the `Clear → NeedsAttention`
+    /// edge only; it re-arms after the screen returns to `Clear`.
+    PaneAttention {
+        pane_id: String,
+        kind: String,
+        marker: String,
+        occurred_at: u64,
+    },
+    /// A pane's visible screen content changed (throttled by the attention
+    /// sampler; used for `wait --until change|idle`).
+    PaneChanged {
+        pane_id: String,
+        occurred_at: u64,
+    },
     ProcessExited {
         plugin_id: String,
         pid: u32,

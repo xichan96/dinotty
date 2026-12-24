@@ -81,6 +81,22 @@ pub enum BusEvent {
         pane_id: String,
         occurred_at: u64,
     },
+    /// A worker reported done/blocked/failed/question/working via the reserved
+    /// OSC sequence, `POST /api/signal`, or `dinotty signal`. Not gated by
+    /// notification settings.
+    WorkerSignal {
+        pane_id: String,
+        kind: String,
+        #[serde(default)]
+        text: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        run_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        worker_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        seq: Option<u64>,
+        occurred_at: u64,
+    },
     ProcessExited {
         plugin_id: String,
         pid: u32,

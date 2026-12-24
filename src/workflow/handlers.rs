@@ -28,12 +28,12 @@ use super::types::{
 
 pub const SEQUENCE_PLUGIN_ID: &str = "sequence-diagram";
 
-fn workflow_lock() -> &'static tokio::sync::Mutex<()> {
+pub(super) fn workflow_lock() -> &'static tokio::sync::Mutex<()> {
     static LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
     LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
 }
 
-fn now() -> String {
+pub(super) fn now() -> String {
     crate::util::chrono_now()
 }
 
@@ -52,7 +52,7 @@ fn annotate_liveness(manager: &SessionManager, run: &mut WorkflowRun) {
     }
 }
 
-fn broadcast_run_updated(manager: &SessionManager, run_id: &str) {
+pub(super) fn broadcast_run_updated(manager: &SessionManager, run_id: &str) {
     manager.broadcast_sync(&SyncMsg::Event {
         source_pane_id: None,
         plugin_id: None,

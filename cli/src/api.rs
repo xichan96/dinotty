@@ -290,7 +290,7 @@ fn infer_code(status: u16, message: &str) -> String {
 }
 
 /// Human hints for the documented viewer error codes plus common HTTP errors.
-/// Matching is case-insensitive so server snake_case codes such as
+/// Matching is case-insensitive so server `snake_case` codes such as
 /// `open_api_disabled` get the same hint as CLI-synthesized `OPEN_API_DISABLED`.
 fn hint_for(code: &str, status: u16) -> Option<String> {
     let key = code.to_ascii_lowercase();

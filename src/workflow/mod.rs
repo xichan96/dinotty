@@ -7,6 +7,7 @@
 mod actors;
 mod handlers;
 mod router;
+mod signal;
 mod store;
 mod types;
 
@@ -15,6 +16,8 @@ pub use handlers::{
     SEQUENCE_PLUGIN_ID,
 };
 pub use router::router;
+pub use signal::{parse_osc_signal, post_signal, ReservedSignal, SignalKind, WorkerSignalRecord};
+pub(crate) use signal::dispatch_worker_signal;
 pub use store::WorkflowStore;
 pub use types::{
     plugin_options, AttachRequest, AttachResponse, ManagerRef, RunActionRequest,

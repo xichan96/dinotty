@@ -103,6 +103,11 @@ pub enum Command {
         notification_type: String,
         pane_id: Option<String>,
     },
+    Signal {
+        kind: String,
+        note: String,
+        pane_id: Option<String>,
+    },
     SkillStatus,
     SkillInstall {
         agents: Vec<String>,
@@ -143,6 +148,7 @@ pub enum HelpTopic {
     Wait,
     Settings,
     Notify,
+    Signal,
     Skill,
     Workflow,
 }
@@ -161,6 +167,7 @@ pub struct CommandOptions {
     pub interval: Option<String>,
     pub idle_for: Option<String>,
     pub notify_type: Option<String>,
+    pub note: Option<String>,
     pub reveal: bool,
     pub agents: Vec<String>,
     pub dir: Option<String>,
@@ -189,6 +196,7 @@ impl CommandOptions {
             ("--interval", self.interval.is_some()),
             ("--idle-for", self.idle_for.is_some()),
             ("--type", self.notify_type.is_some()),
+            ("--note", self.note.is_some()),
             ("--reveal", self.reveal),
             ("--agent", !self.agents.is_empty()),
             ("--dir", self.dir.is_some()),
@@ -223,10 +231,7 @@ pub enum Invocation {
 /// # Errors
 /// Returns a usage error for unknown options, missing option values, and
 /// commands that do not match the documented shapes.
-#[expect(
-    clippy::too_many_lines,
-    reason = "single pass over CLI tokens; splitting the option table would obscure precedence"
-)]
+#[cfg(test)]
 pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
     parse_with_default_pane(args, None)
 }
@@ -237,7 +242,11 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
 /// documented `--pane <ID>` / `DINOTTY_PANE_ID` precedence.
 ///
 /// # Errors
-/// Returns the same usage errors as [`parse`].
+/// Returns the same usage errors as parsing without a default pane.
+#[expect(
+    clippy::too_many_lines,
+    reason = "single pass over CLI tokens; splitting the option table would obscure precedence"
+)]
 pub fn parse_with_default_pane(
     args: &[String],
     default_pane: Option<String>,
@@ -268,7 +277,7 @@ pub fn parse_with_default_pane(
             "--background" => command_options.background = true,
             "--url" | "--pane" | "--token" | "--cwd" | "--title" | "--env" | "--direction"
             | "--until" | "--timeout" | "--interval" | "--idle-for" | "--type" | "--agent"
-            | "--dir" | "--from" | "--to" | "--kind" | "--text" => {
+            | "--dir" | "--from" | "--to" | "--kind" | "--text" | "--note" => {
                 let value = args
                     .get(index + 1)
                     .ok_or_else(|| CliError::usage(format!("{arg} requires a value")))?;
@@ -314,6 +323,9 @@ pub fn parse_with_default_pane(
             other if other.starts_with("--type=") => {
                 command_options.notify_type =
                     Some(strip_option_value("--type", other)?.to_string());
+            }
+            other if other.starts_with("--note=") => {
+                command_options.note = Some(strip_option_value("--note", other)?.to_string());
             }
             other if other.starts_with("--agent=") => {
                 command_options.agents.push(strip_option_value("--agent", other)?.to_string());
@@ -385,6 +397,7 @@ fn set_option(
         "--interval" => command_options.interval = Some(value),
         "--idle-for" => command_options.idle_for = Some(value),
         "--type" => command_options.notify_type = Some(value),
+        "--note" => command_options.note = Some(value),
         "--agent" => command_options.agents.push(value),
         "--dir" => command_options.dir = Some(value),
         "--from" => command_options.from = Some(value),
@@ -416,6 +429,7 @@ fn help_topic(positionals: &[String]) -> HelpTopic {
         Some("wait") => HelpTopic::Wait,
         Some("settings") => HelpTopic::Settings,
         Some("notify") => HelpTopic::Notify,
+        Some("signal") => HelpTopic::Signal,
         Some("skill") => HelpTopic::Skill,
         Some("workflow") => HelpTopic::Workflow,
         _ => HelpTopic::General,
@@ -441,6 +455,7 @@ Commands:
   wait [<pane_id>...]           Wait for approval, change, or idle on panes
   settings get|set|patch        Read or change Dinotty server settings
   notify <body>                 Send an in-app notification
+  signal <kind> [--note <text>] Report a worker signal (OSC fallback)
   skill status|install          Install the Agent Skills package for local agents
   workflow attach|worker add|seq add
                                 Attach a workflow run and record sequence events
@@ -643,6 +658,22 @@ API needed.
 
 Example:
   dinotty notify \"Build finished\" --title \"CI\" --type success
+"
+}
+
+#[must_use]
+pub const fn signal_help() -> &'static str {
+    "dinotty signal - report a worker signal
+
+Usage:
+  dinotty [GLOBAL OPTIONS] signal <done|blocked|failed|question|working>
+      [--note <text>] [--pane <pane_id>]
+
+POSTs /api/signal. This is the HTTP fallback for the reserved OSC
+notification sequence (`OSC 777 notifysend;dinotty:worker;<kind>: <text>`).
+The pane comes from --pane or DINOTTY_PANE_ID when run inside a Dinotty tab.
+When the pane belongs to a workflow worker, the server updates worker.state
+and appends a sequence event. Requires the server token; no Open API needed.
 "
 }
 

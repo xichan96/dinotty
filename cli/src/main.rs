@@ -353,6 +353,15 @@ fn execute_server_command(options: &args::GlobalOptions, command: Command) -> Re
                 println!("{}", commands::workflow_seq_summary(&response));
             }
         }
+        Command::Signal { kind, note, pane_id } => {
+            let http = api::HttpClient::connect(&config)?;
+            let response = commands::send_signal(&http, &kind, &note, pane_id.as_deref())?;
+            if options.json {
+                commands::print_json(&response)?;
+            } else {
+                println!("{}", commands::signal_summary(&response));
+            }
+        }
         Command::Notify { body, title, notification_type, pane_id } => {
             let http = api::HttpClient::connect(&config)?;
             let payload = settings::notify_payload(
@@ -395,6 +404,7 @@ const fn help_text(topic: HelpTopic) -> &'static str {
         HelpTopic::Wait => args::wait_help(),
         HelpTopic::Settings => args::settings_help(),
         HelpTopic::Notify => args::notify_help(),
+        HelpTopic::Signal => args::signal_help(),
         HelpTopic::Skill => args::skill_help(),
         HelpTopic::Workflow => args::workflow_help(),
     }

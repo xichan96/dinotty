@@ -280,6 +280,11 @@ pub(super) fn command_from_positionals(
             if idle_for.is_zero() {
                 return Err(CliError::usage("--idle-for must be greater than zero"));
             }
+            if command_options.note.is_some() {
+                return Err(CliError::usage(
+                    "wait accepts --until/--timeout/--interval/--idle-for and pane ids only",
+                ));
+            }
             if command_options.idle_for.is_some() && !until.contains(&WaitUntil::Idle) {
                 return Err(CliError::usage("--idle-for requires --until idle"));
             }
@@ -329,6 +334,26 @@ pub(super) fn command_from_positionals(
                 "unknown settings command: {other}\nRun `dinotty settings --help` for usage."
             ))),
         },
+        [group, rest @ ..] if group == "signal" => {
+            command_options.reject_unless("signal", &["--note"])?;
+            let [kind] = rest else {
+                return Err(CliError::usage(
+                    "signal expects one kind: done, blocked, failed, question, or working",
+                ));
+            };
+            let normalized = kind.trim().to_ascii_lowercase();
+            if !matches!(normalized.as_str(), "done" | "blocked" | "failed" | "question" | "working")
+            {
+                return Err(CliError::usage(format!(
+                    "invalid signal kind {kind:?}: use done, blocked, failed, question, or working"
+                )));
+            }
+            Ok(Command::Signal {
+                kind: normalized,
+                note: command_options.note.clone().unwrap_or_default(),
+                pane_id: options.pane.clone(),
+            })
+        }
         [group, rest @ ..] if group == "notify" => {
             command_options.reject_unless("notify", &["--title", "--type"])?;
             let [body] = rest else {
@@ -405,6 +430,7 @@ pub(super) fn command_from_positionals(
                     | "wait"
                     | "settings"
                     | "notify"
+                    | "signal"
                     | "skill"
                     | "workflow"
             ) =>

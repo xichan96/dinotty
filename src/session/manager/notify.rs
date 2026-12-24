@@ -93,18 +93,61 @@ impl SessionManager {
     }
 
     /// Dispatch OSC 9/777/BEL actions detected by a PTY/SSH reader to the
-    /// notification pipeline. Shared entry point so local and SSH panes
-    /// behave identically. Must be called with no screen lock held.
-    pub fn dispatch_osc_actions(&self, pane_id: &str, actions: Vec<crate::vt_screen::OscAction>) {
-        let Some(notifier) = self.notifier() else { return };
+    /// notification pipeline and the worker-signal path. Shared entry point so
+    /// local and SSH panes behave identically. Must be called with no screen
+    /// lock held.
+    ///
+    /// Reserved `dinotty:worker` payloads become [`BusEvent::WorkerSignal`]
+    /// even when no notifier is registered or notifications are disabled; only
+    /// ordinary notifications depend on the notifier.
+    pub fn dispatch_osc_actions(
+        self: &Arc<Self>,
+        pane_id: &str,
+        actions: Vec<crate::vt_screen::OscAction>,
+    ) {
         for action in actions {
             match action {
-                crate::vt_screen::OscAction::Bell => notifier.send_detected_bell(pane_id),
+                crate::vt_screen::OscAction::Bell => {
+                    if let Some(notifier) = self.notifier() {
+                        notifier.send_detected_bell(pane_id);
+                    }
+                }
                 crate::vt_screen::OscAction::Notify { title, body } => {
-                    notifier.send_notify(pane_id, title.as_deref(), &body, "info");
+                    match crate::workflow::parse_osc_signal(title.as_deref(), &body) {
+                        crate::workflow::ReservedSignal::Valid { kind, text } => {
+                            self.emit_worker_signal(pane_id, kind, text.to_string());
+                        }
+                        crate::workflow::ReservedSignal::Invalid => {
+                            tracing::debug!(
+                                pane = %pane_id,
+                                body = %body,
+                                "ignoring reserved worker signal with an invalid kind"
+                            );
+                        }
+                        crate::workflow::ReservedSignal::NotReserved => {
+                            if let Some(notifier) = self.notifier() {
+                                notifier.send_notify(pane_id, title.as_deref(), &body, "info");
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    /// Spawn the async worker-signal path so the reader thread never locks the
+    /// workflow store or performs file IO.
+    pub(crate) fn emit_worker_signal(
+        self: &Arc<Self>,
+        pane_id: &str,
+        kind: crate::workflow::SignalKind,
+        text: String,
+    ) {
+        let manager = Arc::clone(self);
+        let pane = pane_id.to_string();
+        tokio::spawn(async move {
+            let _ = crate::workflow::dispatch_worker_signal(&manager, &pane, kind, text).await;
+        });
     }
 
     pub fn start_event_bridge(self: &Arc<Self>) {

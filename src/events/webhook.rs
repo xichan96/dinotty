@@ -189,6 +189,7 @@ fn webhook_event_name(event: &BusEvent) -> Option<&'static str> {
         BusEvent::Notify { .. } => "notify",
         BusEvent::PaneAttention { .. } => "pane_attention",
         BusEvent::PaneChanged { .. } => return None,
+        BusEvent::WorkerSignal { .. } => "worker_signal",
         BusEvent::ProcessExited { .. } => "process_exited",
         BusEvent::PluginChanged { .. } => "plugin_changed",
     })

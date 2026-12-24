@@ -114,6 +114,7 @@ pub fn map_bus_event_to_sync_event(event: &BusEvent) -> Option<SyncMsg> {
         // and /ws/events rather than the plugin sync stream.
         BusEvent::PaneAttention { .. }
         | BusEvent::PaneChanged { .. }
+        | BusEvent::WorkerSignal { .. }
         | BusEvent::Custom { .. } => return None,
     };
     Some(SyncMsg::Event {

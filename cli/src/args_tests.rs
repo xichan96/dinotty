@@ -645,3 +645,27 @@ fn detects_deprecated_wait_interval_option() {
     assert!(uses_deprecated_wait_interval(&args(&["wait", "--interval=1s", "p1"])));
     assert!(!uses_deprecated_wait_interval(&args(&["wait", "--until", "approval", "p1"])));
 }
+
+#[test]
+fn parses_signal_with_kind_note_and_default_pane() {
+    let Invocation::Run { command, .. } = parse_with_default_pane(
+        &["signal", "DONE", "--note", "fixed"].iter().map(|s| (*s).to_string()).collect::<Vec<_>>(),
+        Some("pane-env".into()),
+    )
+    .unwrap()
+    else {
+        panic!("expected a command");
+    };
+    assert_eq!(
+        command,
+        Command::Signal {
+            kind: "done".into(),
+            note: "fixed".into(),
+            pane_id: Some("pane-env".into()),
+        }
+    );
+    assert!(parse_err(&["signal", "bogus"]).contains("invalid signal kind"));
+    assert!(parse_err(&["signal"]).contains("expects one kind"));
+    assert!(parse_err(&["signal", "done", "--pane", "p1", "--note=x", "extra"])
+        .contains("expects one kind"));
+}

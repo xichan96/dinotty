@@ -247,9 +247,17 @@ fn execute_server_command(options: &args::GlobalOptions, command: Command) -> Re
                 println!("{}", commands::workspace_git_diff_summary(&response));
             }
         }
-        Command::Wait { pane_ids, until, timeout, interval, idle_for } => {
+        Command::Wait { pane_ids, until, timeout, idle_for, run_id, after_seq } => {
             let http = api::HttpClient::connect(&config)?;
-            match wait::wait_for_event(&http, &pane_ids, &until, timeout, interval, idle_for)? {
+            let wait_options = wait::WaitOptions {
+                pane_ids,
+                until,
+                run_id,
+                after_seq,
+                timeout,
+                idle_for,
+            };
+            match wait::wait_for_event(&http, &wait_options)? {
                 wait::WaitOutcome::Event(event) => {
                     if options.json {
                         commands::print_json(&wait::wait_event_json(&event))?;

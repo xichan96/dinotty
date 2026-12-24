@@ -320,8 +320,9 @@ fn parses_wait_with_defaults_and_multiple_panes() {
                 pane_ids: vec!["p1".into(), "p2".into()],
                 until: vec![WaitUntil::Approval],
                 timeout: Duration::from_secs(3600),
-                interval: Duration::from_secs(3),
                 idle_for: Duration::from_mins(15),
+                run_id: None,
+                after_seq: None,
             },
         }
     );
@@ -351,8 +352,9 @@ fn wait_accepts_repeated_conditions_and_suffixed_durations() {
                 pane_ids: vec!["p1".into()],
                 until: vec![WaitUntil::Approval, WaitUntil::Change, WaitUntil::Idle],
                 timeout: Duration::from_secs(300),
-                interval: Duration::from_secs(2),
                 idle_for: Duration::from_secs(3600),
+                run_id: None,
+                after_seq: None,
             },
         }
     );
@@ -470,7 +472,35 @@ fn wait_validates_conditions_durations_and_panes() {
     assert!(parse_err(&["wait", "--until", "approval", "p1", "--idle-for", "5m"])
         .contains("requires --until idle"));
     assert!(
-        parse_err(&["wait", "--until", "approval", "p1", "--cwd", "/tmp"]).contains("wait accepts")
+        parse_err(&["wait", "--until", "approval", "p1", "--cwd", "/tmp"]).contains("wait does not accept")
+    );
+    assert!(parse_err(&["wait", "--until", "worker_done"]).contains("worker_done requires"));
+    assert!(parse_err(&["wait", "--until", "worker_done", "--run", "r1", "--after-seq", "x"])
+        .contains("invalid --after-seq"));
+    assert!(parse_err(&["wait", "--until", "worker_done", "--after-seq", "1"])
+        .contains("--after-seq requires --run"));
+
+    let Invocation::Run { command, .. } = parse_ok(&[
+        "wait",
+        "--until",
+        "worker_done",
+        "--run",
+        "run-1",
+        "--after-seq",
+        "4",
+    ]) else {
+        panic!("expected a command");
+    };
+    assert_eq!(
+        command,
+        Command::Wait {
+            pane_ids: Vec::new(),
+            until: vec![WaitUntil::WorkerDone],
+            timeout: Duration::from_secs(3600),
+            idle_for: Duration::from_mins(15),
+            run_id: Some("run-1".into()),
+            after_seq: Some(4),
+        }
     );
 }
 

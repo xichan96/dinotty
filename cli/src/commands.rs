@@ -252,6 +252,22 @@ pub fn send_input(http: &HttpClient, pane_id: &str, text: &str) -> Result<Value,
     )
 }
 
+/// `GET /api/attention` - panes whose sampled screen currently needs attention.
+///
+/// # Errors
+/// Returns API/connection errors (including `open_api_disabled`).
+pub fn attention(http: &HttpClient) -> Result<Value, CliError> {
+    http.get("/api/attention")
+}
+
+/// `GET /api/workflows/runs/:id`.
+///
+/// # Errors
+/// Returns API/connection errors (including `run_not_found`).
+pub fn workflow_run(http: &HttpClient, run_id: &str) -> Result<Value, CliError> {
+    http.get(&format!("/api/workflows/runs/{}", encode_component(run_id)))
+}
+
 /// `POST /api/signal` - worker signal HTTP fallback (OSC reserved sequence).
 ///
 /// # Errors

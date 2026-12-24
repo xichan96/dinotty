@@ -83,8 +83,9 @@ pub enum Command {
         pane_ids: Vec<String>,
         until: Vec<WaitUntil>,
         timeout: Duration,
-        interval: Duration,
         idle_for: Duration,
+        run_id: Option<String>,
+        after_seq: Option<u64>,
     },
     SettingsGet {
         path: Option<String>,
@@ -134,6 +135,7 @@ pub enum WaitUntil {
     Approval,
     Change,
     Idle,
+    WorkerDone,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -168,6 +170,8 @@ pub struct CommandOptions {
     pub idle_for: Option<String>,
     pub notify_type: Option<String>,
     pub note: Option<String>,
+    pub run: Option<String>,
+    pub after_seq: Option<String>,
     pub reveal: bool,
     pub agents: Vec<String>,
     pub dir: Option<String>,
@@ -197,6 +201,8 @@ impl CommandOptions {
             ("--idle-for", self.idle_for.is_some()),
             ("--type", self.notify_type.is_some()),
             ("--note", self.note.is_some()),
+            ("--run", self.run.is_some()),
+            ("--after-seq", self.after_seq.is_some()),
             ("--reveal", self.reveal),
             ("--agent", !self.agents.is_empty()),
             ("--dir", self.dir.is_some()),
@@ -219,6 +225,10 @@ impl CommandOptions {
     }
 }
 
+#[allow(
+    clippy::large_enum_variant,
+    reason = "one command is parsed per process; boxing would obscure the parser"
+)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Invocation {
     Run { options: GlobalOptions, command: Command },
@@ -277,7 +287,8 @@ pub fn parse_with_default_pane(
             "--background" => command_options.background = true,
             "--url" | "--pane" | "--token" | "--cwd" | "--title" | "--env" | "--direction"
             | "--until" | "--timeout" | "--interval" | "--idle-for" | "--type" | "--agent"
-            | "--dir" | "--from" | "--to" | "--kind" | "--text" | "--note" => {
+            | "--dir" | "--from" | "--to" | "--kind" | "--text" | "--note" | "--run"
+            | "--after-seq" => {
                 let value = args
                     .get(index + 1)
                     .ok_or_else(|| CliError::usage(format!("{arg} requires a value")))?;
@@ -326,6 +337,13 @@ pub fn parse_with_default_pane(
             }
             other if other.starts_with("--note=") => {
                 command_options.note = Some(strip_option_value("--note", other)?.to_string());
+            }
+            other if other.starts_with("--run=") => {
+                command_options.run = Some(strip_option_value("--run", other)?.to_string());
+            }
+            other if other.starts_with("--after-seq=") => {
+                command_options.after_seq =
+                    Some(strip_option_value("--after-seq", other)?.to_string());
             }
             other if other.starts_with("--agent=") => {
                 command_options.agents.push(strip_option_value("--agent", other)?.to_string());
@@ -398,6 +416,8 @@ fn set_option(
         "--idle-for" => command_options.idle_for = Some(value),
         "--type" => command_options.notify_type = Some(value),
         "--note" => command_options.note = Some(value),
+        "--run" => command_options.run = Some(value),
+        "--after-seq" => command_options.after_seq = Some(value),
         "--agent" => command_options.agents.push(value),
         "--dir" => command_options.dir = Some(value),
         "--from" => command_options.from = Some(value),
@@ -452,7 +472,7 @@ Commands:
   screen <pane_id>              Print a terminal pane's screen
   workspace list|read|write|git
                                 List, read, write, and diff workspace files
-  wait [<pane_id>...]           Wait for approval, change, or idle on panes
+  wait [<pane_id>...]           Subscribe to pane events until a condition matches
   settings get|set|patch        Read or change Dinotty server settings
   notify <body>                 Send an in-app notification
   signal <kind> [--note <text>] Report a worker signal (OSC fallback)
@@ -461,10 +481,12 @@ Commands:
                                 Attach a workflow run and record sequence events
 
 Wait options:
-  --until approval|change|idle  Condition to wait for (repeatable, OR semantics)
+  --until approval|change|idle|worker_done
+                                Condition to wait for (repeatable, OR semantics)
   --timeout <dur>               Give up after this long; 0 waits forever (default: 1h)
-  --interval <dur>              Poll interval (default: 3s)
   --idle-for <dur>              With --until idle: unchanged time (default: 15m)
+  --run <run_id>                With --until worker_done: filter by workflow run
+  --after-seq <n>               With --run: reconcile worker signals after sequence n
 
 Settings options:
   --reveal                      With `settings get`: show secret values
@@ -593,29 +615,34 @@ Requires the server's Open API to be enabled (Settings -> Open API).
 
 #[must_use]
 pub const fn wait_help() -> &'static str {
-    "dinotty wait - wait for a terminal pane event
+    "dinotty wait - subscribe to pane events until a condition matches
 
 Usage:
-  dinotty [GLOBAL OPTIONS] wait --until <condition>... [--timeout <dur>]
-      [--interval <dur>] [--idle-for <dur>] [<pane_id>...]
+  dinotty [GLOBAL OPTIONS] wait --until <condition>... [--run <run_id>]
+      [--after-seq <n>] [--timeout <dur>] [--idle-for <dur>] [<pane_id>...]
 
-Polls GET /api/sessions/<pane>/screen and exits when any pane matches one of
-the --until conditions (OR semantics):
+Subscribes to the server event stream (WS /ws/events) and exits when one of
+the --until conditions matches (OR semantics):
 
-  approval  the screen contains an approval prompt, such as `to proceed?`
-  change    the screen differs from the first sample
-  idle      the screen has not changed for --idle-for
+  approval     PaneAttention arrived for a watched pane (approval prompt or
+               queued-message editor)
+  change       PaneChanged arrived for a watched pane
+  idle         a watched pane had no PaneChanged for --idle-for
+  worker_done  WorkerSignal (done/blocked/failed/question) for --run or a
+               watched pane
 
 Durations accept s, m, and h suffixes (30s, 5m, 2h); a bare number is seconds.
-Defaults: --timeout 1h (0 waits forever), --interval 3s, --idle-for 15m.
---idle-for requires --until idle.
+Defaults: --timeout 1h (0 waits forever), --idle-for 15m. --idle-for requires
+--until idle; --after-seq requires --run; worker_done always needs --run or
+at least one pane id. approval/change/idle need at least one pane id.
+--interval is deprecated and ignored.
 
-On a match the command prints `<reason> pane <pane_id>`; --json prints
-{reason, pane_id, content}. A timeout prints `timeout` and still exits 0, so
-background watchers wake up either way. API errors exit 1.
-
-The pane ids may also come from --pane or DINOTTY_PANE_ID. Requires Open API
-(Settings -> Open API).
+Startup and reconnect reconcile once via GET /api/attention and the workflow
+run (--run/--after-seq) so an edge that fired before subscribing is caught.
+On a match the command prints a one-line summary; --json prints a JSON object
+with reason and details. A timeout prints `timeout` and still exits 0. Errors
+exit 1. approval uses the Open API reconciliation endpoint; the other
+conditions only need the server token (or loopback local access).
 "
 }
 

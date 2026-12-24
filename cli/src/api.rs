@@ -62,6 +62,19 @@ impl HttpClient {
         Ok(http)
     }
 
+    /// Base URL with no trailing slash (e.g. `http://127.0.0.1:8999`).
+    #[must_use]
+    pub fn base_url(&self) -> &str {
+        &self.base_url
+    }
+
+    /// Resolved auth token, if any (flag, `DINOTTY_TOKEN`, auto-token, or the
+    /// desktop token file).
+    #[must_use]
+    pub fn token(&self) -> Option<&str> {
+        self.token.as_deref()
+    }
+
     /// `GET /api/auto-token`. Failures are expected (the endpoint is disabled
     /// in server builds and on non-loopback hosts) and simply mean "no token
     /// from this source".

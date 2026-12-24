@@ -73,7 +73,10 @@ Rules:
   per worker. Do not assume an agent is installed when detection says it is not.
 - **Approval boundary**: the user approves the manager only. Handle worker
   approval prompts yourself per the matching reference; escalate to the user
-  only when a decision needs the owner.
+  only when a decision needs the owner. Record approval decisions in the
+  sequence diagram per the matching reference (one yellow `approval` /
+  `attention` event per decision; routine allow-list approvals and repeated
+  prompts are not recorded).
 - If the installed `dinotty` supports `workflow` commands (`dinotty workflow
   --help` succeeds), call `dinotty workflow attach --pane "$DINOTTY_PANE_ID"
   --agent <claude|codex|opencode>` after confirmation to auto-open the

@@ -290,7 +290,9 @@
   stroke: #6796e6;
 }
 
-.plugin-host-sequence-diagram .wf-arrow.warn {
+.plugin-host-sequence-diagram .wf-arrow.warn,
+.plugin-host-sequence-diagram .wf-arrow.approval,
+.plugin-host-sequence-diagram .wf-arrow.attention {
   stroke: var(--warning, #d7a34a);
 }
 
@@ -324,7 +326,9 @@
   fill: #9dbcff;
 }
 
-.plugin-host-sequence-diagram .wf-label.warn {
+.plugin-host-sequence-diagram .wf-label.warn,
+.plugin-host-sequence-diagram .wf-label.approval,
+.plugin-host-sequence-diagram .wf-label.attention {
   fill: var(--warning, #d7a34a);
 }
 

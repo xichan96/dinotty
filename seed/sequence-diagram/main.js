@@ -2,6 +2,8 @@ const MARKER_COLORS = {
   default: '#858585',
   user: '#6796e6',
   warn: '#d7a34a',
+  approval: '#d7a34a',
+  attention: '#d7a34a',
   ok: '#49cc90',
   report: '#49cc90',
 }
@@ -331,7 +333,9 @@ export function activate(ctx) {
             const x2 = xOf(m.to)
             if (x1 === x2) return
             const mid = (x1 + x2) / 2
-            const kind = ['user', 'warn', 'ok', 'report'].includes(m.kind) ? m.kind : 'default'
+            const kind = Object.prototype.hasOwnProperty.call(MARKER_COLORS, m.kind)
+              ? m.kind
+              : 'default'
             const maxChars = Math.max(5, Math.floor(Math.abs(x2 - x1) / 11))
             const label = truncate(m.text, maxChars)
             const active =

@@ -49,7 +49,7 @@ tabs, or workers until the user confirms the plan:
   brief and skip step 1; otherwise keep the Manager-created worktrees below.
 - **Approval boundary**: the user approves the manager only. Handle worker
   approval prompts yourself under §7; escalate only questions that need the
-  owner.
+  owner. Record decision-grade approvals with `workflow seq add` per §7.
 - If the installed `dinotty` supports `workflow` commands (`dinotty workflow
   --help`), after confirmation call `dinotty workflow attach --pane
   "$DINOTTY_PANE_ID" --agent <claude|codex|opencode>` and record key events
@@ -245,6 +245,32 @@ Do **not** approve blanket rules such as `git add *` or
 
 **Do not answer user questions**: when an agent asks the user a question (not
 a permission prompt), relay it; do not decide for them.
+
+**Record approval decisions in the sequence diagram** (kind `approval` /
+`attention` renders yellow; one event per decision):
+
+- Manager decides: `dinotty workflow seq add <run_id> --from manager --to w1
+  --kind approval --text "已批准：<action>"`; for a denial use
+  `已拒绝：<action>`.
+- Escalated to the user: first `dinotty workflow seq add <run_id> --from w1
+  --to manager --kind approval --text "请求审批：<action>"`, then
+  `dinotty workflow seq add <run_id> --from manager --to user --kind attention
+  --text "需要确认：<question>"`. After the user answers, add
+  `dinotty workflow seq add <run_id> --from user --to manager --kind approval
+  --text "批准：<action>"` (or `拒绝：<action>`), unless the reply is already
+  recorded as a normal `user` event.
+- Record denials, escalations, and approvals outside the routine allow list.
+  Do not record routine allow-list approvals, pure screen polls, or repeated
+  prompts for the same action (for example auto mode re-prompting after an
+  instant classifier rejection); collapse a repeated prompt into the single
+  decision event.
+
+Example:
+
+```bash
+dinotty workflow seq add <run_id> --from manager --to w1 --kind approval \
+  --text "已批准：pnpm --dir frontend test"
+```
 
 After approving, `sleep 3`, confirm with `dinotty screen`, then start a new
 wait.

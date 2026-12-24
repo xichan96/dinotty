@@ -117,6 +117,32 @@ dinotty input send <pane_id> $'\r'          # Enter is a separate write
   by a hard-coded number, and send a real carriage return with
   `$'N\r'`. Confirm the screen shows the approval took effect.
 
+**Record approval decisions in the sequence diagram** (kind `approval` /
+`attention` renders yellow; one event per decision):
+
+- Manager decides: `dinotty workflow seq add <run_id> --from manager --to w1
+  --kind approval --text "已批准：<action>"`; for a denial use
+  `已拒绝：<action>`.
+- Escalated to the user: first `dinotty workflow seq add <run_id> --from w1
+  --to manager --kind approval --text "请求审批：<action>"`, then
+  `dinotty workflow seq add <run_id> --from manager --to user --kind attention
+  --text "需要确认：<question>"`. After the user answers, add
+  `dinotty workflow seq add <run_id> --from user --to manager --kind approval
+  --text "批准：<action>"` (or `拒绝：<action>`), unless the reply is already
+  recorded as a normal `user` event.
+- Record denials, escalations, and approvals outside the routine allow list.
+  Do not record routine allow-list approvals, pure screen polls, or repeated
+  prompts for the same action (for example auto mode re-prompting after an
+  instant classifier rejection); collapse a repeated prompt into the single
+  decision event.
+
+Example:
+
+```bash
+dinotty workflow seq add <run_id> --from manager --to w1 --kind approval \
+  --text "已批准：pnpm --dir frontend test"
+```
+
 ## 3. Event-driven observation (primary)
 
 A background waiter exits when something happens, and its exit notification
@@ -135,6 +161,10 @@ Run it with `run_in_background: true` and do not redirect output to
 `--json` for a stable shape:
 `{"reason":"approval","pane_id":"...","content":"..."}` or
 `{"reason":"timeout","waited_seconds":N}`.
+
+After each approval decision, record it with `workflow seq add` as described
+in §2 (denials, escalations, and non-routine approvals only; not pure screen
+polls or repeated prompts for the same action).
 
 `dinotty wait` does not watch git or PRs. After every wake, also run
 `git -C <worktree> log -1 --format=%H`, `git status --short`, and

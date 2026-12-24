@@ -580,3 +580,68 @@ fn workflow_worker_add_without_argv_keeps_builtin_lookup() {
     assert!(parse_err(&["workflow", "worker", "add", "run-1", "--title", "a", "--", ""])
         .contains("argv[0] must not be empty"));
 }
+
+#[test]
+fn default_pane_from_environment_applies_to_omitted_pane_arguments() {
+    let parse_with = |args: &[&str], pane: Option<&str>| {
+        let raw: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
+        parse_with_default_pane(&raw, pane.map(str::to_string)).unwrap()
+    };
+    let Invocation::Run { command, .. } = parse_with(&["screen"], Some("pane-env")) else {
+        panic!("expected a command");
+    };
+    assert_eq!(command, Command::Screen { pane_id: "pane-env".into() });
+
+    let Invocation::Run { command, .. } = parse_with(&["wait", "--until", "approval"], Some("p1"))
+    else {
+        panic!("expected a command");
+    };
+    let Command::Wait { pane_ids, .. } = command else { panic!("expected wait") };
+    assert_eq!(pane_ids, vec!["p1".to_string()]);
+
+    let Invocation::Run { command, .. } =
+        parse_with(&["input", "send", "hello"], Some("pane-env"))
+    else {
+        panic!("expected a command");
+    };
+    assert_eq!(
+        command,
+        Command::InputSend { pane_id: "pane-env".into(), text: "hello".into() }
+    );
+
+    let Invocation::Run { command, .. } =
+        parse_with(&["notify", "done"], Some("pane-env"))
+    else {
+        panic!("expected a command");
+    };
+    let Command::Notify { pane_id, .. } = command else { panic!("expected notify") };
+    assert_eq!(pane_id.as_deref(), Some("pane-env"));
+
+    // Explicit --pane wins over the environment default.
+    let Invocation::Run { command, .. } =
+        parse_with(&["--pane", "explicit", "screen"], Some("pane-env"))
+    else {
+        panic!("expected a command");
+    };
+    assert_eq!(command, Command::Screen { pane_id: "explicit".into() });
+
+    // A blank environment value is ignored.
+    let Invocation::Run { .. } = parse_with(&["screen", "pane-1"], Some("  ")) else {
+        panic!("expected a command");
+    };
+}
+
+#[test]
+fn detects_deprecated_wait_interval_option() {
+    let args = |raw: &[&str]| raw.iter().map(|arg| (*arg).to_string()).collect::<Vec<_>>();
+    assert!(uses_deprecated_wait_interval(&args(&[
+        "wait",
+        "--until",
+        "approval",
+        "--interval",
+        "2s",
+        "p1"
+    ])));
+    assert!(uses_deprecated_wait_interval(&args(&["wait", "--interval=1s", "p1"])));
+    assert!(!uses_deprecated_wait_interval(&args(&["wait", "--until", "approval", "p1"])));
+}

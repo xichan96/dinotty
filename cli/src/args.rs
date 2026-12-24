@@ -228,6 +228,20 @@ pub enum Invocation {
     reason = "single pass over CLI tokens; splitting the option table would obscure precedence"
 )]
 pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
+    parse_with_default_pane(args, None)
+}
+
+/// Parse `args` with an optional default pane id (typically `DINOTTY_PANE_ID`).
+/// The default is applied only when neither `--pane` nor a positional pane was
+/// supplied, so commands whose pane argument may be omitted agree with the
+/// documented `--pane <ID>` / `DINOTTY_PANE_ID` precedence.
+///
+/// # Errors
+/// Returns the same usage errors as [`parse`].
+pub fn parse_with_default_pane(
+    args: &[String],
+    default_pane: Option<String>,
+) -> Result<Invocation, CliError> {
     let mut options = GlobalOptions::default();
     let mut command_options = CommandOptions::default();
     let mut positionals = Vec::new();
@@ -336,8 +350,17 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
         return Ok(Invocation::Help(help_topic(&positionals)));
     }
 
+    if options.pane.is_none() {
+        options.pane = default_pane.filter(|pane| !pane.trim().is_empty());
+    }
     let command = command_from_positionals(&positionals, &options, &command_options)?;
     Ok(Invocation::Run { options, command })
+}
+
+/// Whether `args` explicitly passed the deprecated `wait --interval` option.
+#[must_use]
+pub fn uses_deprecated_wait_interval(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == "--interval" || arg.starts_with("--interval="))
 }
 
 fn set_option(

@@ -638,7 +638,12 @@ async fn handle_agent_ws(socket: WebSocket, state: AgentState, token_info: Token
     let evt_ws_out = ws_out_tx.clone();
     let evt_token = token_info.clone();
     let evt_task = tokio::spawn(async move {
-        while let Ok(event) = event_rx.recv().await {
+        loop {
+            let event = match crate::events::recv_event(&mut event_rx).await {
+                crate::events::BusRecv::Event(event) => event,
+                crate::events::BusRecv::Lagged(_) => continue,
+                crate::events::BusRecv::Closed => break,
+            };
             if !event_visible_to_token(&event, &evt_token) {
                 continue;
             }

@@ -172,8 +172,12 @@ impl WebhookDispatcher {
         let dispatcher = Arc::clone(self);
         let mut rx = event_bus.subscribe();
         tokio::spawn(async move {
-            while let Ok(event) = rx.recv().await {
-                dispatcher.dispatch(&event);
+            loop {
+                match crate::events::recv_event(&mut rx).await {
+                    crate::events::BusRecv::Event(event) => dispatcher.dispatch(&event),
+                    crate::events::BusRecv::Lagged(_) => continue,
+                    crate::events::BusRecv::Closed => break,
+                }
             }
         });
     }

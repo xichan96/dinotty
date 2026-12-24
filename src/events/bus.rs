@@ -113,6 +113,31 @@ impl Default for EventBus {
     }
 }
 
+/// Result of reading the next event from a bus receiver.
+///
+/// `Lagged` is a normal, recoverable condition: the receiver missed `skipped`
+/// events because it fell behind. Callers must keep reading instead of
+/// treating it as a closed channel.
+#[derive(Debug)]
+pub enum BusRecv {
+    Event(BusEvent),
+    Lagged(u64),
+    Closed,
+}
+
+/// Receive the next bus event without letting a slow consumer tear down the
+/// forwarding loop. Logs the lag once and keeps the channel alive.
+pub async fn recv_event(rx: &mut broadcast::Receiver<BusEvent>) -> BusRecv {
+    match rx.recv().await {
+        Ok(event) => BusRecv::Event(event),
+        Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+            tracing::warn!("event bus subscriber lagged; skipped {skipped} events");
+            BusRecv::Lagged(skipped)
+        }
+        Err(tokio::sync::broadcast::error::RecvError::Closed) => BusRecv::Closed,
+    }
+}
+
 #[cfg(test)]
 #[path = "bus_tests.rs"]
 mod tests;

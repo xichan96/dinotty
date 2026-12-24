@@ -25,7 +25,9 @@ use error::CliError;
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args().skip(1).collect();
-    match args::parse(&raw) {
+    let default_pane =
+        std::env::var("DINOTTY_PANE_ID").ok().filter(|pane| !pane.trim().is_empty());
+    match args::parse_with_default_pane(&raw, default_pane) {
         Ok(Invocation::Version) => {
             println!("dinotty {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -36,6 +38,13 @@ fn main() -> ExitCode {
         }
         Ok(Invocation::Run { options, command }) => {
             let json = options.json;
+            if matches!(&command, Command::Wait { .. })
+                && args::uses_deprecated_wait_interval(&raw)
+            {
+                eprintln!(
+                    "warning: --interval is deprecated; wait will become event-driven and ignore it"
+                );
+            }
             match execute(&options, command) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {

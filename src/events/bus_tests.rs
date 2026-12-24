@@ -45,6 +45,21 @@ async fn test_event_bus_no_subscribers() {
 }
 
 #[tokio::test]
+async fn recv_event_survives_lagged_receiver() {
+    let bus = EventBus::new();
+    let mut rx = bus.subscribe();
+    for index in 0..1025 {
+        bus.publish(BusEvent::TabClosed { tab_id: format!("tab-{index}") });
+    }
+    assert!(matches!(recv_event(&mut rx).await, BusRecv::Lagged(_)));
+    // The loop must stay alive and keep receiving after the lag.
+    match recv_event(&mut rx).await {
+        BusRecv::Event(BusEvent::TabClosed { tab_id }) => assert!(tab_id.starts_with("tab-")),
+        other => panic!("expected an event after lag, got {other:?}"),
+    }
+}
+
+#[tokio::test]
 async fn test_event_bus_serialization() {
     let event = BusEvent::CommandFinished {
         pane_id: "p1".into(),

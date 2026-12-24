@@ -110,7 +110,12 @@ impl SessionManager {
         let manager = Arc::clone(self);
         let mut rx = self.event_bus.subscribe();
         tokio::spawn(async move {
-            while let Ok(event) = rx.recv().await {
+            loop {
+                let event = match crate::events::recv_event(&mut rx).await {
+                    crate::events::BusRecv::Event(event) => event,
+                    crate::events::BusRecv::Lagged(_) => continue,
+                    crate::events::BusRecv::Closed => break,
+                };
                 if let Some(sync_msg) = crate::events::map_bus_event_to_sync_event(&event) {
                     manager.broadcast_sync(&sync_msg);
                 }

@@ -3,6 +3,7 @@ mod client_sync;
 mod cwd;
 mod cwd_output;
 mod input;
+mod input_guard;
 mod layout;
 mod layout_registry;
 pub mod ledger;
@@ -33,6 +34,7 @@ pub use pane_layout::{
     StoredTabLayout, WireLayout,
 };
 pub use registry::SessionRegistry;
+pub(crate) use input_guard::guard_input;
 pub use restore::restore_session;
 pub use snapshot::{SessionSnapshot, SessionSnapshotStore, TabSnapshot};
 pub use tab_entry::TabLayoutEntry;

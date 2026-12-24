@@ -183,4 +183,6 @@ pub enum ServerMsg<'a> {
 pub struct InputRequest {
     pub pane_id: Option<String>,
     pub data: String,
+    #[serde(default)]
+    pub force: bool,
 }

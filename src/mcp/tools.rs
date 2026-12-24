@@ -57,7 +57,8 @@ impl McpTools {
                         "command": {"type": "string", "description": "Shell command to execute"},
                         "cwd": {"type": "string", "description": "Working directory (optional)"},
                         "pane_id": {"type": "string", "description": "Pane ID, or 'active' for current pane (optional)"},
-                        "timeout": {"type": "number", "description": "Timeout in ms, default 300000 (5min), max 3600000 (1h)"}
+                        "timeout": {"type": "number", "description": "Timeout in ms, default 300000 (5min), max 3600000 (1h)"},
+                        "force": {"type": "boolean", "description": "Write even when the pane is on an approval or queued-message prompt (default false)"}
                     },
                     "required": ["command"]
                 }),
@@ -86,7 +87,8 @@ impl McpTools {
                     "type": "object",
                     "properties": {
                         "command": {"type": "string"},
-                        "pane_id": {"type": "string"}
+                        "pane_id": {"type": "string"},
+                        "force": {"type": "boolean", "description": "Write even when the pane is on an approval or queued-message prompt (default false)"}
                     },
                     "required": ["command"]
                 }),
@@ -268,6 +270,10 @@ impl McpTools {
         }
 
         let session = self.manager.session(&pane_id).ok_or("Pane not found")?;
+        let force = args.get("force").and_then(Value::as_bool).unwrap_or(false);
+        if let Err(error) = crate::session::guard_input(&session, force) {
+            return Err(format!("pane_needs_attention: {}", error.message()));
+        }
 
         // Send command
         {
@@ -366,6 +372,10 @@ impl McpTools {
         }
 
         let session = self.manager.session(&pane_id).ok_or("Pane not found")?;
+        let force = args.get("force").and_then(Value::as_bool).unwrap_or(false);
+        if let Err(error) = crate::session::guard_input(&session, force) {
+            return Err(format!("pane_needs_attention: {}", error.message()));
+        }
         let cmd = format!("{command}\n");
         session.write_input_sync(cmd.as_bytes()).map_err(|e| format!("Write failed: {e}"))?;
         Ok(r#"{"ok": true}"#.into())

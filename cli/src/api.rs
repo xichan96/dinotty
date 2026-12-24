@@ -337,6 +337,9 @@ fn hint_for(code: &str, status: u16) -> Option<String> {
         "open_api_disabled" => {
             "enable Settings -> Open API in Dinotty, or use `dinotty viewer open` which does not need it"
         }
+        "pane_needs_attention" => {
+            "read the screen first (dinotty screen <pane>) and pick the option by text; then resend with --force"
+        }
         "unauthorized" | "forbidden" => {
             "check the token (--token / DINOTTY_TOKEN) or remove it to use /api/auto-token"
         }

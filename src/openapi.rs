@@ -226,6 +226,8 @@ pub async fn get_scrollback(
 #[derive(Deserialize)]
 pub struct InputRequest {
     data: String,
+    #[serde(default)]
+    force: bool,
 }
 
 pub async fn session_input(
@@ -240,6 +242,10 @@ pub async fn session_input(
     let Some(session) = manager.session(&pane_id) else {
         return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
+
+    if let Err(error) = crate::session::guard_input(&session, req.force) {
+        return error.into_response();
+    }
 
     if session.write_input_sync(req.data.as_bytes()).is_err() {
         return AppError::internal("write_failed", "write failed").into_response();
@@ -367,5 +373,44 @@ mod tests {
         .await
         .into_response();
         assert_eq!(response.status(), axum::http::StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn session_input_refuses_prompts_unless_forced() {
+        let manager = Arc::new(SessionManager::new());
+        let session = crate::session::test_support::stub_session();
+        session.screen.lock().unwrap().feed(b"Do you want to proceed?");
+        manager.insert_session_for_test("pane-1", session);
+        let mut config = Settings::default();
+        config.open_api.enabled = true;
+        let settings = Arc::new(tokio::sync::RwLock::new(config));
+        let ctx = || crate::context::SessionCtx {
+            manager: Arc::clone(&manager),
+            settings: Arc::clone(&settings),
+        };
+
+        let response = session_input(
+            State(ctx()),
+            Path("pane-1".into()),
+            Json(InputRequest { data: "1\r".into(), force: false }),
+        )
+        .await
+        .into_response();
+        assert_eq!(response.status(), axum::http::StatusCode::CONFLICT);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.expect("body");
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["error"]["code"], "pane_needs_attention");
+        assert_eq!(body["error"]["details"]["kind"], "approval");
+
+        // `force` passes the guard; the stub backend then reports a write error,
+        // which proves the request is no longer stopped by the 409 guard.
+        let response = session_input(
+            State(ctx()),
+            Path("pane-1".into()),
+            Json(InputRequest { data: "1\r".into(), force: true }),
+        )
+        .await
+        .into_response();
+        assert_ne!(response.status(), axum::http::StatusCode::CONFLICT);
     }
 }

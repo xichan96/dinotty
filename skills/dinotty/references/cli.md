@@ -112,8 +112,9 @@ the server has no token or allows loopback access.
 | `viewer open <file>` | Open a file in the main UI's file viewer (auto-staged when outside the workspace) | No |
 | `sessions list` | List terminal sessions | Yes |
 | `screen [pane_id]` | Print a pane's current screen | Yes |
-| `input send <pane_id> <text>` | Write text into a pane | Yes |
-| `wait --until <condition>... [pane_id...]` | Wait for approval, change, or idle on panes | Yes |
+| `input send <pane_id> <text> [--force]` | Write text into a pane (`--force` past an approval/queue prompt) | Yes |
+| `wait --until <condition>... [--run <id>] [pane_id...]` | Subscribe to pane events until approval, change, idle, or worker_done | Approval only |
+| `signal <kind> [--note <text>]` | Report a worker signal (`done\|blocked\|failed\|question\|working`; OSC fallback) | No |
 | `tabs list` | List tabs (id/pane/title/cwd) | No |
 | `tabs create [--cwd --title --env] [-- argv...]` | Create a tab | No |
 | `tabs close <tab_id>` | Close a tab (ends its panes) | No |
@@ -152,14 +153,58 @@ Run `dinotty <group> --help` for the full argument list of any command.
 
 ## Waiting for pane events
 
-`dinotty wait --until approval|change|idle [--until ...] [--timeout 30m]
-[--interval 3s] <pane...>` polls the panes and exits on the first matching
-condition. `--until` is repeatable (OR semantics); `--until idle` uses
-`--idle-for` (default 15m). `approval` only inspects the last 20 lines of the
-screen, so a prompt that scrolled into history does not re-trigger. A timeout
-still exits 0, so use `--json` to tell it apart from an event. This is the
-event-driven watcher behind multi-tab dispatch; see `dispatch.md`. It does not
-observe git state.
+`dinotty wait --until approval|change|idle|worker_done [--until ...]
+[--run <run_id>] [--after-seq <n>] [--timeout 30m] [--idle-for 15m]
+[<pane_id>...]` subscribes to the server event stream (`WS /ws/events`) and
+exits on the first matching condition (`--until` is repeatable, OR semantics).
+
+- `approval` — `PaneAttention` (approval markers or the queued-message editor
+  in the last 20 visible lines, trailing empty rows ignored). Needs a pane list
+  and uses `GET /api/attention` for startup/reconnect reconciliation, which
+  requires **Open API**.
+- `change` — `PaneChanged` on a watched pane. Needs a pane list.
+- `idle` — no `PaneChanged` on a watched pane for `--idle-for` (default 15m,
+  local timer). Needs a pane list.
+- `worker_done` — `WorkerSignal` with kind `done|blocked|failed|question`
+  (`working` does not wake). Requires `--run <run_id>` or at least one pane id;
+  `--run` filters by run and reconciles history through the run sequence.
+- `pane_closed` — `SessionClosed` for a watched pane (exits immediately).
+
+`--after-seq <n>` (requires `--run`) replays run sequence events with
+`seq > n` at startup; after every wake the manager should pass the highest
+`seq` it has seen. Startup and reconnect always reconcile `GET /api/attention`
+and, with `--run`, `GET /api/workflows/runs/:id`; reconnect replays worker
+signals after the baseline observed before the disconnect. `--interval` is
+accepted for compatibility but ignored. A timeout still exits 0, so use
+`--json` to tell it apart from an event.
+
+`--json` shapes:
+
+- `{"reason":"approval","pane_id":"...","kind":"approval","marker":"...","occurred_at":N}`
+- `{"reason":"change","pane_id":"...","occurred_at":N}`
+- `{"reason":"idle","pane_id":"...","idle_seconds":N}`
+- `{"reason":"worker_done","pane_id":"...","kind":"done","text":"...","run_id":"...","worker_id":"w1","seq":N,"occurred_at":N}`
+- `{"reason":"pane_closed","pane_id":"...","exit_code":0}`
+- `{"reason":"timeout","waited_seconds":N}`
+
+`wait` does not observe git state. `approval` requires Open API; the other
+conditions only need the server token (or loopback local access).
+
+## Worker signals
+
+`dinotty signal <done|blocked|failed|question|working> [--note <text>]
+[--pane <pane_id>]` POSTs `/api/signal` (the pane defaults to `--pane` /
+`DINOTTY_PANE_ID`). Workers inside a tab normally emit the reserved OSC
+notification instead, which needs neither the CLI nor a token:
+
+- OSC 777: `ESC ] 777 ; notifysend ; dinotty:worker ; <kind>: <text> BEL|ST`
+- OSC 9: `ESC ] 9 ; dinotty:worker:<kind>: <text> BEL|ST`
+
+Both paths publish `BusEvent::WorkerSignal` regardless of notification settings
+(the UI notification is still gated by them). When the pane belongs to a
+workflow worker, the server updates `worker.state` (`done`, `blocked` for
+blocked/question, `failed`, `working`), appends an idempotent `run.sequence`
+event, and saves before publishing. `working` never sends a UI notification.
 
 ## Settings and notifications
 
@@ -176,10 +221,14 @@ settings that the API cannot change.
 - Exit codes: `0` success, `1` API/runtime error, `2` usage error
 - Error format: `CODE: message` plus an optional `hint:`
 
-Common codes: `REQUEST_FAILED` (cannot connect or wrong URL), `UNAUTHORIZED`/`FORBIDDEN`
-(token), `OPEN_API_DISABLED` (enable Open API in settings), `UNKNOWN_PANE`
-(pane expired; rerun `sessions list`), `TAB_NOT_FOUND`/`NOT_FOUND` (tab or path
-does not exist), `FILE_TOO_LARGE`, `PATH_NOT_FOUND`, `SCOPE_DENIED`.
+Common codes (server codes are lowercase `snake_case`, CLI-synthesized ones
+uppercase; hints match case-insensitively): `REQUEST_FAILED` (cannot connect or
+wrong URL), `UNAUTHORIZED`/`FORBIDDEN` (token), `open_api_disabled`/`OPEN_API_DISABLED`
+(enable Open API in settings), `pane_needs_attention` (read the screen and
+resend `input send --force`), `pane_not_found`/`UNKNOWN_PANE` (pane expired;
+rerun `sessions list`), `run_not_found` (unknown `--run`), `invalid_signal_kind`,
+`TAB_NOT_FOUND`/`NOT_FOUND` (tab or path does not exist), `FILE_TOO_LARGE`,
+`PATH_NOT_FOUND`, `SCOPE_DENIED`.
 
 ## Boundaries
 

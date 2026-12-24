@@ -62,6 +62,7 @@ pub enum Command {
     InputSend {
         pane_id: String,
         text: String,
+        force: bool,
     },
     Screen {
         pane_id: String,
@@ -468,7 +469,7 @@ Commands:
   sessions list                 List terminal sessions
   tabs list|create|close|rename|split|activate
                                 Inspect and manage tabs and panes
-  input send <pane_id> <text>   Send text to a terminal pane
+  input send <pane_id> <text>   Send text to a terminal pane (--force past prompts)
   screen <pane_id>              Print a terminal pane's screen
   workspace list|read|write|git
                                 List, read, write, and diff workspace files
@@ -498,7 +499,8 @@ Notify options:
 Skill options:
   --agent <id>                  Target agent (repeatable; default: agents)
   --dir <path>                  Install into an explicit skill directory
-  --force                       Overwrite locally modified skill files
+  --force                       Overwrite locally modified skill files; with
+                                `input send`: write past an approval/queue prompt
 
 Global options:
   --url <URL>       Dinotty base URL (env: DINOTTY_URL; default: http://127.0.0.1:8999)
@@ -591,11 +593,16 @@ pub const fn input_help() -> &'static str {
     "dinotty input - send text to a terminal
 
 Usage:
-  dinotty [GLOBAL OPTIONS] input send <pane_id> <text>
+  dinotty [GLOBAL OPTIONS] input send <pane_id> <text> [--force]
 
 Requires the server's Open API to be enabled (Settings -> Open API). The text
 is written verbatim; add a trailing newline by quoting it, e.g. \"ls\\n\".
 With --pane or DINOTTY_PANE_ID set, the pane argument may be omitted.
+
+Automated writes are refused (409 pane_needs_attention) when the pane's visible
+screen is an approval prompt or the queued-message editor. Read the screen
+(`dinotty screen <pane>`), choose the intended option by text, and pass
+--force to write anyway.
 "
 }
 

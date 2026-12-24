@@ -245,10 +245,15 @@ pub fn workspace_git_diff(http: &HttpClient, pane_id: &str, path: &str) -> Resul
 ///
 /// # Errors
 /// Returns API/connection errors.
-pub fn send_input(http: &HttpClient, pane_id: &str, text: &str) -> Result<Value, CliError> {
+pub fn send_input(
+    http: &HttpClient,
+    pane_id: &str,
+    text: &str,
+    force: bool,
+) -> Result<Value, CliError> {
     http.post(
         &format!("/api/sessions/{}/input", encode_component(pane_id)),
-        &serde_json::json!({ "data": text }),
+        &serde_json::json!({ "data": text, "force": force }),
     )
 }
 

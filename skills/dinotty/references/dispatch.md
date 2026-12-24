@@ -105,6 +105,27 @@ agent stuck:
   bodies in English; no Co-Authored-By; **do not push** in short-task approval
   mode. If you switch to `supervisor.md` long-run mode, explicitly
   authorize push/PR/CI/merge in that brief.
+- **Completion signal**: the worker's final step before its summary is to
+  write its result file and emit the reserved OSC notification so the manager
+  wakes immediately (no CLI or token needed; note the command itself may ask
+  for Bash approval, which the manager handles):
+
+  ```sh
+  p=$$; t=; i=0
+  while [ $i -lt 6 ]; do
+    p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' '); [ -z "$p" ] && break
+    t=$(ps -o tty= -p "$p" 2>/dev/null | tr -d ' ')
+    case "$t" in ""|"??"|"?") t=;; *) break;; esac
+    i=$((i+1))
+  done
+  [ -n "$t" ] || exit 1
+  printf '\033]777;notifysend;dinotty:worker;done: <one-line summary>\007' > "/dev/$t"
+  ```
+
+  Use `question: <question>` when a user decision is needed instead of `done`.
+  Without a writable tty (Windows/sandbox) run `dinotty signal done --note
+  "<summary>"` inside the tab (pane defaults to `DINOTTY_PANE_ID`; on a remote
+  non-loopback server pass a token via `/usr/bin/env DINOTTY_TOKEN=...`).
 
 Create the tab with the CLI (no hand-built JSON, no curl):
 
@@ -156,21 +177,32 @@ Limits:
 ## 4. Watch with `dinotty wait` (background)
 
 ```bash
-dinotty wait --until approval --timeout 30m --interval 3s \
+dinotty --json wait --until approval --until idle --idle-for 5m --timeout 30m \
   <pane_1> <pane_2> <pane_3>
 ```
 
 Run it with `run_in_background: true`. Do **not** redirect its output to
-`/dev/null`: the exit notification is the wake signal.
+`/dev/null`: the exit notification is the wake signal. `wait` subscribes to
+`/ws/events`; it does not poll screens (only `approval` reconciliation calls
+`GET /api/attention`, which needs Open API).
 
-- It prints `<reason> pane <pane_id>` and exits **0** for both an event and a
-  timeout. Use `--json` when you need a stable field:
-  `{"reason":"approval","pane_id":"...","content":"..."}` or
+- It exits **0** for both an event and a timeout. Use `--json` for a stable
+  shape: `{"reason":"approval","pane_id":"...","kind":"approval","marker":"..."}`,
+  `{"reason":"change",...}`, `{"reason":"idle","pane_id":"...","idle_seconds":N}`,
+  `{"reason":"pane_closed","pane_id":"...","exit_code":...}`, or
   `{"reason":"timeout","waited_seconds":N}`.
+- With `workflow` commands, add `--until worker_done --run <run_id>
+  [--after-seq <n>]`: the worker's OSC/`signal` completion event wakes you
+  immediately, `--after-seq` replays missed run sequence events at startup
+  (worker signals carry `seq`), and `--run` filters to that run. After every
+  wake, pass the highest `seq` you have seen as the next `--after-seq` so an
+  already-handled worker does not wake you again. `worker_done` requires
+  `--run` or a pane list.
 - Add `--until idle --idle-for 15m` to also wake when a pane stops changing,
-  and `--until change` to wake on any screen change (useful for short tasks,
-  noisy for long ones). `--until` is repeatable (OR semantics).
-- `--timeout 0` waits forever; the default is 1h.
+  and `--until change` to wake on any streamed screen change (noisy for long
+  tasks). `--until` is repeatable (OR semantics). `--interval` is ignored.
+- `--timeout 0` waits forever; the default is 1h. Startup and reconnect
+  reconcile once via `/api/attention` and the run sequence.
 - `dinotty wait` does **not** observe git. After a wake, check
   `git -C <worktree> log -1 --format=%H` and `git -C <worktree> status --short`
   yourself; a new commit is a review point even if the screen still looks idle.
@@ -185,8 +217,14 @@ dinotty screen <pane_id>
 dinotty input send <pane_id> 'text'
 dinotty input send <pane_id> $'\r'          # Enter
 dinotty input send <pane_id> $'\x03'        # Ctrl-C
-dinotty input send <pane_id> $'\x1b[A'      # Up arrow
+dinotty input send --force <pane_id> $'1\r' # approve a prompt (after reading it)
+dinotty input send --force <pane_id> $'\x1b[A' # Up arrow while on a prompt
 ```
+
+**Prompt guard**: `input send` (and `/input`, `/api/input`, agent `/run`
+`/send`, MCP tools) returns `409 pane_needs_attention` while the pane's visible
+tail is an approval prompt or the queued-message editor. Read the screen, pick
+the option by text, then resend with `--force`. Never use `--force` blind.
 
 Reading hints: `to proceed?` / `Do you want to…` are approval prompts;
 `Bash(`/`Read(`/`Edit(` means work is in progress; `✻ Churned/Cooked for 0s`
@@ -272,8 +310,10 @@ dinotty workflow seq add <run_id> --from manager --to w1 --kind approval \
   --text "已批准：pnpm --dir frontend test"
 ```
 
-After approving, `sleep 3`, confirm with `dinotty screen`, then start a new
-wait.
+Approve with `dinotty input send --force <pane_id> $'N\r'` (select by text;
+pass `--force` because the prompt guard refuses blind writes). After
+approving, `sleep 3`, confirm with `dinotty screen`, then start a new wait
+(carrying the latest `--after-seq` when using `--run`).
 
 ## 8. Wrap-up and closing tabs
 
@@ -311,7 +351,11 @@ decisions left to the user.
    Enter.
 7. **Multi-line text becomes multiple submissions.** Keep instructions on one
    line, separated by semicolons.
-8. **Approval option numbers change.** Select by text.
+8. **Approval option numbers change.** Select by text; automated writes to a
+   prompt need `input send --force` (otherwise `409 pane_needs_attention`).
+   **Worker completion** arrives as the reserved OSC `dinotty:worker` signal
+   (or `dinotty signal`); `working` is not a completion wake. Keep
+   `--until idle`/`--timeout` as the fallback when a worker cannot signal.
 9. **Worktree prompts need the main checkout for docs**; `.claude/` is absent
    inside the worktree.
 10. **Port isolation**: only kill 589xx processes you started; never 8999.

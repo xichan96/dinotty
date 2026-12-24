@@ -116,13 +116,16 @@ pub(super) fn command_from_positionals(
             Ok(Command::TabsActivate { tab_id: tab_id.clone(), pane_id })
         }
         [group, action, rest @ ..] if group == "input" && action == "send" => {
-            command_options.ensure_empty("input send")?;
+            command_options.reject_unless("input send", &["--force"])?;
+            let force = command_options.force;
             match rest {
-                [pane_id, text] => {
-                    Ok(Command::InputSend { pane_id: pane_id.clone(), text: text.clone() })
-                }
+                [pane_id, text] => Ok(Command::InputSend {
+                    pane_id: pane_id.clone(),
+                    text: text.clone(),
+                    force,
+                }),
                 [text] => match options.pane.clone() {
-                    Some(pane_id) => Ok(Command::InputSend { pane_id, text: text.clone() }),
+                    Some(pane_id) => Ok(Command::InputSend { pane_id, text: text.clone(), force }),
                     // Without a default pane a lone argument is read as the pane
                     // id, which is the older two-argument form missing its text.
                     None => Err(missing("text to send")),

@@ -98,7 +98,7 @@ fn parses_input_send_text_verbatim() {
         parse_ok(&["input", "send", "pane-1", "echo hi"]),
         Invocation::Run {
             options: GlobalOptions::default(),
-            command: Command::InputSend { pane_id: "pane-1".into(), text: "echo hi".into() },
+            command: Command::InputSend { pane_id: "pane-1".into(), text: "echo hi".into(), force: false },
         }
     );
     assert!(parse_err(&["input", "send", "pane-1"]).contains("missing text"));
@@ -106,7 +106,7 @@ fn parses_input_send_text_verbatim() {
         parse_ok(&["--pane", "pane-2", "input", "send", "hi"]),
         Invocation::Run {
             options: GlobalOptions { pane: Some("pane-2".into()), ..GlobalOptions::default() },
-            command: Command::InputSend { pane_id: "pane-2".into(), text: "hi".into() },
+            command: Command::InputSend { pane_id: "pane-2".into(), text: "hi".into(), force: false },
         }
     );
 }
@@ -636,7 +636,7 @@ fn default_pane_from_environment_applies_to_omitted_pane_arguments() {
     };
     assert_eq!(
         command,
-        Command::InputSend { pane_id: "pane-env".into(), text: "hello".into() }
+        Command::InputSend { pane_id: "pane-env".into(), text: "hello".into(), force: false }
     );
 
     let Invocation::Run { command, .. } =
@@ -698,4 +698,17 @@ fn parses_signal_with_kind_note_and_default_pane() {
     assert!(parse_err(&["signal"]).contains("expects one kind"));
     assert!(parse_err(&["signal", "done", "--pane", "p1", "--note=x", "extra"])
         .contains("expects one kind"));
+}
+
+#[test]
+fn input_send_accepts_force() {
+    let Invocation::Run { command, .. } =
+        parse_ok(&["input", "send", "p1", "1", "--force"])
+    else {
+        panic!("expected a command");
+    };
+    assert_eq!(
+        command,
+        Command::InputSend { pane_id: "p1".into(), text: "1".into(), force: true }
+    );
 }

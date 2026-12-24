@@ -167,9 +167,9 @@ fn execute_server_command(options: &args::GlobalOptions, command: Command) -> Re
                 println!("Activated pane {pane_id} (tab {tab_id}).");
             }
         }
-        Command::InputSend { pane_id, text } => {
+        Command::InputSend { pane_id, text, force } => {
             let http = api::HttpClient::connect(&config)?;
-            let response = commands::send_input(&http, &pane_id, &text)?;
+            let response = commands::send_input(&http, &pane_id, &text, force)?;
             if options.json {
                 commands::print_json(&response)?;
             } else {

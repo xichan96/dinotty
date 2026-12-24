@@ -136,10 +136,7 @@ mod tests {
             let screen = format!("some output\n{}\n", marker.to_uppercase());
             assert_eq!(
                 classify_snapshot(&screen),
-                ScreenState::NeedsAttention {
-                    kind: AttentionKind::Approval,
-                    marker,
-                },
+                ScreenState::NeedsAttention { kind: AttentionKind::Approval, marker },
                 "marker {marker:?} must classify as approval"
             );
         }
@@ -187,9 +184,6 @@ mod tests {
         // A single numbered line is not a selector.
         assert_eq!(selector_marker(&["❯ 1. Yes"]), None);
         // Classification stays Clear while the heuristic is disabled.
-        assert_eq!(
-            classify_snapshot("❯ 1. Yes\n  2. No"),
-            ScreenState::Clear
-        );
+        assert_eq!(classify_snapshot("❯ 1. Yes\n  2. No"), ScreenState::Clear);
     }
 }

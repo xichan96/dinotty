@@ -25,8 +25,7 @@ use error::CliError;
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args().skip(1).collect();
-    let default_pane =
-        std::env::var("DINOTTY_PANE_ID").ok().filter(|pane| !pane.trim().is_empty());
+    let default_pane = std::env::var("DINOTTY_PANE_ID").ok().filter(|pane| !pane.trim().is_empty());
     match args::parse_with_default_pane(&raw, default_pane) {
         Ok(Invocation::Version) => {
             println!("dinotty {}", env!("CARGO_PKG_VERSION"));
@@ -38,8 +37,7 @@ fn main() -> ExitCode {
         }
         Ok(Invocation::Run { options, command }) => {
             let json = options.json;
-            if matches!(&command, Command::Wait { .. })
-                && args::uses_deprecated_wait_interval(&raw)
+            if matches!(&command, Command::Wait { .. }) && args::uses_deprecated_wait_interval(&raw)
             {
                 eprintln!(
                     "warning: --interval is deprecated; wait will become event-driven and ignore it"
@@ -249,14 +247,8 @@ fn execute_server_command(options: &args::GlobalOptions, command: Command) -> Re
         }
         Command::Wait { pane_ids, until, timeout, idle_for, run_id, after_seq } => {
             let http = api::HttpClient::connect(&config)?;
-            let wait_options = wait::WaitOptions {
-                pane_ids,
-                until,
-                run_id,
-                after_seq,
-                timeout,
-                idle_for,
-            };
+            let wait_options =
+                wait::WaitOptions { pane_ids, until, run_id, after_seq, timeout, idle_for };
             match wait::wait_for_event(&http, &wait_options)? {
                 wait::WaitOutcome::Event(event) => {
                     if options.json {

@@ -68,11 +68,7 @@ mod tests {
 
         let response = post_input(
             State(ctx()),
-            Json(InputRequest {
-                pane_id: Some("pane-1".into()),
-                data: "x".into(),
-                force: false,
-            }),
+            Json(InputRequest { pane_id: Some("pane-1".into()), data: "x".into(), force: false }),
         )
         .await
         .into_response();

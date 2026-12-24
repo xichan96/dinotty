@@ -16,8 +16,8 @@
 )]
 
 pub mod agent;
-mod agent_text;
 mod agent_authz;
+mod agent_text;
 pub mod api;
 pub mod attention;
 pub mod audit;

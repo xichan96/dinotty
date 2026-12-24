@@ -98,7 +98,11 @@ fn parses_input_send_text_verbatim() {
         parse_ok(&["input", "send", "pane-1", "echo hi"]),
         Invocation::Run {
             options: GlobalOptions::default(),
-            command: Command::InputSend { pane_id: "pane-1".into(), text: "echo hi".into(), force: false },
+            command: Command::InputSend {
+                pane_id: "pane-1".into(),
+                text: "echo hi".into(),
+                force: false
+            },
         }
     );
     assert!(parse_err(&["input", "send", "pane-1"]).contains("missing text"));
@@ -106,7 +110,11 @@ fn parses_input_send_text_verbatim() {
         parse_ok(&["--pane", "pane-2", "input", "send", "hi"]),
         Invocation::Run {
             options: GlobalOptions { pane: Some("pane-2".into()), ..GlobalOptions::default() },
-            command: Command::InputSend { pane_id: "pane-2".into(), text: "hi".into(), force: false },
+            command: Command::InputSend {
+                pane_id: "pane-2".into(),
+                text: "hi".into(),
+                force: false
+            },
         }
     );
 }
@@ -471,24 +479,17 @@ fn wait_validates_conditions_durations_and_panes() {
         .contains("invalid --timeout"));
     assert!(parse_err(&["wait", "--until", "approval", "p1", "--idle-for", "5m"])
         .contains("requires --until idle"));
-    assert!(
-        parse_err(&["wait", "--until", "approval", "p1", "--cwd", "/tmp"]).contains("wait does not accept")
-    );
+    assert!(parse_err(&["wait", "--until", "approval", "p1", "--cwd", "/tmp"])
+        .contains("wait does not accept"));
     assert!(parse_err(&["wait", "--until", "worker_done"]).contains("worker_done requires"));
     assert!(parse_err(&["wait", "--until", "worker_done", "--run", "r1", "--after-seq", "x"])
         .contains("invalid --after-seq"));
     assert!(parse_err(&["wait", "--until", "worker_done", "--after-seq", "1"])
         .contains("--after-seq requires --run"));
 
-    let Invocation::Run { command, .. } = parse_ok(&[
-        "wait",
-        "--until",
-        "worker_done",
-        "--run",
-        "run-1",
-        "--after-seq",
-        "4",
-    ]) else {
+    let Invocation::Run { command, .. } =
+        parse_ok(&["wait", "--until", "worker_done", "--run", "run-1", "--after-seq", "4"])
+    else {
         panic!("expected a command");
     };
     assert_eq!(
@@ -629,8 +630,7 @@ fn default_pane_from_environment_applies_to_omitted_pane_arguments() {
     let Command::Wait { pane_ids, .. } = command else { panic!("expected wait") };
     assert_eq!(pane_ids, vec!["p1".to_string()]);
 
-    let Invocation::Run { command, .. } =
-        parse_with(&["input", "send", "hello"], Some("pane-env"))
+    let Invocation::Run { command, .. } = parse_with(&["input", "send", "hello"], Some("pane-env"))
     else {
         panic!("expected a command");
     };
@@ -639,9 +639,7 @@ fn default_pane_from_environment_applies_to_omitted_pane_arguments() {
         Command::InputSend { pane_id: "pane-env".into(), text: "hello".into(), force: false }
     );
 
-    let Invocation::Run { command, .. } =
-        parse_with(&["notify", "done"], Some("pane-env"))
-    else {
+    let Invocation::Run { command, .. } = parse_with(&["notify", "done"], Some("pane-env")) else {
         panic!("expected a command");
     };
     let Command::Notify { pane_id, .. } = command else { panic!("expected notify") };
@@ -682,8 +680,7 @@ fn parses_signal_with_kind_note_and_default_pane() {
         &["signal", "DONE", "--note", "fixed"].iter().map(|s| (*s).to_string()).collect::<Vec<_>>(),
         Some("pane-env".into()),
     )
-    .unwrap()
-    else {
+    .unwrap() else {
         panic!("expected a command");
     };
     assert_eq!(
@@ -702,13 +699,8 @@ fn parses_signal_with_kind_note_and_default_pane() {
 
 #[test]
 fn input_send_accepts_force() {
-    let Invocation::Run { command, .. } =
-        parse_ok(&["input", "send", "p1", "1", "--force"])
-    else {
+    let Invocation::Run { command, .. } = parse_ok(&["input", "send", "p1", "1", "--force"]) else {
         panic!("expected a command");
     };
-    assert_eq!(
-        command,
-        Command::InputSend { pane_id: "p1".into(), text: "1".into(), force: true }
-    );
+    assert_eq!(command, Command::InputSend { pane_id: "p1".into(), text: "1".into(), force: true });
 }

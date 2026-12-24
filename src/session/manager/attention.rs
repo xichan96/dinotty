@@ -118,9 +118,7 @@ impl AttentionWatch {
         if !entry.pending_trailing {
             return None;
         }
-        let due = entry
-            .last_sample
-            .map_or(now, |last| last + SAMPLE_INTERVAL);
+        let due = entry.last_sample.map_or(now, |last| last + SAMPLE_INTERVAL);
         Some(due.saturating_duration_since(now))
     }
 
@@ -166,14 +164,10 @@ impl AttentionWatch {
                 });
             }
         }
-        let changed = previous_snapshot.is_some_and(|previous| {
-            entry.last_snapshot.as_deref() != Some(previous.as_str())
-        });
+        let changed = previous_snapshot
+            .is_some_and(|previous| entry.last_snapshot.as_deref() != Some(previous.as_str()));
         if changed {
-            events.push(BusEvent::PaneChanged {
-                pane_id: pane_id.to_string(),
-                occurred_at,
-            });
+            events.push(BusEvent::PaneChanged { pane_id: pane_id.to_string(), occurred_at });
         }
         events
     }
@@ -218,9 +212,7 @@ impl SessionManager {
                 let manager = Arc::clone(self);
                 let pane = pane_id.to_string();
                 tokio::spawn(async move {
-                    while let Some(wait) =
-                        manager.attention.trailing_wait(&pane, Instant::now())
-                    {
+                    while let Some(wait) = manager.attention.trailing_wait(&pane, Instant::now()) {
                         if !wait.is_zero() {
                             tokio::time::sleep(wait).await;
                         }
@@ -273,10 +265,7 @@ impl SessionManager {
 
     #[cfg(test)]
     pub(crate) fn attention_pending_trailing(&self, pane_id: &str) -> bool {
-        self.attention
-            .lock()
-            .get(pane_id)
-            .is_some_and(|entry| entry.pending_trailing)
+        self.attention.lock().get(pane_id).is_some_and(|entry| entry.pending_trailing)
     }
 }
 
@@ -299,10 +288,7 @@ mod tests {
     fn decide_sample_respects_the_interval_and_trailing_flag() {
         let base = Instant::now();
         let interval = Duration::from_millis(250);
-        assert_eq!(
-            decide_sample(base, None, false, interval),
-            SampleDecision::SampleNow
-        );
+        assert_eq!(decide_sample(base, None, false, interval), SampleDecision::SampleNow);
         let last = base;
         assert_eq!(
             decide_sample(base + Duration::from_millis(100), Some(last), false, interval),
@@ -343,10 +329,7 @@ mod tests {
         session.screen.lock().unwrap().feed(b"\r\n\x1b[2J\x1b[H");
         manager.sample_pane_attention("p1");
         let clear_events: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
-        assert!(matches!(
-            clear_events.as_slice(),
-            [BusEvent::PaneChanged { .. }]
-        ));
+        assert!(matches!(clear_events.as_slice(), [BusEvent::PaneChanged { .. }]));
         session.screen.lock().unwrap().feed(b"Do you want to proceed?");
         manager.sample_pane_attention("p1");
         let events: Vec<BusEvent> = std::iter::from_fn(|| rx.try_recv().ok()).collect();

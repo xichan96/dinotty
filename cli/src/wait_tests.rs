@@ -110,8 +110,9 @@ fn wait_machine_filters_worker_signals_and_updates_baseline() {
         .is_none());
     assert_eq!(baseline, None);
 
-    let event =
-        machine.on_event(&worker_signal_event("p1", "done", "run-1", 7), now, &mut baseline).unwrap();
+    let event = machine
+        .on_event(&worker_signal_event("p1", "done", "run-1", 7), now, &mut baseline)
+        .unwrap();
     assert_eq!(baseline, Some(7));
     assert_eq!(event.reason, WaitReason::WorkerDone);
     let WaitDetail::WorkerDone { kind, text, run_id, worker_id, seq, .. } = event.detail else {
@@ -137,7 +138,8 @@ fn wait_machine_reports_closed_watched_panes() {
 
 #[test]
 fn parses_event_envelopes_and_ignores_other_messages() {
-    let wrapped = json!({"type": "event", "event": {"event": "pane_changed", "data": {}}}).to_string();
+    let wrapped =
+        json!({"type": "event", "event": {"event": "pane_changed", "data": {}}}).to_string();
     let parsed = parse_event_message(&wrapped).unwrap();
     assert_eq!(parsed["event"], "pane_changed");
     assert!(parse_event_message(r#"{"type":"pong"}"#).is_none());
@@ -332,10 +334,7 @@ fn client(base_url: String) -> HttpClient {
 fn wait_receives_approval_from_the_websocket_stream() {
     let server = MockServer::start(json!({"panes": []}), None, vec![attention_event("p1")]);
     let http = client(server.base_url.clone());
-    let outcome = wait_for_event(
-        &http,
-        &options(&[WaitUntil::Approval], &["p1"]),
-    );
+    let outcome = wait_for_event(&http, &options(&[WaitUntil::Approval], &["p1"]));
     server.stop();
     let WaitOutcome::Event(event) = outcome.unwrap() else { panic!("expected approval") };
     assert_eq!(event.reason, WaitReason::Approval);
@@ -381,7 +380,9 @@ fn startup_reconcile_catches_attention_before_subscription() {
     let http = client(server.base_url.clone());
     let outcome = wait_for_event(&http, &options(&[WaitUntil::Approval], &["p1"]));
     server.stop();
-    let WaitOutcome::Event(event) = outcome.unwrap() else { panic!("expected reconciled approval") };
+    let WaitOutcome::Event(event) = outcome.unwrap() else {
+        panic!("expected reconciled approval")
+    };
     assert_eq!(event.reason, WaitReason::Approval);
     assert_eq!(event.pane_id, "p1");
 }
@@ -402,7 +403,9 @@ fn startup_reconcile_replays_worker_signals_after_the_given_sequence() {
     opts.after_seq = Some(1);
     let outcome = wait_for_event(&http, &opts);
     server.stop();
-    let WaitOutcome::Event(event) = outcome.unwrap() else { panic!("expected reconciled worker_done") };
+    let WaitOutcome::Event(event) = outcome.unwrap() else {
+        panic!("expected reconciled worker_done")
+    };
     let WaitDetail::WorkerDone { kind, text, worker_id, seq, .. } = event.detail else {
         panic!("worker detail");
     };
@@ -437,7 +440,9 @@ fn startup_reconcile_replays_worker_signals_after_the_given_sequence() {
 fn reconnect_reconciles_worker_signals_since_the_baseline() {
     let run = run_json(
         "run-1",
-        &[json!({"seq": 2, "from": "w1", "to": "manager", "kind": "blocked", "text": "need input"})],
+        &[
+            json!({"seq": 2, "from": "w1", "to": "manager", "kind": "blocked", "text": "need input"}),
+        ],
     );
     let server = MockServer::start(json!({"panes": []}), Some(run), vec![]);
     let http = client(server.base_url.clone());

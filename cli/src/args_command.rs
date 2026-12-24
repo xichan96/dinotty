@@ -119,11 +119,9 @@ pub(super) fn command_from_positionals(
             command_options.reject_unless("input send", &["--force"])?;
             let force = command_options.force;
             match rest {
-                [pane_id, text] => Ok(Command::InputSend {
-                    pane_id: pane_id.clone(),
-                    text: text.clone(),
-                    force,
-                }),
+                [pane_id, text] => {
+                    Ok(Command::InputSend { pane_id: pane_id.clone(), text: text.clone(), force })
+                }
                 [text] => match options.pane.clone() {
                     Some(pane_id) => Ok(Command::InputSend { pane_id, text: text.clone(), force }),
                     // Without a default pane a lone argument is read as the pane
@@ -300,11 +298,11 @@ pub(super) fn command_from_positionals(
                     pane_ids.push(pane.clone());
                 }
             }
-            let wants_screen = until
-                .iter()
-                .any(|condition| matches!(condition, WaitUntil::Approval | WaitUntil::Change | WaitUntil::Idle));
-            let wants_default_pane = wants_screen
-                || (until.contains(&WaitUntil::WorkerDone) && run_id.is_none());
+            let wants_screen = until.iter().any(|condition| {
+                matches!(condition, WaitUntil::Approval | WaitUntil::Change | WaitUntil::Idle)
+            });
+            let wants_default_pane =
+                wants_screen || (until.contains(&WaitUntil::WorkerDone) && run_id.is_none());
             if pane_ids.is_empty() && wants_default_pane {
                 if let Some(pane_id) = options.pane.clone() {
                     pane_ids.push(pane_id);
@@ -363,8 +361,10 @@ pub(super) fn command_from_positionals(
                 ));
             };
             let normalized = kind.trim().to_ascii_lowercase();
-            if !matches!(normalized.as_str(), "done" | "blocked" | "failed" | "question" | "working")
-            {
+            if !matches!(
+                normalized.as_str(),
+                "done" | "blocked" | "failed" | "question" | "working"
+            ) {
                 return Err(CliError::usage(format!(
                     "invalid signal kind {kind:?}: use done, blocked, failed, question, or working"
                 )));

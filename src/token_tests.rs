@@ -396,28 +396,21 @@ mod sessions_middleware_local_access {
             builder = builder.header("origin", origin);
         }
         let mut request = builder.body(Body::empty()).unwrap();
-        request
-            .extensions_mut()
-            .insert(ConnectInfo(SocketAddr::new(peer, 50_000)));
+        request.extensions_mut().insert(ConnectInfo(SocketAddr::new(peer, 50_000)));
         request
     }
 
     #[tokio::test]
     async fn local_access_allows_loopback_ws_without_a_token() {
-        let response = app(true)
-            .oneshot(ws_request(IpAddr::V4(Ipv4Addr::LOCALHOST), None))
-            .await
-            .unwrap();
+        let response =
+            app(true).oneshot(ws_request(IpAddr::V4(Ipv4Addr::LOCALHOST), None)).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
     }
 
     #[tokio::test]
     async fn local_access_rejects_cross_site_browser_ws_without_a_token() {
         let response = app(true)
-            .oneshot(ws_request(
-                IpAddr::V4(Ipv4Addr::LOCALHOST),
-                Some("https://evil.example"),
-            ))
+            .oneshot(ws_request(IpAddr::V4(Ipv4Addr::LOCALHOST), Some("https://evil.example")))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
@@ -425,19 +418,15 @@ mod sessions_middleware_local_access {
 
     #[tokio::test]
     async fn local_access_still_rejects_remote_ws_without_a_token() {
-        let response = app(true)
-            .oneshot(ws_request("203.0.113.9".parse().unwrap(), None))
-            .await
-            .unwrap();
+        let response =
+            app(true).oneshot(ws_request("203.0.113.9".parse().unwrap(), None)).await.unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
     #[tokio::test]
     async fn non_local_mode_requires_a_token_for_loopback_ws() {
-        let response = app(false)
-            .oneshot(ws_request(IpAddr::V4(Ipv4Addr::LOCALHOST), None))
-            .await
-            .unwrap();
+        let response =
+            app(false).oneshot(ws_request(IpAddr::V4(Ipv4Addr::LOCALHOST), None)).await.unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 }

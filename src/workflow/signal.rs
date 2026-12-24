@@ -15,11 +15,7 @@
 
 use std::sync::Arc;
 
-use axum::{
-    extract::State,
-    response::IntoResponse,
-    Json,
-};
+use axum::{extract::State, response::IntoResponse, Json};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -352,14 +348,8 @@ mod tests {
 
     #[test]
     fn ordinary_and_malformed_payloads_are_distinguished() {
-        assert_eq!(
-            parse_osc_signal(Some("Build"), "done: x"),
-            ReservedSignal::NotReserved
-        );
-        assert_eq!(
-            parse_osc_signal(Some("dinotty:worker"), "bogus: x"),
-            ReservedSignal::Invalid
-        );
+        assert_eq!(parse_osc_signal(Some("Build"), "done: x"), ReservedSignal::NotReserved);
+        assert_eq!(parse_osc_signal(Some("dinotty:worker"), "bogus: x"), ReservedSignal::Invalid);
         // Body-less reserved title is malformed, not an ordinary notification.
         assert_eq!(parse_osc_signal(Some("dinotty:worker"), ""), ReservedSignal::Invalid);
     }
@@ -414,13 +404,9 @@ mod tests {
         store.save(&run_with_worker("run-1", "pane-w1")).unwrap();
         let mut rx = manager.event_bus.subscribe();
 
-        let record = dispatch_worker_signal(
-            &manager,
-            "pane-w1",
-            SignalKind::Done,
-            "fixed the bug".into(),
-        )
-        .await;
+        let record =
+            dispatch_worker_signal(&manager, "pane-w1", SignalKind::Done, "fixed the bug".into())
+                .await;
         assert!(record.changed);
         assert_eq!(record.run_id.as_deref(), Some("run-1"));
         assert_eq!(record.worker_id.as_deref(), Some("w1"));

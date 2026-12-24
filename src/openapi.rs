@@ -366,12 +366,10 @@ mod tests {
         assert_eq!(body["panes"][0]["kind"], "approval");
 
         let disabled = Arc::new(tokio::sync::RwLock::new(Settings::default()));
-        let response = get_attention(State(crate::context::SessionCtx {
-            manager,
-            settings: disabled,
-        }))
-        .await
-        .into_response();
+        let response =
+            get_attention(State(crate::context::SessionCtx { manager, settings: disabled }))
+                .await
+                .into_response();
         assert_eq!(response.status(), axum::http::StatusCode::FORBIDDEN);
     }
 

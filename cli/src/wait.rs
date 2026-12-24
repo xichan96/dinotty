@@ -180,9 +180,7 @@ impl WaitMachine {
                     return Some(WaitEvent {
                         pane_id,
                         reason: WaitReason::Change,
-                        detail: WaitDetail::Change {
-                            occurred_at: u64_field(data, "occurred_at"),
-                        },
+                        detail: WaitDetail::Change { occurred_at: u64_field(data, "occurred_at") },
                     });
                 }
                 None

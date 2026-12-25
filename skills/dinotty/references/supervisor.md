@@ -67,8 +67,9 @@ dinotty screen <pane_id>
 - `dinotty` may not be on PATH: run `command -v dinotty`; otherwise use the
   repository build (for example `target/release/dinotty`) or ask the user to run
   `! which dinotty`.
-- `screen`, `input send`, and `wait` require **Settings → Open API**;
-  `tabs list` does not.
+- `screen` and `input send` require **Settings → Open API**; `wait` needs it
+  only for `--until approval` (the `/api/attention` reconcile); `tabs list`,
+  `signal`, and `wait --until worker_done|change|idle` do not.
 - Record a baseline: `gh pr list --state open`,
   `gh pr checks <n> --json name,state`,
   `git log origin/dev --oneline -5`,
@@ -105,6 +106,7 @@ Send:
 ```bash
 dinotty input send <pane_id> 'single-line instruction'
 dinotty input send <pane_id> $'\r'          # Enter is a separate write
+dinotty input send --force <pane_id> $'1\r' # approve a prompt (after reading it)
 ```
 
 - Read the screen afterwards: `Thinking…`, `esc to interrupt`, or a tool call
@@ -112,29 +114,73 @@ dinotty input send <pane_id> $'\r'          # Enter is a separate write
 - Text sitting at `❯` means the composer queued it; send another `\r`.
 - Multi-line text becomes multiple submissions; keep the instruction on one
   line, separated by semicolons.
+- **Prompt guard**: while the pane's visible tail is an approval prompt or the
+  queued-message editor, automated writes return `409 pane_needs_attention`.
+  Read the screen, pick the option by text, then resend with `--force`; never
+  use `--force` blind. Human typing in the UI is unaffected.
 - **Approval option numbers vary** (3- and 4-option prompts both occur, and
   "switch to auto mode" is sometimes 2 and sometimes 3). Select by text, never
   by a hard-coded number, and send a real carriage return with
-  `$'N\r'`. Confirm the screen shows the approval took effect.
+  `$'N\r'` (with `--force`). Confirm the screen shows the approval took
+  effect.
+
+**Record approval decisions in the sequence diagram** (kind `approval` /
+`attention` renders yellow; one event per decision):
+
+- Manager decides: `dinotty workflow seq add <run_id> --from manager --to w1
+  --kind approval --text "已批准：<action>"`; for a denial use
+  `已拒绝：<action>`.
+- Escalated to the user: first `dinotty workflow seq add <run_id> --from w1
+  --to manager --kind approval --text "请求审批：<action>"`, then
+  `dinotty workflow seq add <run_id> --from manager --to user --kind attention
+  --text "需要确认：<question>"`. After the user answers, add
+  `dinotty workflow seq add <run_id> --from user --to manager --kind approval
+  --text "批准：<action>"` (or `拒绝：<action>`), unless the reply is already
+  recorded as a normal `user` event.
+- Record denials, escalations, and approvals outside the routine allow list.
+  Do not record routine allow-list approvals, pure screen polls, or repeated
+  prompts for the same action (for example auto mode re-prompting after an
+  instant classifier rejection); collapse a repeated prompt into the single
+  decision event.
+
+Example:
+
+```bash
+dinotty workflow seq add <run_id> --from manager --to w1 --kind approval \
+  --text "已批准：pnpm --dir frontend test"
+```
 
 ## 3. Event-driven observation (primary)
 
 A background waiter exits when something happens, and its exit notification
 wakes you. It is one-shot: start a new one after every wake.
 
-**Dinotty events** (approval, idle, screen change):
+**Dinotty events** (approval, worker signal, idle, screen change):
 
 ```bash
-dinotty wait --until approval --until idle --idle-for 5m --timeout 60m \
-  --interval 3s <pane_1> [<pane_2> ...]
+dinotty --json wait --until approval --until worker_done --run <run_id> \
+  --after-seq <max_seq> --until idle --idle-for 5m --timeout 60m \
+  <pane_1> [<pane_2> ...]
 ```
 
 Run it with `run_in_background: true` and do not redirect output to
-`/dev/null`; the notification is the wake mechanism. It prints
-`<reason> pane <pane_id>` and exits 0 for both events and timeouts. Use
-`--json` for a stable shape:
-`{"reason":"approval","pane_id":"...","content":"..."}` or
-`{"reason":"timeout","waited_seconds":N}`.
+`/dev/null`; the notification is the wake mechanism. `wait` subscribes to
+`/ws/events` (no screen polling); startup and reconnect reconcile once via
+`/api/attention` and the run sequence. It exits 0 for both events and timeouts.
+Use `--json` for a stable shape:
+`{"reason":"approval","pane_id":"...","kind":"...","marker":"..."}`,
+`{"reason":"worker_done","pane_id":"...","kind":"done","text":"...","run_id":"...","worker_id":"w1","seq":N}`,
+`{"reason":"idle","pane_id":"...","idle_seconds":N}`,
+`{"reason":"pane_closed","pane_id":"...","exit_code":...}`, or
+`{"reason":"timeout","waited_seconds":N}`. Worker signals come from the
+reserved OSC `dinotty:worker` sequence (or `dinotty signal`); after every wake,
+raise `--after-seq` to the highest `seq` you have seen so the same worker does
+not wake you again. `worker_done` requires `--run` or a pane list; keep
+`--until idle --idle-for` as the fallback when a worker cannot signal.
+
+After each approval decision, record it with `workflow seq add` as described
+in §2 (denials, escalations, and non-routine approvals only; not pure screen
+polls or repeated prompts for the same action).
 
 `dinotty wait` does not watch git or PRs. After every wake, also run
 `git -C <worktree> log -1 --format=%H`, `git status --short`, and
@@ -258,6 +304,13 @@ The brief must include (missing one usually stalls the worker):
   messages and PR titles/bodies in English; no Claude/Co-Authored-By.
 - **Done criteria**: which PRs to close/delete branches, how to note deferred
   items, what the final report contains.
+- **Completion signal**: write the report/result file and emit the reserved
+  OSC `dinotty:worker` notification at the end (`done: <summary>`, or
+  `question: <question>` when blocked on a user decision; the ancestor-tty
+  snippet is in `dispatch.md` §2). On Windows/sandboxed workers without a
+  writable tty run `dinotty signal done --note "<summary>"` inside the tab.
+  The signal command itself may prompt for Bash approval; the manager handles
+  that approval.
 - **PATH caveat**: tools such as `gh` may be absent from the tab PATH; give
   absolute paths or `export PATH=...`.
 
@@ -355,6 +408,12 @@ branches as soon as branches merge"):
 10. Do not send input into the user's own tabs; only your own or delegated
     tabs.
 11. Approval option counts vary (2/3/4 have all been seen); select by text.
+    Approving writes require `input send --force`; without it the prompt guard
+    answers `409 pane_needs_attention`.
+12. Worker signals: send `done`/`question` even when the worker is not using
+    the workflow CLI; `working` never wakes `worker_done`. Raise `--after-seq`
+    after every wake. `pane_closed` means the pane disappeared — handle it
+    rather than waiting for idle.
 12. A worker keeping its worktree/tab after merging is expected; the manager
     cleans up. Do not mark it incomplete.
 13. Roadmap TODOs can be stale: verify first, then have the worker update them.

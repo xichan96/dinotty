@@ -17,6 +17,9 @@ pub(crate) fn event_visible_to_token(event: &BusEvent, token: &TokenInfo) -> boo
         | BusEvent::SessionCreated { pane_id, .. }
         | BusEvent::SessionClosed { pane_id, .. }
         | BusEvent::Notify { pane_id, .. }
+        | BusEvent::PaneAttention { pane_id, .. }
+        | BusEvent::PaneChanged { pane_id, .. }
+        | BusEvent::WorkerSignal { pane_id, .. }
         | BusEvent::TabCreated { pane_id, .. } => token.check_scope("terminal:read", pane_id),
         BusEvent::FileChanged { path, .. } => {
             let path = std::path::Path::new(path);

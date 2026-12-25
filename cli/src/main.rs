@@ -25,7 +25,8 @@ use error::CliError;
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args().skip(1).collect();
-    match args::parse(&raw) {
+    let default_pane = std::env::var("DINOTTY_PANE_ID").ok().filter(|pane| !pane.trim().is_empty());
+    match args::parse_with_default_pane(&raw, default_pane) {
         Ok(Invocation::Version) => {
             println!("dinotty {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -36,6 +37,12 @@ fn main() -> ExitCode {
         }
         Ok(Invocation::Run { options, command }) => {
             let json = options.json;
+            if matches!(&command, Command::Wait { .. }) && args::uses_deprecated_wait_interval(&raw)
+            {
+                eprintln!(
+                    "warning: --interval is deprecated; wait will become event-driven and ignore it"
+                );
+            }
             match execute(&options, command) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
@@ -158,9 +165,9 @@ fn execute_server_command(options: &args::GlobalOptions, command: Command) -> Re
                 println!("Activated pane {pane_id} (tab {tab_id}).");
             }
         }
-        Command::InputSend { pane_id, text } => {
+        Command::InputSend { pane_id, text, force } => {
             let http = api::HttpClient::connect(&config)?;
-            let response = commands::send_input(&http, &pane_id, &text)?;
+            let response = commands::send_input(&http, &pane_id, &text, force)?;
             if options.json {
                 commands::print_json(&response)?;
             } else {
@@ -238,9 +245,11 @@ fn execute_server_command(options: &args::GlobalOptions, command: Command) -> Re
                 println!("{}", commands::workspace_git_diff_summary(&response));
             }
         }
-        Command::Wait { pane_ids, until, timeout, interval, idle_for } => {
+        Command::Wait { pane_ids, until, timeout, idle_for, run_id, after_seq } => {
             let http = api::HttpClient::connect(&config)?;
-            match wait::wait_for_event(&http, &pane_ids, &until, timeout, interval, idle_for)? {
+            let wait_options =
+                wait::WaitOptions { pane_ids, until, run_id, after_seq, timeout, idle_for };
+            match wait::wait_for_event(&http, &wait_options)? {
                 wait::WaitOutcome::Event(event) => {
                     if options.json {
                         commands::print_json(&wait::wait_event_json(&event))?;
@@ -344,6 +353,15 @@ fn execute_server_command(options: &args::GlobalOptions, command: Command) -> Re
                 println!("{}", commands::workflow_seq_summary(&response));
             }
         }
+        Command::Signal { kind, note, pane_id } => {
+            let http = api::HttpClient::connect(&config)?;
+            let response = commands::send_signal(&http, &kind, &note, pane_id.as_deref())?;
+            if options.json {
+                commands::print_json(&response)?;
+            } else {
+                println!("{}", commands::signal_summary(&response));
+            }
+        }
         Command::Notify { body, title, notification_type, pane_id } => {
             let http = api::HttpClient::connect(&config)?;
             let payload = settings::notify_payload(
@@ -386,6 +404,7 @@ const fn help_text(topic: HelpTopic) -> &'static str {
         HelpTopic::Wait => args::wait_help(),
         HelpTopic::Settings => args::settings_help(),
         HelpTopic::Notify => args::notify_help(),
+        HelpTopic::Signal => args::signal_help(),
         HelpTopic::Skill => args::skill_help(),
         HelpTopic::Workflow => args::workflow_help(),
     }

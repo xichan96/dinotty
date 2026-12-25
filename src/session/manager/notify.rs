@@ -61,6 +61,7 @@ impl SessionManager {
     /// has been registered (via `register_notifier`). No-op otherwise (e.g. in unit tests that
     /// construct a bare `SessionManager`).
     pub(crate) fn pane_closed_notify(&self, pane_id: &str) {
+        self.forget_pane_watch(pane_id);
         if let Some(notifier) = self.notifier.get() {
             notifier.pane_closed(pane_id);
         }
@@ -92,25 +93,73 @@ impl SessionManager {
     }
 
     /// Dispatch OSC 9/777/BEL actions detected by a PTY/SSH reader to the
-    /// notification pipeline. Shared entry point so local and SSH panes
-    /// behave identically. Must be called with no screen lock held.
-    pub fn dispatch_osc_actions(&self, pane_id: &str, actions: Vec<crate::vt_screen::OscAction>) {
-        let Some(notifier) = self.notifier() else { return };
+    /// notification pipeline and the worker-signal path. Shared entry point so
+    /// local and SSH panes behave identically. Must be called with no screen
+    /// lock held.
+    ///
+    /// Reserved `dinotty:worker` payloads become [`BusEvent::WorkerSignal`]
+    /// even when no notifier is registered or notifications are disabled; only
+    /// ordinary notifications depend on the notifier.
+    pub fn dispatch_osc_actions(
+        self: &Arc<Self>,
+        pane_id: &str,
+        actions: Vec<crate::vt_screen::OscAction>,
+    ) {
         for action in actions {
             match action {
-                crate::vt_screen::OscAction::Bell => notifier.send_detected_bell(pane_id),
+                crate::vt_screen::OscAction::Bell => {
+                    if let Some(notifier) = self.notifier() {
+                        notifier.send_detected_bell(pane_id);
+                    }
+                }
                 crate::vt_screen::OscAction::Notify { title, body } => {
-                    notifier.send_notify(pane_id, title.as_deref(), &body, "info");
+                    match crate::workflow::parse_osc_signal(title.as_deref(), &body) {
+                        crate::workflow::ReservedSignal::Valid { kind, text } => {
+                            self.emit_worker_signal(pane_id, kind, text.to_string());
+                        }
+                        crate::workflow::ReservedSignal::Invalid => {
+                            tracing::debug!(
+                                pane = %pane_id,
+                                body = %body,
+                                "ignoring reserved worker signal with an invalid kind"
+                            );
+                        }
+                        crate::workflow::ReservedSignal::NotReserved => {
+                            if let Some(notifier) = self.notifier() {
+                                notifier.send_notify(pane_id, title.as_deref(), &body, "info");
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    /// Spawn the async worker-signal path so the reader thread never locks the
+    /// workflow store or performs file IO.
+    pub(crate) fn emit_worker_signal(
+        self: &Arc<Self>,
+        pane_id: &str,
+        kind: crate::workflow::SignalKind,
+        text: String,
+    ) {
+        let manager = Arc::clone(self);
+        let pane = pane_id.to_string();
+        tokio::spawn(async move {
+            let _ = crate::workflow::dispatch_worker_signal(&manager, &pane, kind, text).await;
+        });
     }
 
     pub fn start_event_bridge(self: &Arc<Self>) {
         let manager = Arc::clone(self);
         let mut rx = self.event_bus.subscribe();
         tokio::spawn(async move {
-            while let Ok(event) = rx.recv().await {
+            loop {
+                let event = match crate::events::recv_event(&mut rx).await {
+                    crate::events::BusRecv::Event(event) => event,
+                    crate::events::BusRecv::Lagged(_) => continue,
+                    crate::events::BusRecv::Closed => break,
+                };
                 if let Some(sync_msg) = crate::events::map_bus_event_to_sync_event(&event) {
                     manager.broadcast_sync(&sync_msg);
                 }

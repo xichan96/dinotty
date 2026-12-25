@@ -62,6 +62,19 @@ impl HttpClient {
         Ok(http)
     }
 
+    /// Base URL with no trailing slash (e.g. `http://127.0.0.1:8999`).
+    #[must_use]
+    pub fn base_url(&self) -> &str {
+        &self.base_url
+    }
+
+    /// Resolved auth token, if any (flag, `DINOTTY_TOKEN`, auto-token, or the
+    /// desktop token file).
+    #[must_use]
+    pub fn token(&self) -> Option<&str> {
+        self.token.as_deref()
+    }
+
     /// `GET /api/auto-token`. Failures are expected (the endpoint is disabled
     /// in server builds and on non-loopback hosts) and simply mean "no token
     /// from this source".
@@ -290,38 +303,44 @@ fn infer_code(status: u16, message: &str) -> String {
 }
 
 /// Human hints for the documented viewer error codes plus common HTTP errors.
+/// Matching is case-insensitive so server `snake_case` codes such as
+/// `open_api_disabled` get the same hint as CLI-synthesized `OPEN_API_DISABLED`.
 fn hint_for(code: &str, status: u16) -> Option<String> {
-    let hint = match code {
-        "NO_UI_CLIENT" => {
+    let key = code.to_ascii_lowercase();
+    let hint = match key.as_str() {
+        "no_ui_client" => {
             "no Dinotty main window is connected - open the desktop app or a browser tab"
         }
-        "UNKNOWN_PANE" => {
+        "unknown_pane" | "pane_not_found" => {
             "that pane id is not a live session - run `dinotty sessions list` to find one"
         }
-        "CWD_UNAVAILABLE" | "SSH_UNSUPPORTED" => {
+        "cwd_unavailable" | "ssh_unsupported" => {
             "the pane has no local workspace (SSH/remote sessions are not supported)"
         }
-        "OUTSIDE_WORKSPACE" => {
+        "outside_workspace" => {
             "the path is outside the pane's workspace (viewer staging goes through .claude/artifacts)"
         }
-        "INVALID_PATH" => "workspace paths are relative and must not contain `..`",
-        "TAB_NOT_FOUND" => "run `dinotty tabs list` to see open tabs",
-        "NOT_FOUND" => {
+        "invalid_path" => "workspace paths are relative and must not contain `..`",
+        "tab_not_found" => "run `dinotty tabs list` to see open tabs",
+        "not_found" => {
             "the requested tab, pane, or workspace path was not found - run `dinotty tabs list` or `dinotty workspace list` to check"
         }
-        "PATH_NOT_FOUND" => "the file does not exist or is not readable",
-        "NOT_A_FILE" => "the target is not a regular file",
-        "NOT_A_DIRECTORY" => "the target is not a directory",
-        "GIT_UNAVAILABLE" => {
+        "path_not_found" => "the file does not exist or is not readable",
+        "not_a_file" => "the target is not a regular file",
+        "not_a_directory" => "the target is not a directory",
+        "git_unavailable" => {
             "git data is unavailable for this pane (SSH/remote backends do not expose it)"
         }
-        "ALREADY_EXISTS" => "the target already exists; choose a different name",
-        "FILE_TOO_LARGE" => "the file exceeds the viewer's size limit",
-        "SCOPE_DENIED" => "the token lacks workspace:read or its path scope excludes the file",
-        "OPEN_API_DISABLED" => {
+        "already_exists" => "the target already exists; choose a different name",
+        "file_too_large" => "the file exceeds the viewer's size limit",
+        "scope_denied" => "the token lacks workspace:read or its path scope excludes the file",
+        "open_api_disabled" => {
             "enable Settings -> Open API in Dinotty, or use `dinotty viewer open` which does not need it"
         }
-        "UNAUTHORIZED" | "FORBIDDEN" => {
+        "pane_needs_attention" => {
+            "read the screen first (dinotty screen <pane>) and pick the option by text; then resend with --force"
+        }
+        "unauthorized" | "forbidden" => {
             "check the token (--token / DINOTTY_TOKEN) or remove it to use /api/auto-token"
         }
         _ => {
@@ -390,6 +409,21 @@ mod tests {
         assert_eq!(parse_api_error(404, "not found").code, "NOT_FOUND");
         assert_eq!(parse_api_error(409, "already exists").code, "ALREADY_EXISTS");
         assert!(parse_api_error(400, "invalid path").hint.unwrap().contains("`..`"));
+    }
+
+    #[test]
+    fn hints_match_server_snake_case_codes() {
+        let error = parse_api_error(
+            403,
+            r#"{"error":{"code":"open_api_disabled","message":"open_api is disabled"}}"#,
+        );
+        assert_eq!(error.code, "open_api_disabled");
+        assert!(error.hint.unwrap().contains("Open API"));
+        let error = parse_api_error(
+            404,
+            r#"{"error":{"code":"pane_not_found","message":"pane not found"}}"#,
+        );
+        assert!(error.hint.unwrap().contains("sessions list"));
     }
 
     #[test]

@@ -63,6 +63,9 @@ pub struct AgentRunRequest {
     pub pane_id: Option<String>,
     #[serde(default = "default_true")]
     pub strip_ansi: bool,
+    /// Write anyway even when the pane is on an approval/queue prompt.
+    #[serde(default)]
+    pub force: bool,
 }
 
 fn default_true() -> bool {
@@ -101,6 +104,9 @@ pub struct AgentSendRequest {
     pub command: String,
     #[serde(default)]
     pub pane_id: Option<String>,
+    /// Write anyway even when the pane is on an approval/queue prompt.
+    #[serde(default)]
+    pub force: bool,
 }
 
 #[derive(Deserialize)]
@@ -177,55 +183,7 @@ fn resolve_pane_id_from_str(requested: &str, manager: &SessionManager) -> Option
     }
 }
 
-/// Strip ANSI escape sequences from a string.
-#[must_use]
-pub fn strip_ansi(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut chars = s.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '\x1b' {
-            // Skip escape sequence
-            if chars.peek() == Some(&'[') {
-                chars.next();
-                while let Some(&nc) = chars.peek() {
-                    if nc.is_ascii_alphabetic() || nc == 'm' {
-                        chars.next();
-                        break;
-                    }
-                    chars.next();
-                }
-            } else if chars.peek() == Some(&']') {
-                // OSC sequence — skip until ST or BEL
-                chars.next();
-                while let Some(nc) = chars.next() {
-                    if nc == '\x07' || nc == '\u{009c}' {
-                        break;
-                    }
-                    if nc == '\x1b' && chars.peek() == Some(&'\\') {
-                        chars.next();
-                        break;
-                    }
-                }
-            } else if chars.peek().is_some_and(|&c| matches!(c, 'P' | 'X' | '^' | '_')) {
-                // DCS/SOS/PM/APC string — only ST terminates it. BEL is not a
-                // valid terminator for these (that xterm extension is OSC-only).
-                chars.next();
-                while let Some(nc) = chars.next() {
-                    if nc == '\u{009c}' {
-                        break;
-                    }
-                    if nc == '\x1b' && chars.peek() == Some(&'\\') {
-                        chars.next();
-                        break;
-                    }
-                }
-            }
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
+pub use crate::agent_text::strip_ansi;
 
 // ── POST /api/sessions/:pane_id/run ──
 
@@ -280,6 +238,13 @@ pub async fn sessions_run(
             "SCOPE_DENIED",
             &format!("Token terminal:write scope does not include pane {pane_id}"),
         );
+    }
+
+    let Some(session) = state.manager.session(&pane_id) else {
+        return error_response(StatusCode::NOT_FOUND, "NOT_FOUND", "Pane not found");
+    };
+    if let Err(error) = crate::session::guard_input(&session, req.force) {
+        return error.into_response();
     }
 
     // Acquire run slot
@@ -485,6 +450,9 @@ pub async fn sessions_send(
 
     match state.manager.session(&pane_id) {
         Some(session) => {
+            if let Err(error) = crate::session::guard_input(&session, req.force) {
+                return error.into_response();
+            }
             let cmd = format!("{}\n", req.command);
             if let Err(e) = session.write_input_sync(cmd.as_bytes()) {
                 return error_response(
@@ -600,11 +568,22 @@ pub async fn events_ws_handler(
     if !crate::auth::check_ws_origin(&headers, &allowed_origins, real_ip, &trusted_proxies) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    ws.on_upgrade(move |socket| handle_agent_ws(socket, state, token_info)).into_response()
+    // Subscribe before upgrading: the broadcast receiver buffers events from
+    // this point, so events emitted between the 101 response and the task
+    // starting (including while a waiter runs its startup reconciliation) are
+    // not lost.
+    let event_rx = state.manager.event_bus.subscribe();
+    ws.on_upgrade(move |socket| handle_agent_ws(socket, state, token_info, event_rx))
+        .into_response()
 }
 
 #[expect(clippy::expect_used, reason = "serializing an agent event is infallible")]
-async fn handle_agent_ws(socket: WebSocket, state: AgentState, token_info: TokenInfo) {
+async fn handle_agent_ws(
+    socket: WebSocket,
+    state: AgentState,
+    token_info: TokenInfo,
+    mut event_rx: tokio::sync::broadcast::Receiver<crate::events::BusEvent>,
+) {
     let (ws_tx, mut ws_rx) = socket.split();
     let (ws_out_tx, mut ws_out_rx) = mpsc::unbounded_channel::<Message>();
 
@@ -631,14 +610,16 @@ async fn handle_agent_ws(socket: WebSocket, state: AgentState, token_info: Token
         }
     });
 
-    // Subscribe to event bus
-    let mut event_rx = state.manager.event_bus.subscribe();
-
-    // Event forwarding task
+    // Event forwarding task (the receiver was subscribed before the upgrade).
     let evt_ws_out = ws_out_tx.clone();
     let evt_token = token_info.clone();
     let evt_task = tokio::spawn(async move {
-        while let Ok(event) = event_rx.recv().await {
+        loop {
+            let event = match crate::events::recv_event(&mut event_rx).await {
+                crate::events::BusRecv::Event(event) => event,
+                crate::events::BusRecv::Lagged(_) => continue,
+                crate::events::BusRecv::Closed => break,
+            };
             if !event_visible_to_token(&event, &evt_token) {
                 continue;
             }
@@ -839,6 +820,32 @@ mod tests {
                 severity: "info".into(),
                 occurred_at: 1,
             },
+            &token
+        ));
+        assert!(event_visible_to_token(
+            &BusEvent::PaneAttention {
+                pane_id: "pane-1".into(),
+                kind: "approval".into(),
+                marker: "to proceed?".into(),
+                occurred_at: 1,
+            },
+            &token
+        ));
+        assert!(!event_visible_to_token(
+            &BusEvent::PaneAttention {
+                pane_id: "pane-2".into(),
+                kind: "approval".into(),
+                marker: "to proceed?".into(),
+                occurred_at: 1,
+            },
+            &token
+        ));
+        assert!(event_visible_to_token(
+            &BusEvent::PaneChanged { pane_id: "pane-1".into(), occurred_at: 1 },
+            &token
+        ));
+        assert!(!event_visible_to_token(
+            &BusEvent::PaneChanged { pane_id: "pane-2".into(), occurred_at: 1 },
             &token
         ));
     }

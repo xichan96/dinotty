@@ -457,6 +457,9 @@ pub struct SessionsAuthState {
     pub global_token: Arc<tokio::sync::RwLock<String>>,
     pub tokens: TokenState,
     pub sessions: std::sync::Arc<crate::auth::session::SessionStore>,
+    /// Loopback-bound server with token auth optional for genuinely local
+    /// requests (mirrors `AppState::local_access` used by `auth_middleware`).
+    pub local_access: bool,
 }
 
 /// Middleware that validates tokens and injects `TokenInfo` into request extensions.
@@ -495,6 +498,27 @@ pub async fn sessions_token_middleware(
     let raw_token = bearer.or(query_token.as_deref());
 
     let Some(raw_token) = raw_token else {
+        // Local-only mode (loopback bind): a genuinely local request needs no
+        // token, matching auth_middleware's `local_access` rule. This also lets
+        // loopback WebSocket clients (e.g. `dinotty wait`) connect without a
+        // token when the server was started with no token configured.
+        if auth.local_access {
+            let peer = request
+                .extensions()
+                .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+                .map(|info| info.0.ip());
+            if peer.is_some_and(|peer| crate::auth::is_local_request(request.headers(), peer)) {
+                if crate::auth::is_cross_site_browser_request(request.headers()) {
+                    return AppError::forbidden(
+                        "cross_site_request",
+                        "cross-site requests are not allowed",
+                    )
+                    .into_response();
+                }
+                request.extensions_mut().insert(TokenInfo::global());
+                return next.run(request).await;
+            }
+        }
         // No Bearer and no ?token= query param.
         let is_ws_upgrade = request
             .headers()

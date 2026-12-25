@@ -189,14 +189,18 @@ pane's working directory for local splits.
 the tab's first pane. This moves the server-global active pane, which also
 brings the tab to the front in connected UIs.
 
-### `dinotty input send <pane_id> <text>`
+### `dinotty input send <pane_id> <text> [--force]`
 
 Writes `text` verbatim to the pane's terminal. Quote text that contains spaces;
 to send a newline, use shell quoting such as `$'ls\n'`. With `--pane` or
 `DINOTTY_PANE_ID` set, the pane id may be omitted:
 `dinotty input send "ls\n"`.
 
-Requires Open API.
+Automated writes are refused with `409 pane_needs_attention` while the pane's
+visible screen tail is an approval prompt or the queued-message editor (the
+same classifier the server uses for `PaneAttention`). Read the screen, choose
+the option by text, then resend with `--force`. Human typing in the UI is not
+affected. Requires Open API.
 
 ### `dinotty screen <pane_id>`
 
@@ -209,35 +213,61 @@ Requires Open API.
 ### `dinotty wait [<pane_id>...]`
 
 ```bash
-dinotty wait --until approval|change|idle [--until ...] [--timeout <dur>] \
-  [--interval <dur>] [--idle-for <dur>] [<pane_id>...]
+dinotty wait --until approval|change|idle|worker_done [--until ...] \
+  [--run <run_id>] [--after-seq <n>] [--timeout <dur>] [--idle-for <dur>] \
+  [<pane_id>...]
 ```
 
-Polls each pane's screen (`GET /api/sessions/:pane/screen?format=plain`) every
-`--interval` and exits when any pane matches a condition:
+Subscribes to the server event stream (`WS /ws/events`) and exits when any
+condition matches. It does not poll `/api/sessions/:pane/screen`:
 
 | `--until` | Fires when |
 | --- | --- |
-| `approval` | the last 20 screen lines contain an approval marker (`to proceed?`, `Do you want to`, `Would you like to`, `Allow this`) |
-| `change` | the screen differs from the first sample |
-| `idle` | the screen has not changed for `--idle-for` |
+| `approval` | `PaneAttention` arrived for a watched pane (approval markers `to proceed?`, `Do you want to`, `Would you like to`, `Allow this`, or the queued-message editor, in the last 20 visible lines after trimming trailing empty rows) |
+| `change` | `PaneChanged` arrived for a watched pane |
+| `idle` | a watched pane had no `PaneChanged` for `--idle-for` (local timer) |
+| `worker_done` | `WorkerSignal` (`done`/`blocked`/`failed`/`question`; `working` does not wake) for `--run` or a watched pane |
 
-Repeat `--until` to wait for several conditions with OR semantics. Defaults:
-`--timeout 1h` (`0` waits forever), `--interval 3s`, `--idle-for 15m`
-(`--idle-for` requires `--until idle`). Durations accept `s`, `m`, and `h`
-suffixes, or a bare number of seconds.
+A watched pane closing (`SessionClosed`) exits immediately with
+`pane_closed`. Repeat `--until` for OR semantics. Defaults: `--timeout 1h`
+(`0` waits forever), `--idle-for 15m` (`--idle-for` requires `--until idle`).
+Durations accept `s`, `m`, and `h` suffixes, or a bare number of seconds.
+`approval`/`change`/`idle` need a pane list; `worker_done` needs `--run` or a
+pane list; `--after-seq` requires `--run`; `--interval` is accepted but
+ignored.
 
-Human output is `<reason> pane <pane_id>`; `--json` prints
-`{"reason":"approval","pane_id":"...","content":"..."}`. A timeout prints
-`timeout` (JSON: `{"reason":"timeout","waited_seconds":N}`) and **still exits
-0**, so a background watcher wakes on either outcome; API errors exit 1.
+Startup and every reconnect reconcile once: `approval` calls `GET
+/api/attention` (requires Open API), and `--run` reads `GET
+/api/workflows/runs/:id` so worker signals with `seq > --after-seq` are
+replayed and reconnects catch signals missed while disconnected. After a wake
+the caller should pass the highest observed `seq` as the next `--after-seq`.
+
+Human output is a one-line summary; `--json` prints one of:
+
+- `{"reason":"approval","pane_id":"...","kind":"approval","marker":"...","occurred_at":N}`
+- `{"reason":"change","pane_id":"...","occurred_at":N}`
+- `{"reason":"idle","pane_id":"...","idle_seconds":N}`
+- `{"reason":"worker_done","pane_id":"...","kind":"done","text":"...","run_id":"...","worker_id":"w1","seq":N,"occurred_at":N}`
+- `{"reason":"pane_closed","pane_id":"...","exit_code":N}`
+- `{"reason":"timeout","waited_seconds":N}` (still exits **0**)
 
 Pane ids may come from `--pane` / `DINOTTY_PANE_ID` when no positional ids are
-given. Requires Open API.
+given. Only `approval` needs Open API; the other conditions need the server
+token (or loopback local access). This replaces the polling watcher scripts
+the dispatch skills used to bundle. It does not observe git state; after a
+wake, check `git log`/`workspace git status` yourself.
 
-This replaces the polling watcher scripts the dispatch skills used to bundle.
-It does not observe git state; after a wake, check `git log`/`workspace git
-status` yourself.
+### `dinotty signal <kind> [--note <text>] [--pane <pane_id>]`
+
+`POST /api/signal` with `{kind, note?, pane_id?}`; kinds are `done`, `blocked`,
+`failed`, `question`, and `working`. It is the HTTP fallback for the reserved
+OSC notification sequence (`OSC 777 notifysend;dinotty:worker;done: <text>` or
+OSC 9 body prefix `dinotty:worker:`), which workers can emit without the CLI
+or a token. The pane defaults to `--pane` / `DINOTTY_PANE_ID`. When the pane
+belongs to a workflow worker the server updates `worker.state` (`done`,
+`blocked` for blocked/question, `failed`, `working`), appends an idempotent
+`run.sequence` event, and publishes `worker_signal` regardless of notification
+settings. Does not require Open API.
 
 ### `dinotty settings get [<path>] [--reveal]`
 

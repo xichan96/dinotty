@@ -116,13 +116,14 @@ pub(super) fn command_from_positionals(
             Ok(Command::TabsActivate { tab_id: tab_id.clone(), pane_id })
         }
         [group, action, rest @ ..] if group == "input" && action == "send" => {
-            command_options.ensure_empty("input send")?;
+            command_options.reject_unless("input send", &["--force"])?;
+            let force = command_options.force;
             match rest {
                 [pane_id, text] => {
-                    Ok(Command::InputSend { pane_id: pane_id.clone(), text: text.clone() })
+                    Ok(Command::InputSend { pane_id: pane_id.clone(), text: text.clone(), force })
                 }
                 [text] => match options.pane.clone() {
-                    Some(pane_id) => Ok(Command::InputSend { pane_id, text: text.clone() }),
+                    Some(pane_id) => Ok(Command::InputSend { pane_id, text: text.clone(), force }),
                     // Without a default pane a lone argument is read as the pane
                     // id, which is the older two-argument form missing its text.
                     None => Err(missing("text to send")),
@@ -249,28 +250,22 @@ pub(super) fn command_from_positionals(
             positionals[1..].join(" ")
         ))),
         [group, rest @ ..] if group == "wait" => {
-            if command_options.cwd.is_some()
-                || command_options.title.is_some()
-                || !command_options.env.is_empty()
-                || command_options.direction.is_some()
-            {
-                return Err(CliError::usage(
-                    "wait accepts --until/--timeout/--interval/--idle-for and pane ids only",
-                ));
-            }
+            command_options.reject_unless(
+                "wait",
+                &["--until", "--timeout", "--interval", "--idle-for", "--run", "--after-seq"],
+            )?;
             let until = parse_until(&command_options.until)?;
             let timeout = parse_duration_option(
                 "--timeout",
                 command_options.timeout.as_deref(),
                 Duration::from_secs(3600),
             )?;
-            let interval = parse_duration_option(
-                "--interval",
-                command_options.interval.as_deref(),
-                Duration::from_secs(3),
-            )?;
-            if interval.is_zero() {
-                return Err(CliError::usage("--interval must be greater than zero"));
+            // `--interval` is accepted for one release but ignored: wait is
+            // event-driven now.
+            if let Some(raw) = command_options.interval.as_deref() {
+                if parse_duration("--interval", raw)?.is_zero() {
+                    return Err(CliError::usage("--interval must be greater than zero"));
+                }
             }
             let idle_for = parse_duration_option(
                 "--idle-for",
@@ -283,16 +278,45 @@ pub(super) fn command_from_positionals(
             if command_options.idle_for.is_some() && !until.contains(&WaitUntil::Idle) {
                 return Err(CliError::usage("--idle-for requires --until idle"));
             }
-            let mut pane_ids: Vec<String> = rest.to_vec();
-            if pane_ids.is_empty() {
-                let pane_id = options
-                    .pane
-                    .clone()
-                    .ok_or_else(|| missing("pane id (or set --pane / DINOTTY_PANE_ID)"))?;
-                pane_ids.push(pane_id);
+            let run_id = command_options.run.clone().filter(|run| !run.trim().is_empty());
+            let after_seq = match command_options.after_seq.as_deref() {
+                Some(raw) => {
+                    if run_id.is_none() {
+                        return Err(CliError::usage("--after-seq requires --run <run_id>"));
+                    }
+                    Some(raw.trim().parse::<u64>().map_err(|_| {
+                        CliError::usage(format!(
+                            "invalid --after-seq {raw:?}: expected a non-negative integer"
+                        ))
+                    })?)
+                }
+                None => None,
+            };
+            let mut pane_ids: Vec<String> = Vec::new();
+            for pane in rest {
+                if !pane_ids.contains(pane) {
+                    pane_ids.push(pane.clone());
+                }
             }
-            pane_ids.dedup();
-            Ok(Command::Wait { pane_ids, until, timeout, interval, idle_for })
+            let wants_screen = until.iter().any(|condition| {
+                matches!(condition, WaitUntil::Approval | WaitUntil::Change | WaitUntil::Idle)
+            });
+            let wants_default_pane =
+                wants_screen || (until.contains(&WaitUntil::WorkerDone) && run_id.is_none());
+            if pane_ids.is_empty() && wants_default_pane {
+                if let Some(pane_id) = options.pane.clone() {
+                    pane_ids.push(pane_id);
+                }
+            }
+            if wants_screen && pane_ids.is_empty() {
+                return Err(missing("pane id (or set --pane / DINOTTY_PANE_ID)"));
+            }
+            if until.contains(&WaitUntil::WorkerDone) && run_id.is_none() && pane_ids.is_empty() {
+                return Err(CliError::usage(
+                    "--until worker_done requires --run <run_id> or at least one pane id",
+                ));
+            }
+            Ok(Command::Wait { pane_ids, until, timeout, idle_for, run_id, after_seq })
         }
         [group, action, rest @ ..] if group == "settings" => match action.as_str() {
             "get" => {
@@ -329,6 +353,28 @@ pub(super) fn command_from_positionals(
                 "unknown settings command: {other}\nRun `dinotty settings --help` for usage."
             ))),
         },
+        [group, rest @ ..] if group == "signal" => {
+            command_options.reject_unless("signal", &["--note"])?;
+            let [kind] = rest else {
+                return Err(CliError::usage(
+                    "signal expects one kind: done, blocked, failed, question, or working",
+                ));
+            };
+            let normalized = kind.trim().to_ascii_lowercase();
+            if !matches!(
+                normalized.as_str(),
+                "done" | "blocked" | "failed" | "question" | "working"
+            ) {
+                return Err(CliError::usage(format!(
+                    "invalid signal kind {kind:?}: use done, blocked, failed, question, or working"
+                )));
+            }
+            Ok(Command::Signal {
+                kind: normalized,
+                note: command_options.note.clone().unwrap_or_default(),
+                pane_id: options.pane.clone(),
+            })
+        }
         [group, rest @ ..] if group == "notify" => {
             command_options.reject_unless("notify", &["--title", "--type"])?;
             let [body] = rest else {
@@ -405,6 +451,7 @@ pub(super) fn command_from_positionals(
                     | "wait"
                     | "settings"
                     | "notify"
+                    | "signal"
                     | "skill"
                     | "workflow"
             ) =>
@@ -424,7 +471,7 @@ pub(super) fn command_from_positionals(
 
 fn parse_until(raw: &[String]) -> Result<Vec<WaitUntil>, CliError> {
     if raw.is_empty() {
-        return Err(CliError::usage("missing --until approval|idle|change"));
+        return Err(CliError::usage("missing --until approval|change|idle|worker_done"));
     }
     let mut until = Vec::new();
     for value in raw {
@@ -432,9 +479,10 @@ fn parse_until(raw: &[String]) -> Result<Vec<WaitUntil>, CliError> {
             "approval" => WaitUntil::Approval,
             "change" => WaitUntil::Change,
             "idle" => WaitUntil::Idle,
+            "worker_done" => WaitUntil::WorkerDone,
             _ => {
                 return Err(CliError::usage(format!(
-                    "invalid --until {value:?}: use approval, change, or idle"
+                    "invalid --until {value:?}: use approval, change, idle, or worker_done"
                 )));
             }
         };

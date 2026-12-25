@@ -245,11 +245,61 @@ pub fn workspace_git_diff(http: &HttpClient, pane_id: &str, path: &str) -> Resul
 ///
 /// # Errors
 /// Returns API/connection errors.
-pub fn send_input(http: &HttpClient, pane_id: &str, text: &str) -> Result<Value, CliError> {
+pub fn send_input(
+    http: &HttpClient,
+    pane_id: &str,
+    text: &str,
+    force: bool,
+) -> Result<Value, CliError> {
     http.post(
         &format!("/api/sessions/{}/input", encode_component(pane_id)),
-        &serde_json::json!({ "data": text }),
+        &serde_json::json!({ "data": text, "force": force }),
     )
+}
+
+/// `GET /api/attention` - panes whose sampled screen currently needs attention.
+///
+/// # Errors
+/// Returns API/connection errors (including `open_api_disabled`).
+pub fn attention(http: &HttpClient) -> Result<Value, CliError> {
+    http.get("/api/attention")
+}
+
+/// `GET /api/workflows/runs/:id`.
+///
+/// # Errors
+/// Returns API/connection errors (including `run_not_found`).
+pub fn workflow_run(http: &HttpClient, run_id: &str) -> Result<Value, CliError> {
+    http.get(&format!("/api/workflows/runs/{}", encode_component(run_id)))
+}
+
+/// `POST /api/signal` - worker signal HTTP fallback (OSC reserved sequence).
+///
+/// # Errors
+/// Returns API/connection errors.
+pub fn send_signal(
+    http: &HttpClient,
+    kind: &str,
+    note: &str,
+    pane_id: Option<&str>,
+) -> Result<Value, CliError> {
+    let mut payload = serde_json::json!({ "kind": kind, "note": note });
+    if let Some(pane_id) = pane_id {
+        payload["pane_id"] = serde_json::Value::String(pane_id.to_string());
+    }
+    http.post("/api/signal", &payload)
+}
+
+#[must_use]
+pub fn signal_summary(value: &Value) -> String {
+    let signal = value.get("signal");
+    let kind = signal.and_then(|s| s.get("kind")).and_then(Value::as_str).unwrap_or("<unknown>");
+    let pane = signal.and_then(|s| s.get("pane_id")).and_then(Value::as_str).unwrap_or("<unknown>");
+    let worker = signal.and_then(|s| s.get("worker_id")).and_then(Value::as_str);
+    match worker {
+        Some(worker) => format!("Signal {kind} recorded for {worker} (pane {pane})."),
+        None => format!("Signal {kind} recorded for pane {pane}."),
+    }
 }
 
 /// `GET /api/sessions/:pane/screen` - requires Open API to be enabled.

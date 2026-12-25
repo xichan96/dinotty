@@ -62,6 +62,7 @@ pub enum Command {
     InputSend {
         pane_id: String,
         text: String,
+        force: bool,
     },
     Screen {
         pane_id: String,
@@ -83,8 +84,9 @@ pub enum Command {
         pane_ids: Vec<String>,
         until: Vec<WaitUntil>,
         timeout: Duration,
-        interval: Duration,
         idle_for: Duration,
+        run_id: Option<String>,
+        after_seq: Option<u64>,
     },
     SettingsGet {
         path: Option<String>,
@@ -101,6 +103,11 @@ pub enum Command {
         body: String,
         title: Option<String>,
         notification_type: String,
+        pane_id: Option<String>,
+    },
+    Signal {
+        kind: String,
+        note: String,
         pane_id: Option<String>,
     },
     SkillStatus,
@@ -129,6 +136,7 @@ pub enum WaitUntil {
     Approval,
     Change,
     Idle,
+    WorkerDone,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,6 +151,7 @@ pub enum HelpTopic {
     Wait,
     Settings,
     Notify,
+    Signal,
     Skill,
     Workflow,
 }
@@ -161,6 +170,9 @@ pub struct CommandOptions {
     pub interval: Option<String>,
     pub idle_for: Option<String>,
     pub notify_type: Option<String>,
+    pub note: Option<String>,
+    pub run: Option<String>,
+    pub after_seq: Option<String>,
     pub reveal: bool,
     pub agents: Vec<String>,
     pub dir: Option<String>,
@@ -189,6 +201,9 @@ impl CommandOptions {
             ("--interval", self.interval.is_some()),
             ("--idle-for", self.idle_for.is_some()),
             ("--type", self.notify_type.is_some()),
+            ("--note", self.note.is_some()),
+            ("--run", self.run.is_some()),
+            ("--after-seq", self.after_seq.is_some()),
             ("--reveal", self.reveal),
             ("--agent", !self.agents.is_empty()),
             ("--dir", self.dir.is_some()),
@@ -211,6 +226,10 @@ impl CommandOptions {
     }
 }
 
+#[allow(
+    clippy::large_enum_variant,
+    reason = "one command is parsed per process; boxing would obscure the parser"
+)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Invocation {
     Run { options: GlobalOptions, command: Command },
@@ -223,11 +242,26 @@ pub enum Invocation {
 /// # Errors
 /// Returns a usage error for unknown options, missing option values, and
 /// commands that do not match the documented shapes.
+#[cfg(test)]
+pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
+    parse_with_default_pane(args, None)
+}
+
+/// Parse `args` with an optional default pane id (typically `DINOTTY_PANE_ID`).
+/// The default is applied only when neither `--pane` nor a positional pane was
+/// supplied, so commands whose pane argument may be omitted agree with the
+/// documented `--pane <ID>` / `DINOTTY_PANE_ID` precedence.
+///
+/// # Errors
+/// Returns the same usage errors as parsing without a default pane.
 #[expect(
     clippy::too_many_lines,
     reason = "single pass over CLI tokens; splitting the option table would obscure precedence"
 )]
-pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
+pub fn parse_with_default_pane(
+    args: &[String],
+    default_pane: Option<String>,
+) -> Result<Invocation, CliError> {
     let mut options = GlobalOptions::default();
     let mut command_options = CommandOptions::default();
     let mut positionals = Vec::new();
@@ -254,7 +288,8 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
             "--background" => command_options.background = true,
             "--url" | "--pane" | "--token" | "--cwd" | "--title" | "--env" | "--direction"
             | "--until" | "--timeout" | "--interval" | "--idle-for" | "--type" | "--agent"
-            | "--dir" | "--from" | "--to" | "--kind" | "--text" => {
+            | "--dir" | "--from" | "--to" | "--kind" | "--text" | "--note" | "--run"
+            | "--after-seq" => {
                 let value = args
                     .get(index + 1)
                     .ok_or_else(|| CliError::usage(format!("{arg} requires a value")))?;
@@ -301,6 +336,16 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
                 command_options.notify_type =
                     Some(strip_option_value("--type", other)?.to_string());
             }
+            other if other.starts_with("--note=") => {
+                command_options.note = Some(strip_option_value("--note", other)?.to_string());
+            }
+            other if other.starts_with("--run=") => {
+                command_options.run = Some(strip_option_value("--run", other)?.to_string());
+            }
+            other if other.starts_with("--after-seq=") => {
+                command_options.after_seq =
+                    Some(strip_option_value("--after-seq", other)?.to_string());
+            }
             other if other.starts_with("--agent=") => {
                 command_options.agents.push(strip_option_value("--agent", other)?.to_string());
             }
@@ -336,8 +381,17 @@ pub fn parse(args: &[String]) -> Result<Invocation, CliError> {
         return Ok(Invocation::Help(help_topic(&positionals)));
     }
 
+    if options.pane.is_none() {
+        options.pane = default_pane.filter(|pane| !pane.trim().is_empty());
+    }
     let command = command_from_positionals(&positionals, &options, &command_options)?;
     Ok(Invocation::Run { options, command })
+}
+
+/// Whether `args` explicitly passed the deprecated `wait --interval` option.
+#[must_use]
+pub fn uses_deprecated_wait_interval(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == "--interval" || arg.starts_with("--interval="))
 }
 
 fn set_option(
@@ -362,6 +416,9 @@ fn set_option(
         "--interval" => command_options.interval = Some(value),
         "--idle-for" => command_options.idle_for = Some(value),
         "--type" => command_options.notify_type = Some(value),
+        "--note" => command_options.note = Some(value),
+        "--run" => command_options.run = Some(value),
+        "--after-seq" => command_options.after_seq = Some(value),
         "--agent" => command_options.agents.push(value),
         "--dir" => command_options.dir = Some(value),
         "--from" => command_options.from = Some(value),
@@ -393,6 +450,7 @@ fn help_topic(positionals: &[String]) -> HelpTopic {
         Some("wait") => HelpTopic::Wait,
         Some("settings") => HelpTopic::Settings,
         Some("notify") => HelpTopic::Notify,
+        Some("signal") => HelpTopic::Signal,
         Some("skill") => HelpTopic::Skill,
         Some("workflow") => HelpTopic::Workflow,
         _ => HelpTopic::General,
@@ -411,22 +469,25 @@ Commands:
   sessions list                 List terminal sessions
   tabs list|create|close|rename|split|activate
                                 Inspect and manage tabs and panes
-  input send <pane_id> <text>   Send text to a terminal pane
+  input send <pane_id> <text>   Send text to a terminal pane (--force past prompts)
   screen <pane_id>              Print a terminal pane's screen
   workspace list|read|write|git
                                 List, read, write, and diff workspace files
-  wait [<pane_id>...]           Wait for approval, change, or idle on panes
+  wait [<pane_id>...]           Subscribe to pane events until a condition matches
   settings get|set|patch        Read or change Dinotty server settings
   notify <body>                 Send an in-app notification
+  signal <kind> [--note <text>] Report a worker signal (OSC fallback)
   skill status|install          Install the Agent Skills package for local agents
   workflow attach|worker add|seq add
                                 Attach a workflow run and record sequence events
 
 Wait options:
-  --until approval|change|idle  Condition to wait for (repeatable, OR semantics)
+  --until approval|change|idle|worker_done
+                                Condition to wait for (repeatable, OR semantics)
   --timeout <dur>               Give up after this long; 0 waits forever (default: 1h)
-  --interval <dur>              Poll interval (default: 3s)
   --idle-for <dur>              With --until idle: unchanged time (default: 15m)
+  --run <run_id>                With --until worker_done: filter by workflow run
+  --after-seq <n>               With --run: reconcile worker signals after sequence n
 
 Settings options:
   --reveal                      With `settings get`: show secret values
@@ -438,7 +499,8 @@ Notify options:
 Skill options:
   --agent <id>                  Target agent (repeatable; default: agents)
   --dir <path>                  Install into an explicit skill directory
-  --force                       Overwrite locally modified skill files
+  --force                       Overwrite locally modified skill files; with
+                                `input send`: write past an approval/queue prompt
 
 Global options:
   --url <URL>       Dinotty base URL (env: DINOTTY_URL; default: http://127.0.0.1:8999)
@@ -531,11 +593,16 @@ pub const fn input_help() -> &'static str {
     "dinotty input - send text to a terminal
 
 Usage:
-  dinotty [GLOBAL OPTIONS] input send <pane_id> <text>
+  dinotty [GLOBAL OPTIONS] input send <pane_id> <text> [--force]
 
 Requires the server's Open API to be enabled (Settings -> Open API). The text
 is written verbatim; add a trailing newline by quoting it, e.g. \"ls\\n\".
 With --pane or DINOTTY_PANE_ID set, the pane argument may be omitted.
+
+Automated writes are refused (409 pane_needs_attention) when the pane's visible
+screen is an approval prompt or the queued-message editor. Read the screen
+(`dinotty screen <pane>`), choose the intended option by text, and pass
+--force to write anyway.
 "
 }
 
@@ -555,29 +622,34 @@ Requires the server's Open API to be enabled (Settings -> Open API).
 
 #[must_use]
 pub const fn wait_help() -> &'static str {
-    "dinotty wait - wait for a terminal pane event
+    "dinotty wait - subscribe to pane events until a condition matches
 
 Usage:
-  dinotty [GLOBAL OPTIONS] wait --until <condition>... [--timeout <dur>]
-      [--interval <dur>] [--idle-for <dur>] [<pane_id>...]
+  dinotty [GLOBAL OPTIONS] wait --until <condition>... [--run <run_id>]
+      [--after-seq <n>] [--timeout <dur>] [--idle-for <dur>] [<pane_id>...]
 
-Polls GET /api/sessions/<pane>/screen and exits when any pane matches one of
-the --until conditions (OR semantics):
+Subscribes to the server event stream (WS /ws/events) and exits when one of
+the --until conditions matches (OR semantics):
 
-  approval  the screen contains an approval prompt, such as `to proceed?`
-  change    the screen differs from the first sample
-  idle      the screen has not changed for --idle-for
+  approval     PaneAttention arrived for a watched pane (approval prompt or
+               queued-message editor)
+  change       PaneChanged arrived for a watched pane
+  idle         a watched pane had no PaneChanged for --idle-for
+  worker_done  WorkerSignal (done/blocked/failed/question) for --run or a
+               watched pane
 
 Durations accept s, m, and h suffixes (30s, 5m, 2h); a bare number is seconds.
-Defaults: --timeout 1h (0 waits forever), --interval 3s, --idle-for 15m.
---idle-for requires --until idle.
+Defaults: --timeout 1h (0 waits forever), --idle-for 15m. --idle-for requires
+--until idle; --after-seq requires --run; worker_done always needs --run or
+at least one pane id. approval/change/idle need at least one pane id.
+--interval is deprecated and ignored.
 
-On a match the command prints `<reason> pane <pane_id>`; --json prints
-{reason, pane_id, content}. A timeout prints `timeout` and still exits 0, so
-background watchers wake up either way. API errors exit 1.
-
-The pane ids may also come from --pane or DINOTTY_PANE_ID. Requires Open API
-(Settings -> Open API).
+Startup and reconnect reconcile once via GET /api/attention and the workflow
+run (--run/--after-seq) so an edge that fired before subscribing is caught.
+On a match the command prints a one-line summary; --json prints a JSON object
+with reason and details. A timeout prints `timeout` and still exits 0. Errors
+exit 1. approval uses the Open API reconciliation endpoint; the other
+conditions only need the server token (or loopback local access).
 "
 }
 
@@ -620,6 +692,22 @@ API needed.
 
 Example:
   dinotty notify \"Build finished\" --title \"CI\" --type success
+"
+}
+
+#[must_use]
+pub const fn signal_help() -> &'static str {
+    "dinotty signal - report a worker signal
+
+Usage:
+  dinotty [GLOBAL OPTIONS] signal <done|blocked|failed|question|working>
+      [--note <text>] [--pane <pane_id>]
+
+POSTs /api/signal. This is the HTTP fallback for the reserved OSC
+notification sequence (`OSC 777 notifysend;dinotty:worker;<kind>: <text>`).
+The pane comes from --pane or DINOTTY_PANE_ID when run inside a Dinotty tab.
+When the pane belongs to a workflow worker, the server updates worker.state
+and appends a sequence event. Requires the server token; no Open API needed.
 "
 }
 

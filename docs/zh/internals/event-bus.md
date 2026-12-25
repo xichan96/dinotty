@@ -120,6 +120,27 @@ while let Ok(event) = rx.recv().await {
 }
 ```
 
+### PaneAttention / PaneChanged
+
+由服务端屏幕采样器发出（每 pane 最多每 250ms 采样一次）。`PaneAttention` 在
+`Clear → NeedsAttention` 边沿触发（审批提示或排队消息编辑），屏幕恢复后重新武装；
+`PaneChanged` 在可见屏幕内容变化时发出（不会转发到 webhook）。
+
+```json
+{"event": "pane_attention", "data": {"pane_id": "pane-abc", "kind": "approval", "marker": "to proceed?", "occurred_at": 1700000000000}}
+{"event": "pane_changed", "data": {"pane_id": "pane-abc", "occurred_at": 1700000000000}}
+```
+
+### WorkerSignal
+
+worker 通过保留的 OSC `dinotty:worker` 载荷或 `POST /api/signal` 上报
+`done`/`blocked`/`failed`/`question`/`working` 时发出；不受通知开关影响；pane 匹配到
+已登记的 worker 时携带 workflow 的 `run_id`/`worker_id`/`seq`。
+
+```json
+{"event": "worker_signal", "data": {"pane_id": "pane-abc", "kind": "done", "text": "summary", "run_id": "run-1", "worker_id": "w1", "seq": 3, "occurred_at": 1700000000000}}
+```
+
 ### Custom
 
 插件自定义事件。

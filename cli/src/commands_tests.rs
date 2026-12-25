@@ -19,3 +19,18 @@ fn workspace_git_diff_summary_labels_sides_and_binary_files() {
     }))
     .contains("binary file"));
 }
+
+#[test]
+fn signal_summary_mentions_worker_and_pane() {
+    let with_worker = serde_json::json!({
+        "ok": true, "changed": true,
+        "signal": {"pane_id": "p1", "kind": "done", "worker_id": "w1"}
+    });
+    assert!(
+        signal_summary(&with_worker).contains("worker")
+            || signal_summary(&with_worker).contains("w1")
+    );
+    assert!(signal_summary(&with_worker).contains("p1"));
+    let generic = serde_json::json!({"ok": true, "signal": {"pane_id": "p2", "kind": "blocked"}});
+    assert!(signal_summary(&generic).contains("blocked"));
+}

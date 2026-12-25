@@ -69,11 +69,17 @@ dinotty input send <pane_id> 'ls -la
 dinotty --pane <pane_id> input send $'ls -la\n'
 dinotty input send <pane_id> $'\r'          # Enter
 dinotty input send <pane_id> $'\x03'        # Ctrl-C
-dinotty input send <pane_id> $'\x1b[A'      # Up arrow
+dinotty input send --force <pane_id> $'1\r' # approve a prompt (after reading the screen)
 ```
 
 Key points:
 
+- **Prompt guard**: automated writes (`input send`, Open API `/input`,
+  `/api/input`, agent `/run` `/send`, MCP tools) are refused with `409
+  pane_needs_attention` while the visible screen tail is an approval prompt or
+  the queued-message editor. Read the screen first, choose the option by text,
+  then resend with `--force` (or `"force": true`). Human typing in the UI is
+  not guarded.
 - The text must be a single argument; use shell quoting for spaces/newlines (`$'...'` is the clearest)
 - Use `\r` for Enter (more reliable than `\n` in interactive TUIs); approval prompts often need another `\r`
 - After sending, `sleep` a few seconds and read the screen to confirm (rendering lags)
@@ -85,7 +91,7 @@ Key points:
 2. **Do not send into someone else's pane**: only observe read-only in tabs the user opened themselves; do not send input without explicit authorization
 3. **Ask the user before destructive input**: always ask first for `rm -rf`, `git reset --hard`, `git push`, deployments, killing processes you did not start, restarting 8999, etc.
 4. **Do not answer questions on the user's behalf**: when an agent asks the user a question in a tab (not a permission prompt), relay it to the user instead of deciding for them
-5. **Choose approvals precisely**: use `don't ask again` only for narrow rules; do not approve blanket rules like `git add *`; use `printf '\r'` / `$'\r'` for Enter
+5. **Choose approvals precisely**: use `don't ask again` only for narrow rules; do not approve blanket rules like `git add *`; use `printf '\r'` / `$'\r'` for Enter, and pass `--force` after reading the prompt (the guard refuses blind writes to prompt screens)
 
 ## Error handling
 

@@ -29,6 +29,7 @@ where
         .route("/api/sessions/:pane_id/scrollback", get(get_scrollback))
         .route("/api/sessions/:pane_id/input", post(session_input))
         .route("/api/sessions/:pane_id/resize", post(session_resize))
+        .route("/api/attention", get(get_attention))
 }
 
 async fn check_open_api(settings: &SettingsState) -> Result<(), AppError> {
@@ -132,6 +133,25 @@ pub async fn list_sessions(
     Json(OpenApiSessionsResponse { sessions, active_pane_id }).into_response()
 }
 
+// ─── GET /api/attention ───
+
+/// Panes whose sampled screen currently needs attention. `dinotty wait` calls
+/// this once at startup (and after reconnecting) so an edge that fired before
+/// the WebSocket subscribed is not lost.
+#[derive(serde::Serialize)]
+pub struct AttentionResponse {
+    pub panes: Vec<crate::session::AttentionPaneSnapshot>,
+}
+
+pub async fn get_attention(
+    State(SessionCtx { manager, settings }): State<SessionCtx>,
+) -> impl IntoResponse {
+    if let Err(e) = check_open_api(&settings).await {
+        return e.into_response();
+    }
+    Json(AttentionResponse { panes: manager.attention_snapshot() }).into_response()
+}
+
 // ─── GET /api/sessions/:pane_id/screen ───
 
 #[derive(Deserialize)]
@@ -206,6 +226,8 @@ pub async fn get_scrollback(
 #[derive(Deserialize)]
 pub struct InputRequest {
     data: String,
+    #[serde(default)]
+    force: bool,
 }
 
 pub async fn session_input(
@@ -220,6 +242,10 @@ pub async fn session_input(
     let Some(session) = manager.session(&pane_id) else {
         return AppError::not_found("pane_not_found", "pane not found").into_response();
     };
+
+    if let Err(error) = crate::session::guard_input(&session, req.force) {
+        return error.into_response();
+    }
 
     if session.write_input_sync(req.data.as_bytes()).is_err() {
         return AppError::internal("write_failed", "write failed").into_response();
@@ -312,5 +338,77 @@ mod tests {
         assert_eq!(tab_of(&body, "pane-1"), "tab-1");
         assert_eq!(tab_of(&body, "pane-2"), "tab-1");
         assert_eq!(tab_of(&body, "loose"), serde_json::Value::Null);
+    }
+
+    #[tokio::test]
+    async fn attention_lists_panes_needing_attention_and_checks_open_api() {
+        let manager = Arc::new(SessionManager::new());
+        let session = crate::session::test_support::stub_session();
+        session.screen.lock().unwrap().feed(b"Do you want to proceed?");
+        manager.insert_session_for_test("pane-1", session);
+        manager.sample_pane_attention("pane-1");
+
+        let enabled = Arc::new(tokio::sync::RwLock::new({
+            let mut config = Settings::default();
+            config.open_api.enabled = true;
+            config
+        }));
+        let response = get_attention(State(crate::context::SessionCtx {
+            manager: Arc::clone(&manager),
+            settings: enabled,
+        }))
+        .await
+        .into_response();
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.expect("body");
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["panes"][0]["pane_id"], "pane-1");
+        assert_eq!(body["panes"][0]["kind"], "approval");
+
+        let disabled = Arc::new(tokio::sync::RwLock::new(Settings::default()));
+        let response =
+            get_attention(State(crate::context::SessionCtx { manager, settings: disabled }))
+                .await
+                .into_response();
+        assert_eq!(response.status(), axum::http::StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn session_input_refuses_prompts_unless_forced() {
+        let manager = Arc::new(SessionManager::new());
+        let session = crate::session::test_support::stub_session();
+        session.screen.lock().unwrap().feed(b"Do you want to proceed?");
+        manager.insert_session_for_test("pane-1", session);
+        let mut config = Settings::default();
+        config.open_api.enabled = true;
+        let settings = Arc::new(tokio::sync::RwLock::new(config));
+        let ctx = || crate::context::SessionCtx {
+            manager: Arc::clone(&manager),
+            settings: Arc::clone(&settings),
+        };
+
+        let response = session_input(
+            State(ctx()),
+            Path("pane-1".into()),
+            Json(InputRequest { data: "1\r".into(), force: false }),
+        )
+        .await
+        .into_response();
+        assert_eq!(response.status(), axum::http::StatusCode::CONFLICT);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.expect("body");
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["error"]["code"], "pane_needs_attention");
+        assert_eq!(body["error"]["details"]["kind"], "approval");
+
+        // `force` passes the guard; the stub backend then reports a write error,
+        // which proves the request is no longer stopped by the 409 guard.
+        let response = session_input(
+            State(ctx()),
+            Path("pane-1".into()),
+            Json(InputRequest { data: "1\r".into(), force: true }),
+        )
+        .await
+        .into_response();
+        assert_ne!(response.status(), axum::http::StatusCode::CONFLICT);
     }
 }

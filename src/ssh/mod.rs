@@ -580,6 +580,7 @@ async fn ssh_reader_task(
                         if !osc_actions.is_empty() {
                             manager.dispatch_osc_actions(&pane_id, osc_actions);
                         }
+                        manager.observe_pane_screen(&pane_id);
                         let _ = session.output_tx.send(bytes);
                     }
                     Some(russh::ChannelMsg::ExtendedData { data, .. }) => {

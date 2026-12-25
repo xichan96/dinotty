@@ -122,6 +122,11 @@ impl AppError {
     pub fn code(&self) -> &str {
         &self.code
     }
+
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 impl IntoResponse for AppError {

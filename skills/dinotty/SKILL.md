@@ -36,8 +36,10 @@ The core table below is a map, not the full contract.
   `/Applications/Dinotty.app/Contents/MacOS/dinotty` (or under
   `~/Applications`) and `%LOCALAPPDATA%\Dinotty\dinotty.exe`.
   `references/cli.md` shows how to resolve either form.
-- `sessions`, `screen`, `input send`, and `wait` need **Settings → Open API**
-  enabled. `viewer`, `tabs`, `workspace`, `settings`, and `notify` do not.
+- `sessions`, `screen`, and `input send` need **Settings → Open API** enabled.
+  `wait` needs it only for `--until approval` (the `/api/attention` reconcile);
+  `wait --until change|idle|worker_done`, `signal`, `viewer`, `tabs`,
+  `workspace`, `settings`, and `notify` do not.
 - Notification DND, quiet hours, popup, sounds, and device text overrides are
   **per-device UI settings** stored in the browser; the server API and CLI
   cannot change them. Only the server-side `notification.*` config is
@@ -73,7 +75,10 @@ Rules:
   per worker. Do not assume an agent is installed when detection says it is not.
 - **Approval boundary**: the user approves the manager only. Handle worker
   approval prompts yourself per the matching reference; escalate to the user
-  only when a decision needs the owner.
+  only when a decision needs the owner. Record approval decisions in the
+  sequence diagram per the matching reference (one yellow `approval` /
+  `attention` event per decision; routine allow-list approvals and repeated
+  prompts are not recorded).
 - If the installed `dinotty` supports `workflow` commands (`dinotty workflow
   --help` succeeds), call `dinotty workflow attach --pane "$DINOTTY_PANE_ID"
   --agent <claude|codex|opencode>` after confirmation to auto-open the
@@ -117,8 +122,9 @@ Rules:
 | `viewer open <file>` | Open a file in the main UI's file viewer (stages outside files) | No |
 | `sessions list` | List terminal sessions | Yes |
 | `screen [pane_id]` | Print a pane's current screen | Yes |
-| `input send <pane_id> <text>` | Write text into a pane | Yes |
-| `wait --until <condition>... [pane_id...]` | Wait for approval, change, or idle | Yes |
+| `input send <pane_id> <text> [--force]` | Write text into a pane (`--force` past approval/queue prompts) | Yes |
+| `wait --until <condition>... [--run <id>] [pane_id...]` | Subscribe to pane events until approval, change, idle, or worker_done | Approval only |
+| `signal <kind> [--note <text>]` | Report a worker signal (OSC fallback) | No |
 | `tabs list` | List tabs (id/pane/title/cwd) | No |
 | `tabs create [--cwd --title --env] [-- argv...]` | Create a tab | No |
 | `tabs close/rename/split/activate` | Manage tabs and panes | No |
@@ -133,7 +139,7 @@ the operational contract.
 
 Inside a Dinotty terminal tab, Dinotty injects `DINOTTY_URL` (default
 `http://127.0.0.1:8999`) and `DINOTTY_PANE_ID`, so `viewer`, `workspace`,
-`screen`, and `wait` can omit `--pane`. Outside a tab, pass `--url`, `--pane`,
+`screen`, `signal`, and `wait` can omit `--pane`. Outside a tab, pass `--url`, `--pane`,
 and `--token` (or the environment variables). Token precedence: `--token`,
 `DINOTTY_TOKEN`, `/api/auto-token` on loopback, then the desktop token file.
 `--json` makes output machine-readable; errors go to stderr as
@@ -143,14 +149,41 @@ Exit codes: `0` success, `1` API/runtime error, `2` usage error.
 
 ## Waiting for pane events
 
-`dinotty wait --until approval|change|idle [--until ...] [--timeout 30m]
-[--interval 3s] <pane...>` polls the screens and exits on the first matching
-condition (`--until` is repeatable, OR semantics). `--until idle` uses
-`--idle-for` (default 15m). Approval markers are checked only in the last 20
-lines of the screen, so a prompt that scrolled into history does not re-trigger.
-A timeout still exits 0, so use `--json` to tell an event from a timeout. This
-replaces ad-hoc watcher scripts for multi-tab dispatch; it does not observe git
-state.
+`dinotty wait --until approval|change|idle|worker_done [--until ...]
+[--run <run_id>] [--after-seq <n>] [--timeout 30m] [--idle-for 15m]
+[<pane_id>...]` subscribes to the server event stream (`WS /ws/events`) and
+exits on the first matching condition (`--until` is repeatable, OR semantics);
+no screen polling. `approval`/`change`/`idle` need a pane list;
+`worker_done` needs `--run` or a pane list; `--idle-for` needs `--until idle`;
+`--after-seq` needs `--run`; `--interval` is deprecated and ignored.
+
+- `approval`: the pane's visible tail matched an approval prompt or the
+  queued-message editor (`PaneAttention` event, last 20 lines, trailing empty
+  rows ignored).
+- `change`: the pane's visible screen changed (`PaneChanged`).
+- `idle`: a watched pane had no `PaneChanged` for `--idle-for`.
+- `worker_done`: a worker signalled `done`/`blocked`/`failed`/`question`
+  through the reserved OSC sequence (`OSC 777 notifysend;dinotty:worker;done:
+  <text>` or OSC 9 prefix `dinotty:worker:`) or `dinotty signal`.
+- Any watched pane closing exits with `pane_closed`.
+
+Startup and every reconnect reconcile once with `GET /api/attention`
+(`approval`, needs Open API) and the workflow run (`--run`/`--after-seq`), so an
+edge that fired before the subscription is still caught. A timeout still exits
+0, so use `--json` to tell an event from a timeout; `--json` includes `kind`,
+`marker`, `text`, `run_id`, `worker_id`, `seq` as applicable. This replaces
+ad-hoc watcher scripts for multi-tab dispatch; it does not observe git state.
+
+## Worker signals
+
+Workers report completion without needing the CLI or a token by writing the
+reserved OSC notification to their terminal (`printf
+'\033]777;notifysend;dinotty:worker;done: <summary>\007' > /dev/<tty>`); see
+`references/dispatch.md` for the ancestor-tty snippet. `dinotty signal <kind>
+[--note <text>] [--pane <id>]` is the HTTP fallback (same `done|blocked|failed
+|question|working` kinds). A matching workflow worker gets `worker.state`
+updated and a `run.sequence` event appended; the event is delivered regardless
+of notification settings, while the UI notification is gated by them.
 
 ## Safety boundaries
 
@@ -162,6 +195,9 @@ state.
 - Ask before destructive actions: `rm -rf`, `git reset --hard`, `git push`,
   deployments, killing processes you did not start.
 - Do not answer questions on the user's behalf; relay them.
+- Automated `input` writes are refused with `pane_needs_attention` while the
+  target shows an approval prompt or the queued-message editor. Read the screen
+  first, choose the option by text, then resend with `--force`.
 - When approving agent prompts, choose by text, not by option number; option
   counts vary. Never approve blanket rules such as `git add *`.
 - Do not launch a local browser (`open`, `xdg-open`, `start`) when the user is

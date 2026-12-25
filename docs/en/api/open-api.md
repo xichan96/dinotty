@@ -370,7 +370,7 @@ Connect: `ws://localhost:8999/ws/events`
 
 Auth: Bearer header or `?token=<agent_token>` query param (use query param when browser WS clients can't set headers). Session cookie path is not supported (WS route is in the outer auth exempt list).
 
-With an agent token, event delivery is scope-filtered: pane events (`command_finished`, `session_created`, `session_closed`, `notification_received`, `tab_created`) require `terminal:read` on the event's `pane_id`; `file_changed` requires `workspace:read` on its path. The `run` message requires `terminal:write` plus the same pane scope as `POST /api/sessions/:pane_id/run`.
+With an agent token, event delivery is scope-filtered: pane events (`command_finished`, `session_created`, `session_closed`, `notification_received`, `tab_created`, `pane_attention`, `pane_changed`, `worker_signal`) require `terminal:read` on the event's `pane_id`; `file_changed` requires `workspace:read` on its path. The `run` message requires `terminal:write` plus the same pane scope as `POST /api/sessions/:pane_id/run`.
 
 ### Client message format
 

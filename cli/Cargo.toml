@@ -17,6 +17,7 @@ reqwest = { version = "0.12", default-features = false, features = ["blocking", 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 dirs = "7"
+tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
 
 [dev-dependencies]
 tempfile = "3"

@@ -240,6 +240,18 @@
   height: auto;
 }
 
+.plugin-host-sequence-diagram .wf-canvas {
+  min-width: 500px;
+}
+
+.plugin-host-sequence-diagram .wf-actors-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-surface, #252526);
+  box-shadow: 0 1px 0 var(--divider, #2d2d2d);
+}
+
 .plugin-host-sequence-diagram .wf-box {
   fill: var(--bg, #1e1e1e);
   stroke: var(--border, #3c3c3c);
@@ -290,7 +302,9 @@
   stroke: #6796e6;
 }
 
-.plugin-host-sequence-diagram .wf-arrow.warn {
+.plugin-host-sequence-diagram .wf-arrow.warn,
+.plugin-host-sequence-diagram .wf-arrow.approval,
+.plugin-host-sequence-diagram .wf-arrow.attention {
   stroke: var(--warning, #d7a34a);
 }
 
@@ -324,7 +338,9 @@
   fill: #9dbcff;
 }
 
-.plugin-host-sequence-diagram .wf-label.warn {
+.plugin-host-sequence-diagram .wf-label.warn,
+.plugin-host-sequence-diagram .wf-label.approval,
+.plugin-host-sequence-diagram .wf-label.attention {
   fill: var(--warning, #d7a34a);
 }
 

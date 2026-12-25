@@ -14,7 +14,9 @@ use crate::context::SessionCtx;
 use crate::platform::shell_probe::ShellProbeService;
 use crate::session::SessionManager;
 
-use super::{attach, delete_run, get_run, list_runs, run_action, sequence_add, worker_add};
+use super::{
+    attach, delete_run, get_run, list_runs, post_signal, run_action, sequence_add, worker_add,
+};
 
 /// Workflow run / sequence / worker routes, shared by every host.
 pub fn router<S>() -> Router<S>
@@ -31,4 +33,5 @@ where
         .route("/api/workflows/runs/:id/sequence", post(sequence_add))
         .route("/api/workflows/runs/:id/workers", post(worker_add))
         .route("/api/workflows/runs/:id/actions", post(run_action))
+        .route("/api/signal", post(post_signal))
 }

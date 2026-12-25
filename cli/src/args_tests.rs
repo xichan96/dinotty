@@ -98,7 +98,11 @@ fn parses_input_send_text_verbatim() {
         parse_ok(&["input", "send", "pane-1", "echo hi"]),
         Invocation::Run {
             options: GlobalOptions::default(),
-            command: Command::InputSend { pane_id: "pane-1".into(), text: "echo hi".into() },
+            command: Command::InputSend {
+                pane_id: "pane-1".into(),
+                text: "echo hi".into(),
+                force: false
+            },
         }
     );
     assert!(parse_err(&["input", "send", "pane-1"]).contains("missing text"));
@@ -106,7 +110,11 @@ fn parses_input_send_text_verbatim() {
         parse_ok(&["--pane", "pane-2", "input", "send", "hi"]),
         Invocation::Run {
             options: GlobalOptions { pane: Some("pane-2".into()), ..GlobalOptions::default() },
-            command: Command::InputSend { pane_id: "pane-2".into(), text: "hi".into() },
+            command: Command::InputSend {
+                pane_id: "pane-2".into(),
+                text: "hi".into(),
+                force: false
+            },
         }
     );
 }
@@ -320,8 +328,9 @@ fn parses_wait_with_defaults_and_multiple_panes() {
                 pane_ids: vec!["p1".into(), "p2".into()],
                 until: vec![WaitUntil::Approval],
                 timeout: Duration::from_secs(3600),
-                interval: Duration::from_secs(3),
                 idle_for: Duration::from_mins(15),
+                run_id: None,
+                after_seq: None,
             },
         }
     );
@@ -351,8 +360,9 @@ fn wait_accepts_repeated_conditions_and_suffixed_durations() {
                 pane_ids: vec!["p1".into()],
                 until: vec![WaitUntil::Approval, WaitUntil::Change, WaitUntil::Idle],
                 timeout: Duration::from_secs(300),
-                interval: Duration::from_secs(2),
                 idle_for: Duration::from_secs(3600),
+                run_id: None,
+                after_seq: None,
             },
         }
     );
@@ -469,8 +479,29 @@ fn wait_validates_conditions_durations_and_panes() {
         .contains("invalid --timeout"));
     assert!(parse_err(&["wait", "--until", "approval", "p1", "--idle-for", "5m"])
         .contains("requires --until idle"));
-    assert!(
-        parse_err(&["wait", "--until", "approval", "p1", "--cwd", "/tmp"]).contains("wait accepts")
+    assert!(parse_err(&["wait", "--until", "approval", "p1", "--cwd", "/tmp"])
+        .contains("wait does not accept"));
+    assert!(parse_err(&["wait", "--until", "worker_done"]).contains("worker_done requires"));
+    assert!(parse_err(&["wait", "--until", "worker_done", "--run", "r1", "--after-seq", "x"])
+        .contains("invalid --after-seq"));
+    assert!(parse_err(&["wait", "--until", "worker_done", "--after-seq", "1"])
+        .contains("--after-seq requires --run"));
+
+    let Invocation::Run { command, .. } =
+        parse_ok(&["wait", "--until", "worker_done", "--run", "run-1", "--after-seq", "4"])
+    else {
+        panic!("expected a command");
+    };
+    assert_eq!(
+        command,
+        Command::Wait {
+            pane_ids: Vec::new(),
+            until: vec![WaitUntil::WorkerDone],
+            timeout: Duration::from_secs(3600),
+            idle_for: Duration::from_mins(15),
+            run_id: Some("run-1".into()),
+            after_seq: Some(4),
+        }
     );
 }
 
@@ -579,4 +610,97 @@ fn workflow_worker_add_without_argv_keeps_builtin_lookup() {
     );
     assert!(parse_err(&["workflow", "worker", "add", "run-1", "--title", "a", "--", ""])
         .contains("argv[0] must not be empty"));
+}
+
+#[test]
+fn default_pane_from_environment_applies_to_omitted_pane_arguments() {
+    let parse_with = |args: &[&str], pane: Option<&str>| {
+        let raw: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
+        parse_with_default_pane(&raw, pane.map(str::to_string)).unwrap()
+    };
+    let Invocation::Run { command, .. } = parse_with(&["screen"], Some("pane-env")) else {
+        panic!("expected a command");
+    };
+    assert_eq!(command, Command::Screen { pane_id: "pane-env".into() });
+
+    let Invocation::Run { command, .. } = parse_with(&["wait", "--until", "approval"], Some("p1"))
+    else {
+        panic!("expected a command");
+    };
+    let Command::Wait { pane_ids, .. } = command else { panic!("expected wait") };
+    assert_eq!(pane_ids, vec!["p1".to_string()]);
+
+    let Invocation::Run { command, .. } = parse_with(&["input", "send", "hello"], Some("pane-env"))
+    else {
+        panic!("expected a command");
+    };
+    assert_eq!(
+        command,
+        Command::InputSend { pane_id: "pane-env".into(), text: "hello".into(), force: false }
+    );
+
+    let Invocation::Run { command, .. } = parse_with(&["notify", "done"], Some("pane-env")) else {
+        panic!("expected a command");
+    };
+    let Command::Notify { pane_id, .. } = command else { panic!("expected notify") };
+    assert_eq!(pane_id.as_deref(), Some("pane-env"));
+
+    // Explicit --pane wins over the environment default.
+    let Invocation::Run { command, .. } =
+        parse_with(&["--pane", "explicit", "screen"], Some("pane-env"))
+    else {
+        panic!("expected a command");
+    };
+    assert_eq!(command, Command::Screen { pane_id: "explicit".into() });
+
+    // A blank environment value is ignored.
+    let Invocation::Run { .. } = parse_with(&["screen", "pane-1"], Some("  ")) else {
+        panic!("expected a command");
+    };
+}
+
+#[test]
+fn detects_deprecated_wait_interval_option() {
+    let args = |raw: &[&str]| raw.iter().map(|arg| (*arg).to_string()).collect::<Vec<_>>();
+    assert!(uses_deprecated_wait_interval(&args(&[
+        "wait",
+        "--until",
+        "approval",
+        "--interval",
+        "2s",
+        "p1"
+    ])));
+    assert!(uses_deprecated_wait_interval(&args(&["wait", "--interval=1s", "p1"])));
+    assert!(!uses_deprecated_wait_interval(&args(&["wait", "--until", "approval", "p1"])));
+}
+
+#[test]
+fn parses_signal_with_kind_note_and_default_pane() {
+    let Invocation::Run { command, .. } = parse_with_default_pane(
+        &["signal", "DONE", "--note", "fixed"].iter().map(|s| (*s).to_string()).collect::<Vec<_>>(),
+        Some("pane-env".into()),
+    )
+    .unwrap() else {
+        panic!("expected a command");
+    };
+    assert_eq!(
+        command,
+        Command::Signal {
+            kind: "done".into(),
+            note: "fixed".into(),
+            pane_id: Some("pane-env".into()),
+        }
+    );
+    assert!(parse_err(&["signal", "bogus"]).contains("invalid signal kind"));
+    assert!(parse_err(&["signal"]).contains("expects one kind"));
+    assert!(parse_err(&["signal", "done", "--pane", "p1", "--note=x", "extra"])
+        .contains("expects one kind"));
+}
+
+#[test]
+fn input_send_accepts_force() {
+    let Invocation::Run { command, .. } = parse_ok(&["input", "send", "p1", "1", "--force"]) else {
+        panic!("expected a command");
+    };
+    assert_eq!(command, Command::InputSend { pane_id: "p1".into(), text: "1".into(), force: true });
 }

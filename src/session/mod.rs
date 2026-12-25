@@ -3,6 +3,7 @@ mod client_sync;
 mod cwd;
 mod cwd_output;
 mod input;
+mod input_guard;
 mod layout;
 mod layout_registry;
 pub mod ledger;
@@ -12,6 +13,7 @@ mod pane_layout;
 mod registry;
 mod resize;
 mod restore;
+pub mod screen_classify;
 mod snapshot;
 mod snapshot_debouncer;
 mod snapshot_replay;
@@ -21,12 +23,13 @@ mod types;
 
 pub use backend::{PendingSshAuth, SessionBackend, SshAuthPrompt, SshCmd, SshSessionParams};
 pub use cwd::CwdState;
+pub(crate) use input_guard::guard_input;
 pub use layout::{
     collect_leaf_pane_ids, collect_terminal_leaf_pane_ids, extract_leaf_from_layout, first_leaf_id,
     insert_pane_into_layout, insert_pane_into_layout_with_info, insert_subtree_into_layout,
     remove_pane_from_layout,
 };
-pub use manager::SessionManager;
+pub use manager::{AttentionPaneSnapshot, SessionManager};
 pub use pane_layout::{
     InsertSide, LayoutError, LeafPane, PaneKind, PaneLayout, SplitDirection, SplitPane,
     StoredTabLayout, WireLayout,

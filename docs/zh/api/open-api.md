@@ -370,7 +370,7 @@ resize 会触发 TIOCSWINSZ，shell 内运行的程序会收到 `SIGWINCH`。
 
 鉴权：Bearer header 或 `?token=<agent_token>` query param（浏览器 WS 客户端无法设 header 时用 query param）。Session cookie 路径不支持（WS 路由在 outer auth 豁免列表里）。
 
-agent token 的事件推送按 scope 过滤：pane 事件（`command_finished`、`session_created`、`session_closed`、`notification_received`、`tab_created`）要求 `terminal:read` 覆盖事件的 `pane_id`；`file_changed` 要求 `workspace:read` 覆盖其路径。`run` 消息要求 `terminal:write`，并与 `POST /api/sessions/:pane_id/run` 一样执行 pane scope 校验。
+agent token 的事件推送按 scope 过滤：pane 事件（`command_finished`、`session_created`、`session_closed`、`notification_received`、`tab_created`、`pane_attention`、`pane_changed`、`worker_signal`）要求 `terminal:read` 覆盖事件的 `pane_id`；`file_changed` 要求 `workspace:read` 覆盖其路径。`run` 消息要求 `terminal:write`，并与 `POST /api/sessions/:pane_id/run` 一样执行 pane scope 校验。
 
 ### 客户端消息格式
 

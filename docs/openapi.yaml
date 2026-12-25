@@ -85,6 +85,10 @@ paths:
               required: [data]
               properties:
                 data: { type: string }
+                force:
+                  type: boolean
+                  default: false
+                  description: Write even when the pane is on an approval or queued-message prompt.
       responses:
         "200":
           description: Input accepted
@@ -93,6 +97,11 @@ paths:
               schema: { $ref: "#/components/schemas/OkResponse" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: The pane needs attention (approval prompt or queued-message editor); retry with force.
+          content:
+            application/json:
+              schema: { type: object }
   /api/sessions/{pane_id}/resize:
     post:
       operationId: resizePane
@@ -224,13 +233,36 @@ paths:
       responses:
         "200": { description: OK }
         "4XX": { description: Error response }
+  /api/attention:
+    get:
+      operationId: get_api_attention
+      summary: "GET /api/attention"
+      description: Panes whose sampled screen currently needs attention (approval prompt or queued-message editor). Used by waiters for startup/reconnect reconciliation. Requires Open API.
+      responses:
+        "200":
+          description: Panes needing attention
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  panes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        pane_id: { type: string }
+                        kind: { type: string }
+                        marker: { type: string }
+        "403": { description: Open API disabled }
   /api/input:
     post:
       operationId: post_api_input
       summary: "POST /api/input"
-      description: Coverage entry from the route inventory; request and response schemas are not described yet.
+      description: Coverage entry from the route inventory; request and response schemas are not described yet. Accepts an optional force flag that bypasses the pane_needs_attention guard.
       responses:
         "200": { description: OK }
+        "409": { description: Pane needs attention; retry with force }
         "4XX": { description: Error response }
   /api/list-dirs:
     get:
@@ -308,6 +340,26 @@ paths:
       responses:
         "200": { description: OK }
         "4XX": { description: Error response }
+  /api/signal:
+    post:
+      operationId: post_api_signal
+      summary: "POST /api/signal"
+      description: Record a worker signal (done, blocked, failed, question, working) for a pane. Updates the matching workflow worker state and sequence, and publishes a worker_signal event regardless of notification settings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [done, blocked, failed, question, working] }
+                note: { type: string }
+                pane_id: { type: string }
+      responses:
+        "200": { description: Recorded }
+        "400": { description: Invalid kind or missing pane_id }
+        "404": { description: Pane not found }
   /api/plugins:
     get:
       operationId: get_api_plugins

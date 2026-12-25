@@ -66,6 +66,37 @@ pub enum BusEvent {
         severity: String,
         occurred_at: u64,
     },
+    /// A pane's visible screen entered a state that needs attention (approval
+    /// prompt or queued-message editor). Emitted on the `Clear → NeedsAttention`
+    /// edge only; it re-arms after the screen returns to `Clear`.
+    PaneAttention {
+        pane_id: String,
+        kind: String,
+        marker: String,
+        occurred_at: u64,
+    },
+    /// A pane's visible screen content changed (throttled by the attention
+    /// sampler; used for `wait --until change|idle`).
+    PaneChanged {
+        pane_id: String,
+        occurred_at: u64,
+    },
+    /// A worker reported done/blocked/failed/question/working via the reserved
+    /// OSC sequence, `POST /api/signal`, or `dinotty signal`. Not gated by
+    /// notification settings.
+    WorkerSignal {
+        pane_id: String,
+        kind: String,
+        #[serde(default)]
+        text: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        run_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        worker_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        seq: Option<u64>,
+        occurred_at: u64,
+    },
     ProcessExited {
         plugin_id: String,
         pid: u32,
@@ -110,6 +141,31 @@ impl EventBus {
 impl Default for EventBus {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Result of reading the next event from a bus receiver.
+///
+/// `Lagged` is a normal, recoverable condition: the receiver missed `skipped`
+/// events because it fell behind. Callers must keep reading instead of
+/// treating it as a closed channel.
+#[derive(Debug)]
+pub enum BusRecv {
+    Event(BusEvent),
+    Lagged(u64),
+    Closed,
+}
+
+/// Receive the next bus event without letting a slow consumer tear down the
+/// forwarding loop. Logs the lag once and keeps the channel alive.
+pub async fn recv_event(rx: &mut broadcast::Receiver<BusEvent>) -> BusRecv {
+    match rx.recv().await {
+        Ok(event) => BusRecv::Event(event),
+        Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+            tracing::warn!("event bus subscriber lagged; skipped {skipped} events");
+            BusRecv::Lagged(skipped)
+        }
+        Err(tokio::sync::broadcast::error::RecvError::Closed) => BusRecv::Closed,
     }
 }
 

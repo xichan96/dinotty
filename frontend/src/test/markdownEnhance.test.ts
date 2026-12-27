@@ -63,6 +63,24 @@ describe('markdown math', function mathSuite() {
   })
 })
 
+describe('markdown tables', function tableSuite() {
+  it('wraps each table once and leaves surrounding prose outside', async function wrapsTables() {
+    const source = '| Name | Value |\n| --- | --- |\n| **Count** | 42 |'
+    document.body.innerHTML = await renderMarkdown(`${source}\n\nBetween tables\n\n${source}`)
+    const tables = document.querySelectorAll('table')
+
+    await enhanceMarkdownBlocks(document.body)
+    await enhanceMarkdownBlocks(document.body)
+
+    const wrappers = document.querySelectorAll('.md-table-scroll')
+    expect(wrappers).toHaveLength(2)
+    expect(wrappers[0].firstElementChild).toBe(tables[0])
+    expect(wrappers[1].firstElementChild).toBe(tables[1])
+    expect(document.querySelector('body > p')?.textContent).toBe('Between tables')
+    expect(tables[0].querySelector('td strong')?.textContent).toBe('Count')
+  })
+})
+
 describe('code blocks', function codeSuite() {
   it('highlights, labels and adds a copy button', async function enhancesCode() {
     document.body.innerHTML = CODE_BLOCK

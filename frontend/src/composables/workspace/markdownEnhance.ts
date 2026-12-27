@@ -101,6 +101,17 @@ export function assignHeadingIds(root: ParentNode): void {
   }
 }
 
+/** Keep horizontal scrolling local to each table without changing its native layout. */
+function wrapTables(root: ParentNode) {
+  for (const table of root.querySelectorAll('table')) {
+    if (table.parentElement?.classList.contains('md-table-scroll')) continue
+    const wrapper = document.createElement('div')
+    wrapper.className = 'md-table-scroll'
+    table.replaceWith(wrapper)
+    wrapper.appendChild(table)
+  }
+}
+
 function codeLabel(language: string): string {
   const label = language.trim() || 'plaintext'
   return label.toLowerCase() === 'plaintext' ? 'text' : label
@@ -132,8 +143,8 @@ function prepareCodeBlock(block: HTMLElement, options: EnhanceMarkdownOptions) {
 }
 
 /**
- * Enhance every untouched code/math placeholder under `root` in place and
- * assign heading ids. Safe to call repeatedly: blocks are claimed synchronously
+ * Assign heading ids, wrap tables and enhance code/math placeholders in place.
+ * Safe to call repeatedly: blocks are claimed synchronously
  * and skipped on later calls.
  */
 export async function enhanceMarkdownBlocks(
@@ -141,6 +152,7 @@ export async function enhanceMarkdownBlocks(
   options: EnhanceMarkdownOptions = {}
 ): Promise<void> {
   assignHeadingIds(root)
+  wrapTables(root)
 
   const current = options.isCurrent ?? (() => true)
   const codeBlocks = Array.from(root.querySelectorAll<HTMLElement>(CODE_BLOCK_SELECTOR)).filter(

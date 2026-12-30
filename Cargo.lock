@@ -4905,9 +4905,9 @@ dependencies = [
 
 [[package]]
 name = "russh"
-version = "0.66.2"
+version = "0.67.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25af06e8bdcf60aef54e1aae1f26aa586eabdd7692c5167e15f7d5906c9963ec"
+checksum = "40833aaf5f9a97e05238fc541e7439389c61588b5b9249bc74bf93e13821b50f"
 dependencies = [
  "aes",
  "bitflags 2.11.1",
@@ -4935,6 +4935,7 @@ dependencies = [
  "hmac",
  "inout",
  "keccak",
+ "libc",
  "log",
  "md5",
  "ml-kem",

@@ -74,7 +74,7 @@ libc = "0.2"
 # `default-features = false` only swaps the crypto provider: everything the
 # default enables is listed here, with `ring` in place of `aws-lc-rs`. `ring`
 # is the provider rustls already uses, so no other native code comes in.
-russh = { version = "0.66", default-features = false, features = [
+russh = { version = "0.67", default-features = false, features = [
     "flate2",
     "ring",
     "rsa",

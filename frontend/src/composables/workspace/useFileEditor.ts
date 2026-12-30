@@ -84,6 +84,28 @@ export function getDOMPurify() {
   return _domPurifyPromise
 }
 
+/** Leave one blank line per header line so outline jumps still use source positions. */
+async function maskFrontMatter(src: string): Promise<string> {
+  const opening = /^\uFEFF?---[ \t]*\r?\n/.exec(src)
+  if (!opening) return src
+  const rest = src.slice(opening[0].length)
+  const closing = /^(?:---|\.\.\.)[ \t]*\r?$/m.exec(rest)
+  if (!closing) return src
+
+  // A pair of horizontal rules can also surround ordinary Markdown. Only hide
+  // a YAML mapping, and never deserialize user-provided tags or expand aliases.
+  try {
+    const { isMap, parseDocument } = await import('yaml')
+    const doc = parseDocument(rest.slice(0, closing.index), { schema: 'failsafe' })
+    if (doc.errors.length || !isMap(doc.contents)) return src
+  } catch {
+    return src
+  }
+
+  const end = opening[0].length + closing.index + closing[0].length
+  return src.slice(0, end).replace(/[^\n]+/g, '') + src.slice(end)
+}
+
 /**
  * Render markdown source to sanitized HTML. The editor watcher and the
  * standalone file viewer both go through this function, so there is exactly
@@ -95,10 +117,15 @@ export async function renderMarkdownPreview(
   paneId: string
 ): Promise<string> {
   if (!src) return ''
-  const [m, dp] = await Promise.all([getMarked(), getDOMPurify()])
-  let html = m.parser(m.lexer(src)) as string
+  return (await renderMarkdownDocument(src, filePath, paneId)).html
+}
+
+async function renderMarkdownDocument(src: string, filePath: string, paneId: string) {
+  const [m, dp, body] = await Promise.all([getMarked(), getDOMPurify(), maskFrontMatter(src)])
+  const tokens = m.lexer(body)
+  let html = m.parser(tokens) as string
   if (filePath) html = rewriteImageSrcs(html, filePath, paneId)
-  return dp.default.sanitize(html)
+  return { html: dp.default.sanitize(html), tokens }
 }
 
 export function useFileEditor(opts: {
@@ -147,26 +174,17 @@ export function useFileEditor(opts: {
     mdDebounceTimer = setTimeout(async () => {
       try {
         const filePath = opts.selectedRel.value
-        // The preview HTML goes through the shared sanitization entry point;
-        // the outline still needs the lexer tokens, so keep the marked module
-        // around for that second, small pass.
-        const [html, m] = await Promise.all([
-          renderMarkdownPreview(src, filePath ?? '', opts.paneId()),
-          getMarked(),
-        ])
-        const outline = outlineFromMarkedTokens(m.lexer(src))
-        markdownEditorHtml.value = html
+        const { html, tokens } = await renderMarkdownDocument(src, filePath ?? '', opts.paneId())
         // The buffer may have changed while the async imports were resolving.
-        if (editorText.value === src) {
-          markdownOutline.value = outline
-          markdownOutlineSource.value = src
-        }
+        if (editorText.value !== src) return
+        markdownEditorHtml.value = html
+        markdownOutline.value = outlineFromMarkedTokens(tokens)
+        markdownOutlineSource.value = src
       } catch {
+        if (editorText.value !== src) return
         markdownEditorHtml.value = ''
-        if (editorText.value === src) {
-          markdownOutline.value = []
-          markdownOutlineSource.value = src
-        }
+        markdownOutline.value = []
+        markdownOutlineSource.value = src
       }
     }, 300)
   })

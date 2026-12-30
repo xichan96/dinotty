@@ -122,10 +122,8 @@ pub async fn create_ssh_session(
     let timeouts = SshTimeouts::default();
 
     // 1. 建立 SSH 连接
-    let config = russh::client::Config {
-        keepalive_interval: Some(Duration::from_secs(30)),
-        ..Default::default()
-    };
+    let mut config = russh::client::Config::default();
+    config.keepalive_interval = Some(Duration::from_secs(30));
     let config = Arc::new(config);
 
     let addr = format!("{}:{}", params.host, params.port);

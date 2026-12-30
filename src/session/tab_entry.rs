@@ -79,10 +79,9 @@ impl TabLayoutEntry {
     #[must_use]
     pub fn focus_pane(&self) -> Option<String> {
         self.active_pane_id.clone().or_else(|| {
-            self.layout.as_ref().map_or_else(
-                || None,
-                |layout| layout.read(|tree| tree.first_leaf_id().map(str::to_owned), first_leaf_id),
-            )
+            self.layout.as_ref().map_or(None, |layout| {
+                layout.read(|tree| tree.first_leaf_id().map(str::to_owned), first_leaf_id)
+            })
         })
     }
 

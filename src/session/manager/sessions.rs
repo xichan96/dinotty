@@ -322,10 +322,9 @@ impl SessionManager {
         info!("Closing session: pane={pane_id}, reason={reason:?}, kill={kill}");
         let termination_confirmed = if kill {
             plan.session.kill_child_and_confirm()
-        } else if matches!(reason, CloseReason::NaturalExit) {
-            plan.session.natural_exit_confirmed(pane_id)
         } else {
-            false
+            matches!(reason, CloseReason::NaturalExit)
+                && plan.session.natural_exit_confirmed(pane_id)
         };
         if termination_confirmed {
             if let Err(error) = crate::session::ledger::remove_entry(pane_id) {

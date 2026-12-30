@@ -137,7 +137,7 @@ pub(crate) fn prepare_upload_base(settings: &Settings) -> Result<UploadBase, Res
     })?;
     path_must_be_under(&base, &base)?;
 
-    let had_entries = if existed { uploads_dir_has_any_entry(&base)? } else { false };
+    let had_entries = existed && uploads_dir_has_any_entry(&base)?;
     if !upload_marker_present(&base) && (!existed || !had_entries) {
         write_upload_marker(&base)?;
     }

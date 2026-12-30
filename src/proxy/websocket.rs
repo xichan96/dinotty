@@ -32,7 +32,7 @@ pub async fn proxy_websocket(
     let conn_ip = req
         .extensions()
         .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
-        .map_or_else(|| std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), |ci| ci.ip());
+        .map_or(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), |ci| ci.ip());
     let real_ip = crate::auth::real_client_ip(req.headers(), conn_ip, trusted_proxies);
     if !crate::auth::check_ws_origin(req.headers(), allowed_origins, real_ip, trusted_proxies) {
         return Response::builder()

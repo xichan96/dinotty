@@ -207,7 +207,7 @@ impl VirtualScreen {
         };
 
         for &byte in data {
-            self.parser.advance(&mut performer, byte);
+            self.parser.advance(&mut performer, &[byte]);
 
             // Handle alternate screen switch after processing
             if let Some(enter) = performer.pending_switch.take() {

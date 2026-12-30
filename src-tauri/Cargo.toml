@@ -24,7 +24,7 @@ rust-embed = { version = "8", features = ["axum"] }
 mime_guess = "2"
 local-ip-address = "0.6"
 urlencoding = "2"
-base64 = "0.22"
+base64 = "0.23"
 rand = "0.10.1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "multipart"] }
 rfd = "0.18"

@@ -1420,7 +1420,7 @@ name = "dinotty-desktop"
 version = "0.35.2"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "dinotty-server",
  "dunce",
  "libc",
@@ -1461,7 +1461,7 @@ dependencies = [
  "arboard",
  "axum 0.7.9",
  "axum-extra",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "dashmap 5.5.3",
  "dirs",

@@ -92,7 +92,7 @@ russh = { version = "0.66", default-features = false, features = [
 ] }
 russh-sftp = "2.3"
 zeroize = { version = "1", features = ["derive"] }
-base64 = "0.22"
+base64 = "0.23"
 arboard = "3"
 ts-rs = { version = "12", optional = true }
 

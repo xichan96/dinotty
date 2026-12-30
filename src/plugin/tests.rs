@@ -71,7 +71,7 @@ fn register_fake_process(
     stop_timeout: Duration,
 ) -> tokio::sync::mpsc::Receiver<crate::plugin::ProcessControl> {
     let (control, receiver) = tokio::sync::mpsc::channel(1);
-    manager.processes.entry(plugin_id.into()).or_insert_with(DashMap::new).insert(
+    manager.processes.entry(plugin_id.into()).or_default().insert(
         "42".into(),
         ManagedProcess {
             info: ProcessInfo {

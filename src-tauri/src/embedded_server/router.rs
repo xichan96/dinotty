@@ -128,7 +128,7 @@ pub fn build_router(state: AppState) -> Router {
                 let client_ip = req
                     .extensions()
                     .get::<axum::extract::ConnectInfo<SocketAddr>>()
-                    .map_or_else(|| IpAddr::V4(Ipv4Addr::LOCALHOST), |ci| ci.ip());
+                    .map_or(IpAddr::V4(Ipv4Addr::LOCALHOST), |ci| ci.ip());
                 auth::auth_middleware(
                     req,
                     next,

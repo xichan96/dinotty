@@ -282,7 +282,7 @@ fn resolve_bind(args: &[String], env: Option<&str>) -> IpAddr {
     }
     env.map(str::trim)
         .filter(|v| !v.is_empty())
-        .map_or_else(|| IpAddr::V4(Ipv4Addr::LOCALHOST), parse_bind_addr)
+        .map_or(IpAddr::V4(Ipv4Addr::LOCALHOST), parse_bind_addr)
 }
 
 fn parse_bind_addr(value: &str) -> IpAddr {

@@ -268,6 +268,36 @@ pub enum SyncMsg {
     },
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize, Clone)]
+pub struct TabInfo {
+    pub tab_id: String,
+    pub pane_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub layout: Option<WireLayout>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub active_pane_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub cwd: Option<String>,
+    /// The `SshProfile.id` if this tab is an SSH session created from a profile.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub connection_id: Option<String>,
+    /// Explicit workspace assignment for tabs that cannot be identified by CWD.
+    ///
+    /// Always serialized (including `null`) so a full `tab_list` resync can
+    /// clear a stale assignment on the client; an omitted field would be
+    /// indistinguishable from "unchanged" for older payloads.
+    pub workspace_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", ts(optional))]
+    pub title: Option<String>,
+}
+
 #[cfg(test)]
 mod ssh_auth_prompt_tests {
     use super::SyncMsg;
@@ -298,34 +328,4 @@ mod ssh_auth_prompt_tests {
         });
         assert_eq!(typed, hand_built);
     }
-}
-
-#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
-#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
-#[derive(Serialize, Clone)]
-pub struct TabInfo {
-    pub tab_id: String,
-    pub pane_id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "typegen", ts(optional))]
-    pub layout: Option<WireLayout>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "typegen", ts(optional))]
-    pub active_pane_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "typegen", ts(optional))]
-    pub cwd: Option<String>,
-    /// The `SshProfile.id` if this tab is an SSH session created from a profile.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "typegen", ts(optional))]
-    pub connection_id: Option<String>,
-    /// Explicit workspace assignment for tabs that cannot be identified by CWD.
-    ///
-    /// Always serialized (including `null`) so a full `tab_list` resync can
-    /// clear a stale assignment on the client; an omitted field would be
-    /// indistinguishable from "unchanged" for older payloads.
-    pub workspace_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "typegen", ts(optional))]
-    pub title: Option<String>,
 }

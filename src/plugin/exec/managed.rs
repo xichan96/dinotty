@@ -334,6 +334,17 @@ pub async fn plugin_process_stop_all(
     }
 }
 
+/// Response of `POST /api/plugins/:id/process/start`.
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(serde::Serialize)]
+pub struct ProcessStartResponse {
+    pub pid: u32,
+    pub command: String,
+    pub args: Vec<String>,
+    pub state: &'static str,
+}
+
 #[cfg(test)]
 mod tests {
     use super::wait_for_managed_child;
@@ -406,15 +417,4 @@ mod tests {
         stop_waiter.unwrap().send(()).unwrap();
         stopped.await.unwrap();
     }
-}
-
-/// Response of `POST /api/plugins/:id/process/start`.
-#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
-#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
-#[derive(serde::Serialize)]
-pub struct ProcessStartResponse {
-    pub pid: u32,
-    pub command: String,
-    pub args: Vec<String>,
-    pub state: &'static str,
 }

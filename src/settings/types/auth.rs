@@ -139,6 +139,26 @@ impl Default for PreviewConfig {
     }
 }
 
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct PluginPrefsConfig {
+    #[serde(default)]
+    pub hidden_toolbar: Vec<String>,
+    #[serde(default)]
+    pub hidden_overlays: Vec<String>,
+    #[serde(default)]
+    pub show_incompatible: bool,
+    /// Per-plugin open mode for component plugins: "tab" (default) or "floating".
+    /// Absent key = "tab". Plain string values tolerate junk instead of failing
+    /// the settings PUT; the frontend normalizes on read.
+    #[serde(default)]
+    pub open_modes: std::collections::HashMap<String, String>,
+    /// Per-plugin floating-window opacity (0.3–1.0). Absent key = fully opaque.
+    #[serde(default)]
+    pub float_opacity: std::collections::HashMap<String, f64>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::PreviewConfig;
@@ -168,24 +188,4 @@ mod tests {
         assert!(config.allow_external);
         assert_eq!(config.toolbar_items.len(), 8);
     }
-}
-
-#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
-#[cfg_attr(feature = "typegen", ts(export, export_to = "../frontend/src/types/generated/"))]
-#[derive(Serialize, Deserialize, Clone, Debug, Default)]
-pub struct PluginPrefsConfig {
-    #[serde(default)]
-    pub hidden_toolbar: Vec<String>,
-    #[serde(default)]
-    pub hidden_overlays: Vec<String>,
-    #[serde(default)]
-    pub show_incompatible: bool,
-    /// Per-plugin open mode for component plugins: "tab" (default) or "floating".
-    /// Absent key = "tab". Plain string values tolerate junk instead of failing
-    /// the settings PUT; the frontend normalizes on read.
-    #[serde(default)]
-    pub open_modes: std::collections::HashMap<String, String>,
-    /// Per-plugin floating-window opacity (0.3–1.0). Absent key = fully opaque.
-    #[serde(default)]
-    pub float_opacity: std::collections::HashMap<String, f64>,
 }

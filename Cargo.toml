@@ -38,7 +38,7 @@ uuid = { version = "1", features = ["v4"] }
 dashmap = "5"
 rust-embed = { version = "8", features = ["axum"] }
 mime_guess = "2"
-vte = "0.13"
+vte = "0.15"
 axum-extra = { version = "0.9", features = ["multipart", "cookie"] }
 notify = "9"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
